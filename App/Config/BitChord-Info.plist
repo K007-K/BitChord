@@ -33,6 +33,13 @@
 	<string>$(LASTFM_API_SECRET)</string>
 	<key>GOOGLE_DRIVE_CLIENT_ID</key>
 	<string>$(GOOGLE_DRIVE_CLIENT_ID)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>altstore</string>
+		<string>altstore-classic</string>
+		<string>sidestore</string>
+		<string>apple-magnifier</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

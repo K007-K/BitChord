@@ -1,29 +1,44 @@
-// UpdaterScreen.swift — In-app updater: checks GitHub releases, downloads IPA, opens in eSign.
+// UpdaterScreen.swift — In-app updater: checks GitHub releases, verifies IPA size/SHA-256, and hands off to eSign, AltStore, SideStore, or TrollStore.
+import CryptoKit
+import OSLog
 import SwiftUI
+import UIKit
+
+private let updateLog = Logger(subsystem: "com.music.bitchord", category: "Updater")
 
 // MARK: - Models
 
-private struct GitHubRelease: Decodable {
+private struct GitHubRelease: Decodable, Equatable {
     let tagName: String
     let name: String
     let body: String
+    let htmlURL: String
     let assets: [GitHubAsset]
 
     enum CodingKeys: String, CodingKey {
         case tagName = "tag_name"
+        case htmlURL = "html_url"
         case name, body, assets
     }
 }
 
-private struct GitHubAsset: Decodable {
+private struct GitHubAsset: Decodable, Equatable {
     let name: String
     let browserDownloadURL: String
-    let size: Int
+    let size: Int64
+    let state: String?
+    let digest: String?
 
     enum CodingKeys: String, CodingKey {
         case name
         case browserDownloadURL = "browser_download_url"
-        case size
+        case size, state, digest
+    }
+
+    var expectedSHA256: String? {
+        guard let digest else { return nil }
+        let clean = digest.hasPrefix("sha256:") ? String(digest.dropFirst(7)) : digest
+        return clean.count == 64 ? clean.lowercased() : nil
     }
 }
 
@@ -31,35 +46,79 @@ private enum UpdateState: Equatable {
     case idle
     case checking
     case upToDate(version: String)
-    case updateAvailable(release: GitHubRelease, ipaURL: String)
-    case downloading(progress: Double)
-    case downloaded(localURL: URL)
-    case error(message: String)
+    case updateAvailable(release: GitHubRelease, asset: GitHubAsset?)
+    case downloading(progress: Double, writtenBytes: Int64, expectedBytes: Int64, release: GitHubRelease, asset: GitHubAsset)
+    case verifying(release: GitHubRelease, asset: GitHubAsset)
+    case downloaded(localURL: URL, release: GitHubRelease, asset: GitHubAsset)
+    case error(message: String, releaseURL: String?)
+}
 
-    static func == (lhs: UpdateState, rhs: UpdateState) -> Bool {
-        switch (lhs, rhs) {
-        case (.idle, .idle), (.checking, .checking): return true
-        case (.upToDate(let a), .upToDate(let b)): return a == b
-        case (.downloading(let a), .downloading(let b)): return a == b
-        case (.downloaded(let a), .downloaded(let b)): return a == b
-        case (.error(let a), .error(let b)): return a == b
-        case (.updateAvailable, .updateAvailable): return true
-        default: return false
+private enum DirectInstaller: CaseIterable, Identifiable {
+    case trollStore
+    case altStore
+    case sideStore
+
+    var id: String { scheme }
+
+    var label: String {
+        switch self {
+        case .trollStore: return "Install in TrollStore"
+        case .altStore: return "Install in AltStore"
+        case .sideStore: return "Install in SideStore"
         }
+    }
+
+    var symbol: String {
+        switch self {
+        case .trollStore: return "wand.and.stars"
+        case .altStore: return "square.and.arrow.down.on.square"
+        case .sideStore: return "arrow.triangle.2.circlepath.circle"
+        }
+    }
+
+    var scheme: String {
+        switch self {
+        case .trollStore: return "apple-magnifier"
+        case .altStore: return "altstore"
+        case .sideStore: return "sidestore"
+        }
+    }
+
+    private var candidateSchemes: [String] {
+        switch self {
+        case .altStore: return ["altstore", "altstore-classic"]
+        case .trollStore, .sideStore: return [scheme]
+        }
+    }
+
+    @MainActor
+    func installURL(for remoteIPAURL: String) -> URL? {
+        guard let encoded = remoteIPAURL.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
+            return nil
+        }
+        for candidate in candidateSchemes {
+            if let probe = URL(string: "\(candidate)://"), UIApplication.shared.canOpenURL(probe),
+               let full = URL(string: "\(candidate)://install?url=\(encoded)") {
+                return full
+            }
+        }
+        return nil
     }
 }
 
 // MARK: - UpdaterScreen
 
-/// Settings → Check for Updates screen.
-/// Fetches api.github.com/repos/K007-K/BitChord/releases/latest, compares tag_name to
-/// CFBundleShortVersionString, and lets the user download the IPA and open it in eSign.
+/// Settings → Updates → Check for Updates screen.
+/// Fetches api.github.com/repos/K007-K/BitChord/releases/latest, downloads the IPA via
+/// URLSessionDownloadTask with size + SHA-256 verification, and hands off to eSign / Files or
+/// direct sideloader URL schemes when installed.
 struct UpdaterScreen: View {
     @State private var state: UpdateState = .idle
     @State private var docController: UIDocumentInteractionControllerHolder?
+    @State private var downloadController = IPADownloadController()
 
-    private let githubRepo = "K007-K/BitChord"
     private let apiURL = "https://api.github.com/repos/K007-K/BitChord/releases/latest"
+    private let releasesPageURL = "https://github.com/K007-K/BitChord/releases/latest"
     private let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
 
     var body: some View {
@@ -126,57 +185,85 @@ struct UpdaterScreen: View {
                     }
                 }
 
-            case .updateAvailable(let release, let ipaURL):
-                Section(header: Text("New Version Available")) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(release.name.isEmpty ? release.tagName : release.name)
-                            .font(.headline)
-                        Text("Your version: v\(currentVersion)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            case .updateAvailable(let release, let asset):
+                releaseHeaderSection(release: release, asset: asset)
+                releaseNotesSection(body: release.body)
+
+                if let asset {
+                    Section {
+                        Button {
+                            Task { await startDownload(release: release, asset: asset) }
+                        } label: {
+                            Label("Download IPA", systemImage: "arrow.down.circle.fill")
+                                .font(.headline)
+                        }
+                        ForEach(DirectInstaller.allCases) { installer in
+                            if let directURL = installer.installURL(for: asset.browserDownloadURL) {
+                                Button {
+                                    UIApplication.shared.open(directURL)
+                                } label: {
+                                    Label(installer.label, systemImage: installer.symbol)
+                                }
+                            }
+                        }
+                    } footer: {
+                        Text("Downloads and verifies the IPA, then opens it in eSign or Files. Direct install buttons appear when TrollStore, AltStore, or SideStore is detected.")
                     }
-                    .padding(.vertical, 4)
-                }
-                if !release.body.isEmpty {
-                    Section(header: Text("What's New")) {
-                        Text(release.body)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 4)
+                } else if let url = URL(string: release.htmlURL.isEmpty ? releasesPageURL : release.htmlURL) {
+                    Section {
+                        Link(destination: url) {
+                            Label("Open Release on GitHub", systemImage: "arrow.up.right")
+                                .font(.headline)
+                        }
+                    } footer: {
+                        Text("No IPA asset is attached to this release yet.")
                     }
-                }
-                Section {
-                    Button {
-                        Task { await downloadIPA(urlString: ipaURL) }
-                    } label: {
-                        Label("Download & Install", systemImage: "arrow.down.circle.fill")
-                            .font(.headline)
-                    }
-                }
-                Section(footer: Text("The IPA will be downloaded and opened in eSign (or Files). Tap \u{201C}Open in eSign\u{201D} to install.")) {
-                    EmptyView()
                 }
 
-            case .downloading(let progress):
+            case .downloading(let progress, let writtenBytes, let expectedBytes, _, let asset):
                 Section(header: Text("Downloading Update")) {
                     VStack(alignment: .leading, spacing: 10) {
                         ProgressView(value: progress, total: 1.0)
                             .progressViewStyle(.linear)
                             .tint(.accentColor)
-                        Text("\(Int(progress * 100))% complete")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        HStack {
+                            Text("\(Int(progress * 100))% complete")
+                            Spacer()
+                            if expectedBytes > 0 {
+                                Text("\(formatBytes(writtenBytes)) / \(formatBytes(expectedBytes))")
+                            } else if asset.size > 0 {
+                                Text("\(formatBytes(writtenBytes)) / \(formatBytes(asset.size))")
+                            } else if writtenBytes > 0 {
+                                Text(formatBytes(writtenBytes))
+                            }
+                        }
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 6)
+
+                    Button("Cancel Download", role: .destructive) {
+                        downloadController.cancel()
+                    }
                 }
 
-            case .downloaded(let url):
+            case .verifying:
+                Section {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Verifying download integrity…")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+            case .downloaded(let url, let release, let asset):
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Download Complete", systemImage: "checkmark.circle.fill")
                             .font(.headline)
                             .foregroundStyle(.green)
-                        Text("Tap below to open in eSign and install.")
+                        Text("Verified \(asset.name) (\(formatBytes(asset.size))). Tap below to install with eSign or open in Files.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -184,14 +271,31 @@ struct UpdaterScreen: View {
                 }
                 Section {
                     Button {
-                        openInESign(url: url)
+                        openInInstaller(url: url)
                     } label: {
                         Label("Open in eSign / Files", systemImage: "arrow.up.forward.app.fill")
                             .font(.headline)
                     }
+                    ShareLink(item: url) {
+                        Label("Share / Save IPA", systemImage: "square.and.arrow.up")
+                    }
+                    ForEach(DirectInstaller.allCases) { installer in
+                        if let directURL = installer.installURL(for: asset.browserDownloadURL) {
+                            Button {
+                                UIApplication.shared.open(directURL)
+                            } label: {
+                                Label(installer.label, systemImage: installer.symbol)
+                            }
+                        }
+                    }
+                    Button {
+                        Task { await startDownload(release: release, asset: asset) }
+                    } label: {
+                        Label("Re-download IPA", systemImage: "arrow.clockwise")
+                    }
                 }
 
-            case .error(let message):
+            case .error(let message, let releaseURL):
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Something went wrong", systemImage: "exclamationmark.triangle.fill")
@@ -209,18 +313,60 @@ struct UpdaterScreen: View {
                     } label: {
                         Label("Try Again", systemImage: "arrow.clockwise")
                     }
+                    if let releaseURL, let url = URL(string: releaseURL) {
+                        Link(destination: url) {
+                            Label("Open Releases on GitHub", systemImage: "arrow.up.right")
+                        }
+                    }
                 }
             }
 
             // Footer note
-            Section(footer: Text("Updates are hosted on GitHub (K007-K/BitChord). BitChord is a sideloaded app — you must reinstall via eSign each time.")) {
+            Section(footer: Text("Updates are hosted on GitHub (K007-K/BitChord). iOS requires your signing tool (eSign, SideStore, AltStore, or TrollStore) to install downloaded IPAs.")) {
                 EmptyView()
             }
         }
         .listStyle(.insetGrouped)
+        .collectionsListBottomInset()
         .navigationTitle("Check for Updates")
         .navigationBarTitleDisplayMode(.large)
         .task { await checkForUpdates() }
+        .onDisappear { downloadController.cancel() }
+    }
+
+    // MARK: - Subviews
+
+    @ViewBuilder
+    private func releaseHeaderSection(release: GitHubRelease, asset: GitHubAsset?) -> some View {
+        Section(header: Text("New Version Available")) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(release.name.isEmpty ? release.tagName : release.name)
+                    .font(.headline)
+                HStack(spacing: 8) {
+                    Text("Installed: v\(currentVersion)")
+                    if let asset, asset.size > 0 {
+                        Text("·")
+                        Text(formatBytes(asset.size))
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    @ViewBuilder
+    private func releaseNotesSection(body: String) -> some View {
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty {
+            Section(header: Text("What's New")) {
+                Text(Self.formattedNotes(trimmed))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
+            }
+        }
     }
 
     // MARK: - Logic
@@ -230,100 +376,164 @@ struct UpdaterScreen: View {
         state = .checking
         do {
             let release = try await fetchLatestRelease()
-            let latestVersion = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
+            let latestVersion = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
             if isNewer(latestVersion, than: currentVersion) {
-                // Find the first .ipa asset
-                if let ipaAsset = release.assets.first(where: { $0.name.hasSuffix(".ipa") }) {
-                    state = .updateAvailable(release: release, ipaURL: ipaAsset.browserDownloadURL)
-                } else {
-                    // No IPA asset — still show the release info
-                    state = .updateAvailable(release: release, ipaURL: "")
-                }
+                let asset = selectIPAAsset(from: release)
+                state = .updateAvailable(release: release, asset: asset)
             } else {
                 state = .upToDate(version: latestVersion)
             }
         } catch {
-            state = .error(message: error.localizedDescription)
+            updateLog.error("Failed checking for updates: \(error.localizedDescription, privacy: .public)")
+            state = .error(message: error.localizedDescription, releaseURL: releasesPageURL)
         }
     }
 
     private func fetchLatestRelease() async throws -> GitHubRelease {
-        guard let url = URL(string: apiURL) else {
-            throw UpdaterError.invalidURL
+        do {
+            guard let url = URL(string: apiURL) else {
+                throw UpdaterError.invalidURL
+            }
+            var request = URLRequest(url: url)
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.timeoutInterval = 30
+            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            request.setValue("BitChord-iOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                throw UpdaterError.badResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
+            }
+            return try JSONDecoder().decode(GitHubRelease.self, from: data)
+        } catch {
+            updateLog.error("fetchLatestRelease error: \(error.localizedDescription, privacy: .public)")
+            throw error
         }
-        var request = URLRequest(url: url)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("BitChord-iOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw UpdaterError.badResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
-        }
-        return try JSONDecoder().decode(GitHubRelease.self, from: data)
+    }
+
+    private func selectIPAAsset(from release: GitHubRelease) -> GitHubAsset? {
+        release.assets.first(where: {
+            $0.name.lowercased().hasSuffix(".ipa") && ($0.state == nil || $0.state == "uploaded")
+        }) ?? release.assets.first(where: { $0.name.lowercased().hasSuffix(".ipa") })
     }
 
     @MainActor
-    private func downloadIPA(urlString: String) async {
-        guard !urlString.isEmpty, let url = URL(string: urlString) else {
-            state = .error(message: "No IPA asset found in this release. Please check GitHub manually.")
+    private func startDownload(release: GitHubRelease, asset: GitHubAsset) async {
+        guard !asset.browserDownloadURL.isEmpty, let url = URL(string: asset.browserDownloadURL) else {
+            state = .error(
+                message: "No IPA asset found in this release. Please check GitHub manually.",
+                releaseURL: release.htmlURL.isEmpty ? releasesPageURL : release.htmlURL
+            )
             return
         }
-        state = .downloading(progress: 0)
+        state = .downloading(progress: 0, writtenBytes: 0, expectedBytes: asset.size, release: release, asset: asset)
         do {
-            let localURL = try await downloadWithProgress(from: url)
-            state = .downloaded(localURL: localURL)
-        } catch {
-            state = .error(message: "Download failed: \(error.localizedDescription)")
-        }
-    }
-
-    /// Downloads the IPA using a native URLSessionDownloadTask — the iOS networking stack
-    /// writes directly to a temp file at full network speed. Progress flows via AsyncStream so
-    /// state updates happen directly on the caller's actor (no weak-self capture needed).
-    private func downloadWithProgress(from remoteURL: URL) async throws -> URL {
-        let fileName = remoteURL.lastPathComponent.isEmpty ? "BitChord.ipa" : remoteURL.lastPathComponent
-        let destURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(fileName)
-        try? FileManager.default.removeItem(at: destURL)
-
-        let (stream, cont) = AsyncStream<IPADownloadEvent>.makeStream()
-        let delegate = IPADownloadDelegate(destination: destURL, eventContinuation: cont)
-        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        session.downloadTask(with: remoteURL).resume()
-
-        for await event in stream {
-            switch event {
-            case .progress(let p):
-                state = .downloading(progress: min(p, 0.99))
-            case .finished(let url):
-                return url
-            case .failed(let error):
-                throw error
+            let localURL = try await downloadController.download(from: url, expectedSize: asset.size) { progress, written, expected in
+                state = .downloading(
+                    progress: progress,
+                    writtenBytes: written,
+                    expectedBytes: expected > 0 ? expected : asset.size,
+                    release: release,
+                    asset: asset
+                )
             }
+            state = .verifying(release: release, asset: asset)
+            try await Self.verifyFile(at: localURL, expectedSize: asset.size, expectedSHA256: asset.expectedSHA256)
+            state = .downloaded(localURL: localURL, release: release, asset: asset)
+        } catch is CancellationError {
+            state = .updateAvailable(release: release, asset: asset)
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            state = .updateAvailable(release: release, asset: asset)
+        } catch {
+            updateLog.error("IPA download failed: \(error.localizedDescription, privacy: .public)")
+            state = .error(
+                message: "Download failed: \(error.localizedDescription)",
+                releaseURL: release.htmlURL.isEmpty ? releasesPageURL : release.htmlURL
+            )
         }
-        throw UpdaterError.cancelled
     }
 
-    private func openInESign(url: URL) {
+    private static func verifyFile(at url: URL, expectedSize: Int64, expectedSHA256: String?) async throws {
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+                let actualSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+                if expectedSize > 0 && actualSize != expectedSize {
+                    try? FileManager.default.removeItem(at: url)
+                    throw UpdaterError.sizeMismatch(actual: actualSize, expected: expectedSize)
+                }
+                if let expectedSHA256 {
+                    let handle = try FileHandle(forReadingFrom: url)
+                    defer { try? handle.close() }
+                    var hasher = SHA256()
+                    while let chunk = try handle.read(upToCount: 65_536), !chunk.isEmpty {
+                        hasher.update(data: chunk)
+                    }
+                    let actualHex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+                    if actualHex.lowercased() != expectedSHA256 {
+                        try? FileManager.default.removeItem(at: url)
+                        throw UpdaterError.checksumMismatch
+                    }
+                }
+            }.value
+        } catch {
+            updateLog.error("IPA integrity check failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    private func openInInstaller(url: URL) {
         let holder = UIDocumentInteractionControllerHolder(url: url)
         docController = holder
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let window = scene.windows.first,
-              let rootVC = window.rootViewController else { return }
-        holder.controller.presentOpenInMenu(from: .zero, in: rootVC.view, animated: true)
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }) ?? (UIApplication.shared.connectedScenes.first as? UIWindowScene),
+              let window = scene.windows.first(where: \.isKeyWindow) ?? scene.windows.first,
+              let rootVC = Self.topViewController(from: window.rootViewController) else { return }
+        let anchor = CGRect(x: rootVC.view.bounds.midX, y: rootVC.view.bounds.maxY - 80, width: 1, height: 1)
+        holder.controller.presentOpenInMenu(from: anchor, in: rootVC.view, animated: true)
     }
 
-    /// Returns true if `a` is strictly newer than `b` (simple dot-separated integer comparison).
-    private func isNewer(_ a: String, than b: String) -> Bool {
-        let partsA = a.split(separator: ".").compactMap { Int($0) }
-        let partsB = b.split(separator: ".").compactMap { Int($0) }
-        let count = max(partsA.count, partsB.count)
-        for i in 0..<count {
-            let vA = i < partsA.count ? partsA[i] : 0
-            let vB = i < partsB.count ? partsB[i] : 0
-            if vA != vB { return vA > vB }
+    private static func topViewController(from root: UIViewController?) -> UIViewController? {
+        var current = root
+        while let presented = current?.presentedViewController {
+            current = presented
         }
-        return false
+        return current
+    }
+
+    private func formatBytes(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
+    }
+
+    private static func formattedNotes(_ raw: String) -> AttributedString {
+        if let parsed = try? AttributedString(
+            markdown: raw,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        ) {
+            return parsed
+        }
+        return AttributedString(raw)
+    }
+
+    /// Numeric dotted comparison matching Android's AppUpdateChecker: pre-release builds (-betaN)
+    /// rank below a plain release of the same numbers.
+    private func isNewer(_ latestRaw: String, than currentRaw: String) -> Bool {
+        let latest = parseVersion(latestRaw)
+        let current = parseVersion(currentRaw)
+        let count = max(latest.parts.count, current.parts.count)
+        for i in 0..<count {
+            let a = i < latest.parts.count ? latest.parts[i] : 0
+            let b = i < current.parts.count ? current.parts[i] : 0
+            if a != b { return a > b }
+        }
+        return current.isPreRelease && !latest.isPreRelease
+    }
+
+    private func parseVersion(_ raw: String) -> (parts: [Int], isPreRelease: Bool) {
+        let dash = raw.firstIndex(of: "-")
+        let base = dash.map { String(raw[..<$0]) } ?? raw
+        let parts = base.split(separator: ".").map { Int($0) ?? 0 }
+        return (parts, dash != nil)
     }
 }
 
@@ -333,33 +543,125 @@ private enum UpdaterError: LocalizedError {
     case invalidURL
     case badResponse(Int)
     case fileWrite
-    case cancelled
+    case sizeMismatch(actual: Int64, expected: Int64)
+    case checksumMismatch
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL:   return "Invalid GitHub API URL."
-        case .badResponse(let code): return "GitHub returned HTTP \(code). Check your internet connection."
-        case .fileWrite:    return "Could not write the downloaded file to disk."
-        case .cancelled:    return "Download was cancelled."
+        case .invalidURL:
+            return "Invalid GitHub API URL."
+        case .badResponse(let code):
+            return "GitHub returned HTTP \(code). Check your internet connection."
+        case .fileWrite:
+            return "Could not write the downloaded file to disk."
+        case .sizeMismatch:
+            return "Downloaded IPA size does not match the release."
+        case .checksumMismatch:
+            return "Downloaded IPA failed its SHA-256 verification."
         }
     }
 }
 
-/// Events emitted by IPADownloadDelegate via AsyncStream.
 private enum IPADownloadEvent {
-    case progress(Double)
+    case progress(Double, Int64, Int64)
     case finished(URL)
     case failed(Error)
 }
 
-/// URLSession delegate that drives a native download task and publishes events via AsyncStream.
-/// Using AsyncStream avoids any weak-self capture on the SwiftUI struct.
+/// Drives native URLSessionDownloadTask transfers with 1% throttled progress updates and cancellation.
+@MainActor
+private final class IPADownloadController {
+    private var activeSession: URLSession?
+    private var activeTask: URLSessionDownloadTask?
+    private var activeContinuation: AsyncStream<IPADownloadEvent>.Continuation?
+
+    func cancel() {
+        activeTask?.cancel()
+        activeSession?.invalidateAndCancel()
+        activeTask = nil
+        activeSession = nil
+        activeContinuation?.yield(.failed(CancellationError()))
+        activeContinuation?.finish()
+        activeContinuation = nil
+    }
+
+    func download(
+        from remoteURL: URL,
+        expectedSize: Int64,
+        onProgress: @MainActor (Double, Int64, Int64) -> Void
+    ) async throws -> URL {
+        do {
+            cancel()
+            let docsDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            // Remove older downloaded IPAs so storage doesn't grow across releases.
+            if let existing = try? FileManager.default.contentsOfDirectory(at: docsDir, includingPropertiesForKeys: nil) {
+                for url in existing where url.pathExtension.lowercased() == "ipa" {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+            let fileName = remoteURL.lastPathComponent.isEmpty ? "BitChord.ipa" : remoteURL.lastPathComponent
+            let destURL = docsDir.appendingPathComponent(fileName)
+
+            let config = URLSessionConfiguration.default
+            config.requestCachePolicy = .reloadIgnoringLocalCacheData
+            config.timeoutIntervalForRequest = 120
+            config.timeoutIntervalForResource = 1_200
+            config.waitsForConnectivity = true
+
+            let (stream, cont) = AsyncStream<IPADownloadEvent>.makeStream()
+            let delegate = IPADownloadDelegate(
+                destination: destURL,
+                fallbackExpectedSize: expectedSize,
+                eventContinuation: cont
+            )
+            let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+            let task = session.downloadTask(with: remoteURL)
+
+            activeSession = session
+            activeTask = task
+            activeContinuation = cont
+            defer {
+                session.finishTasksAndInvalidate()
+                if activeSession === session { activeSession = nil }
+                if activeTask === task { activeTask = nil }
+                activeContinuation = nil
+            }
+
+            task.resume()
+
+            for await event in stream {
+                switch event {
+                case .progress(let p, let written, let expected):
+                    onProgress(min(max(p, 0), 0.99), written, expected)
+                case .finished(let url):
+                    return url
+                case .failed(let error):
+                    throw error
+                }
+            }
+            throw CancellationError()
+        } catch {
+            if !(error is CancellationError) && (error as? URLError)?.code != .cancelled {
+                updateLog.error("IPADownloadController failed: \(error.localizedDescription, privacy: .public)")
+            }
+            throw error
+        }
+    }
+}
+
 private final class IPADownloadDelegate: NSObject, URLSessionDownloadDelegate {
     private let destination: URL
+    private let fallbackExpectedSize: Int64
     private let eventContinuation: AsyncStream<IPADownloadEvent>.Continuation
+    private var lastReportedPercent = -1
 
-    init(destination: URL, eventContinuation: AsyncStream<IPADownloadEvent>.Continuation) {
+    init(
+        destination: URL,
+        fallbackExpectedSize: Int64,
+        eventContinuation: AsyncStream<IPADownloadEvent>.Continuation
+    ) {
         self.destination = destination
+        self.fallbackExpectedSize = fallbackExpectedSize
         self.eventContinuation = eventContinuation
     }
 
@@ -368,9 +670,14 @@ private final class IPADownloadDelegate: NSObject, URLSessionDownloadDelegate {
                     didWriteData _: Int64,
                     totalBytesWritten: Int64,
                     totalBytesExpectedToWrite: Int64) {
-        guard totalBytesExpectedToWrite > 0 else { return }
-        let p = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
-        eventContinuation.yield(.progress(p))
+        let expected = totalBytesExpectedToWrite > 0 ? totalBytesExpectedToWrite : fallbackExpectedSize
+        guard expected > 0 else { return }
+        let fraction = Double(totalBytesWritten) / Double(expected)
+        let percent = Int((fraction * 100.0).rounded(.down))
+        // Throttle yields to 1% boundaries so MainActor SwiftUI updates stay smooth.
+        guard percent != lastReportedPercent else { return }
+        lastReportedPercent = percent
+        eventContinuation.yield(.progress(fraction, totalBytesWritten, expected))
     }
 
     func urlSession(_ session: URLSession,
@@ -395,7 +702,7 @@ private final class IPADownloadDelegate: NSObject, URLSessionDownloadDelegate {
     }
 }
 
-/// Keeps UIDocumentInteractionController alive while the share sheet is open.
+/// Keeps UIDocumentInteractionController alive while the share/open-in sheet is open.
 private final class UIDocumentInteractionControllerHolder: NSObject, UIDocumentInteractionControllerDelegate {
     let controller: UIDocumentInteractionController
 
