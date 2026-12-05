@@ -10,10 +10,8 @@ import WidgetKit
 struct WidgetsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
-    @Environment(PlayerController.self) private var player
 
     @State private var selectedStyle: WidgetStyle = WidgetStyle.loadPreferred()
-    @State private var selectedOneUITheme: OneUIWidgetTheme = OneUIWidgetTheme.loadPreferred()
     @State private var selectedLockStyle: LockWidgetStyle = LockWidgetStyle.loadPreferred()
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
@@ -84,21 +82,26 @@ struct WidgetsScreen: View {
                                 .frame(width: 142, height: 142)
                         }
                     }
+                    .allowsHitTesting(false)
 
                     widgetPreviewCard("4×2 Wide (Medium)") {
                         WideWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
                             .frame(width: 296, height: 140)
                     }
+                    .allowsHitTesting(false)
 
-                    widgetPreviewCard("4×1 Music Bar Pill") {
-                        PillWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
-                            .frame(width: 296, height: 140)
-                    }
+                    LivePillMusicBarPreview(
+                        style: selectedStyle,
+                        fallbackSnapshot: previewSnapshot,
+                        fallbackArt: previewArt,
+                        onOpenOutput: { router.present(.audioOutput) }
+                    )
 
                     widgetPreviewCard("4×4 Large Player") {
                         LargeWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
                             .frame(width: 296, height: 296)
                     }
+                    .allowsHitTesting(false)
                 }
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity)
@@ -114,39 +117,12 @@ struct WidgetsScreen: View {
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous)
                 )
                 .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
-                .allowsHitTesting(false)
             } header: {
                 Label("Home Screen Previews", systemImage: "iphone")
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
                 Text("Selecting a style above updates all Home Screen widgets set to **Match App Setting**. You can also long-press any widget and tap **Edit Widget** to override it per-widget.")
-                    .font(.footnote)
-            }
-
-            // MARK: - Samsung One UI Section
-            Section {
-                Picker("One UI Theme", selection: $selectedOneUITheme) {
-                    ForEach(OneUIWidgetTheme.allCases, id: \.self) { theme in
-                        Text(theme.displayName).tag(theme)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.vertical, 4)
-
-                LiveOneUIWidgetShowcase(
-                    theme: selectedOneUITheme,
-                    fallbackSnapshot: previewSnapshot,
-                    fallbackArt: previewArt,
-                    onOpenOutput: { router.present(.audioOutput) }
-                )
-                .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
-            } header: {
-                Label("Samsung One UI Styles", systemImage: "rectangle.3.group.bubble.left.fill")
-                    .textCase(nil)
-                    .font(.subheadline.weight(.semibold))
-            } footer: {
-                Text("Interactive live Samsung One UI–inspired player widgets. Long-press your Home Screen → **+** → search **BitChord** → add **One UI Player** in Small, Medium, or Large.")
                     .font(.footnote)
             }
 
@@ -222,17 +198,12 @@ struct WidgetsScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .onAppear {
             selectedStyle = WidgetStyle.loadPreferred()
-            selectedOneUITheme = OneUIWidgetTheme.loadPreferred()
             selectedLockStyle = LockWidgetStyle.loadPreferred()
             loadLiveSnapshot()
         }
         .onChange(of: selectedStyle) { _, next in
             next.savePreferred()
             syncAndReloadWidgets(reason: "Synced \(next.displayName) style to Home Screen widgets")
-        }
-        .onChange(of: selectedOneUITheme) { _, next in
-            next.savePreferred()
-            syncAndReloadWidgets(reason: "Synced \(next.displayName) theme to One UI widgets")
         }
         .onChange(of: selectedLockStyle) { _, next in
             next.savePreferred()
@@ -345,7 +316,6 @@ struct WidgetsScreen: View {
 
     private func syncAndReloadWidgets(reason: String) {
         selectedStyle.savePreferred()
-        selectedOneUITheme.savePreferred()
         selectedLockStyle.savePreferred()
         app.refreshWidgets()
         let kinds = [
@@ -353,7 +323,6 @@ struct WidgetsScreen: View {
             "com.music.bitchord.widget.wide",
             "com.music.bitchord.widget.pill",
             "com.music.bitchord.widget.large",
-            "com.music.bitchord.widget.oneui",
             "com.music.bitchord.widget.lock.circular",
             "com.music.bitchord.widget.lock.rectangular",
         ]
@@ -366,9 +335,9 @@ struct WidgetsScreen: View {
     }
 }
 
-/// Isolated interactive Samsung One UI showcase driven live by PlayerController (drag-to-seek, Media output, symbol animations).
-private struct LiveOneUIWidgetShowcase: View {
-    let theme: OneUIWidgetTheme
+/// Interactive 4×1 Music Bar driven live by PlayerController with Dynamic Artwork crossfades, drag-to-seek, and Media output.
+private struct LivePillMusicBarPreview: View {
+    let style: WidgetStyle
     let fallbackSnapshot: NowPlayingSnapshot
     let fallbackArt: WidgetArt?
     let onOpenOutput: () -> Void
@@ -380,7 +349,7 @@ private struct LiveOneUIWidgetShowcase: View {
         let liveSnap = WidgetSnapshotObserver.snapshot(of: player) ?? fallbackSnapshot
         let activeArt = (player.currentSong != nil ? (cachedArt ?? WidgetArt.load(for: NowPlayingSnapshot.load())) : nil) ?? fallbackArt
         let hasRealSong = player.currentSong != nil
-        let interaction: OneUIInteraction? = hasRealSong ? OneUIInteraction(
+        let interaction: PillWidgetInteraction? = hasRealSong ? PillWidgetInteraction(
             onTogglePlayPause: { Haptics.shared.play(.select); player.togglePlayPause() },
             onPrevious: { Haptics.shared.play(.select); _ = player.previous() },
             onNext: { Haptics.shared.play(.select); _ = player.next() },
@@ -401,102 +370,39 @@ private struct LiveOneUIWidgetShowcase: View {
             }
         ) : nil
 
-        VStack(spacing: 16) {
-            VStack(spacing: 2) {
-                Text("SAMSUNG ONE UI GALLERY")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.white.opacity(0.72))
-                Text(hasRealSong ? "Interactive — drag slider or tap Media output" : "Play any song to control live playback")
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.90))
-                    .lineLimit(1)
-            }
+        VStack(spacing: 6) {
+            PillWidgetView(
+                snapshot: liveSnap,
+                art: activeArt,
+                style: style,
+                canvas: .inline,
+                entryDate: .now,
+                interaction: interaction,
+                animateTransitions: true
+            )
+            .frame(width: 296, height: 144)
+            .shadow(color: .black.opacity(0.32), radius: 12, y: 6)
 
-            VStack(spacing: 6) {
-                OneUIMediaWidgetView(
-                    snapshot: liveSnap,
-                    art: activeArt,
-                    family: .systemMedium,
-                    theme: theme,
-                    canvas: .inline,
-                    entryDate: .now,
-                    interaction: interaction
-                )
-                .frame(width: 296, height: 146)
-                Text("4×2 Flagship One UI Player")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.82))
-            }
-
-            HStack(spacing: 12) {
-                VStack(spacing: 6) {
-                    OneUIMediaWidgetView(
-                        snapshot: liveSnap,
-                        art: activeArt,
-                        family: .systemSmall,
-                        theme: theme,
-                        canvas: .inline,
-                        entryDate: .now,
-                        interaction: interaction
-                    )
-                    .frame(width: 142, height: 142)
-                    Text("2×2 Compact")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.82))
-                }
-
-                VStack(spacing: 6) {
-                    OneUIMediaWidgetView(
-                        snapshot: nil,
-                        art: nil,
-                        family: .systemSmall,
-                        theme: theme,
-                        canvas: .inline,
-                        entryDate: .now,
-                        interaction: nil
-                    )
-                    .frame(width: 142, height: 142)
-                    Text("2×2 Empty State")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.82))
-                }
-            }
-
-            VStack(spacing: 6) {
-                OneUIMediaWidgetView(
-                    snapshot: liveSnap,
-                    art: activeArt,
-                    family: .systemLarge,
-                    theme: theme,
-                    canvas: .inline,
-                    entryDate: .now,
-                    interaction: interaction
-                )
-                .frame(width: 296, height: 296)
-                Text("4×4 Large One UI Player")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.82))
-            }
+            Text(hasRealSong ? "4×1 Music Bar (Interactive)" : "4×1 Music Bar Pill")
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.white.opacity(0.8))
         }
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity)
-        .background(
-            LinearGradient(
-                colors: [
-                    Color(red: 0.16, green: 0.04, blue: 0.06),
-                    Color(red: 0.08, green: 0.03, blue: 0.05),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-        )
         .task(id: player.currentSong?.videoId) {
-            // Brief wait so WidgetSnapshotObserver finishes saving high-res artwork on track skip.
+            guard let song = player.currentSong else {
+                cachedArt = nil
+                return
+            }
+            if let urlString = song.artworkAt(ArtworkSize.player), let url = URL(string: urlString),
+               let fetched = await ArtworkImageCache.shared.image(for: url),
+               !Task.isCancelled,
+               let baked = WidgetArt.make(from: fetched) {
+                cachedArt = baked
+                return
+            }
             try? await Task.sleep(for: .milliseconds(250))
-            cachedArt = WidgetArt.load(for: NowPlayingSnapshot.load())
+            if !Task.isCancelled {
+                cachedArt = WidgetArt.load(for: NowPlayingSnapshot.load())
+            }
         }
-        .animation(.smooth(duration: 0.35), value: liveSnap.videoId)
-        .animation(.smooth(duration: 0.25), value: theme)
     }
 }

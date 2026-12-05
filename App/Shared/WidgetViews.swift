@@ -39,20 +39,26 @@ struct WidgetPlaceholderArt: View {
     }
 }
 
+/// Optional live SwiftUI callbacks used when rendering the interactive 4×1 Music Bar inside BitChord.
+struct PillWidgetInteraction {
+    var onTogglePlayPause: () -> Void
+    var onPrevious: () -> Void
+    var onNext: () -> Void
+    var onToggleLike: () -> Void
+    var onToggleShuffle: () -> Void
+    var onSeek: (Double) -> Void
+    var onOpenOutput: () -> Void
+}
+
 /// Full-bleed crisp cover anchored with subject-safe alignment and a clean bottom scrim for transport controls.
 struct WidgetCoverBackdrop: View {
     var art: WidgetArt?
     /// Height of the transport band in points (`widget_band_compact` 72 / `widget_band_wide` 64).
     var band: CGFloat
 
-    /// Keep subtle edge soften strictly within the bottom control band so the upper poster stays tack-sharp.
-    static let blurRegionScale: CGFloat = 1.15
-
     var body: some View {
         GeometryReader { proxy in
             let height = max(proxy.size.height, 1)
-            let region = min(band * Self.blurRegionScale, height * 0.44)
-            let rampStart = max(0, (height - region) / height)
             let bandStart = max(0, (height - band) / height)
             ZStack(alignment: .top) {
                 if let art {
@@ -65,31 +71,11 @@ struct WidgetCoverBackdrop: View {
                         .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                         .clipped()
 
-                    Image(uiImage: art.softened)
-                        .resizable()
-                        .widgetAccentedArt()
-                        .frame(width: layout.width, height: layout.height)
-                        .offset(y: layout.yOffset)
-                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-                        .clipped()
-                        .mask(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0),
-                                    .init(color: .clear, location: rampStart),
-                                    .init(color: .black.opacity(0.32), location: (rampStart + bandStart) * 0.5),
-                                    .init(color: .black.opacity(0.86), location: 1),
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: .clear, location: max(0, bandStart - 0.10)),
-                            .init(color: .black.opacity(0.45), location: min(1, bandStart + 0.08)),
+                            .init(color: .clear, location: max(0, bandStart - 0.08)),
+                            .init(color: .black.opacity(0.42), location: min(1, bandStart + 0.08)),
                             .init(color: .black.opacity(0.76), location: 1),
                         ],
                         startPoint: .top,
@@ -114,7 +100,6 @@ struct WidgetCoverBackdrop: View {
         if containerAspect > imageAspect {
             let scaledHeight = cw / imageAspect
             let overflowY = max(0, scaledHeight - ch)
-            // Wide landscape slots crop heavily top/bottom; anchor near 10% from top so faces & hair stay framed cleanly.
             let focalY: CGFloat = containerAspect > 1.35 ? 0.10 : 0.25
             return (cw, scaledHeight, -overflowY * focalY)
         } else {
@@ -124,36 +109,139 @@ struct WidgetCoverBackdrop: View {
     }
 }
 
-/// Material-You color-washed translucent poster backdrop for the 4×1 wavy player widget.
-struct WidgetPillBackdrop: View {
+/// Reusable 3-layer Dynamic Album Artwork Background: blurred enlarged cover (Layer 1) + luminance-adaptive
+/// color & darkness gradient (Layer 2) with optional layered 650ms crossfade between tracks.
+struct DynamicArtworkBackground: View {
     var art: WidgetArt?
+    var trackKey: String = ""
+    var animateTransitions: Bool = false
+
+    @State private var activeArt: WidgetArt?
+    @State private var activeKey: String = ""
+    @State private var previousArt: WidgetArt?
+    @State private var previousKey: String = ""
+    @State private var foregroundOpacity: Double = 1
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
+        let shownArt = animateTransitions ? (activeArt ?? art) : art
+        ZStack {
+            Color.black
+
+            if animateTransitions {
+                if let prev = previousArt {
+                    layerContent(for: prev)
+                        .id("prev-\(previousKey)")
+                }
+                if let curr = shownArt {
+                    layerContent(for: curr)
+                        .opacity(foregroundOpacity)
+                        .id("curr-\(activeKey)")
+                } else if previousArt == nil {
+                    WidgetPlaceholderArt()
+                }
+            } else {
                 if let art {
-                    let wash = Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue)
-                    Image(uiImage: art.softPillBody)
-                        .resizable()
-                        .widgetAccentedArt()
-                        .scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .clipped()
-                    wash.opacity(0.66)
-                    LinearGradient(
-                        colors: [
-                            Color.black.opacity(0.14),
-                            Color.black.opacity(0.28),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    layerContent(for: art)
                 } else {
                     WidgetPlaceholderArt()
                 }
             }
         }
+        .clipped()
         .accessibilityHidden(true)
+        .onAppear {
+            guard animateTransitions else { return }
+            activeArt = art
+            activeKey = trackKey
+            foregroundOpacity = 1
+        }
+        .onChange(of: trackKey) { _, nextKey in
+            guard animateTransitions else { return }
+            // Wait until incoming art exists before replacing old background so track switches never flash blank.
+            guard let nextArt = art else { return }
+            transitionTo(nextArt, key: nextKey)
+        }
+        .onChange(of: art != nil) { _, hasArt in
+            guard animateTransitions, hasArt, let nextArt = art else { return }
+            if nextArt.cover !== activeArt?.cover || trackKey != activeKey {
+                transitionTo(nextArt, key: trackKey)
+            }
+        }
+        .onChange(of: art?.cover) { _, newCover in
+            guard animateTransitions, let newCover, let nextArt = art else { return }
+            if newCover !== activeArt?.cover {
+                transitionTo(nextArt, key: trackKey)
+            }
+        }
+    }
+
+    private func transitionTo(_ nextArt: WidgetArt, key: String) {
+        if let current = activeArt, current.cover === nextArt.cover, activeKey == key {
+            return
+        }
+        previousArt = activeArt
+        previousKey = activeKey
+        activeArt = nextArt
+        activeKey = key
+        foregroundOpacity = previousArt == nil ? 1 : 0
+        withAnimation(.easeInOut(duration: 0.65)) {
+            foregroundOpacity = 1
+        }
+    }
+
+    @ViewBuilder
+    private func layerContent(for art: WidgetArt) -> some View {
+        let primary = Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue)
+        let secondary = Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue)
+        // Dark posters keep lighter scrim so colors shine; bright posters deepen smoothly for crisp white UI legibility.
+        let baseDarkOpacity = min(0.56, max(0.24, 0.22 + art.luminance * 0.44))
+
+        GeometryReader { proxy in
+            ZStack {
+                // Layer 1: Centered enlarged blurred album cover with gentle saturation retention to prevent greyish blur wash.
+                Image(uiImage: art.body)
+                    .resizable()
+                    .widgetAccentedArt()
+                    .aspectRatio(contentMode: .fill)
+                    .saturation(1.24)
+                    .contrast(1.08)
+                    .scaleEffect(1.18)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .center)
+                    .clipped()
+
+                // Layer 2: Album-derived ambient gradient + luminance-adaptive dark readability overlay.
+                RadialGradient(
+                    colors: [
+                        primary.opacity(0.36),
+                        secondary.opacity(0.58),
+                    ],
+                    center: .init(x: 0.42, y: 0.32),
+                    startRadius: 12,
+                    endRadius: max(proxy.size.width, proxy.size.height) * 0.90
+                )
+
+                LinearGradient(
+                    stops: [
+                        .init(color: secondary.opacity(baseDarkOpacity * 0.92), location: 0),
+                        .init(color: Color.black.opacity(baseDarkOpacity * 0.62), location: 0.46),
+                        .init(color: Color.black.opacity(baseDarkOpacity + 0.16), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+    }
+}
+
+/// Dynamic Album Artwork backdrop adapter used by 4×1 Pill WidgetKit and live previews.
+struct WidgetPillBackdrop: View {
+    var art: WidgetArt?
+    var trackKey: String = ""
+    var animateTransitions: Bool = false
+
+    var body: some View {
+        DynamicArtworkBackground(art: art, trackKey: trackKey, animateTransitions: animateTransitions)
     }
 }
 
@@ -250,6 +338,8 @@ struct WidgetPlayControl: View {
 }
 
 extension View {
+    /// Draws widget backgrounds directly behind foreground content over an opaque `.black` containerBackground on WidgetKit
+    /// so iOS Liquid Glass wallpaper bleed-through never washes out album artwork colors.
     @ViewBuilder
     func widgetBackground<Background: View>(
         _ canvas: WidgetCanvas,
@@ -258,7 +348,11 @@ extension View {
     ) -> some View {
         switch canvas {
         case .widgetKit:
-            containerBackground(for: .widget) { background() }
+            ZStack {
+                background()
+                self
+            }
+            .containerBackground(Color.black, for: .widget)
         case .inline:
             self.background { background() }
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -324,19 +418,27 @@ struct WideWidgetView: View {
     }
 }
 
-/// The 4×1 Material-You wavy player placed in the `.systemMedium` slot supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
+/// The 4×1 Dynamic Album Artwork music bar placed in the `.systemMedium` slot.
 struct PillWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
     var entryDate: Date = .now
+    var interaction: PillWidgetInteraction? = nil
+    var animateTransitions: Bool = false
 
     var body: some View {
         let face = WidgetFace(snapshot, at: entryDate)
-        StyledPillContent(face: face, art: art, style: style)
+        StyledPillContent(face: face, art: art, style: style, interaction: interaction)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .pillBackground(style, art: art, canvas: canvas)
-            .widgetURL(SharedConstants.openPlayerURL)
+            .pillBackground(
+                style,
+                art: art,
+                trackKey: snapshot?.videoId ?? "idle",
+                animateTransitions: animateTransitions,
+                canvas: canvas
+            )
+            .widgetURL(interaction == nil ? SharedConstants.openPlayerURL : nil)
     }
 }

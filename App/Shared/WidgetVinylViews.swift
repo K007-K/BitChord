@@ -30,61 +30,78 @@ struct WidgetProgressBar: View {
     }
 }
 
-/// Material-You organic filled wave slider with circular thumb dot, straight unplayed track, and interactive tap seek zones.
+/// Undulating filled wave slider with concentric circular thumb dot, straight unplayed track,
+/// interactive DragGesture scrubbing inside the app, and SeekTrackIntent taps on Home Screen.
 struct WidgetWavyProgressBar: View {
     var progress: Double
     var art: WidgetArt?
     var isLive: Bool
+    var onSeek: ((Double) -> Void)? = nil
 
-    private static let seekFractions: [Double] = [0.08, 0.22, 0.36, 0.50, 0.65, 0.80, 0.93]
+    @State private var dragFraction: Double?
+    private static let seekFractions: [Double] = [0.06, 0.20, 0.35, 0.50, 0.65, 0.80, 0.94]
 
     var body: some View {
-        let clamped = min(1, max(0, progress))
+        let activeProgress = dragFraction ?? min(1, max(0, progress))
         let fillTint: Color = {
             if let art {
                 return Color(
-                    red: min(1, 0.82 + art.accentRed * 0.28),
-                    green: min(1, 0.80 + art.accentGreen * 0.16),
-                    blue: min(1, 0.80 + art.accentBlue * 0.16)
+                    red: min(1, 0.84 + art.accentRed * 0.22),
+                    green: min(1, 0.84 + art.accentGreen * 0.18),
+                    blue: min(1, 0.84 + art.accentBlue * 0.18)
                 )
             }
-            return Color.white.opacity(0.88)
+            return Color.white.opacity(0.90)
         }()
 
         GeometryReader { proxy in
             let w = max(proxy.size.width, 1)
             let h = proxy.size.height
-            let thumbDiameter: CGFloat = 13
+            let thumbDiameter: CGFloat = dragFraction == nil ? 13.5 : 16
             let radius = thumbDiameter * 0.5
             let usable = max(w - thumbDiameter, 1)
-            let thumbX = radius + usable * clamped
+            let thumbX = radius + usable * activeProgress
             let trackHeight: CGFloat = 5.0
-            let trackCenterY = h - radius
+            let trackCenterY = h - 7.5
             let floorY = trackCenterY + trackHeight * 0.5
 
             ZStack(alignment: .leading) {
-                // Remaining unplayed track extending right from the thumb center cleanly concentric with baseline.
                 Capsule()
                     .fill(.white.opacity(0.24))
                     .frame(width: max(0, w - thumbX), height: trackHeight)
                     .position(x: thumbX + max(0, w - thumbX) * 0.5, y: trackCenterY)
 
-                // Organic wave fill with flat bottom aligned to trackCenterY and gentle cosine hills up to the thumb dot.
-                if thumbX > 2 {
+                if thumbX > 2, (isLive || activeProgress > 0) {
                     Canvas { context, _ in
                         let path = Self.wavyFillPath(upTo: thumbX, floorY: floorY, baseHeight: trackHeight)
                         context.fill(path, with: .color(fillTint))
                     }
                 }
 
-                // Crisp circular slider thumb dot concentrically centered on trackCenterY.
-                Circle()
-                    .fill(Color(white: 0.96))
-                    .frame(width: thumbDiameter, height: thumbDiameter)
-                    .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
-                    .position(x: thumbX, y: trackCenterY)
+                if isLive || activeProgress > 0 {
+                    Circle()
+                        .fill(Color(white: 0.97))
+                        .frame(width: thumbDiameter, height: thumbDiameter)
+                        .shadow(color: .black.opacity(0.24), radius: 2.5, y: 1)
+                        .position(x: thumbX, y: trackCenterY)
+                        .animation(.spring(response: 0.22, dampingFraction: 0.8), value: dragFraction != nil)
+                }
 
-                if isLive {
+                if let onSeek, isLive {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    dragFraction = min(1, max(0, value.location.x / w))
+                                }
+                                .onEnded { value in
+                                    let target = min(1, max(0, value.location.x / w))
+                                    dragFraction = nil
+                                    onSeek(target)
+                                }
+                        )
+                } else if isLive {
                     HStack(spacing: 0) {
                         ForEach(Self.seekFractions, id: \.self) { fraction in
                             Button(intent: SeekTrackIntent(fraction: fraction)) {
@@ -99,13 +116,13 @@ struct WidgetWavyProgressBar: View {
                 }
             }
         }
-        .frame(height: 18)
+        .frame(height: 19)
     }
 
-    /// Generates the flat-bottom organic wave fill shape matching Material-You media sliders.
+    /// Generates the flat-bottom organic wave fill shape with smooth rounded cap and wide cosine hills.
     private static func wavyFillPath(upTo endX: CGFloat, floorY: CGFloat, baseHeight: CGFloat) -> Path {
         let minTopY = floorY - baseHeight
-        let amp: CGFloat = 6.2
+        let amp: CGFloat = 6.4
         let steps = max(18, Int((endX / 2.5).rounded()))
         let cap = min(baseHeight * 0.5, endX * 0.35)
 
@@ -118,8 +135,7 @@ struct WidgetWavyProgressBar: View {
             let leftEnv = min(1, x / 16)
             let rightEnv = min(1, max(0, endX - x) / 14)
             let envelope = leftEnv * rightEnv
-            // Smooth ~88pt wavelength creating 2–3 graceful wide hills when 60–80% played.
-            let angle = (x / 88.0) * .pi * 2.0 - .pi * 0.5
+            let angle = (x / 94.0) * .pi * 2.0 - .pi * 0.5
             let crest = (sin(angle) * 0.5 + 0.5)
             let topY = minTopY - crest * amp * envelope
             if i == 0 {

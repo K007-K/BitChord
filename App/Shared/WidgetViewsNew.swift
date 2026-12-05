@@ -116,11 +116,15 @@ extension View {
     func pillBackground(
         _ style: WidgetStyle,
         art: WidgetArt?,
+        trackKey: String = "",
+        animateTransitions: Bool = false,
         canvas: WidgetCanvas
     ) -> some View {
         switch style {
         case .artwork, .glass:
-            self.widgetBackground(canvas, borderOpacity: 0.10) { WidgetPillBackdrop(art: art) }
+            self.widgetBackground(canvas, borderOpacity: 0.10) {
+                WidgetPillBackdrop(art: art, trackKey: trackKey, animateTransitions: animateTransitions)
+            }
         case .vinyl:
             self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
         case .minimal:
@@ -400,66 +404,143 @@ struct StyledWideContent: View {
 
 // MARK: - Pill (4×1)
 
+private struct PillBeaconGlyph: View {
+    var body: some View {
+        Canvas { context, size in
+            let rect = CGRect(origin: .zero, size: size)
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            let outer = min(rect.width, rect.height) * 0.46
+            context.fill(
+                Path(ellipseIn: CGRect(x: center.x - outer, y: center.y - outer, width: outer * 2, height: outer * 2)),
+                with: .color(.white.opacity(0.96))
+            )
+            let ring = outer * 0.60
+            context.stroke(
+                Path(ellipseIn: CGRect(x: center.x - ring, y: center.y - ring, width: ring * 2, height: ring * 2)),
+                with: .color(.black.opacity(0.65)),
+                lineWidth: 1.3
+            )
+            let dot = outer * 0.22
+            context.fill(
+                Path(ellipseIn: CGRect(x: center.x - dot, y: center.y - dot, width: dot * 2, height: dot * 2)),
+                with: .color(.black.opacity(0.75))
+            )
+        }
+        .frame(width: 13.5, height: 13.5)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct PillActionControl<Intent: AppIntent>: View {
+    var intent: Intent
+    var symbol: String
+    var label: String
+    var opacity: Double
+    var isLive: Bool
+    var glyph: CGFloat
+    var weight: Font.Weight = .semibold
+    var tint: Color = .white
+    var highlightPill: Bool = false
+    var size: CGSize = CGSize(width: 32, height: 28)
+    var inlineAction: (() -> Void)?
+
+    var body: some View {
+        let icon = Image(systemName: symbol)
+            .font(.system(size: glyph, weight: weight))
+            .foregroundStyle(tint)
+            .opacity(opacity)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: size.width, height: size.height)
+            .background {
+                if highlightPill {
+                    Capsule()
+                        .fill(.white.opacity(0.18))
+                        .frame(width: max(26, size.width - 4), height: 24)
+                }
+            }
+            .contentShape(Rectangle())
+
+        if let inlineAction {
+            Button(action: inlineAction) { icon }
+                .buttonStyle(PillButtonPressStyle())
+                .disabled(!isLive)
+                .accessibilityLabel(label)
+        } else if isLive {
+            Button(intent: intent) { icon }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
+        } else {
+            icon.accessibilityLabel(label)
+        }
+    }
+}
+
+private struct PillButtonPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.86 : 1.0)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
 struct StyledPillContent: View {
     var face: WidgetFace
     var art: WidgetArt?
     var style: WidgetStyle
+    var interaction: PillWidgetInteraction? = nil
 
     var body: some View {
-        let likeTint = (face.hasTrack && face.isLiked) ? WidgetPalette.crimson : .white.opacity(0.95)
+        let likeTint = (face.hasTrack && face.isLiked) ? WidgetPalette.crimson : .white.opacity(0.96)
         let likeSymbol = (face.hasTrack && face.isLiked) ? "hand.thumbsup.fill" : "hand.thumbsup"
 
         VStack(alignment: .leading, spacing: 0) {
-            // Top bar: device output label on the left + frosted "Media output" capsule on the right.
+            // Top bar: broadcast speaker indicator + live device route on left, interactive "Media output" capsule on right.
             HStack(spacing: 6) {
-                HStack(spacing: 5) {
-                    Image(systemName: "smallcircle.filled.circle")
-                        .font(.system(size: 11.5, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.95))
+                HStack(spacing: 5.5) {
+                    PillBeaconGlyph()
                     Text(face.outputLabel)
                         .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
+                        .foregroundStyle(.white.opacity(0.96))
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 8)
 
-                Text("Media output")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.95))
-                    .lineLimit(1)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Color.black.opacity(0.24), in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(.white.opacity(0.10), lineWidth: 0.6)
-                    }
+                mediaOutputBadge(face)
             }
 
             Spacer(minLength: 2)
 
-            // Left-aligned title + regular artist subtitle cleanly readable over the translucent poster wash.
+            // Crisp sharp white foreground metadata & live pipeline status.
             VStack(alignment: .leading, spacing: 1.5) {
-                Text(face.title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                if face.hasTrack, let artist = face.artist {
-                    Text(artist)
+                HStack(spacing: 6) {
+                    Text(face.title)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    if face.statusKind == .loading && interaction != nil {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(.white.opacity(0.85))
+                    }
+                }
+                if let sub = statusSubtitle {
+                    Text(sub)
                         .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.84))
+                        .foregroundStyle(face.statusKind == .failed ? Color(red: 1, green: 0.74, blue: 0.74) : .white.opacity(0.86))
                         .lineLimit(1)
                 }
             }
 
             Spacer(minLength: 2)
 
-            // Interactive wavy seekbar + tabular elapsed / duration timestamps.
+            // Undulating wave seekbar + tabular timestamps.
             VStack(spacing: 1) {
                 WidgetWavyProgressBar(
                     progress: face.hasTrack ? face.progress : 0,
                     art: style == .minimal ? nil : art,
-                    isLive: face.hasTrack
+                    isLive: face.hasTrack && face.statusKind != .failed,
+                    onSeek: interaction?.onSeek
                 )
 
                 HStack {
@@ -469,76 +550,102 @@ struct StyledPillContent: View {
                 }
                 .font(.system(size: 10.5, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.82))
+                .foregroundStyle(.white.opacity(0.84))
             }
 
             Spacer(minLength: 2)
 
-            // Centered 5-control transport bar matching the Material-You layout.
+            // Centered 5-control transport bar.
             HStack {
-                WidgetControl(
+                PillActionControl(
                     intent: ToggleLikeIntent(),
                     symbol: likeSymbol,
                     label: face.likeLabel,
                     opacity: face.opacity(.like),
                     isLive: face.hasTrack,
-                    glyph: 17,
-                    height: 28,
-                    fillsWidth: false,
-                    tint: likeTint
+                    glyph: 17.5,
+                    tint: likeTint,
+                    inlineAction: interaction?.onToggleLike
                 )
                 Spacer(minLength: 0)
-                WidgetControl(
+                PillActionControl(
                     intent: PreviousTrackIntent(),
                     symbol: "backward.end.fill",
                     label: SharedStrings.widgetPrevious,
                     opacity: face.opacity(.previous),
                     isLive: face.hasTrack,
-                    glyph: 16,
-                    height: 28,
-                    fillsWidth: false
+                    glyph: 16.5,
+                    inlineAction: interaction?.onPrevious
                 )
                 Spacer(minLength: 0)
-                WidgetControl(
+                PillActionControl(
                     intent: TogglePlaybackIntent(),
                     symbol: face.toggleSymbol,
                     label: face.toggleLabel,
                     opacity: face.opacity(.togglePlayPause),
                     isLive: face.hasTrack,
-                    glyph: 21,
-                    height: 30,
-                    fillsWidth: false
+                    glyph: 22.5,
+                    weight: .bold,
+                    size: CGSize(width: 38, height: 30),
+                    inlineAction: interaction?.onTogglePlayPause
                 )
                 Spacer(minLength: 0)
-                WidgetControl(
+                PillActionControl(
                     intent: NextTrackIntent(),
                     symbol: "forward.end.fill",
                     label: SharedStrings.widgetNext,
                     opacity: face.opacity(.next),
                     isLive: face.hasTrack,
-                    glyph: 16,
-                    height: 28,
-                    fillsWidth: false
+                    glyph: 16.5,
+                    inlineAction: interaction?.onNext
                 )
                 Spacer(minLength: 0)
-                WidgetControl(
+                PillActionControl(
                     intent: ToggleShuffleIntent(),
                     symbol: "shuffle",
                     label: face.shuffleLabel,
                     opacity: face.opacity(.shuffle),
                     isLive: face.hasTrack,
-                    glyph: 15,
-                    height: 28,
-                    fillsWidth: false,
-                    pillHighlight: face.hasTrack && face.shuffleEnabled
+                    glyph: 15.5,
+                    highlightPill: face.hasTrack && face.shuffleEnabled,
+                    inlineAction: interaction?.onToggleShuffle
                 )
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
             .frame(height: 30)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var statusSubtitle: String? {
+        switch face.statusKind {
+        case .idle: return nil
+        case .loading: return face.statusDetail ?? "Loading…"
+        case .failed: return face.statusDetail ?? "Playback unavailable"
+        case .playing, .paused, .ended: return face.artist
+        }
+    }
+
+    private func mediaOutputBadge(_ face: WidgetFace) -> some View {
+        let label = Text("Media output")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white.opacity(0.96))
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4.5)
+            .background(Color.black.opacity(0.28), in: Capsule())
+
+        return Group {
+            if let onOpenOutput = interaction?.onOpenOutput {
+                Button(action: onOpenOutput) { label }
+                    .buttonStyle(PillButtonPressStyle())
+            } else {
+                Link(destination: SharedConstants.audioOutputURL) { label }
+            }
+        }
+        .accessibilityLabel("Media output: \(face.outputLabel)")
     }
 }
 

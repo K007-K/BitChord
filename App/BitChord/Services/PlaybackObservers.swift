@@ -401,7 +401,13 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     }
 
     /// The snapshot for what `player` is doing now; nil with nothing current.
-    static func snapshot(of player: PlayerController, playing: Bool? = nil, now: Date = Date()) -> NowPlayingSnapshot? {
+    static func snapshot(
+        of player: PlayerController,
+        playing: Bool? = nil,
+        now: Date = Date(),
+        positionMsOverride: Int64? = nil,
+        durationMsOverride: Int64? = nil
+    ) -> NowPlayingSnapshot? {
         guard let song = player.currentSong else { return nil }
         let repeatMode: String = switch player.repeatMode {
         case .off: "OFF"
@@ -421,6 +427,8 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         case .ended: ("ended", nil)
         case .failed(let message): ("failed", message.isEmpty ? "Track unavailable" : message)
         }
+        let effectiveDurationMs = durationMsOverride ?? Int64(max(player.duration, 0) * 1_000)
+        let effectivePositionMs = positionMsOverride ?? Int64(max(player.position, 0) * 1_000)
         return NowPlayingSnapshot(
             videoId: song.videoId,
             title: song.title,
@@ -434,8 +442,8 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             repeatMode: repeatMode,
             hasNext: player.hasNext,
             hasPrevious: player.hasPrevious,
-            positionMs: Int64(player.position * 1_000),
-            durationMs: Int64(player.duration * 1_000),
+            positionMs: effectivePositionMs,
+            durationMs: effectiveDurationMs,
             updatedAt: now,
             outputName: outputName,
             playbackStatus: statusString,
@@ -443,9 +451,14 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         )
     }
 
-    func write(playing: Bool? = nil) {
+    func write(playing: Bool? = nil, positionMsOverride: Int64? = nil, durationMsOverride: Int64? = nil) {
         guard let player else { return }
-        guard var snapshot = Self.snapshot(of: player, playing: playing) else {
+        guard var snapshot = Self.snapshot(
+            of: player,
+            playing: playing,
+            positionMsOverride: positionMsOverride,
+            durationMsOverride: durationMsOverride
+        ) else {
             NowPlayingSnapshot.clear(from: defaults)
             if reloadsWidgets {
                 NowPlayingSnapshot.clearArtwork()
@@ -520,11 +533,24 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             snapshot.save(to: self.defaults)
             self.lastWritten = snapshot
             self.reloadImmediately()
+            self.preloadNextArtwork()
+        }
+    }
+
+    /// Pre-warms the next queued track's full-res cover into ArtworkImageCache so skips switch seamlessly.
+    private func preloadNextArtwork() {
+        guard let player, player.songs.indices.contains(player.currentIndex + 1) else { return }
+        let nextSong = player.songs[player.currentIndex + 1]
+        guard let raw = nextSong.artworkAt(ArtworkSize.player), let nextURL = URL(string: raw) else { return }
+        Task(priority: .utility) {
+            _ = await ArtworkImageCache.shared.image(for: nextURL)
         }
     }
 
     func playback(didStart song: Song, durationMs: Int64, isPlaying: Bool, previous: Song?, previousListened: Bool, previousPositionMs: Int64) {
-        write(playing: isPlaying)
+        // When skipping to a new track, engine.position can briefly carry the outgoing item's end position until the first checkpoint arrives.
+        let resetPosition: Int64? = (previous != nil && previous?.videoId != song.videoId) ? 0 : nil
+        write(playing: isPlaying, positionMsOverride: resetPosition, durationMsOverride: durationMs > 0 ? durationMs : nil)
     }
 
     func playback(didChangePlaying isPlaying: Bool, song: Song, positionMs: Int64, durationMs: Int64) {
