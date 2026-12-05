@@ -1,4 +1,4 @@
-// Home-screen widget views: 2×2 compact, 4×2 wide, and 4×1 pill layouts with style and canvas support.
+// Home-screen widget entry views (Compact 2×2, Wide 4×2, Pill 4×1), shared backdrops, and tactile transport controls.
 
 import AppIntents
 import SwiftUI
@@ -17,8 +17,14 @@ enum WidgetCanvas {
     case inline
 }
 
+/// Shared BitChord crimson accent color matching the app tint.
+enum WidgetPalette {
+    static let crimson = Color(red: 0.98, green: 0.16, blue: 0.27)
+    static let minimalSurface = Color(red: 0x0B / 255, green: 0x0C / 255, blue: 0x10 / 255)
+}
+
 /// The Android widget's stand-in cover (`widget_preview_art.xml`): used when a track has no art and
-/// in the gallery preview. The bottom third darkens on its own, standing in for the scrim.
+/// in idle states. The bottom third darkens on its own, standing in for the scrim.
 struct WidgetPlaceholderArt: View {
     var body: some View {
         LinearGradient(
@@ -34,11 +40,11 @@ struct WidgetPlaceholderArt: View {
 }
 
 /// Full-bleed cover whose foot dissolves into a blur for the transport band (MediaWidgetArt.render):
-/// the blurred copy ramps in over a region far taller than the band and stops short of full, then a
+/// the blurred copy ramps in over a region taller than the band and stops short of full, then a
 /// scrim darkens the band itself.
 struct WidgetCoverBackdrop: View {
     var art: WidgetArt?
-    /// Height of the transport band in points (`widget_band_compact` 66 / `widget_band_wide` 60).
+    /// Height of the transport band in points (`widget_band_compact` 66 / `widget_band_wide` 64).
     var band: CGFloat
 
     /// MediaWidgetArt.BLUR_REGION_SCALE: how much taller than the band the blur's ramp is.
@@ -70,8 +76,8 @@ struct WidgetCoverBackdrop: View {
                                     .init(color: .clear, location: 0),
                                     .init(color: .clear, location: rampStart),
                                     .init(color: .black.opacity(0.35), location: rampStart + (bandStart - rampStart) * 0.6),
-                                    .init(color: .black.opacity(0.92), location: bandStart),
-                                    .init(color: .black.opacity(0.92), location: 1),
+                                    .init(color: .black.opacity(0.94), location: bandStart),
+                                    .init(color: .black.opacity(0.94), location: 1),
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
@@ -80,8 +86,8 @@ struct WidgetCoverBackdrop: View {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: .clear, location: max(0, bandStart - 0.14)),
-                            .init(color: .black.opacity(0.58), location: 1),
+                            .init(color: .clear, location: max(0, bandStart - 0.16)),
+                            .init(color: .black.opacity(0.66), location: 1),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -108,8 +114,8 @@ struct WidgetPillBackdrop: View {
                     .scaledToFill()
                 LinearGradient(
                     colors: [
-                        Color.black.opacity(0.22),
-                        Color.black.opacity(0.36),
+                        Color.black.opacity(0.24),
+                        Color.black.opacity(0.42),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -122,8 +128,7 @@ struct WidgetPillBackdrop: View {
     }
 }
 
-/// One transport glyph: a live App Intent button with a track, a plain dimmed glyph without one (so
-/// the tap falls through to the widget's URL and opens the app, like MediaWidget's `open` intent).
+/// Tactile transport glyph button with optional foreground tint and slim active highlight pill.
 struct WidgetControl<Intent: AppIntent>: View {
     var intent: Intent
     var symbol: String
@@ -133,18 +138,22 @@ struct WidgetControl<Intent: AppIntent>: View {
     var glyph: CGFloat
     var height: CGFloat
     var fillsWidth = true
-    var isOn = false
+    var tint: Color = .white
+    var pillHighlight = false
 
     var body: some View {
         let icon = Image(systemName: symbol)
             .font(.system(size: glyph, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(tint)
             .opacity(opacity)
             .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .frame(width: fillsWidth ? nil : height, height: height)
+            .frame(width: fillsWidth ? nil : max(28, height * 0.85), height: height)
             .background {
-                // widget_toggle_on: a soft disc behind a toggle that is on.
-                if isOn { Circle().fill(.white.opacity(0.22)).frame(width: height, height: height) }
+                if pillHighlight {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(.white.opacity(0.18))
+                        .frame(width: 28, height: 24)
+                }
             }
             .contentShape(Rectangle())
         if isLive {
@@ -157,15 +166,79 @@ struct WidgetControl<Intent: AppIntent>: View {
     }
 }
 
+/// Focal play/pause button variants (frosted glass disc, solid white hero disc, or dark OLED capsule).
+enum WidgetPlayButtonAppearance {
+    case frostedCircle(size: CGFloat)
+    case solidWhiteCircle(size: CGFloat)
+    case minimalCapsule(width: CGFloat, height: CGFloat)
+}
+
+struct WidgetPlayControl: View {
+    var face: WidgetFace
+    var appearance: WidgetPlayButtonAppearance
+    var glyphSize: CGFloat
+
+    var body: some View {
+        let buttonFace = Group {
+            switch appearance {
+            case .frostedCircle(let size):
+                Image(systemName: face.toggleSymbol)
+                    .font(.system(size: glyphSize, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(.white.opacity(0.18), in: Circle())
+                    .overlay {
+                        Circle().strokeBorder(.white.opacity(0.16), lineWidth: 0.8)
+                    }
+            case .solidWhiteCircle(let size):
+                Image(systemName: face.toggleSymbol)
+                    .font(.system(size: glyphSize, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.90))
+                    .frame(width: size, height: size)
+                    .background(.white.opacity(face.hasTrack ? 0.96 : 0.40), in: Circle())
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+            case .minimalCapsule(let width, let height):
+                Image(systemName: face.toggleSymbol)
+                    .font(.system(size: glyphSize, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: width, height: height)
+                    .background(.white.opacity(0.14), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.8)
+                    }
+            }
+        }
+        .opacity(face.opacity(.togglePlayPause))
+
+        if face.hasTrack {
+            Button(intent: TogglePlaybackIntent()) { buttonFace }
+                .buttonStyle(.plain)
+                .accessibilityLabel(face.toggleLabel)
+        } else {
+            buttonFace.accessibilityLabel(face.toggleLabel)
+        }
+    }
+}
+
 extension View {
     @ViewBuilder
-    func widgetBackground<Background: View>(_ canvas: WidgetCanvas, @ViewBuilder _ background: () -> Background) -> some View {
+    func widgetBackground<Background: View>(
+        _ canvas: WidgetCanvas,
+        borderOpacity: Double = 0,
+        @ViewBuilder _ background: () -> Background
+    ) -> some View {
         switch canvas {
         case .widgetKit:
             containerBackground(for: .widget) { background() }
         case .inline:
             self.background { background() }
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay {
+                    if borderOpacity > 0 {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .strokeBorder(.white.opacity(borderOpacity), lineWidth: 1)
+                    }
+                }
         }
     }
 }
@@ -186,15 +259,14 @@ extension Image {
     }
 }
 
-/// The 2×2 (systemSmall): full-bleed art, the title on its own line over three centred buttons.
-/// Supports `.artwork` (original look), `.glass` and `.minimal` styles.
+/// The 2×2 (`systemSmall`) widget supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
 struct CompactWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
 
-    static let band: CGFloat = 66
+    static let band: CGFloat = 72
 
     var body: some View {
         let face = WidgetFace(snapshot)
@@ -205,15 +277,14 @@ struct CompactWidgetView: View {
     }
 }
 
-/// The 4×2 (systemMedium): the same cover, with the title and artist beside the three buttons.
-/// Supports `.artwork`, `.glass` and `.minimal` styles.
+/// The 4×2 (`systemMedium`) wide widget supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
 struct WideWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
 
-    static let band: CGFloat = 60
+    static let band: CGFloat = 64
 
     var body: some View {
         let face = WidgetFace(snapshot)
@@ -224,11 +295,7 @@ struct WideWidgetView: View {
     }
 }
 
-/// The 4×1 row: the cover in a circle, the track over Like, previous, play, next and Shuffle.
-///
-/// iOS has no one-row Home Screen size, so this is offered in the medium slot (the closest native
-/// size), with the row centred on a body of the cover blurred to colour — the capsule's body grown
-/// to fill the widget. Supports `.artwork`, `.glass` and `.minimal` styles.
+/// The 4×1 horizontal music bar pill placed in the `.systemMedium` slot supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
 struct PillWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
@@ -237,58 +304,9 @@ struct PillWidgetView: View {
 
     var body: some View {
         let face = WidgetFace(snapshot)
-        HStack(spacing: 8) {
-            Group {
-                if let art {
-                    Image(uiImage: art.cover)
-                        .resizable()
-                        .widgetAccentedArt()
-                        .scaledToFill()
-                } else {
-                    WidgetPlaceholderArt()
-                }
-            }
-            .frame(width: 64, height: 64)
-            .clipShape(Circle())
-            .overlay {
-                Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1)
-            }
-            .accessibilityLabel(SharedStrings.widgetArtwork)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(face.pillTitle)
-                    .font(.system(.callout, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-                    .lineLimit(1)
-                    .padding(.horizontal, 10)
-                HStack(spacing: 0) {
-                    WidgetControl(intent: ToggleLikeIntent(), symbol: face.likeSymbol, label: face.likeLabel,
-                                  opacity: face.opacity(.like), isLive: face.hasTrack, glyph: 18, height: 38, fillsWidth: false,
-                                  isOn: face.hasTrack && face.isLiked)
-                    Spacer(minLength: 0)
-                    WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill", label: SharedStrings.widgetPrevious,
-                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 17, height: 38, fillsWidth: false)
-                    Spacer(minLength: 0)
-                    WidgetControl(intent: TogglePlaybackIntent(), symbol: face.toggleSymbol, label: face.toggleLabel,
-                                  opacity: face.opacity(.togglePlayPause), isLive: face.hasTrack, glyph: 21, height: 38, fillsWidth: false)
-                    Spacer(minLength: 0)
-                    WidgetControl(intent: NextTrackIntent(), symbol: "forward.fill", label: SharedStrings.widgetNext,
-                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 17, height: 38, fillsWidth: false)
-                    Spacer(minLength: 0)
-                    WidgetControl(intent: ToggleShuffleIntent(), symbol: "shuffle", label: face.shuffleLabel,
-                                  opacity: face.opacity(.shuffle), isLive: face.hasTrack, glyph: 16, height: 38, fillsWidth: false,
-                                  isOn: face.hasTrack && face.shuffleEnabled)
-                }
-                .frame(height: 38)
-            }
-            .padding(.top, 4)
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .pillBackground(style, art: art, canvas: canvas)
-        .widgetURL(SharedConstants.openPlayerURL)
+        StyledPillContent(face: face, art: art, style: style)
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .pillBackground(style, art: art, canvas: canvas)
+            .widgetURL(SharedConstants.openPlayerURL)
     }
 }

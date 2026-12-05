@@ -119,45 +119,42 @@ struct SystemWidgetGallery: View {
     static var sampleSnapshot: NowPlayingSnapshot {
         NowPlayingSnapshot(videoId: "5NV6Rdv1a3I", title: "Get Lucky", artist: "Daft Punk, Pharrell Williams", albumName: "Random Access Memories",
                            isPlaying: true, isLiked: true, shuffleEnabled: true, repeatMode: "OFF", hasNext: true, hasPrevious: false,
-                           positionMs: 0, durationMs: 248_000, updatedAt: Date())
+                           positionMs: 88_000, durationMs: 248_000, updatedAt: Date())
     }
 
-    /// A made-up cover (warm gradient with a disc), so the blur and scrim have something to show.
+    /// Studio-styled fallback cover art (uses the shared sample cover generator).
     static var sampleArt: WidgetArt? {
-        let size = CGSize(width: 480, height: 480)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            let colors = [UIColor(red: 0.98, green: 0.55, blue: 0.2, alpha: 1).cgColor, UIColor(red: 0.55, green: 0.1, blue: 0.45, alpha: 1).cgColor]
-            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 1])!
-            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
-            UIColor(white: 1, alpha: 0.85).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 120, y: 80, width: 240, height: 240))
-            UIColor(red: 0.1, green: 0.05, blue: 0.2, alpha: 1).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 215, y: 175, width: 50, height: 50))
-        }
-        return WidgetArt.make(from: image)
+        WidgetArt.makeSampleArt()
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                PillWidgetView(snapshot: snapshot, art: art, style: .artwork, canvas: .inline).frame(width: 332, height: 112)
+                LargeWidgetView(snapshot: snapshot, art: art, style: .vinyl, canvas: .inline).frame(width: 332, height: 332)
+                LargeWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 332, height: 332)
                 HStack(spacing: 16) {
-                    LockCircularWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 58, height: 58)
-                    LockRectangularWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 220, height: 58)
+                    LockCircularWidgetView(snapshot: snapshot, art: art, lockStyle: .classic, canvas: .inline).frame(width: 58, height: 58)
+                    LockCircularWidgetView(snapshot: snapshot, art: art, lockStyle: .vinyl, canvas: .inline).frame(width: 58, height: 58)
+                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .classic, canvas: .inline).frame(width: 204, height: 58)
                 }
-                HStack(spacing: 18) {
+                HStack(spacing: 16) {
                     CompactWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 158, height: 158)
                     CompactWidgetView(snapshot: snapshot, art: art, style: .minimal, canvas: .inline).frame(width: 158, height: 158)
                 }
-                LargeWidgetView(snapshot: snapshot, art: art, style: .minimal, canvas: .inline).frame(width: 338, height: 338)
-                PillWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 338, height: 158)
-                WideWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 338, height: 158)
+                HStack(spacing: 16) {
+                    CompactWidgetView(snapshot: snapshot, art: art, style: .artwork, canvas: .inline).frame(width: 158, height: 158)
+                    CompactWidgetView(snapshot: snapshot, art: art, style: .vinyl, canvas: .inline).frame(width: 158, height: 158)
+                }
+                WideWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 332, height: 156)
+                WideWidgetView(snapshot: snapshot, art: art, style: .vinyl, canvas: .inline).frame(width: 332, height: 156)
             }
             .padding(.horizontal, 27)
             .padding(.vertical, 60)
             .frame(maxWidth: .infinity)
         }
         .background(
-            LinearGradient(colors: [Color(red: 0.16, green: 0.3, blue: 0.55), Color(red: 0.45, green: 0.2, blue: 0.5)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color(red: 0.07, green: 0.09, blue: 0.16), Color(red: 0.14, green: 0.08, blue: 0.16)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
         )
     }

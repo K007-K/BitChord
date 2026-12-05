@@ -1,16 +1,16 @@
-// Widget bundle: home-screen (small, medium-wide, medium-pill, large) + lock-screen (circular, rectangular).
+// Widget bundle: home-screen (2×2, 4×2, 4×1, 4×4) + lock-screen (circular, rectangular) with style intents.
 import SwiftUI
 import WidgetKit
 
 @main
 struct BitChordWidgetBundle: WidgetBundle {
     var body: some Widget {
-        // --- Home screen (all support style customisation) ---
+        // --- Home screen (Artwork / Liquid Glass / Vinyl / Minimal) ---
         NowPlayingSquareWidget()
         NowPlayingWideWidget()
         NowPlayingPillWidget()
         NowPlayingLargeWidget()
-        // --- Lock Screen ---
+        // --- Lock Screen (Glass Ring / Vinyl & Controls) ---
         NowPlayingLockCircularWidget()
         NowPlayingLockRectangularWidget()
     }
@@ -63,7 +63,7 @@ struct NowPlayingPillWidget: Widget {
     }
 }
 
-/// "Now playing 4×4" – large, style-customisable, NEW.
+/// "Now playing 4×4" – large, style-customisable.
 struct NowPlayingLargeWidget: Widget {
     static let kind = "com.music.bitchord.widget.large"
 
@@ -80,13 +80,13 @@ struct NowPlayingLargeWidget: Widget {
 
 // MARK: - Lock Screen Widgets
 
-/// Lock Screen circular – album art with play/pause tap, NEW.
+/// Lock Screen circular – progress ring or mini vinyl gauge with play/pause toggle.
 struct NowPlayingLockCircularWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.circular"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: NowPlayingProvider()) { entry in
-            LockCircularWidgetView(snapshot: entry.snapshot, art: entry.art)
+        AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
+            LockCircularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle)
         }
         .configurationDisplayName(SharedStrings.widgetLockCircularLabel)
         .description(SharedStrings.widgetLockCircularDescription)
@@ -94,13 +94,13 @@ struct NowPlayingLockCircularWidget: Widget {
     }
 }
 
-/// Lock Screen rectangular – track + controls bar, NEW.
+/// Lock Screen rectangular – track, artist, progress bar, and playback toggle/controls.
 struct NowPlayingLockRectangularWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.rectangular"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: NowPlayingProvider()) { entry in
-            LockRectangularWidgetView(snapshot: entry.snapshot, art: entry.art)
+        AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
+            LockRectangularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle)
         }
         .configurationDisplayName(SharedStrings.widgetLockRectangularLabel)
         .description(SharedStrings.widgetLockRectangularDescription)
@@ -108,12 +108,12 @@ struct NowPlayingLockRectangularWidget: Widget {
     }
 }
 
-// MARK: - Intent Provider
+// MARK: - Intent Providers
 
-/// Timeline provider wired to WidgetStyleIntent so AppIntentConfiguration can resolve the style.
+/// Timeline provider wired to `WidgetStyleIntent`.
 struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Intent = WidgetStyleIntent
-    typealias Entry  = NowPlayingIntentEntry
+    typealias Entry = NowPlayingIntentEntry
 
     func placeholder(in context: Context) -> NowPlayingIntentEntry {
         NowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, style: .artwork)
@@ -136,10 +136,44 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     }
 }
 
-/// Timeline entry that carries both the now-playing data and the chosen style.
+/// Timeline entry carrying both the now-playing snapshot and chosen Home Screen style.
 struct NowPlayingIntentEntry: TimelineEntry {
     var date: Date = .now
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle
+}
+
+/// Timeline provider wired to `LockWidgetStyleIntent`.
+struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
+    typealias Intent = LockWidgetStyleIntent
+    typealias Entry = LockNowPlayingIntentEntry
+
+    func placeholder(in context: Context) -> LockNowPlayingIntentEntry {
+        LockNowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, lockStyle: .classic)
+    }
+
+    func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
+        if context.isPreview {
+            return LockNowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, lockStyle: configuration.resolvedStyle)
+        }
+        let liveSnapshot = NowPlayingSnapshot.load()
+        let art = WidgetArt.load(for: liveSnapshot)
+        return LockNowPlayingIntentEntry(snapshot: liveSnapshot, art: art, lockStyle: configuration.resolvedStyle)
+    }
+
+    func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {
+        let liveSnapshot = NowPlayingSnapshot.load()
+        let art = WidgetArt.load(for: liveSnapshot)
+        let entry = LockNowPlayingIntentEntry(snapshot: liveSnapshot, art: art, lockStyle: configuration.resolvedStyle)
+        return Timeline(entries: [entry], policy: .never)
+    }
+}
+
+/// Timeline entry carrying the now-playing snapshot and Lock Screen layout style.
+struct LockNowPlayingIntentEntry: TimelineEntry {
+    var date: Date = .now
+    var snapshot: NowPlayingSnapshot?
+    var art: WidgetArt?
+    var lockStyle: LockWidgetStyle
 }

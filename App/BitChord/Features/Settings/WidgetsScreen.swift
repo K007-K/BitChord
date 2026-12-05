@@ -1,4 +1,4 @@
-// Widgets settings screen: live visual previews of every Home Screen and Lock Screen widget, style switcher, and App Group diagnostics.
+// Widgets settings screen: live visual previews of Artwork, Glass, Vinyl, Minimal, and Lock Screen widgets with App Group diagnostics.
 
 import BitChordCore
 import SwiftUI
@@ -11,25 +11,26 @@ struct WidgetsScreen: View {
     @Environment(AppModel.self) private var app
 
     @State private var selectedStyle: WidgetStyle = .artwork
+    @State private var selectedLockStyle: LockWidgetStyle = .classic
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
     @State private var refreshNotice: String?
 
-    private static let fallbackArt: WidgetArt? = makeFallbackArt()
+    private static let fallbackArt: WidgetArt? = WidgetArt.makeSampleArt()
 
     private static var fallbackSnapshot: NowPlayingSnapshot {
         NowPlayingSnapshot(
             videoId: "preview",
-            title: "Get Lucky",
-            artist: "Daft Punk, Pharrell Williams",
-            albumName: "Random Access Memories",
+            title: "Starboy",
+            artist: "The Weeknd",
+            albumName: "After Hours",
             isPlaying: true,
             isLiked: true,
-            shuffleEnabled: false,
+            shuffleEnabled: true,
             repeatMode: "OFF",
             hasNext: true,
             hasPrevious: true,
-            positionMs: 64_000,
+            positionMs: 88_000,
             durationMs: 248_000,
             updatedAt: .now
         )
@@ -55,18 +56,18 @@ struct WidgetsScreen: View {
             // MARK: - Live Visual Gallery
             Section {
                 Picker("Style", selection: $selectedStyle) {
-                    Text("Artwork").tag(WidgetStyle.artwork)
-                    Text("Glass").tag(WidgetStyle.glass)
-                    Text("Minimal").tag(WidgetStyle.minimal)
+                    ForEach(WidgetStyle.allCases, id: \.self) { style in
+                        Text(style.displayName).tag(style)
+                    }
                 }
                 .pickerStyle(.segmented)
                 .padding(.vertical, 4)
 
                 VStack(spacing: 18) {
                     previewLabel(
-                        title: liveSnapshot == nil ? "Sample Preview" : "Live Track Preview",
+                        title: liveSnapshot == nil ? "Studio Sample Preview" : "Live Track Preview",
                         detail: liveSnapshot == nil
-                            ? "Play any track to preview with your active cover art"
+                            ? "Play any song to preview with your active cover art"
                             : previewSnapshot.title
                     )
 
@@ -86,23 +87,23 @@ struct WidgetsScreen: View {
                             .frame(width: 296, height: 140)
                     }
 
-                    widgetPreviewCard("4×1 Pill (Medium)") {
+                    widgetPreviewCard("4×1 Music Bar Pill") {
                         PillWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
-                            .frame(width: 296, height: 140)
+                            .frame(width: 296, height: 108)
                     }
 
-                    widgetPreviewCard("4×4 Large") {
+                    widgetPreviewCard("4×4 Large Player") {
                         LargeWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
                             .frame(width: 296, height: 296)
                     }
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 14)
                 .frame(maxWidth: .infinity)
                 .background(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.14, green: 0.24, blue: 0.44),
-                            Color(red: 0.36, green: 0.16, blue: 0.42),
+                            Color(red: 0.08, green: 0.11, blue: 0.19),
+                            Color(red: 0.15, green: 0.09, blue: 0.16),
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -116,33 +117,41 @@ struct WidgetsScreen: View {
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
-                Text("Long-press any widget on your Home Screen and tap **Edit Widget** to switch between **Artwork**, **Glass**, and **Minimal**.")
+                Text("Long-press any widget on your Home Screen and tap **Edit Widget** to switch between **Artwork**, **Glass**, **Vinyl**, and **Minimal**.")
                     .font(.footnote)
             }
 
             // MARK: - Lock Screen Previews
             Section {
+                Picker("Lock Screen Style", selection: $selectedLockStyle) {
+                    ForEach(LockWidgetStyle.allCases, id: \.self) { lockStyle in
+                        Text(lockStyle.displayName).tag(lockStyle)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.vertical, 4)
+
                 HStack(spacing: 18) {
                     VStack(spacing: 6) {
-                        LockCircularWidgetView(snapshot: previewSnapshot, art: previewArt, canvas: .inline)
+                        LockCircularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
                             .frame(width: 56, height: 56)
                         Text("Circular")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.white.opacity(0.85))
                     }
                     VStack(spacing: 6) {
-                        LockRectangularWidgetView(snapshot: previewSnapshot, art: previewArt, canvas: .inline)
-                            .frame(width: 214, height: 56)
+                        LockRectangularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
+                            .frame(width: 214, height: 58)
                         Text("Bar")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.white.opacity(0.85))
                     }
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 16)
                 .frame(maxWidth: .infinity)
                 .background(
                     LinearGradient(
-                        colors: [Color(white: 0.18), Color(white: 0.08)],
+                        colors: [Color(red: 0.10, green: 0.12, blue: 0.18), Color(red: 0.05, green: 0.06, blue: 0.09)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
@@ -155,7 +164,7 @@ struct WidgetsScreen: View {
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
-                Text("Long-press your Lock Screen → **Customize** → **Lock Screen** to add these widgets.")
+                Text("Long-press your Lock Screen → **Customize** → **Lock Screen** to add and customize these widgets.")
                     .font(.footnote)
             }
 
@@ -277,7 +286,7 @@ struct WidgetsScreen: View {
     private func widgetPreviewCard<Content: View>(_ caption: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 6) {
             content()
-                .shadow(color: .black.opacity(0.28), radius: 10, y: 5)
+                .shadow(color: .black.opacity(0.32), radius: 12, y: 6)
             Text(caption)
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.white.opacity(0.8))
@@ -288,32 +297,5 @@ struct WidgetsScreen: View {
         let snapshot = NowPlayingSnapshot.load()
         liveSnapshot = snapshot
         liveArt = WidgetArt.load(for: snapshot)
-    }
-
-    private static func makeFallbackArt() -> WidgetArt? {
-        let size = CGSize(width: 480, height: 480)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
-            let colors = [
-                UIColor(red: 0.96, green: 0.36, blue: 0.24, alpha: 1).cgColor,
-                UIColor(red: 0.46, green: 0.10, blue: 0.44, alpha: 1).cgColor,
-            ]
-            if let gradient = CGGradient(
-                colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                colors: colors as CFArray,
-                locations: [0, 1]
-            ) {
-                context.cgContext.drawLinearGradient(
-                    gradient,
-                    start: .zero,
-                    end: CGPoint(x: size.width, y: size.height),
-                    options: []
-                )
-            }
-            UIColor(white: 1, alpha: 0.88).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 115, y: 80, width: 250, height: 250))
-            UIColor(red: 0.14, green: 0.08, blue: 0.22, alpha: 1).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 215, y: 180, width: 50, height: 50))
-        }
-        return WidgetArt.make(from: image)
     }
 }

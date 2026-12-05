@@ -1,3 +1,5 @@
+// View model shaping NowPlayingSnapshot data into text, symbols, opacities, and progress for widget views.
+
 import Foundation
 
 /// What a widget draws for a snapshot: the text, glyphs, labels and which controls are live.
@@ -10,9 +12,11 @@ struct WidgetFace: Equatable {
     var hasTrack: Bool
     /// The 2×2 / 4×2 title line.
     var title: String
-    /// Only the 4×2 has room for it; nil hides the line (blank artist).
+    /// Nil hides the artist line (blank artist or no track).
     var artist: String?
-    /// The 4×1's single line: "Title - Artist", the title alone, or "Nothing played yet".
+    /// Optional trimmed album title.
+    var albumName: String?
+    /// The 4×1's single-line summary: "Title - Artist", the title alone, or "Nothing played yet".
     var pillTitle: String
     var isPlaying: Bool
     var isLiked: Bool
@@ -20,13 +24,17 @@ struct WidgetFace: Equatable {
     /// Dimmed at the ends of the queue, as the media notification does.
     var previousEnabled: Bool
     var nextEnabled: Bool
+    /// Normalized playback progress (`0...1`) for progress bars and Lock Screen rings.
+    var progress: Double
 
     init(_ snapshot: NowPlayingSnapshot?) {
         hasTrack = snapshot != nil
         let title = snapshot?.title ?? ""
         let artist = snapshot?.artist.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let album = snapshot?.albumName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = snapshot == nil ? SharedStrings.widgetNothingPlayed : title
         self.artist = artist.isEmpty ? nil : artist
+        self.albumName = album.isEmpty ? nil : album
         if snapshot == nil {
             pillTitle = SharedStrings.widgetNothingPlayed
         } else if artist.isEmpty {
@@ -39,6 +47,25 @@ struct WidgetFace: Equatable {
         shuffleEnabled = snapshot?.shuffleEnabled ?? false
         previousEnabled = snapshot?.hasPrevious ?? false
         nextEnabled = snapshot?.hasNext ?? false
+        if let snapshot, snapshot.durationMs > 0 {
+            progress = min(1, max(0, Double(snapshot.positionMs) / Double(snapshot.durationMs)))
+        } else {
+            progress = 0
+        }
+    }
+
+    /// "Artist · Album" for wider cards, falling back gracefully when either is missing.
+    var subtitleWithAlbum: String? {
+        switch (artist, albumName) {
+        case (let a?, let b?) where a.caseInsensitiveCompare(b) != .orderedSame:
+            return "\(a) · \(b)"
+        case (let a?, _):
+            return a
+        case (_, let b?):
+            return b
+        case (nil, nil):
+            return nil
+        }
     }
 
     /// The play/pause glyph follows `playWhenReady` (the snapshot's `isPlaying`), so a tap flips it
