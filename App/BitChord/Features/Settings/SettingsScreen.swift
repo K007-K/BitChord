@@ -618,7 +618,7 @@ private struct SettingsColophon: View {
             ("GitHub", "https://github.com/K007-K/BitChord"),
             ("Developer", "https://github.com/K007-K"),
             ("Discord", "https://discord.gg/pDdKfrdHY6"),
-            ("Website", "https://k007-k.github.io/BitChord/"),
+            ("Website", "https://bitchord-jade.vercel.app/"),
         ]
         var result = AttributedString("bitchord \(SettingsBackup.appVersion)")
         for (label, url) in links {

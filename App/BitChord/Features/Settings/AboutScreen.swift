@@ -46,8 +46,8 @@ struct AboutScreen: View {
                 linkRow(
                     symbol: "globe",
                     title: "Website",
-                    subtitle: "k007-k.github.io/BitChord",
-                    urlString: "https://k007-k.github.io/BitChord/"
+                    subtitle: "bitchord-jade.vercel.app",
+                    urlString: "https://bitchord-jade.vercel.app/"
                 )
                 linkRow(
                     symbol: "bubble.left.and.bubble.right.fill",
