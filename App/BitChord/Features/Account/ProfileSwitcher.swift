@@ -16,11 +16,13 @@ struct ProfileSwitcher: View {
     var body: some View {
         let identity = AccountIdentity(model.accounts)
         let reduceBlur = model.settings.reduceDynamicBlur || reduceTransparency
+        let transparency = model.settings.glassTransparency
         AccountProfileSelector(
             accounts: identity.accounts,
             activeAccountId: identity.activeAccountId,
             activeProfileId: identity.activeProfileId,
             reduceDynamicBlur: reduceBlur,
+            glassTransparency: transparency,
             onSelect: { account, profile in
                 Haptics.shared.play(.select)
                 Task {
@@ -40,7 +42,7 @@ struct ProfileSwitcher: View {
             onOpenSettings: { Self.openSettings(router) }
         )
         .presentationBackground {
-            FrostedSheetBackdrop(reduceBlur: reduceBlur)
+            FrostedSheetBackdrop(reduceBlur: reduceBlur, transparency: transparency)
         }
         .presentationCornerRadius(28)
         .presentationDragIndicator(.visible)
@@ -63,6 +65,7 @@ struct AccountProfileSelector: View {
     let activeAccountId: String?
     let activeProfileId: String?
     var reduceDynamicBlur: Bool = false
+    var glassTransparency: Double = 0.65
     let onSelect: (GoogleAccountSession, YouTubeProfile) -> Void
     let onAddAccount: () -> Void
     let onRemoveAccount: (GoogleAccountSession) -> Void
@@ -141,7 +144,12 @@ struct AccountProfileSelector: View {
             }
         }
         .background {
-            GlassTileSurface(cornerRadius: 20, reduceBlur: reduceDynamicBlur, isActive: false)
+            GlassTileSurface(
+                cornerRadius: 20,
+                reduceBlur: reduceDynamicBlur,
+                transparency: glassTransparency,
+                isActive: false
+            )
         }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
@@ -154,6 +162,7 @@ struct AccountProfileSelector: View {
                 tint: Color.accentColor,
                 isActive: false,
                 reduceBlur: reduceDynamicBlur,
+                glassTransparency: glassTransparency,
                 action: onAddAccount
             )
             .accessibilityIdentifier("profiles.addAccount")
@@ -163,7 +172,8 @@ struct AccountProfileSelector: View {
                 label: L10n.manageAccounts,
                 tint: managing ? .red : .primary,
                 isActive: managing,
-                reduceBlur: reduceDynamicBlur
+                reduceBlur: reduceDynamicBlur,
+                glassTransparency: glassTransparency
             ) {
                 Haptics.shared.play(.select)
                 withAnimation(.smooth(duration: 0.22)) {
@@ -178,6 +188,7 @@ struct AccountProfileSelector: View {
                 tint: .primary,
                 isActive: false,
                 reduceBlur: reduceDynamicBlur,
+                glassTransparency: glassTransparency,
                 action: onOpenSettings
             )
             .accessibilityIdentifier("profiles.settings")
@@ -204,20 +215,25 @@ enum ProfileSelectorText {
 /// Clear frosted backdrop for the modal sheet without UIKit's muddy dark-mode grey tint.
 private struct FrostedSheetBackdrop: View {
     let reduceBlur: Bool
+    let transparency: Double
 
     var body: some View {
+        let t = min(max(transparency, 0.0), 1.0)
+        let blurIntensity = 0.88 - (0.72 * t)
+        let smokeOpacity = 0.72 - (0.60 * t)
+        let sheenOpacity = 0.14 - (0.08 * t)
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         if reduceBlur {
             Color(.systemBackground)
         } else {
             ZStack {
-                ScrubbedBlurView(style: .dark, intensity: 0.42)
+                ScrubbedBlurView(style: .dark, intensity: blurIntensity)
 
                 LinearGradient(
                     stops: [
-                        .init(color: Color.white.opacity(0.11), location: 0),
-                        .init(color: Color.white.opacity(0.03), location: 0.28),
-                        .init(color: Color.black.opacity(0.24), location: 1),
+                        .init(color: Color.white.opacity(sheenOpacity), location: 0),
+                        .init(color: Color.white.opacity(sheenOpacity * 0.28), location: 0.28),
+                        .init(color: Color.black.opacity(smokeOpacity), location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -228,7 +244,7 @@ private struct FrostedSheetBackdrop: View {
                 shape.strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.32),
+                            Color.white.opacity(0.28 + (0.08 * t)),
                             Color.white.opacity(0.08),
                             Color.white.opacity(0.14),
                         ],
@@ -279,10 +295,15 @@ private struct ScrubbedBlurView: UIViewRepresentable {
 private struct GlassTileSurface: View {
     let cornerRadius: CGFloat
     let reduceBlur: Bool
+    var transparency: Double = 0.65
     let isActive: Bool
     var accent: Color = .red
 
     var body: some View {
+        let t = min(max(transparency, 0.0), 1.0)
+        let topSheen = 0.14 - (0.08 * t)
+        let bottomSheen = 0.05 - (0.035 * t)
+        let frostBacking = 0.42 * (1.0 - t)
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Group {
             if reduceBlur {
@@ -293,9 +314,9 @@ private struct GlassTileSurface: View {
                         LinearGradient(
                             colors: isActive
                                 ? [accent.opacity(0.18), accent.opacity(0.06)]
-                                : [Color.white.opacity(0.09), Color.white.opacity(0.02)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
+                                : [Color.black.opacity(frostBacking), Color.white.opacity(topSheen)],
+                            startPoint: .bottom,
+                            endPoint: .top
                         )
                     )
                     .glassEffect(
@@ -310,7 +331,7 @@ private struct GlassTileSurface: View {
                         LinearGradient(
                             colors: isActive
                                 ? [accent.opacity(0.20), accent.opacity(0.07)]
-                                : [Color.white.opacity(0.11), Color.white.opacity(0.03)],
+                                : [Color.white.opacity(topSheen), Color.white.opacity(bottomSheen)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         )
@@ -322,7 +343,7 @@ private struct GlassTileSurface: View {
                 LinearGradient(
                     colors: isActive
                         ? [accent.opacity(0.60), accent.opacity(0.18)]
-                        : [Color.white.opacity(0.30), Color.white.opacity(0.06), Color.white.opacity(0.16)],
+                        : [Color.white.opacity(0.28 + (0.08 * t)), Color.white.opacity(0.06), Color.white.opacity(0.16)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
@@ -392,6 +413,7 @@ private struct GlassActionTile: View {
     let tint: Color
     let isActive: Bool
     let reduceBlur: Bool
+    let glassTransparency: Double
     let action: () -> Void
 
     var body: some View {
@@ -423,7 +445,12 @@ private struct GlassActionTile: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .aspectRatio(1, contentMode: .fit)
             .background {
-                GlassTileSurface(cornerRadius: 20, reduceBlur: reduceBlur, isActive: isActive)
+                GlassTileSurface(
+                    cornerRadius: 20,
+                    reduceBlur: reduceBlur,
+                    transparency: glassTransparency,
+                    isActive: isActive
+                )
             }
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }

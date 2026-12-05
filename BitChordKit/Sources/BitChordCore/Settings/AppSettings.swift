@@ -291,6 +291,18 @@ public final class AppSettings {
         didSet { write(.reduceDynamicBlur, reduceDynamicBlur) }
     }
 
+    /// See-through clarity for frosted glass sheets and tiles (0 = deeper frost, 1 = clearest glass).
+    public var glassTransparency: Double = 0.65 {
+        didSet {
+            let clamped = glassTransparency.isFinite ? glassTransparency.clamped(to: 0.0...1.0) : 0.65
+            if clamped != glassTransparency {
+                glassTransparency = clamped
+                return
+            }
+            write(.glassTransparency, glassTransparency)
+        }
+    }
+
     /// Hides the volume slider on the player.
     public var hideVolumeBar: Bool = false {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
@@ -927,6 +939,7 @@ public final class AppSettings {
         keepDiagnosticLog = readBool(.keepDiagnosticLog, default: true)
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
+        glassTransparency = readDouble(.glassTransparency, default: 0.65).clamped(to: 0.0...1.0)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
@@ -1065,6 +1078,13 @@ public final class AppSettings {
 
     private func readFloat(_ key: Key, default fallback: Float) -> Float {
         (defaults.object(forKey: key.rawValue) as? NSNumber)?.floatValue ?? fallback
+    }
+
+    private func readDouble(_ key: Key, default fallback: Double) -> Double {
+        guard let value = (defaults.object(forKey: key.rawValue) as? NSNumber)?.doubleValue, value.isFinite else {
+            return fallback
+        }
+        return value
     }
 
     private func readString(_ key: Key) -> String? {

@@ -51,6 +51,7 @@ extension AppSettings {
         case showNerdStats = "show_nerd_stats"
         case reduceAnimation = "reduce_animation"
         case reduceDynamicBlur = "reduce_dynamic_blur"
+        case glassTransparency = "glass_transparency"
         case hideVolumeBar = "hide_volume_bar"
         case showQueueHistory = "show_queue_history"
         case hideSongStatus = "hide_song_status"

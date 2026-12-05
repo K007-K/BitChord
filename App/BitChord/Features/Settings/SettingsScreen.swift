@@ -283,6 +283,24 @@ struct SettingsScreen: View {
             // does (a full-screen cover on iPhone and iPad), so the row is always here.
             SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenCoverArt,
                               subtitle: L10n.fullScreenCoverArtSubtitle, isOn: $settings.fullBleedArtwork)
+        case .glassTransparency:
+            let percent = Int((settings.glassTransparency * 100).rounded())
+            SettingsSliderRow(
+                symbol: "square.2.layers.3d",
+                title: "Glass transparency",
+                subtitle: settings.reduceDynamicBlur
+                    ? "Turn off Reduce dynamic blur to enable transparency"
+                    : "Adjusts frost and see-through clarity on glass sheets",
+                value: "\(percent)%",
+                sliderValue: Binding(
+                    get: { (settings.glassTransparency * 100).rounded() },
+                    set: { settings.glassTransparency = $0 / 100.0 }
+                ),
+                range: 0...100,
+                step: 5
+            )
+            .disabled(settings.reduceDynamicBlur)
+            .opacity(settings.reduceDynamicBlur ? 0.45 : 1)
         case .legacyMeshGradient:
             SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
                               subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
