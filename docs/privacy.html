@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<!-- Privacy Policy for BitChord for iOS covering local storage, Google Drive App Data backup, and optional integrations. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem('color-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch {}
+  </script>
+  <title>Privacy Policy — BitChord for iOS</title>
+  <link rel="icon" type="image/png" href="assets/bitchord-icon.png">
+  <link rel="apple-touch-icon" href="assets/bitchord-icon.png">
+  <meta name="description" content="Privacy Policy for BitChord for iOS, including local storage, Google Drive App Data backup (drive.appdata), and optional third-party integrations.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/legal.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="nav">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-brand">
+        <span class="brand-mark">
+          <img src="assets/bitchord-icon.png" alt="BitChord icon" width="28" height="28">
+        </span>
+        <span>BitChord</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="privacy.html" aria-current="page">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" id="theme-toggle" class="theme-toggle">
+          <span class="visually-hidden theme-text-light">Switch to light theme</span>
+          <span class="visually-hidden theme-text-dark">Switch to dark theme</span>
+          <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="nav-cta">iOS Releases</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-wrap">
+    <div class="doc-header">
+      <p class="doc-kicker">Legal &amp; Data Practices</p>
+      <h1 class="doc-title">Privacy Policy</h1>
+      <p class="doc-meta">BitChord for iOS &middot; Maintained by Karthik (K007-K) &middot; Last updated: December 5, 2026</p>
+    </div>
+
+    <article class="doc-card">
+      <section class="doc-section">
+        <h2>1. Overview</h2>
+        <p>
+          BitChord for iOS is an open-source music client (<a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">github.com/K007-K/BitChord</a>). BitChord does not run a developer-owned analytics, tracking, or user-account backend. All core library data stays locally on your device unless you explicitly choose to connect third-party services such as Google Drive Backup.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>2. Google Drive Backup &amp; Google User Data</h2>
+        <p>
+          If you opt in to <strong>Google Drive Backup</strong> under Settings, BitChord uses Google OAuth 2.0 (PKCE via Apple's <code>ASWebAuthenticationSession</code>) and requests only the non-sensitive scope <code>https://www.googleapis.com/auth/drive.appdata</code>.
+        </p>
+        <h3>What Google Data BitChord Accesses</h3>
+        <ul>
+          <li><strong>App Data Folder (<code>appDataFolder</code>):</strong> Read, create, update, and delete compressed BitChord backup files (library metadata, playlists, listening history/Replay statistics, and app preferences) stored inside BitChord's hidden, isolated application data folder in your Google Drive. BitChord cannot view, read, or modify any of your other Google Drive files or folders.</li>
+          <li><strong>Account Email &amp; Display Metadata:</strong> Retrieved from Google Drive's account <code>about</code> endpoint strictly to show you which Google account is connected inside Settings.</li>
+        </ul>
+        <h3>How Google Data Is Used, Stored &amp; Shared</h3>
+        <ul>
+          <li><strong>Direct Device-to-Google Communication:</strong> Backup files and OAuth tokens are transmitted directly over HTTPS between your iOS device and Google's servers. No developer server collects, reads, or relays your Google data.</li>
+          <li><strong>On-Device Token Storage:</strong> OAuth access and refresh tokens are stored locally in the Apple iOS Keychain on your device.</li>
+          <li><strong>No Third-Party Sharing or Ads:</strong> BitChord does not sell, rent, advertise against, or transfer your Google user data to any third parties or AI training pipelines.</li>
+        </ul>
+        <div class="callout">
+          <p>
+            <strong>Google API Services User Data Policy (Limited Use Disclosure):</strong> BitChord's use and transfer to any other app of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.
+          </p>
+        </div>
+        <h3>Revoking Access &amp; Deleting Backups</h3>
+        <ul>
+          <li>In BitChord: open <strong>Settings &rarr; Google Drive Backup</strong> to delete individual device backups or tap <strong>Disconnect</strong> to revoke and remove local tokens.</li>
+          <li>In Google: manage or revoke BitChord's access at any time from <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>, or clear BitChord's hidden App Data inside Google Drive settings.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2>3. Local Storage on Your Device</h2>
+        <p>
+          BitChord stores playlists, listening history, playback statistics, widget snapshots, downloaded tracks, SMB/WebDAV credentials, and integration tokens locally on your iOS device (including iOS Keychain and App Group containers used by Widgets and the Share Extension). Uninstalling BitChord removes app-local data.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>4. Optional Third-Party Services You Connect</h2>
+        <p>
+          Network requests are made directly from your device only to the external services required for playback or features you enable:
+        </p>
+        <ul>
+          <li><strong>YouTube Music:</strong> Stream playback, search, library sync, and recommendations go directly to YouTube / YouTube Music endpoints under your chosen session.</li>
+          <li><strong>Lyrics Providers:</strong> Track title, artist, album, and duration may be sent directly to configured synced-lyrics services (such as LRCLIB) when fetching lyrics.</li>
+          <li><strong>Listen Together Parties:</strong> Hosting or joining a party connects directly to <code>api.bitchord.kushagrasingh.in</code> to synchronize playback room state with party participants.</li>
+          <li><strong>Last.fm, ListenBrainz &amp; Discord Rich Presence:</strong> Disabled by default; listening metadata is sent only if you explicitly connect your accounts in Settings.</li>
+          <li><strong>In-App Updates:</strong> Checking for updates queries the public GitHub Releases API for <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener">K007-K/BitChord</a>.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2>5. Children's Privacy</h2>
+        <p>
+          BitChord is not directed to children under 13 and does not knowingly collect personal information from children.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>6. Changes &amp; Contact</h2>
+        <p>
+          Updates to this Privacy Policy will be posted at this URL with an updated revision date. For privacy questions, data-deletion help, or security reports, contact the maintainer:
+        </p>
+        <ul>
+          <li><strong>Email:</strong> <a href="mailto:karthik.kuramdasu@gmail.com">karthik.kuramdasu@gmail.com</a></li>
+          <li><strong>GitHub Issues:</strong> <a href="https://github.com/K007-K/BitChord/issues" target="_blank" rel="noopener">github.com/K007-K/BitChord/issues</a></li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>Maintained by Karthik (K007-K) &middot; &copy; 2026 BitChord</div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/legal.js" defer></script>
+</body>
+</html>

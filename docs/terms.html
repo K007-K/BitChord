@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!-- Terms of Service for BitChord for iOS covering open-source licensing, third-party services, and liability disclaimers. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem('color-scheme');
+      if (saved === 'light' || saved === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch {}
+  </script>
+  <title>Terms of Service — BitChord for iOS</title>
+  <link rel="icon" type="image/png" href="assets/bitchord-icon.png">
+  <link rel="apple-touch-icon" href="assets/bitchord-icon.png">
+  <meta name="description" content="Terms of Service for BitChord for iOS, an open-source GPLv3 music client and Google Drive backup companion.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/legal.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+
+  <header class="nav">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-brand">
+        <span class="brand-mark">
+          <img src="assets/bitchord-icon.png" alt="BitChord icon" width="28" height="28">
+        </span>
+        <span>BitChord</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html" aria-current="page">Terms of Service</a>
+        <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" id="theme-toggle" class="theme-toggle">
+          <span class="visually-hidden theme-text-light">Switch to light theme</span>
+          <span class="visually-hidden theme-text-dark">Switch to dark theme</span>
+          <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+        <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="nav-cta">iOS Releases</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-wrap">
+    <div class="doc-header">
+      <p class="doc-kicker">Legal &amp; License</p>
+      <h1 class="doc-title">Terms of Service</h1>
+      <p class="doc-meta">BitChord for iOS &middot; Maintained by Karthik (K007-K) &middot; Last updated: December 5, 2026</p>
+    </div>
+
+    <article class="doc-card">
+      <section class="doc-section">
+        <h2>1. Acceptance &amp; Scope</h2>
+        <p>
+          By installing or using BitChord for iOS ("BitChord"), including its optional Google Drive Backup integration, you agree to these Terms of Service and our <a href="privacy.html">Privacy Policy</a>.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>2. Open-Source License</h2>
+        <p>
+          BitChord is open-source software released under the GNU General Public License v3.0 (<a href="https://github.com/K007-K/BitChord/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>). Source code, third-party notices, and contributor attributions are available in the <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">BitChord repository</a>.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>3. No Affiliation</h2>
+        <p>
+          BitChord is an independent, unofficial client maintained by Karthik (K007-K), based on the upstream work of Kushagra Singh and Maanya. BitChord is not affiliated with, sponsored by, or endorsed by Google LLC, YouTube, Apple Inc., Discord, Last.fm, or ListenBrainz.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>4. Third-Party Services &amp; User Responsibility</h2>
+        <ul>
+          <li>You remain solely responsible for your compliance with the terms of any external accounts or services you connect to BitChord, including Google Drive, YouTube Music, Last.fm, ListenBrainz, Discord, and local SMB/WebDAV servers.</li>
+          <li>When you authorize <strong>Google Drive Backup</strong>, BitChord stores backups in your personal Google Drive <code>appDataFolder</code> on your behalf. Backups rely on Google Drive availability and your account quota; always keep local copies of data you cannot afford to lose.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section">
+        <h2>5. Disclaimer of Warranties &amp; Limitation of Liability</h2>
+        <p>
+          Consistent with Section 15 and Section 16 of the GPL-3.0 license, BitChord is provided <strong>"AS IS"</strong> without warranties of any kind, express or implied, including merchantability, fitness for a particular purpose, or uninterrupted availability. To the maximum extent permitted by law, the maintainers and contributors are not liable for any direct, indirect, incidental, or consequential damages, data loss, or account restrictions arising from your use of the app or connected third-party services.
+        </p>
+      </section>
+
+      <section class="doc-section">
+        <h2>6. Changes &amp; Contact</h2>
+        <p>
+          We may update these Terms from time to time by posting a revised version on this page. Questions may be directed to:
+        </p>
+        <ul>
+          <li><strong>Email:</strong> <a href="mailto:karthik.kuramdasu@gmail.com">karthik.kuramdasu@gmail.com</a></li>
+          <li><strong>GitHub Issues:</strong> <a href="https://github.com/K007-K/BitChord/issues" target="_blank" rel="noopener">github.com/K007-K/BitChord/issues</a></li>
+        </ul>
+      </section>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>Maintained by Karthik (K007-K) &middot; &copy; 2026 BitChord</div>
+      <div class="footer-links">
+        <a href="index.html">Home</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/legal.js" defer></script>
+</body>
+</html>
