@@ -434,7 +434,13 @@ final class PlayerController {
         engine.seek(to: seconds)
         // Here rather than in the checkpoint handler, which drops zeros: a seek to the start is real. The engine's
         // position is the clamped target.
-        if let song = currentSong { lastCheckpointMs[Self.itemID(for: song)] = Int64(engine.position * 1_000) }
+        if let song = currentSong {
+            let posMs = Int64(engine.position * 1_000)
+            lastCheckpointMs[Self.itemID(for: song)] = posMs
+            let durMs = Int64(duration * 1_000)
+            let playing = playWhenReady
+            observers.values.forEach { $0.playback(progress: song, positionMs: posMs, durationMs: durMs, isPlaying: playing) }
+        }
         queue.recordPlayhead(positionMs: Int64(seconds * 1_000), isPlaying: engine.isPlaying)
         if isInParty { partySeekIntent?() }
     }

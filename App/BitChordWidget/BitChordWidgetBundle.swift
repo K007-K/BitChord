@@ -141,17 +141,24 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
         let style = configuration.resolvedStyle
         let now = Date()
 
-        // Emit incremental entries while playing so timestamps & wavy progress bar advance live.
-        if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0 {
-            let entries = (0..<12).map { step in
+        // Emit dense 2s entries with .atEnd renewal while playing so elapsed bar and wave advance continuously.
+        let status = liveSnapshot?.playbackStatus
+        let activelyPlaying = (status != "resolving" && status != "buffering" && status != "failed" && status != "ended")
+        if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0, activelyPlaying {
+            let elapsedAtNow = max(0, Double(snap.positionMs) / 1_000 + max(0, now.timeIntervalSince(snap.updatedAt)))
+            let remainingSeconds = max(0, Double(snap.durationMs) / 1_000 - elapsedAtNow)
+            let stepSeconds: TimeInterval = 2
+            let stepsNeeded = max(1, Int(ceil(remainingSeconds / stepSeconds)) + 1)
+            let count = min(45, stepsNeeded)
+            let entries = (0..<count).map { step in
                 NowPlayingIntentEntry(
-                    date: now.addingTimeInterval(TimeInterval(step * 5)),
+                    date: now.addingTimeInterval(TimeInterval(step) * stepSeconds),
                     snapshot: snap,
                     art: art,
                     style: style
                 )
             }
-            return Timeline(entries: entries, policy: .never)
+            return Timeline(entries: entries, policy: .atEnd)
         }
 
         let entry = NowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, style: style)

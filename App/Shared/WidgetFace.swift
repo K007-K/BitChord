@@ -29,6 +29,10 @@ struct WidgetFace: Equatable {
     /// Formatted elapsed timestamp (`MM:SS`) and total duration (`MM:SS`) for the 4×1 wavy player.
     var elapsedText: String
     var durationText: String
+    /// Elapsed seconds for live wave phase progression and interval calculation.
+    var elapsedSeconds: TimeInterval = 0
+    /// Live clock range for `Text(timerInterval:)` in WidgetKit while actively playing.
+    var timerInterval: ClosedRange<Date>? = nil
     /// Audio output label shown at top-left of the 4×1 Material-You player.
     var outputLabel: String
     /// Real playback pipeline phase reflected by the One UI widget.
@@ -80,23 +84,40 @@ struct WidgetFace: Equatable {
             }
         }
         if let snapshot, snapshot.durationMs > 0 {
-            let elapsedSinceWrite = snapshot.isPlaying ? max(0, date.timeIntervalSince(snapshot.updatedAt)) : 0
+            let activelyPlaying = snapshot.isPlaying && statusKind == .playing
+            let elapsedSinceWrite = activelyPlaying ? max(0, date.timeIntervalSince(snapshot.updatedAt)) : 0
             let effectiveMs = min(snapshot.durationMs, max(0, snapshot.positionMs + Int64(elapsedSinceWrite * 1_000)))
+            let seconds = Double(effectiveMs) / 1_000.0
+            let durationSeconds = Double(snapshot.durationMs) / 1_000.0
+            elapsedSeconds = seconds
             progress = min(1, max(0, Double(effectiveMs) / Double(snapshot.durationMs)))
             elapsedText = Self.formatClock(effectiveMs)
             durationText = Self.formatClock(snapshot.durationMs)
+            if activelyPlaying {
+                let start = date.addingTimeInterval(-seconds)
+                let end = start.addingTimeInterval(durationSeconds)
+                timerInterval = end > date ? (start...end) : nil
+            } else {
+                timerInterval = nil
+            }
         } else {
+            elapsedSeconds = 0
             progress = 0
             elapsedText = "00:00"
             durationText = "00:00"
+            timerInterval = nil
         }
     }
 
     private static func formatClock(_ ms: Int64) -> String {
         let totalSeconds = max(0, Int(ms / 1_000))
-        let minutes = totalSeconds / 60
+        let hours = totalSeconds / 3_600
+        let minutes = (totalSeconds % 3_600) / 60
         let seconds = totalSeconds % 60
-        return String(format: "%02d:%02d", minutes, seconds)
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
+        return String(format: "%d:%02d", minutes, seconds)
     }
 
     /// "Artist · Album" for wider cards, falling back gracefully when either is missing.

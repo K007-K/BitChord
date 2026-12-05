@@ -13,10 +13,12 @@ struct WidgetArt {
     var cover: UIImage
     /// Subtle blurred foot layer matching cover size.
     var softened: UIImage
-    /// Gaussian blurred (~28–36px on 960px cover) texture preserving original artwork colors without edge bleed.
+    /// Gaussian blurred texture kept for frosted 2×2/4×2/4×4 Glass backgrounds.
     var body: UIImage
-    /// Secondary softened cover alias kept for existing callers.
+    /// Lightly softened crisp poster used for the recognizable upper half of the 4×1 card.
     var softPillBody: UIImage
+    /// Vertically stretched/motion-blurred poster used below the 4×1 slider.
+    var pillDistorted: UIImage
     /// Primary vibrant/representative ambient color extracted from the cover (RGB 0...1).
     var accentRed: Double
     var accentGreen: Double
@@ -48,12 +50,15 @@ struct WidgetArt {
         let side = max(extent.width, extent.height)
         guard let softened = blurred(input, radius: side * 0.024, darken: 0),
               let body = blurred(input, radius: side * 0.036, darken: 0) else { return nil }
+        let pillTop = blurred(input, radius: side * 0.004, darken: 0) ?? cover
+        let pillDistorted = distortedBottom(input, side: side) ?? body
         let palette = extractPalette(from: cover)
         return WidgetArt(
             cover: cover,
             softened: softened,
             body: body,
-            softPillBody: body,
+            softPillBody: pillTop,
+            pillDistorted: pillDistorted,
             accentRed: palette.primary.r,
             accentGreen: palette.primary.g,
             accentBlue: palette.primary.b,
@@ -202,6 +207,23 @@ struct WidgetArt {
             output = exposure.outputImage ?? output
         }
         guard let cg = context.createCGImage(output, from: input.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+
+    /// Creates a vertically streaked and blurred artwork texture for the lower region below the 4×1 slider.
+    private static func distortedBottom(_ input: CIImage, side: CGFloat) -> UIImage? {
+        let clamped = input.clampedToExtent()
+        let motion = CIFilter.motionBlur()
+        motion.inputImage = clamped
+        motion.angle = Float.pi / 2
+        motion.radius = Float(side * 0.085)
+
+        let gauss = CIFilter.gaussianBlur()
+        gauss.inputImage = (motion.outputImage ?? clamped).clampedToExtent()
+        gauss.radius = Float(side * 0.018)
+
+        guard let output = gauss.outputImage?.cropped(to: input.extent),
+              let cg = context.createCGImage(output, from: input.extent) else { return nil }
         return UIImage(cgImage: cg)
     }
 }

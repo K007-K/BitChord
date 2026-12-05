@@ -540,11 +540,22 @@ struct StyledPillContent: View {
                     progress: face.hasTrack ? face.progress : 0,
                     art: style == .minimal ? nil : art,
                     isLive: face.hasTrack && face.statusKind != .failed,
+                    isPlaying: face.hasTrack && face.isPlaying && face.statusKind == .playing,
+                    wavePhase: face.elapsedSeconds * 1.15,
                     onSeek: interaction?.onSeek
                 )
 
                 HStack {
-                    Text(face.elapsedText)
+                    if interaction == nil, let interval = face.timerInterval {
+                        Text(
+                            timerInterval: interval,
+                            pauseTime: nil,
+                            countsDown: false,
+                            showsHours: interval.upperBound.timeIntervalSince(interval.lowerBound) >= 3_600
+                        )
+                    } else {
+                        Text(face.elapsedText)
+                    }
                     Spacer(minLength: 0)
                     Text(face.durationText)
                 }

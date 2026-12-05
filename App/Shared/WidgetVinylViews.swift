@@ -36,10 +36,12 @@ struct WidgetWavyProgressBar: View {
     var progress: Double
     var art: WidgetArt?
     var isLive: Bool
+    var isPlaying: Bool = false
+    var wavePhase: Double = 0
     var onSeek: ((Double) -> Void)? = nil
 
     @State private var dragFraction: Double?
-    private static let seekFractions: [Double] = [0.06, 0.20, 0.35, 0.50, 0.65, 0.80, 0.94]
+    private static let seekFractions: [Double] = [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95]
 
     var body: some View {
         let activeProgress = dragFraction ?? min(1, max(0, progress))
@@ -72,9 +74,31 @@ struct WidgetWavyProgressBar: View {
                     .position(x: thumbX + max(0, w - thumbX) * 0.5, y: trackCenterY)
 
                 if thumbX > 2, (isLive || activeProgress > 0) {
-                    Canvas { context, _ in
-                        let path = Self.wavyFillPath(upTo: thumbX, floorY: floorY, baseHeight: trackHeight)
-                        context.fill(path, with: .color(fillTint))
+                    if onSeek != nil, isLive {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { timeline in
+                            let livePhase = isPlaying
+                                ? timeline.date.timeIntervalSinceReferenceDate * 2.2
+                                : wavePhase
+                            Canvas { context, _ in
+                                let path = Self.wavyFillPath(
+                                    upTo: thumbX,
+                                    floorY: floorY,
+                                    baseHeight: trackHeight,
+                                    phase: livePhase
+                                )
+                                context.fill(path, with: .color(fillTint))
+                            }
+                        }
+                    } else {
+                        Canvas { context, _ in
+                            let path = Self.wavyFillPath(
+                                upTo: thumbX,
+                                floorY: floorY,
+                                baseHeight: trackHeight,
+                                phase: wavePhase
+                            )
+                            context.fill(path, with: .color(fillTint))
+                        }
                     }
                 }
 
@@ -119,11 +143,16 @@ struct WidgetWavyProgressBar: View {
         .frame(height: 19)
     }
 
-    /// Generates the flat-bottom organic wave fill shape with smooth rounded cap and wide cosine hills.
-    private static func wavyFillPath(upTo endX: CGFloat, floorY: CGFloat, baseHeight: CGFloat) -> Path {
+    /// Generates the flat-bottom organic wave fill shape with smooth rounded cap and flowing cosine hills.
+    private static func wavyFillPath(
+        upTo endX: CGFloat,
+        floorY: CGFloat,
+        baseHeight: CGFloat,
+        phase: Double
+    ) -> Path {
         let minTopY = floorY - baseHeight
-        let amp: CGFloat = 6.4
-        let steps = max(18, Int((endX / 2.5).rounded()))
+        let amp: CGFloat = 5.8
+        let steps = max(24, Int((endX / 2.0).rounded()))
         let cap = min(baseHeight * 0.5, endX * 0.35)
 
         var path = Path()
@@ -132,10 +161,10 @@ struct WidgetWavyProgressBar: View {
         for i in 0...steps {
             let t = CGFloat(i) / CGFloat(steps)
             let x = t * endX
-            let leftEnv = min(1, x / 16)
+            let leftEnv = min(1, x / 14)
             let rightEnv = min(1, max(0, endX - x) / 14)
             let envelope = leftEnv * rightEnv
-            let angle = (x / 94.0) * .pi * 2.0 - .pi * 0.5
+            let angle = (x / 68.0) * .pi * 2.0 - CGFloat(phase) - .pi * 0.5
             let crest = (sin(angle) * 0.5 + 0.5)
             let topY = minTopY - crest * amp * envelope
             if i == 0 {

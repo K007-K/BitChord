@@ -558,11 +558,26 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     }
 
     func playback(progress song: Song, positionMs: Int64, durationMs: Int64, isPlaying: Bool) {
-        // Position only: saved for extrapolation, but not worth a widget reload.
-        guard let player, var snapshot = Self.snapshot(of: player, playing: isPlaying) else { return }
+        let now = Date()
+        guard let player, var snapshot = Self.snapshot(
+            of: player,
+            playing: isPlaying,
+            now: now,
+            positionMsOverride: positionMs,
+            durationMsOverride: durationMs > 0 ? durationMs : nil
+        ) else { return }
         snapshot.artworkFileName = lastWritten?.artworkFileName
+        let jumped: Bool = {
+            guard let prev = lastWritten, prev.videoId == snapshot.videoId else { return true }
+            let elapsed = prev.isPlaying ? max(0, now.timeIntervalSince(prev.updatedAt)) : 0
+            let expectedMs = min(prev.durationMs, max(0, prev.positionMs + Int64(elapsed * 1_000)))
+            return abs(expectedMs - positionMs) > 1_500 || prev.isPlaying != snapshot.isPlaying
+        }()
         snapshot.save(to: defaults)
         lastWritten = snapshot
+        if jumped {
+            scheduleReload()
+        }
     }
 
     func playback(didChangeLike status: LikeStatus, song: Song) {

@@ -193,43 +193,103 @@ struct DynamicArtworkBackground: View {
     private func layerContent(for art: WidgetArt) -> some View {
         let primary = Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue)
         let secondary = Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue)
-        // Dark posters keep lighter scrim so colors shine; bright posters deepen smoothly for crisp white UI legibility.
-        let baseDarkOpacity = min(0.56, max(0.24, 0.22 + art.luminance * 0.44))
+        // Adaptive contrast adjustments so bright artwork stays readable while dark posters keep rich saturation.
+        let lumAdjust = art.luminance * 0.16
 
         GeometryReader { proxy in
+            let w = max(proxy.size.width, 1)
+            let h = max(proxy.size.height, 1)
+            let layout = posterLayout(for: art.softPillBody, in: CGSize(width: w, height: h))
+
             ZStack {
-                // Layer 1: Centered enlarged blurred album cover with gentle saturation retention to prevent greyish blur wash.
-                Image(uiImage: art.body)
+                // Layer 1A (Above slider): Recognizable lightly softened album poster framed cleanly across the card.
+                Image(uiImage: art.softPillBody)
                     .resizable()
                     .widgetAccentedArt()
-                    .aspectRatio(contentMode: .fill)
-                    .saturation(1.24)
-                    .contrast(1.08)
-                    .scaleEffect(1.18)
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .center)
+                    .frame(width: layout.width, height: layout.height)
+                    .offset(y: layout.yOffset)
+                    .saturation(1.16)
+                    .contrast(1.04)
+                    .frame(width: w, height: h, alignment: .top)
                     .clipped()
 
-                // Layer 2: Album-derived ambient gradient + luminance-adaptive dark readability overlay.
+                // Layer 1B (At & below slider): Vertically stretched from the slider line downward with motion streaks & blur.
+                Image(uiImage: art.pillDistorted)
+                    .resizable()
+                    .widgetAccentedArt()
+                    .frame(width: layout.width, height: layout.height)
+                    .offset(y: layout.yOffset)
+                    .scaleEffect(x: 1.0, y: 1.22, anchor: UnitPoint(x: 0.5, y: 0.45))
+                    .saturation(1.22)
+                    .frame(width: w, height: h, alignment: .top)
+                    .clipped()
+                    .mask {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .clear, location: 0),
+                                .init(color: .clear, location: 0.46),
+                                .init(color: .white.opacity(0.65), location: 0.56),
+                                .init(color: .white, location: 0.68),
+                                .init(color: .white, location: 1),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+
+                // Layer 2A: Gentle outer-corner vignette keeping center-top poster sharp while framing edge labels.
                 RadialGradient(
-                    colors: [
-                        primary.opacity(0.36),
-                        secondary.opacity(0.58),
+                    stops: [
+                        .init(color: .clear, location: 0.25),
+                        .init(color: secondary.opacity(0.24), location: 0.68),
+                        .init(color: Color.black.opacity(0.38), location: 1),
                     ],
-                    center: .init(x: 0.42, y: 0.32),
-                    startRadius: 12,
-                    endRadius: max(proxy.size.width, proxy.size.height) * 0.90
+                    center: .init(x: 0.54, y: 0.34),
+                    startRadius: 8,
+                    endRadius: max(w, h) * 0.72
+                )
+
+                // Layer 2B: Minimal top header scrim, near-clear poster window, and deep moody bottom gradient below slider.
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(0.24 + lumAdjust), location: 0),
+                        .init(color: Color.black.opacity(0.06 + lumAdjust), location: 0.26),
+                        .init(color: primary.opacity(0.10), location: 0.44),
+                        .init(color: secondary.opacity(0.32), location: 0.68),
+                        .init(color: Color.black.opacity(0.46 + lumAdjust), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
                 )
 
                 LinearGradient(
                     stops: [
-                        .init(color: secondary.opacity(baseDarkOpacity * 0.92), location: 0),
-                        .init(color: Color.black.opacity(baseDarkOpacity * 0.62), location: 0.46),
-                        .init(color: Color.black.opacity(baseDarkOpacity + 0.16), location: 1),
+                        .init(color: .clear, location: 0.42),
+                        .init(color: secondary.opacity(0.28), location: 0.70),
+                        .init(color: Color.black.opacity(0.28 + lumAdjust * 0.5), location: 1),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
             }
+        }
+    }
+
+    /// Computes aspect-fill geometry anchored at upper-center (focalY ~ 0.36) so subjects & cover typography sit cleanly above the slider.
+    private func posterLayout(for image: UIImage, in container: CGSize) -> (width: CGFloat, height: CGFloat, yOffset: CGFloat) {
+        let cw = max(container.width, 1)
+        let ch = max(container.height, 1)
+        let iw = max(image.size.width * image.scale, 1)
+        let ih = max(image.size.height * image.scale, 1)
+        let imageAspect = iw / ih
+        let containerAspect = cw / ch
+        if containerAspect > imageAspect {
+            let scaledHeight = cw / imageAspect
+            let overflowY = max(0, scaledHeight - ch)
+            return (cw * 1.02, scaledHeight * 1.02, -overflowY * 0.24)
+        } else {
+            let scaledWidth = ch * imageAspect
+            return (scaledWidth * 1.02, ch * 1.02, 0)
         }
     }
 }
