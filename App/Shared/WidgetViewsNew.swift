@@ -1,6 +1,5 @@
-// New widget views: style-aware home-screen views and lock-screen views.
-// Companion to WidgetViews.swift. Existing CompactWidgetView / WideWidgetView / PillWidgetView
-// gain a style property; new LargeWidgetView and lock-screen views live here.
+// Style-aware Home Screen widget layouts (Artwork/Glass/Minimal, 4×4 Large) and Lock Screen widgets.
+
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -16,6 +15,7 @@ struct GlassBackground: View {
             if let art {
                 Image(uiImage: art.body)
                     .resizable()
+                    .widgetAccentedArt()
                     .scaledToFill()
             } else {
                 WidgetPlaceholderArt()
@@ -40,22 +40,28 @@ struct ArtThumbnail: View {
     var size: CGFloat
 
     var body: some View {
+        let radius = size * 0.18
         Group {
             if let art {
                 Image(uiImage: art.cover)
                     .resizable()
+                    .widgetAccentedArt()
                     .scaledToFill()
             } else {
                 WidgetPlaceholderArt()
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+        }
         .accessibilityLabel(SharedStrings.widgetArtwork)
     }
 }
 
-// MARK: - Style background chooser (WidgetKit canvas)
+// MARK: - Style background choosers
 
 extension View {
     @ViewBuilder
@@ -74,9 +80,25 @@ extension View {
             self.widgetBackground(canvas) { MinimalBackground() }
         }
     }
+
+    @ViewBuilder
+    func pillBackground(
+        _ style: WidgetStyle,
+        art: WidgetArt?,
+        canvas: WidgetCanvas
+    ) -> some View {
+        switch style {
+        case .artwork:
+            self.widgetBackground(canvas) { WidgetPillBackdrop(art: art) }
+        case .glass:
+            self.widgetBackground(canvas) { GlassBackground(art: art) }
+        case .minimal:
+            self.widgetBackground(canvas) { MinimalBackground() }
+        }
+    }
 }
 
-// MARK: - Glass / Minimal content layouts (small)
+// MARK: - Compact (2×2)
 
 struct StyledCompactContent: View {
     var face: WidgetFace
@@ -90,7 +112,9 @@ struct StyledCompactContent: View {
                 Text(face.title)
                     .font(.system(.footnote, weight: .semibold))
                     .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 4)
@@ -110,7 +134,7 @@ struct StyledCompactContent: View {
             .padding(.bottom, 4)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                ArtThumbnail(art: art, size: 60)
+                ArtThumbnail(art: art, size: 58)
                     .padding(.leading, 2)
                 Spacer(minLength: 0)
                 Text(face.title)
@@ -136,7 +160,7 @@ struct StyledCompactContent: View {
     }
 }
 
-// MARK: - Glass / Minimal content layouts (medium-wide)
+// MARK: - Wide (4×2)
 
 struct StyledWideContent: View {
     var face: WidgetFace
@@ -152,11 +176,13 @@ struct StyledWideContent: View {
                         Text(face.title)
                             .font(.system(.subheadline, weight: .semibold))
                             .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                             .lineLimit(1)
                         if face.hasTrack, let artist = face.artist {
                             Text(artist)
                                 .font(.caption)
-                                .foregroundStyle(.white.opacity(0.7))
+                                .foregroundStyle(.white.opacity(0.78))
+                                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                                 .lineLimit(1)
                         }
                     }
@@ -178,7 +204,7 @@ struct StyledWideContent: View {
             }
         } else {
             HStack(spacing: 12) {
-                ArtThumbnail(art: art, size: 72)
+                ArtThumbnail(art: art, size: 78)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(face.title)
                         .font(.system(.subheadline, weight: .semibold))
@@ -187,7 +213,7 @@ struct StyledWideContent: View {
                     if face.hasTrack, let artist = face.artist {
                         Text(artist)
                             .font(.caption)
-                            .foregroundStyle(.white.opacity(0.7))
+                            .foregroundStyle(.white.opacity(0.72))
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -212,7 +238,7 @@ struct StyledWideContent: View {
     }
 }
 
-// MARK: - CompactWidgetView / WideWidgetView / PillWidgetView style extensions
+// MARK: - Style initializers
 
 extension CompactWidgetView {
     init(snapshot: NowPlayingSnapshot?, art: WidgetArt?, style: WidgetStyle) {
@@ -238,7 +264,7 @@ extension PillWidgetView {
     }
 }
 
-// MARK: - Large Widget (NEW)
+// MARK: - Large Widget (4×4)
 
 /// 4×4 large home-screen widget: big cover + full five-button transport.
 struct LargeWidgetView: View {
@@ -247,60 +273,69 @@ struct LargeWidgetView: View {
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
 
-    static let band: CGFloat = 88
+    static let band: CGFloat = 94
 
     var body: some View {
         let face = WidgetFace(snapshot)
         VStack(spacing: 0) {
             if style != .artwork {
-                Group {
-                    if let art {
-                        Image(uiImage: art.cover)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        WidgetPlaceholderArt()
+                let corner: CGFloat = style == .minimal ? 18 : 14
+                Rectangle()
+                    .fill(.clear)
+                    .overlay {
+                        if let art {
+                            Image(uiImage: art.cover)
+                                .resizable()
+                                .widgetAccentedArt()
+                                .scaledToFill()
+                        } else {
+                            WidgetPlaceholderArt()
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: style == .minimal ? 190 : 180)
-                .clipShape(RoundedRectangle(cornerRadius: style == .minimal ? 18 : 0, style: .continuous))
-                .padding(style == .minimal ? 12 : 0)
-                .padding(.top, style == .minimal ? 4 : 0)
-                .accessibilityLabel(SharedStrings.widgetArtwork)
+                    .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: corner, style: .continuous)
+                            .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 14)
+                    .accessibilityLabel(SharedStrings.widgetArtwork)
             } else {
                 Spacer(minLength: 0)
             }
+
             VStack(spacing: 2) {
                 Text(face.title)
                     .font(.system(.headline, weight: .bold))
                     .foregroundStyle(.white)
+                    .shadow(color: style == .artwork ? .black.opacity(0.45) : .clear, radius: 2, y: 1)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if face.hasTrack, let artist = face.artist {
                     Text(artist)
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .shadow(color: style == .artwork ? .black.opacity(0.35) : .clear, radius: 2, y: 1)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack(spacing: 0) {
                     WidgetControl(intent: ToggleLikeIntent(), symbol: face.likeSymbol,
                                   label: face.likeLabel,
-                                  opacity: face.opacity(.like), isLive: face.hasTrack, glyph: 20, height: 52,
+                                  opacity: face.opacity(.like), isLive: face.hasTrack, glyph: 20, height: 50,
                                   isOn: face.hasTrack && face.isLiked)
                     WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill",
                                   label: SharedStrings.widgetPrevious,
-                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 22, height: 52)
+                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 22, height: 50)
                     WidgetControl(intent: TogglePlaybackIntent(), symbol: face.toggleSymbol,
                                   label: face.toggleLabel,
-                                  opacity: face.opacity(.togglePlayPause), isLive: face.hasTrack, glyph: 30, height: 52)
+                                  opacity: face.opacity(.togglePlayPause), isLive: face.hasTrack, glyph: 30, height: 50)
                     WidgetControl(intent: NextTrackIntent(), symbol: "forward.fill",
                                   label: SharedStrings.widgetNext,
-                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 22, height: 52)
+                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 22, height: 50)
                     WidgetControl(intent: ToggleShuffleIntent(), symbol: "shuffle",
                                   label: face.shuffleLabel,
-                                  opacity: face.opacity(.shuffle), isLive: face.hasTrack, glyph: 18, height: 52,
+                                  opacity: face.opacity(.shuffle), isLive: face.hasTrack, glyph: 18, height: 50,
                                   isOn: face.hasTrack && face.shuffleEnabled)
                 }
             }
@@ -315,45 +350,86 @@ struct LargeWidgetView: View {
     }
 }
 
-// MARK: - Lock Screen Circular (NEW)
+// MARK: - Lock Screen Circular
 
-/// Lock Screen circular widget: artwork circle with play/pause overlay.
+/// Lock Screen circular widget: artwork circle (or vibrant dial) with play/pause control.
 struct LockCircularWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
+    var canvas: WidgetCanvas = .widgetKit
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let face = WidgetFace(snapshot)
-        ZStack {
-            if let art {
+        let glyph = face.hasTrack ? face.toggleSymbol : "music.note"
+
+        let badge = ZStack {
+            if renderingMode == .fullColor || canvas == .inline, let art {
                 Image(uiImage: art.cover)
                     .resizable()
+                    .widgetAccentedArt()
                     .scaledToFill()
                     .clipShape(Circle())
+                Circle()
+                    .fill(.black.opacity(0.32))
+                Image(systemName: glyph)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
             } else {
-                Circle().fill(Color(white: 0.15))
-            }
-            if face.isPlaying {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.9))
+                AccessoryWidgetBackground()
+                Circle()
+                    .strokeBorder(.white.opacity(0.25), lineWidth: 1.5)
+                Image(systemName: glyph)
+                    .font(.system(size: 17, weight: .bold))
+                    .widgetAccentable()
             }
         }
+
+        Group {
+            if face.hasTrack {
+                Button(intent: TogglePlaybackIntent()) { badge }
+                    .buttonStyle(.plain)
+            } else {
+                badge
+            }
+        }
+        .lockWidgetContainer(canvas: canvas, circular: true)
         .widgetURL(SharedConstants.openPlayerURL)
-        .accessibilityLabel(face.title)
+        .accessibilityLabel(face.hasTrack ? face.toggleLabel : SharedStrings.widgetNothingPlayed)
     }
 }
 
-// MARK: - Lock Screen Rectangular (NEW)
+// MARK: - Lock Screen Rectangular
 
-/// Lock Screen rectangular widget: title + artist + prev/play/next.
+/// Lock Screen rectangular widget: mini artwork + title + artist + prev/play/next.
 struct LockRectangularWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
+    var canvas: WidgetCanvas = .widgetKit
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let face = WidgetFace(snapshot)
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
+            if renderingMode == .fullColor || canvas == .inline, let art {
+                Image(uiImage: art.cover)
+                    .resizable()
+                    .widgetAccentedArt()
+                    .scaledToFill()
+                    .frame(width: 28, height: 28)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(.white.opacity(0.16))
+                    .frame(width: 28, height: 28)
+                    .overlay {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 12, weight: .semibold))
+                            .widgetAccentable()
+                    }
+            }
+
             VStack(alignment: .leading, spacing: 1) {
                 Text(face.title)
                     .font(.system(.caption, weight: .semibold))
@@ -362,27 +438,60 @@ struct LockRectangularWidgetView: View {
                     Text(artist)
                         .font(.system(.caption2))
                         .lineLimit(1)
-                        .opacity(0.75)
+                        .opacity(0.78)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(intent: PreviousTrackIntent()) {
-                Image(systemName: "backward.fill").font(.system(size: 11, weight: .semibold))
+
+            HStack(spacing: 6) {
+                Button(intent: PreviousTrackIntent()) {
+                    Image(systemName: "backward.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .disabled(!face.hasTrack)
+
+                Button(intent: TogglePlaybackIntent()) {
+                    Image(systemName: face.toggleSymbol)
+                        .font(.system(size: 13, weight: .bold))
+                }
+                .buttonStyle(.plain)
+                .disabled(!face.hasTrack)
+
+                Button(intent: NextTrackIntent()) {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .disabled(!face.hasTrack)
             }
-            .buttonStyle(.plain)
-            .disabled(!face.hasTrack)
-            Button(intent: TogglePlaybackIntent()) {
-                Image(systemName: face.toggleSymbol).font(.system(size: 13, weight: .semibold))
-            }
-            .buttonStyle(.plain)
-            .disabled(!face.hasTrack)
-            Button(intent: NextTrackIntent()) {
-                Image(systemName: "forward.fill").font(.system(size: 11, weight: .semibold))
-            }
-            .buttonStyle(.plain)
-            .disabled(!face.hasTrack)
         }
+        .lockWidgetContainer(canvas: canvas, circular: false)
         .widgetURL(SharedConstants.openPlayerURL)
         .accessibilityLabel(face.pillTitle)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func lockWidgetContainer(canvas: WidgetCanvas, circular: Bool) -> some View {
+        switch canvas {
+        case .widgetKit:
+            containerBackground(.clear, for: .widget)
+        case .inline:
+            if circular {
+                self
+                    .clipShape(Circle())
+            } else {
+                self
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(
+                        Color(white: 0.14).opacity(0.9),
+                        in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    )
+                    .foregroundStyle(.white)
+            }
+        }
     }
 }

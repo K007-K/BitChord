@@ -140,13 +140,17 @@ struct SystemWidgetGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 18) {
-                    CompactWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 158, height: 158)
-                    CompactWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 158, height: 158)
+                HStack(spacing: 16) {
+                    LockCircularWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 58, height: 58)
+                    LockRectangularWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 220, height: 58)
                 }
-                WideWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 338, height: 158)
+                HStack(spacing: 18) {
+                    CompactWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 158, height: 158)
+                    CompactWidgetView(snapshot: snapshot, art: art, style: .minimal, canvas: .inline).frame(width: 158, height: 158)
+                }
+                LargeWidgetView(snapshot: snapshot, art: art, style: .minimal, canvas: .inline).frame(width: 338, height: 338)
                 PillWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 338, height: 158)
-                WideWidgetView(snapshot: nil, art: nil, canvas: .inline).frame(width: 338, height: 158)
+                WideWidgetView(snapshot: snapshot, art: art, canvas: .inline).frame(width: 338, height: 158)
             }
             .padding(.horizontal, 27)
             .padding(.vertical, 60)

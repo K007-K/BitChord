@@ -232,6 +232,7 @@ final class AppModel {
 
     @ObservationIgnored private var started = false
     @ObservationIgnored private var observers: [PlaybackEventObserver] = []
+    @ObservationIgnored private var widgetObserver: WidgetSnapshotObserver?
     @ObservationIgnored private var trackers: [ChangeTracker] = []
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
 
@@ -476,6 +477,8 @@ final class AppModel {
             artworkWarmer.schedule(PlayerArtworkWarmer.neighbours(in: player.queueState))
         })
 
+        let widgetSnapshotObserver = WidgetSnapshotObserver(player: player)
+        self.widgetObserver = widgetSnapshotObserver
         let observers: [PlaybackEventObserver] = [
             ScrobblingObserver(settings: settings),
             DiscordPresenceObserver(
@@ -491,7 +494,7 @@ final class AppModel {
             ),
             ReplayObserver(recorder: replayRecorder, enrichment: replayEnrichment),
             YouTubeHistoryObserver(tracker: historyTracker),
-            WidgetSnapshotObserver(player: player),
+            widgetSnapshotObserver,
             OfflineBackupObserver(backup: offlineBackup, upcoming: { [weak self] in
                 Array((self?.player.queue.state.upcoming ?? []).prefix(AudioStreamCache.queueDepth))
             }),
@@ -500,7 +503,9 @@ final class AppModel {
         self.observers = observers
 
         if launch.restoresQueue {
-            player.restore()
+            if player.restore() {
+                widgetSnapshotObserver.write()
+            }
         }
         Task { [weak self] in
             guard let self else { return }
@@ -514,9 +519,15 @@ final class AppModel {
         }
     }
 
-    /// The app went to the background: write the restart snapshot now.
+    /// The app went to the background: write the restart snapshot and refresh widgets now.
     func didEnterBackground() {
         player.flushPersistence()
+        widgetObserver?.flushReload()
+    }
+
+    /// Writes the latest player state into the App Group and requests an immediate widget reload.
+    func refreshWidgets() {
+        widgetObserver?.flushReload()
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {

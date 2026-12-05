@@ -363,6 +363,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     private var lastArtworkURL: String?
     private(set) var lastWritten: NowPlayingSnapshot?
     private var queueShapeTracker: ChangeTracker?
+    private var pendingReloadTask: Task<Void, Never>?
 
     init(player: PlayerController, defaults: UserDefaults? = NowPlayingSnapshot.sharedDefaults, reloadsWidgets: Bool = true) {
         self.player = player
@@ -424,23 +425,60 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         guard let player else { return }
         guard var snapshot = Self.snapshot(of: player, playing: playing) else {
             NowPlayingSnapshot.clear(from: defaults)
+            if reloadsWidgets {
+                NowPlayingSnapshot.clearArtwork()
+            }
+            lastArtworkURL = nil
             lastWritten = nil
-            reload()
+            reloadImmediately()
             return
         }
+        let artworkChanged: Bool
         if snapshot.artworkURL == lastArtworkURL, let previous = lastWritten?.artworkFileName {
             snapshot.artworkFileName = previous
+            artworkChanged = false
         } else {
+            artworkChanged = snapshot.artworkURL != nil
             saveArtwork(snapshot.artworkURL)
         }
         snapshot.save(to: defaults)
         let changedVisibly = lastWritten.map { !$0.sameFace(as: snapshot) } ?? true
         lastWritten = snapshot
-        if changedVisibly { reload() }
+        if changedVisibly {
+            if artworkChanged {
+                // Coalesce so artwork download can complete into ONE timeline reload instead of two back-to-back calls.
+                scheduleReload()
+            } else {
+                reloadImmediately()
+            }
+        }
     }
 
-    private func reload() {
+    /// Forces an immediate widget write + timeline reload (used on backgrounding / manual refresh).
+    func flushReload() {
+        write()
+        reloadImmediately()
+    }
+
+    private func scheduleReload() {
         guard reloadsWidgets else { return }
+        pendingReloadTask?.cancel()
+        pendingReloadTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+            } catch {
+                return
+            }
+            guard let self else { return }
+            self.pendingReloadTask = nil
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    private func reloadImmediately() {
+        guard reloadsWidgets else { return }
+        pendingReloadTask?.cancel()
+        pendingReloadTask = nil
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -459,7 +497,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             snapshot.artworkFileName = NowPlayingSnapshot.artworkFileName
             snapshot.save(to: self.defaults)
             self.lastWritten = snapshot
-            self.reload()
+            self.reloadImmediately()
         }
     }
 

@@ -204,6 +204,8 @@ struct RouteDestination: View {
             NetworkLibraryScreen(kind: kind)
         case .settings:
             SettingsScreen()
+        case .widgets:
+            WidgetsScreen()
         case .equalizer:
             EqualizerScreen()
         case .sources:

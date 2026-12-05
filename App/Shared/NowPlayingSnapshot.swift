@@ -60,6 +60,12 @@ struct NowPlayingSnapshot: Codable, Hashable {
         defaults?.removeObject(forKey: defaultsKey)
     }
 
+    /// Removes the cached widget cover image from the App Group container.
+    static func clearArtwork() {
+        guard let root = containerURL else { return }
+        try? FileManager.default.removeItem(at: root.appending(path: artworkFileName))
+    }
+
     /// The saved cover, when there is one.
     var artworkFileURL: URL? {
         guard let artworkFileName, let root = Self.containerURL else { return nil }

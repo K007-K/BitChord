@@ -1,18 +1,19 @@
+// Home-screen widget views: 2×2 compact, 4×2 wide, and 4×1 pill layouts with style and canvas support.
+
 import AppIntents
 import SwiftUI
 import WidgetKit
 
 // Ports res/layout/widget_media_compact.xml, widget_media_wide.xml and widget_media_pill.xml.
 //
-// Compiled into the app as well as the widget so the app's tests (and the debug gallery) can lay
+// Compiled into the app as well as the widget so the app's tests and Widgets screen can lay
 // them out; the widget draws them through WidgetKit's container background, the app inline.
 
 /// Where a widget view is being drawn.
 enum WidgetCanvas {
-    /// On the Home Screen: the background goes to WidgetKit (`containerBackground`), which rounds
-    /// and insets it itself.
+    /// On the Home Screen / Lock Screen: the background goes to WidgetKit (`containerBackground`).
     case widgetKit
-    /// Inside the app (tests, debug gallery): drawn inline and rounded like a widget.
+    /// Inside the app (tests, Settings preview, debug gallery): drawn inline and clipped like a widget.
     case inline
 }
 
@@ -53,11 +54,13 @@ struct WidgetCoverBackdrop: View {
                 if let art {
                     Image(uiImage: art.cover)
                         .resizable()
+                        .widgetAccentedArt()
                         .scaledToFill()
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .clipped()
                     Image(uiImage: art.softened)
                         .resizable()
+                        .widgetAccentedArt()
                         .scaledToFill()
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .clipped()
@@ -77,8 +80,8 @@ struct WidgetCoverBackdrop: View {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: .clear, location: max(0, bandStart - 0.12)),
-                            .init(color: .black.opacity(0.45), location: 1),
+                            .init(color: .clear, location: max(0, bandStart - 0.14)),
+                            .init(color: .black.opacity(0.58), location: 1),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -86,6 +89,33 @@ struct WidgetCoverBackdrop: View {
                 } else {
                     WidgetPlaceholderArt()
                 }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Rich blurred, darkened album-colour backdrop specifically for the 4×1 pill widget's Artwork style.
+struct WidgetPillBackdrop: View {
+    var art: WidgetArt?
+
+    var body: some View {
+        ZStack {
+            if let art {
+                Image(uiImage: art.body)
+                    .resizable()
+                    .widgetAccentedArt()
+                    .scaledToFill()
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.22),
+                        Color.black.opacity(0.36),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            } else {
+                WidgetPlaceholderArt()
             }
         }
         .accessibilityHidden(true)
@@ -114,7 +144,7 @@ struct WidgetControl<Intent: AppIntent>: View {
             .frame(width: fillsWidth ? nil : height, height: height)
             .background {
                 // widget_toggle_on: a soft disc behind a toggle that is on.
-                if isOn { Circle().fill(.white.opacity(0.2)).frame(width: height, height: height) }
+                if isOn { Circle().fill(.white.opacity(0.22)).frame(width: height, height: height) }
             }
             .contentShape(Rectangle())
         if isLive {
@@ -137,6 +167,22 @@ extension View {
             self.background { background() }
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
+    }
+}
+
+extension Image {
+    /// Ensures iOS 18+ Tinted/Accented Home Screen mode renders album covers cleanly instead of solid tint slabs.
+    @ViewBuilder
+    func widgetAccentedArt() -> some View {
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            self.widgetAccentedRenderingMode(.desaturated)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
@@ -191,26 +237,35 @@ struct PillWidgetView: View {
 
     var body: some View {
         let face = WidgetFace(snapshot)
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Group {
                 if let art {
-                    Image(uiImage: art.cover).resizable().scaledToFill()
+                    Image(uiImage: art.cover)
+                        .resizable()
+                        .widgetAccentedArt()
+                        .scaledToFill()
                 } else {
                     WidgetPlaceholderArt()
                 }
             }
             .frame(width: 64, height: 64)
             .clipShape(Circle())
+            .overlay {
+                Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1)
+            }
             .accessibilityLabel(SharedStrings.widgetArtwork)
-            VStack(alignment: .leading, spacing: 0) {
+
+            VStack(alignment: .leading, spacing: 2) {
                 Text(face.pillTitle)
                     .font(.system(.callout, weight: .semibold))
                     .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                     .lineLimit(1)
                     .padding(.horizontal, 10)
                 HStack(spacing: 0) {
                     WidgetControl(intent: ToggleLikeIntent(), symbol: face.likeSymbol, label: face.likeLabel,
-                                  opacity: face.opacity(.like), isLive: face.hasTrack, glyph: 18, height: 38, fillsWidth: false)
+                                  opacity: face.opacity(.like), isLive: face.hasTrack, glyph: 18, height: 38, fillsWidth: false,
+                                  isOn: face.hasTrack && face.isLiked)
                     Spacer(minLength: 0)
                     WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill", label: SharedStrings.widgetPrevious,
                                   opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 17, height: 38, fillsWidth: false)
@@ -229,11 +284,11 @@ struct PillWidgetView: View {
             }
             .padding(.top, 4)
         }
-        .padding(.leading, 7)
+        .padding(.leading, 10)
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .styleBackground(style, art: art, band: 70, canvas: canvas)
+        .pillBackground(style, art: art, canvas: canvas)
         .widgetURL(SharedConstants.openPlayerURL)
     }
 }

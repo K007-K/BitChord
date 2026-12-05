@@ -40,6 +40,10 @@ struct WidgetStyleQuery: EntityQuery {
     func suggestedEntities() async throws -> [WidgetStyleEntity] {
         WidgetStyle.allCases.map { WidgetStyleEntity($0) }
     }
+
+    func defaultResult() async -> WidgetStyleEntity? {
+        WidgetStyleEntity(.artwork)
+    }
 }
 
 // MARK: - AppIntent

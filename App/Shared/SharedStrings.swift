@@ -8,12 +8,7 @@ import Foundation
 /// rather than shipping a second copy of every translation. In the app this is what `L10n` does.
 enum SharedStrings {
     /// The containing app's bundle: `Bundle.main` in the app, two levels up from an `.appex`.
-    static var appBundle: Bundle {
-        let main = Bundle.main
-        guard main.bundleURL.pathExtension == "appex" else { return main }
-        let appURL = main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        return Bundle(url: appURL) ?? main
-    }
+    static var appBundle: Bundle { SharedConstants.hostAppBundle }
 
     /// The in-app language key (`LanguageBundle.overrideKey`). The app keeps it in its own defaults;
     /// the app mirrors it into the App Group under the same key (``WidgetLanguageMirror``) so the

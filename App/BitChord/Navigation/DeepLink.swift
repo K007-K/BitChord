@@ -81,6 +81,7 @@ enum DeepLink: Hashable {
             return .search(query: q, play: query("play") == "1" || query("play") == "true")
         case "resume": return .resume
         case "settings": return .route(.settings)
+        case "widgets": return .route(.widgets)
         case "equalizer": return .route(.equalizer)
         case "downloads": return .route(.downloads)
         case "history": return .route(.history)
