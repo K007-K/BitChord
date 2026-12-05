@@ -1,14 +1,11 @@
+// Account and profile switcher sheet featuring frosted glass account cards and squared glassmorphism action tiles.
+
 import BitChordCore
 import InnerTube
 import SwiftUI
 
 /// The account and profile selector opened from the top bar's avatar and from "Listen as" (ports
 /// ui/components/AccountProfileSelector.kt and its host in MainActivity.kt).
-///
-/// Android drops a frosted card from under the top bar over a dimmed page; the iOS form of that is
-/// a sheet with a frosted background. Same contents: "Switch account", then each Google account's
-/// email with its Personal and Brand profiles (a tick on the active one), then Add account, Manage
-/// accounts (which turns every profile row into a red "Sign out" for its account) and Settings.
 struct ProfileSwitcher: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
@@ -16,45 +13,56 @@ struct ProfileSwitcher: View {
 
     var body: some View {
         let identity = AccountIdentity(model.accounts)
+        let reduceBlur = model.settings.reduceDynamicBlur
         AccountProfileSelector(
             accounts: identity.accounts,
             activeAccountId: identity.activeAccountId,
             activeProfileId: identity.activeProfileId,
+            reduceDynamicBlur: reduceBlur,
             onSelect: { account, profile in
                 Haptics.shared.play(.select)
-                Task { await model.accounts.selectProfile(accountId: account.accountId, profileId: profile.profileId) }
+                Task {
+                    await model.accounts.selectProfile(accountId: account.accountId, profileId: profile.profileId)
+                }
                 dismiss()
             },
             onAddAccount: {
-                // Replaces this sheet with the sign-in one.
                 router.present(.googleSignIn)
             },
             onRemoveAccount: { account in
-                Task { await model.accounts.removeAccount(account.accountId) }
+                Task {
+                    await model.accounts.removeAccount(account.accountId)
+                }
                 dismiss()
             },
             onOpenSettings: { Self.openSettings(router) }
         )
-        .presentationBackground(model.settings.reduceDynamicBlur ? AnyShapeStyle(Color(.systemBackground))
-                                                                  : AnyShapeStyle(.thinMaterial))
+        .presentationBackground(
+            reduceBlur
+                ? AnyShapeStyle(Color(.systemBackground))
+                : AnyShapeStyle(.ultraThinMaterial)
+        )
+        .presentationCornerRadius(28)
         .presentationDragIndicator(.visible)
     }
 }
 
 extension ProfileSwitcher {
-    /// The selector's "Settings" row: closes the sheet and opens Settings, unless it is already open
-    /// under the account page (Android sets `showSettings = true`, which changes nothing then).
+    /// Closes the sheet and opens Settings, unless Settings is already on the navigation stack.
     static func openSettings(_ router: AppRouter) {
         router.dismissSheet()
-        if !router.path(for: router.selectedTab).contains(.settings) { router.open(.settings) }
+        if !router.path(for: router.selectedTab).contains(.settings) {
+            router.open(.settings)
+        }
     }
 }
 
-/// The selector's list, apart from where its data comes from.
+/// The selector's content: frosted glass account cards and squared glassmorphism action tiles.
 struct AccountProfileSelector: View {
     let accounts: [GoogleAccountSession]
     let activeAccountId: String?
     let activeProfileId: String?
+    var reduceDynamicBlur: Bool = false
     let onSelect: (GoogleAccountSession, YouTubeProfile) -> Void
     let onAddAccount: () -> Void
     let onRemoveAccount: (GoogleAccountSession) -> Void
@@ -64,36 +72,116 @@ struct AccountProfileSelector: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                Text(L10n.switchAccount)
-                    .font(AppTheme.Typeface.titleLarge)
-                    .foregroundStyle(.primary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(EdgeInsets(top: 18, leading: 20, bottom: 8, trailing: 20))
-                ForEach(accounts) { account in
-                    Text(ProfileSelectorText.accountHeading(account))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(EdgeInsets(top: 12, leading: 20, bottom: 4, trailing: 20))
-                    ForEach(account.profiles) { profile in
-                        let selected = account.accountId == activeAccountId && profile.profileId == activeProfileId
-                        ProfileRow(profile: profile, selected: selected, managing: managing) {
-                            if managing { onRemoveAccount(account) } else { onSelect(account, profile) }
+            VStack(alignment: .leading, spacing: 16) {
+                header
+
+                if !accounts.isEmpty {
+                    VStack(spacing: 12) {
+                        ForEach(accounts) { account in
+                            accountCard(for: account)
                         }
                     }
                 }
-                SelectorAction(symbol: "plus", label: L10n.addAccount, action: onAddAccount)
-                    .accessibilityIdentifier("profiles.addAccount")
-                SelectorAction(symbol: "person.2.badge.gearshape", label: L10n.manageAccounts) {
-                    withAnimation(.easeInOut(duration: 0.2)) { managing.toggle() }
-                }
-                .accessibilityIdentifier("profiles.manage")
-                SelectorAction(symbol: AppSymbol.settings, label: L10n.settings, action: onOpenSettings)
-                    .accessibilityIdentifier("profiles.settings")
+
+                actionTiles
+                    .padding(.top, 4)
             }
-            .padding(.bottom, 12)
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 22)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(L10n.switchAccount)
+                .font(.title2.weight(.bold))
+                .foregroundStyle(.primary)
+                .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 0)
+
+            if managing {
+                Text(L10n.signOut)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(.red.opacity(0.14), in: Capsule())
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+            }
+        }
+    }
+
+    private func accountCard(for account: GoogleAccountSession) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(ProfileSelectorText.accountHeading(account))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
+
+            ForEach(Array(account.profiles.enumerated()), id: \.element.profileId) { index, profile in
+                if index > 0 {
+                    Divider()
+                        .overlay(Color.primary.opacity(0.08))
+                        .padding(.leading, 66)
+                }
+                let selected = account.accountId == activeAccountId && profile.profileId == activeProfileId
+                ProfileRow(profile: profile, selected: selected, managing: managing) {
+                    if managing {
+                        onRemoveAccount(account)
+                    } else {
+                        onSelect(account, profile)
+                    }
+                }
+            }
+        }
+        .background {
+            GlassTileSurface(cornerRadius: 20, reduceBlur: reduceDynamicBlur, isActive: false)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var actionTiles: some View {
+        HStack(spacing: 12) {
+            GlassActionTile(
+                symbol: "plus",
+                label: L10n.addAccount,
+                tint: Color.accentColor,
+                isActive: false,
+                reduceBlur: reduceDynamicBlur,
+                action: onAddAccount
+            )
+            .accessibilityIdentifier("profiles.addAccount")
+
+            GlassActionTile(
+                symbol: "person.2.badge.gearshape",
+                label: L10n.manageAccounts,
+                tint: managing ? .red : .primary,
+                isActive: managing,
+                reduceBlur: reduceDynamicBlur
+            ) {
+                Haptics.shared.play(.select)
+                withAnimation(.smooth(duration: 0.22)) {
+                    managing.toggle()
+                }
+            }
+            .accessibilityIdentifier("profiles.manage")
+
+            GlassActionTile(
+                symbol: AppSymbol.settings,
+                label: L10n.settings,
+                tint: .primary,
+                isActive: false,
+                reduceBlur: reduceDynamicBlur,
+                action: onOpenSettings
+            )
+            .accessibilityIdentifier("profiles.settings")
+        }
     }
 }
 
@@ -113,7 +201,44 @@ enum ProfileSelectorText {
     }
 }
 
-/// One profile: photo, name, handle; a tick on the active one, or "Sign out" while managing.
+/// Frosted glass backdrop surface with specular rim border.
+private struct GlassTileSurface: View {
+    let cornerRadius: CGFloat
+    let reduceBlur: Bool
+    let isActive: Bool
+    var accent: Color = .red
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            if reduceBlur {
+                shape.fill(Color(.secondarySystemGroupedBackground))
+            } else {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(
+                    isActive
+                        ? accent.opacity(0.14)
+                        : Color.white.opacity(0.05)
+                )
+            }
+        }
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: isActive
+                        ? [accent.opacity(0.55), accent.opacity(0.18)]
+                        : [Color.white.opacity(0.28), Color.white.opacity(0.06), Color.white.opacity(0.14)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 1
+            )
+        }
+        .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+    }
+}
+
+/// One profile: photo, name, handle; a checkmark on the active one, or red "Sign out" while managing.
 private struct ProfileRow: View {
     let profile: YouTubeProfile
     let selected: Bool
@@ -123,9 +248,10 @@ private struct ProfileRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                AccountAvatar(url: profile.avatar, size: 38)
-                VStack(alignment: .leading, spacing: 1) {
+                AccountAvatar(url: profile.avatar, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
                     Text(profile.name)
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(ProfileSelectorText.profileSubtitle(profile))
@@ -134,21 +260,26 @@ private struct ProfileRow: View {
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
                 if selected && !managing {
-                    Image(systemName: AppSymbol.check)
-                        .font(.body.weight(.semibold))
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
                         .foregroundStyle(Color.accentColor)
                         .accessibilityHidden(true)
                 }
                 if managing {
                     Text(L10n.signOut)
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.red)
-                        .transition(.opacity)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.red.opacity(0.14), in: Capsule())
+                        .transition(.opacity.combined(with: .scale(scale: 0.94)))
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-            .frame(minHeight: 56)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: 58)
             .contentShape(Rectangle())
         }
         .buttonStyle(SelectorRowStyle())
@@ -159,34 +290,62 @@ private struct ProfileRow: View {
     }
 }
 
-/// Add account, Manage accounts, Settings.
-private struct SelectorAction: View {
+/// Squared frosted glassmorphism tile used for Add account, Manage accounts, and Settings.
+private struct GlassActionTile: View {
     let symbol: String
     let label: String
+    let tint: Color
+    let isActive: Bool
+    let reduceBlur: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
+            VStack(spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18))
-                    .frame(width: 24)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(isActive ? .red : tint)
+                    .frame(width: 42, height: 42)
+                    .background(
+                        (isActive ? Color.red : tint).opacity(isActive ? 0.18 : 0.11),
+                        in: Circle()
+                    )
+                    .overlay {
+                        Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.7)
+                    }
                     .accessibilityHidden(true)
+
                 Text(label)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.78)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 6)
             }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 20)
-            .frame(minHeight: 52)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .aspectRatio(1, contentMode: .fit)
+            .background {
+                GlassTileSurface(cornerRadius: 20, reduceBlur: reduceBlur, isActive: isActive)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(SelectorRowStyle())
+        .buttonStyle(GlassTileButtonStyle())
+    }
+}
+
+private struct GlassTileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1.0)
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
     }
 }
 
 private struct SelectorRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(Color(.systemFill).opacity(configuration.isPressed ? 1 : 0))
+            .background(Color(.systemFill).opacity(configuration.isPressed ? 0.65 : 0))
     }
 }
