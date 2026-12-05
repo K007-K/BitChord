@@ -1,0 +1,2 @@
+// Shared Xcode build configuration that optionally loads untracked Local.xcconfig overrides.
+#include? "../../Local.xcconfig"

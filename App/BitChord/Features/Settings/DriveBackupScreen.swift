@@ -7,8 +7,6 @@ import SwiftUI
 struct DriveBackupScreen: View {
     @Environment(AppModel.self) private var app
     @State private var manager = DriveBackupManager.shared
-    @State private var clientIdInput: String = DriveAuthSession.customClientId()
-    @State private var showClientIdEditor: Bool = false
     @State private var deviceToRestore: RemoteDriveDevice?
     @State private var deviceToDelete: RemoteDriveDevice?
 
@@ -56,13 +54,13 @@ struct DriveBackupScreen: View {
                     } label: {
                         Label("Connect Google Drive", systemImage: "icloud.and.arrow.up")
                     }
-                    .disabled(manager.isSyncing)
+                    .disabled(manager.isSyncing || !DriveAuthSession.isConfigured)
 
-                    Button("Configure OAuth Client ID") {
-                        clientIdInput = DriveAuthSession.customClientId()
-                        showClientIdEditor = true
+                    if !DriveAuthSession.isConfigured {
+                        Text("Google Drive backup isn't available in this build.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
-                    .font(.footnote)
                 }
 
                 if let err = manager.lastError {
@@ -148,33 +146,6 @@ struct DriveBackupScreen: View {
         .collectionsListBottomInset()
         .navigationTitle("Google Drive Backup")
         .navigationBarTitleDisplayMode(.large)
-        .sheet(isPresented: $showClientIdEditor) {
-            NavigationStack {
-                Form {
-                    Section {
-                        TextField("iOS OAuth Client ID (.apps.googleusercontent.com)", text: $clientIdInput)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                    } header: {
-                        Text("OAuth Client ID")
-                    } footer: {
-                        Text("Optional override if GOOGLE_DRIVE_CLIENT_ID is not bundled at build time.")
-                    }
-                }
-                .navigationTitle("Google Drive OAuth")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { showClientIdEditor = false }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            DriveAuthSession.setCustomClientId(clientIdInput)
-                            showClientIdEditor = false
-                        }
-                    }
-                }
-            }
-        }
         .alert("Restore Device?", isPresented: Binding(
             get: { deviceToRestore != nil },
             set: { if !$0 { deviceToRestore = nil } }

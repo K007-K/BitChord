@@ -171,9 +171,12 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
     private static let accessTokenKey = "drive_access_token"
     private static let refreshTokenKey = "drive_refresh_token"
     private static let expiresAtKey = "drive_expires_at"
-    private static let customClientIdKey = "drive_custom_client_id"
+    /// Whether a Google Drive iOS OAuth Client ID is bundled or injected in the environment.
+    static var isConfigured: Bool {
+        resolvedClientId() != nil
+    }
 
-    /// Resolves the iOS OAuth Client ID from environment, Info.plist, or Keychain override.
+    /// Resolves the iOS OAuth Client ID from environment or Info.plist build configuration.
     static func resolvedClientId() -> String? {
         if let env = ProcessInfo.processInfo.environment["GOOGLE_DRIVE_CLIENT_ID"]?
             .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -187,25 +190,7 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
                 return trimmed
             }
         }
-        if let saved = DriveKeychain.load(account: customClientIdKey)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-           !saved.isEmpty {
-            return saved
-        }
         return nil
-    }
-
-    static func setCustomClientId(_ value: String) {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            DriveKeychain.delete(account: customClientIdKey)
-        } else {
-            DriveKeychain.save(trimmed, account: customClientIdKey)
-        }
-    }
-
-    static func customClientId() -> String {
-        DriveKeychain.load(account: customClientIdKey) ?? ""
     }
 
     static func redirectScheme(for clientId: String) -> String {
@@ -250,7 +235,7 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
                     domain: "DriveAuth",
                     code: 400,
                     userInfo: [
-                        NSLocalizedDescriptionKey: "Set GOOGLE_DRIVE_CLIENT_ID in environment, Info.plist, or Configure OAuth Client ID below.",
+                        NSLocalizedDescriptionKey: "Google Drive backup isn't available in this build.",
                     ]
                 )
             }
@@ -289,7 +274,18 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
                 }
                 session.presentationContextProvider = self
                 session.prefersEphemeralWebBrowserSession = false
-                session.start()
+                if !session.start() {
+                    driveLog.error("ASWebAuthenticationSession failed to start for Google Drive OAuth")
+                    continuation.resume(
+                        throwing: NSError(
+                            domain: "DriveAuth",
+                            code: 500,
+                            userInfo: [
+                                NSLocalizedDescriptionKey: "Couldn't open Google sign-in.",
+                            ]
+                        )
+                    )
+                }
             }
 
             let items = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
