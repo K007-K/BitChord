@@ -71,6 +71,10 @@ final class NowPlayingModel {
     var outputs: [AudioRouting.Device] = []
     /// Until when the menu glyph shows the undo arrow after a quality upgrade.
     var revertCueUntil: Date?
+    /// Resolved Best Part timestamp in milliseconds for ``bestPartVideoId``.
+    private(set) var bestPartVideoId: String?
+    private(set) var bestPartMs: Int64?
+    private(set) var bestPartHeardVideoId: String?
     /// How far the finger has dragged the artwork sideways (undamped).
     var swipeTranslation: CGFloat = 0
     /// How far the artwork has been pulled up towards the queue, 0…1.
@@ -168,12 +172,57 @@ final class NowPlayingModel {
         }
     }
 
+    func bestPartStartMs(for song: Song) -> Int64? {
+        bestPartVideoId == song.videoId ? bestPartMs : nil
+    }
+
+    func isBestPartHeard(for song: Song) -> Bool {
+        bestPartHeardVideoId == song.videoId
+    }
+
+    func markBestPartHeard(for song: Song) {
+        bestPartHeardVideoId = song.videoId
+    }
+
+    func loadBestPart(
+        for song: Song?,
+        syncedLines: [LyricLine]?,
+        durationSeconds: TimeInterval,
+        enabled: Bool
+    ) async {
+        do {
+            try Task.checkCancellation()
+            guard enabled, let song else {
+                bestPartVideoId = song?.videoId
+                bestPartMs = nil
+                return
+            }
+            if bestPartVideoId != song.videoId {
+                bestPartVideoId = song.videoId
+                bestPartMs = nil
+            }
+            let startMs = await BestPartStore.shared.bestPartMs(
+                for: song,
+                syncedLines: syncedLines,
+                playerDurationSeconds: durationSeconds
+            )
+            try Task.checkCancellation()
+            guard bestPartVideoId == song.videoId else { return }
+            bestPartMs = startMs
+        } catch is CancellationError {
+            return
+        } catch {
+            DebugLog.w("BestPart", "Unexpected failure loading Best Part", error: error)
+        }
+    }
+
     /// A new track: the swipe, the scrub and the revert cue belonged to the last one, and the
     /// banner starts over.
     func trackDidChange() {
         scrub.trackDidChange()
         swipeTranslation = 0
         revertCueUntil = nil
+        bestPartMs = nil
         hero.trackDidChange()
     }
 

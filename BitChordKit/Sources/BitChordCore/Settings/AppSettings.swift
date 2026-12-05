@@ -197,6 +197,11 @@ public final class AppSettings {
         didSet { write(.smartVersionAlignment, smartVersionAlignment) }
     }
 
+    /// Show the Best Part skip pill over player artwork when a heatmap peak or chorus is known.
+    public var showBestPart: Bool = true {
+        didSet { write(.showBestPart, showBestPart) }
+    }
+
     /// Disk budget for cached audio, clamped to default…10 GB (the floor is the default, not zero).
     public var audioCacheLimitBytes: Int64 = AppSettings.defaultAudioCacheLimitBytes {
         didSet {
@@ -919,6 +924,7 @@ public final class AppSettings {
         dontRepeatSuggestions = readBool(.dontRepeatSuggestions, default: false)
         preferMusicOnly = readBool(.preferMusicOnly, default: false)
         smartVersionAlignment = readBool(.smartVersionAlignment, default: true)
+        showBestPart = readBool(.showBestPart, default: true)
         audioCacheLimitBytes = readInt64(.audioCacheLimitBytes, default: Self.defaultAudioCacheLimitBytes)
 
         equalizerEnabled = readBool(.equalizerEnabled, default: false)

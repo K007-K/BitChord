@@ -109,6 +109,14 @@ struct NowPlayingScreen: View {
                 lookup: app.canvas
             )
         }
+        .task(id: bestPartKey) {
+            await model.loadBestPart(
+                for: player.currentSong,
+                syncedLines: model.lyrics.lines,
+                durationSeconds: player.duration,
+                enabled: settings.showBestPart
+            )
+        }
         .task {
             // The route half of the pipeline, for the output caption and sheet, while the player
             // is up; and the party's badge, which changes about twice a party.
@@ -226,6 +234,10 @@ struct NowPlayingScreen: View {
     private var canvasKey: String {
         let song = player.currentSong
         return "\(song?.videoId ?? "")|\(song?.albumName ?? "")|\(canvasAllowed)|\(settings.prioritizeSpotifyCanvas)"
+    }
+
+    private var bestPartKey: String {
+        "\(player.currentSong?.videoId ?? "")|\(model.lyrics.lines?.count ?? -1)|\(settings.showBestPart)"
     }
 }
 
@@ -527,24 +539,18 @@ private struct PortraitPlayer: View {
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)
                         .transition(.opacity)
+                        .allowsHitTesting(false)
                     }
-                    if main, settings.showNerdStats {
-                        PlayerNerdStatsOverlay(
-                            statsLine: PlayerNerdStatsText.line(PlayerQuality.snapshot(player: player)),
-                            automixLine: PlayerNerdStatsText.automixLine(smartFadeEnabled: settings.smartFadeEnabled, inParty: model.party.inParty, song: song),
-                            lockArt: app.currentCanvas.diagnostic
-                        )
-                        .frame(width: rect.width, height: rect.height, alignment: .bottom)
-                        .scaleEffect(pose.scale)
-                        .offset(pose.offset)
-                        .position(x: rect.midX, y: rect.midY)
-                        .dockStats()
-                        .transition(.opacity)
-                    }
+                    ArtworkFootOverlay(
+                        song: song,
+                        model: model,
+                        rect: rect,
+                        pose: pose,
+                        visible: main
+                    )
                 }
             }
         }
-        .allowsHitTesting(false)
     }
 
     /// A glyph under the sleeve that fades in with the drag to say which way a release would skip.

@@ -72,6 +72,43 @@ extension InnerTubeClient {
         ]))
     }
 
+    /// Anonymous plain `youtube.com` `next` request carrying `MARKER_TYPE_HEATMAP` markers without
+    /// writing a watch-page visit to any signed-in listener's account history.
+    public func webNext(videoId: String) async throws -> InnerTubeJSON {
+        let language = currentLanguage
+        do {
+            return try await withRetry(attempts: 2) { () async throws -> InnerTubeJSON in
+                var components = URLComponents(string: "\(Self.youtubeOrigin)/youtubei/v1/next")!
+                components.queryItems = [URLQueryItem(name: "prettyPrint", value: "false")]
+                var request = URLRequest(url: components.url!)
+                request.httpMethod = "POST"
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue(BitChordHTTP.UserAgent.chromeDesktop, forHTTPHeaderField: "User-Agent")
+                request.setValue(Self.youtubeOrigin, forHTTPHeaderField: "Origin")
+                request.setValue("\(Self.youtubeOrigin)/", forHTTPHeaderField: "Referer")
+                request.setValue(Self.webClientId, forHTTPHeaderField: "X-YouTube-Client-Name")
+                request.setValue(Self.webClientVersion, forHTTPHeaderField: "X-YouTube-Client-Version")
+                request.setValue(InnerTubeLocale.acceptLanguage(for: language), forHTTPHeaderField: "Accept-Language")
+                let body = InnerTubeJSONObject([
+                    "context": .object(InnerTubeJSONObject([
+                        "client": .object(InnerTubeJSONObject([
+                            "clientName": "WEB",
+                            "clientVersion": .string(Self.webClientVersion),
+                            "hl": .string(language),
+                            "gl": .string(Self.region),
+                        ])),
+                    ])),
+                    "videoId": .string(videoId),
+                ])
+                request.httpBody = InnerTubeJSON.object(body).serialized()
+                return try Self.jsonObject(from: try await send(request, label: "webNext").0, label: "webNext")
+            }
+        } catch {
+            DebugLog.w(Self.log, "webNext failed for \(videoId)", error: error)
+            throw error
+        }
+    }
+
     /// Timed caption transcript, a last-resort lyrics source. `get_transcript` expects a tiny
     /// protobuf: field 1, length, video id.
     public func transcript(videoId: String) async throws -> InnerTubeJSON {
