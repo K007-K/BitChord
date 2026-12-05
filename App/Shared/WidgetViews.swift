@@ -426,16 +426,20 @@ struct TransparentIdleBackdrop: View {
     var dimOpacity: Double
 
     var body: some View {
-        ZStack {
-            Image(uiImage: image)
-                .resizable()
-                .widgetAccentedArt()
-                .aspectRatio(contentMode: .fill)
-            if dimOpacity > 0 {
-                Color.black.opacity(dimOpacity)
+        Color.clear
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .widgetAccentedArt()
+                    .aspectRatio(contentMode: .fill)
             }
-        }
-        .accessibilityHidden(true)
+            .overlay {
+                if dimOpacity > 0 {
+                    Color.black.opacity(dimOpacity)
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
     }
 }
 

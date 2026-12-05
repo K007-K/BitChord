@@ -11,25 +11,29 @@ struct GlassBackground: View {
     var art: WidgetArt?
 
     var body: some View {
-        ZStack {
-            if let art {
-                Image(uiImage: art.body)
-                    .resizable()
-                    .widgetAccentedArt()
-                    .scaledToFill()
-            } else {
-                WidgetPlaceholderArt()
+        Color.clear
+            .overlay {
+                if let art {
+                    Image(uiImage: art.body)
+                        .resizable()
+                        .widgetAccentedArt()
+                        .scaledToFill()
+                } else {
+                    WidgetPlaceholderArt()
+                }
             }
-            LinearGradient(
-                colors: [
-                    Color.black.opacity(0.28),
-                    Color.black.opacity(0.42),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .accessibilityHidden(true)
+            .overlay {
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(0.28),
+                        Color.black.opacity(0.42),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipped()
+            .accessibilityHidden(true)
     }
 }
 
@@ -46,6 +50,7 @@ struct ArtThumbnail: View {
     var art: WidgetArt?
     var size: CGFloat
     var corner: CGFloat? = nil
+    var translucentEmpty: Bool = false
 
     var body: some View {
         let radius = corner ?? max(8, size * 0.18)
@@ -55,33 +60,25 @@ struct ArtThumbnail: View {
                     .resizable()
                     .widgetAccentedArt()
                     .scaledToFill()
+            } else if translucentEmpty {
+                ZStack {
+                    Color.white.opacity(0.12)
+                    Image(systemName: "music.note")
+                        .font(.system(size: max(16, size * 0.32), weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
             } else {
                 WidgetPlaceholderArt()
             }
         }
         .frame(width: size, height: size)
+        .clipped()
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(.white.opacity(0.14), lineWidth: 0.8)
         }
         .accessibilityLabel(SharedStrings.widgetArtwork)
-    }
-}
-
-/// Small crimson "BitChord" pill badge shown in Wide Liquid Glass cards.
-private struct WidgetBrandPill: View {
-    var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "waveform")
-                .font(.system(size: 8.5, weight: .bold))
-            Text("BitChord")
-                .font(.system(size: 9.5, weight: .bold))
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(WidgetPalette.crimson, in: Capsule())
     }
 }
 
@@ -162,7 +159,7 @@ struct StyledCompactContent: View {
             VStack(alignment: .leading, spacing: 2) {
                 Spacer(minLength: 0)
                 Text(face.title)
-                    .font(.system(.footnote, weight: .bold))
+                    .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                     .lineLimit(1)
@@ -170,7 +167,7 @@ struct StyledCompactContent: View {
                     .truncationMode(.tail)
                 if face.hasTrack, let artist = face.artist {
                     Text(artist)
-                        .font(.system(size: 11))
+                        .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(.white.opacity(0.76))
                         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                         .lineLimit(1)
@@ -195,7 +192,7 @@ struct StyledCompactContent: View {
             let isMinimal = style == .minimal
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
-                    ArtThumbnail(art: art, size: 50, corner: 11)
+                    ArtThumbnail(art: art, size: 50, corner: 11, translucentEmpty: !face.hasTrack)
                         .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
                     Spacer(minLength: 0)
                     Image(systemName: "waveform")
@@ -204,13 +201,13 @@ struct StyledCompactContent: View {
                 }
                 Spacer(minLength: 4)
                 Text(face.title)
-                    .font(.system(.subheadline, weight: .bold))
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 if face.hasTrack, let artist = face.artist {
                     Text(artist)
-                        .font(.system(size: 11))
+                        .font(.system(size: 11.5, weight: .regular))
                         .foregroundStyle(.white.opacity(0.68))
                         .lineLimit(1)
                 }
@@ -245,13 +242,13 @@ struct StyledCompactContent: View {
                 HStack(spacing: 4) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(face.title)
-                            .font(.system(.caption, weight: .bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                         if face.hasTrack, let artist = face.artist {
                             Text(artist)
-                                .font(.system(size: 10))
+                                .font(.system(size: 10.5, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.64))
                                 .lineLimit(1)
                         }
@@ -286,14 +283,14 @@ struct StyledWideContent: View {
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(face.title)
-                            .font(.system(.subheadline, weight: .bold))
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                         if face.hasTrack, let artist = face.artist {
                             Text(artist)
-                                .font(.caption)
+                                .font(.system(size: 12, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.78))
                                 .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                                 .lineLimit(1)
@@ -318,7 +315,7 @@ struct StyledWideContent: View {
         case .glass, .minimal:
             let isMinimal = style == .minimal
             HStack(spacing: 14) {
-                ArtThumbnail(art: art, size: 114, corner: 16)
+                ArtThumbnail(art: art, size: 114, corner: 16, translucentEmpty: !face.hasTrack)
                     .shadow(color: .black.opacity(0.38), radius: 8, y: 4)
 
                 VStack(alignment: .leading, spacing: 5) {
@@ -332,17 +329,18 @@ struct StyledWideContent: View {
                                 .foregroundStyle(.white.opacity(0.60))
                         }
                     } else {
-                        WidgetBrandPill()
+                        Spacer(minLength: 0)
                     }
 
                     Text(face.title)
-                        .font(.system(.subheadline, weight: .bold))
+                        .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     if face.hasTrack, let artist = face.artist {
                         Text(artist)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.70))
+                            .font(.system(size: 12, weight: .regular))
+                            .foregroundStyle(.white.opacity(0.76))
                             .lineLimit(1)
                     }
 
@@ -382,13 +380,14 @@ struct StyledWideContent: View {
                 VStack(spacing: 6) {
                     Spacer(minLength: 0)
                     Text(face.title)
-                        .font(.system(.subheadline, weight: .bold))
+                        .font(.system(size: 14.5, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .multilineTextAlignment(.center)
                     if face.hasTrack, let subtitle = face.subtitleWithAlbum {
                         Text(subtitle)
-                            .font(.caption2)
+                            .font(.system(size: 11.5, weight: .regular))
                             .foregroundStyle(.white.opacity(0.68))
                             .lineLimit(1)
                             .multilineTextAlignment(.center)
@@ -730,13 +729,13 @@ struct LargeWidgetView: View {
                     Spacer(minLength: 0)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(face.title)
-                            .font(.system(.title3, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                             .lineLimit(1)
                         if face.hasTrack, let subtitle = face.subtitleWithAlbum {
                             Text(subtitle)
-                                .font(.caption)
+                                .font(.system(size: 12.5, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.76))
                                 .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                                 .lineLimit(1)
@@ -752,17 +751,17 @@ struct LargeWidgetView: View {
             case .glass:
                 VStack(spacing: 10) {
                     Spacer(minLength: 2)
-                    ArtThumbnail(art: art, size: 138, corner: 20)
+                    ArtThumbnail(art: art, size: 138, corner: 20, translucentEmpty: !face.hasTrack)
                         .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
                     Spacer(minLength: 2)
                     VStack(spacing: 2) {
                         Text(face.title)
-                            .font(.system(.headline, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         if face.hasTrack, let subtitle = face.subtitleWithAlbum {
                             Text(subtitle)
-                                .font(.caption)
+                                .font(.system(size: 12.5, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.72))
                                 .lineLimit(1)
                         }
@@ -780,12 +779,12 @@ struct LargeWidgetView: View {
                     Spacer(minLength: 0)
                     VStack(spacing: 2) {
                         Text(face.title)
-                            .font(.system(.headline, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         if face.hasTrack, let subtitle = face.subtitleWithAlbum {
                             Text(subtitle)
-                                .font(.caption)
+                                .font(.system(size: 12.5, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.68))
                                 .lineLimit(1)
                         }
@@ -808,17 +807,17 @@ struct LargeWidgetView: View {
                         Spacer(minLength: 0)
                     }
                     Spacer(minLength: 0)
-                    ArtThumbnail(art: art, size: 132, corner: 18)
+                    ArtThumbnail(art: art, size: 132, corner: 18, translucentEmpty: !face.hasTrack)
                     Spacer(minLength: 0)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(face.title)
-                            .font(.system(.headline, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if face.hasTrack, let subtitle = face.subtitleWithAlbum {
                             Text(subtitle)
-                                .font(.caption)
+                                .font(.system(size: 12.5, weight: .regular))
                                 .foregroundStyle(.white.opacity(0.66))
                                 .lineLimit(1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -993,11 +992,11 @@ struct LockRectangularWidgetView: View {
             if lockStyle == .classic {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(face.title)
-                        .font(.system(.caption, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .lineLimit(1)
                     if face.hasTrack, let artist = face.artist {
                         Text(artist)
-                            .font(.system(.caption2))
+                            .font(.system(size: 11, weight: .regular))
                             .opacity(0.75)
                             .lineLimit(1)
                     }
@@ -1016,7 +1015,7 @@ struct LockRectangularWidgetView: View {
             } else {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(face.title)
-                        .font(.system(.caption, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .lineLimit(1)
                     HStack(spacing: 12) {
                         Button(intent: PreviousTrackIntent()) {
