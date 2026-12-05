@@ -33,6 +33,7 @@ struct SettingsScreen: View {
     @State private var openingWidgets = false
     @State private var openingUpdater = false
     @State private var openingDriveBackup = false
+    @State private var openingAbout = false
     // What the last export or import did, shown on the row that did it rather than as a toast: a
     // backup is the one action here whose outcome nobody can check by looking at the app
     // afterwards. Held per direction, or an import's result reports itself under "Export".
@@ -102,6 +103,7 @@ struct SettingsScreen: View {
         .navigationDestination(isPresented: $openingWidgets) { WidgetsScreen() }
         .navigationDestination(isPresented: $openingUpdater) { UpdaterScreen() }
         .navigationDestination(isPresented: $openingDriveBackup) { DriveBackupScreen() }
+        .navigationDestination(isPresented: $openingAbout) { AboutScreen() }
         .task {
             for await status in app.network.statusUpdates() {
                 metered = status.isMetered
@@ -419,6 +421,12 @@ struct SettingsScreen: View {
             SettingsRow(symbol: "arrow.down.app.fill", title: "Check for Updates",
                         subtitle: "Download & install new versions without leaving the app") {
                 openingUpdater = true
+            }
+        case .about:
+            SettingsRow(symbol: "info.circle.fill", title: "About & Developer",
+                        subtitle: "K Karthik (K007-K) · Credits, links & welcome guide",
+                        value: "v\(SettingsBackup.appVersion)") {
+                openingAbout = true
             }
         }
     }

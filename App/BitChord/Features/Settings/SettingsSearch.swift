@@ -66,6 +66,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case widgets
     // Check for Updates
     case checkForUpdates
+    // About
+    case about
     // Advanced
     case smartVersionAlignment, showNerdStats, appIcon, keepDiagnosticLog, shareDiagnosticLog
 }
@@ -211,6 +213,9 @@ enum SettingsCatalog {
                 row(.keepDiagnosticLog, L10n.keepDiagnosticLog, "debug", "logs", "bug report", "support"),
             ] + (v.diagnosticLog ? [row(.shareDiagnosticLog, L10n.shareDiagnosticLog, "debug", "logs", "bug report", "support", "export")] : [])
               + (v.alternateIcons ? [row(.appIcon, L10n.appIcon, "icon", "launcher", "logo")] : [])),
+            SettingsGroupSpec(id: "about", header: "About", rows: [
+                row(.about, "About & Developer", "developer", "karthik", "k007-k", "credits", "github", "discord", "website", "version", "onboarding", "welcome"),
+            ]),
         ]
     }
 }
