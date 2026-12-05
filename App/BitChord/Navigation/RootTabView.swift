@@ -227,6 +227,9 @@ struct RouteDestination: View {
 /// The view for a sheet.
 struct SheetDestination: View {
     let sheet: AppSheet
+    @Environment(AppModel.self) private var model
+    @Environment(PlayerController.self) private var player
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         switch sheet {
@@ -260,6 +263,15 @@ struct SheetDestination: View {
             // sign-in page, and swiping it down is the back gesture that closed Android's.
             GoogleSignInScreen()
                 .presentationDetents([.large])
+        case .audioOutput:
+            AudioOutputSheet(
+                accountName: model.accounts.activeProfile?.name,
+                makePipeline: { AudioPipelineSheet.build(player: player, settings: settings) },
+                isPlaying: player.isPlaying
+            )
+            .presentationDetents([.medium, .large])
+            .presentationBackground(.ultraThinMaterial)
+            .preferredColorScheme(.dark)
         case .partyInvite:
             NavigationStack { ListenTogetherScreen() }
         }

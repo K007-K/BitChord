@@ -364,6 +364,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     private var lastArtworkURL: String?
     private(set) var lastWritten: NowPlayingSnapshot?
     private var queueShapeTracker: ChangeTracker?
+    private var pipelineStatusTracker: ChangeTracker?
     private var pendingReloadTask: Task<Void, Never>?
 
     init(player: PlayerController, defaults: UserDefaults? = NowPlayingSnapshot.sharedDefaults, reloadsWidgets: Bool = true) {
@@ -374,6 +375,10 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         // which buttons are dimmed) but aren't playback events, so they are watched here.
         queueShapeTracker = ChangeTracker.track({ [weak player] in QueueShape(player) }, initial: false) { [weak self] _ in
             guard let self, self.player?.currentSong != nil else { return }
+            self.write()
+        }
+        pipelineStatusTracker = ChangeTracker.track({ [weak player] in player?.pipelineStatus }, initial: false) { [weak self] _ in
+            guard let self else { return }
             self.write()
         }
     }
@@ -407,6 +412,15 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         let outputName = (route.routeKind == .phone || route.deviceName == "System default")
             ? "Phone speaker"
             : route.deviceName
+        let (statusString, statusMessage): (String, String?) = switch player.pipelineStatus {
+        case .idle: ("idle", nil)
+        case .resolving: ("resolving", "Loading track…")
+        case .buffering: ("buffering", "Buffering…")
+        case .playing: ("playing", nil)
+        case .paused: ("paused", nil)
+        case .ended: ("ended", nil)
+        case .failed(let message): ("failed", message.isEmpty ? "Track unavailable" : message)
+        }
         return NowPlayingSnapshot(
             videoId: song.videoId,
             title: song.title,
@@ -423,7 +437,9 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             positionMs: Int64(player.position * 1_000),
             durationMs: Int64(player.duration * 1_000),
             updatedAt: now,
-            outputName: outputName
+            outputName: outputName,
+            playbackStatus: statusString,
+            statusMessage: statusMessage
         )
     }
 
@@ -538,5 +554,6 @@ private extension NowPlayingSnapshot {
         videoId == other.videoId && isPlaying == other.isPlaying && isLiked == other.isLiked
             && artworkFileName == other.artworkFileName && shuffleEnabled == other.shuffleEnabled
             && repeatMode == other.repeatMode && hasNext == other.hasNext && hasPrevious == other.hasPrevious
+            && playbackStatus == other.playbackStatus && outputName == other.outputName
     }
 }

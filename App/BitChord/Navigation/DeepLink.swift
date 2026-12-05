@@ -18,6 +18,8 @@ enum DeepLink: Hashable {
     case resume
     /// Open the full player (the widget's tap target, `bitchord://player`).
     case player
+    /// Open the native Audio Output sheet (`bitchord://audio-output`).
+    case audioOutput
     /// Join a Listen Together party.
     case party(code: String, server: String?)
     /// A screen of the app itself (`bitchord://settings`, `bitchord://downloads`, …).
@@ -80,6 +82,7 @@ enum DeepLink: Hashable {
             guard let q = query("q") ?? (path.isEmpty ? nil : path), !q.isEmpty else { return nil }
             return .search(query: q, play: query("play") == "1" || query("play") == "true")
         case "resume": return .resume
+        case "audio-output", "audiooutput", "output": return .audioOutput
         case "settings": return .route(.settings)
         case "widgets": return .route(.widgets)
         case "equalizer": return .route(.equalizer)

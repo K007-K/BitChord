@@ -69,3 +69,32 @@ enum LockWidgetStyle: String, CaseIterable, Codable, Sendable {
         defaults?.synchronize()
     }
 }
+
+/// Backdrop theme specifically for the Samsung One UI–inspired player widget section.
+enum OneUIWidgetTheme: String, CaseIterable, Codable, Sendable {
+    /// Signature Samsung One UI deep crimson / burgundy gradient wash over blurred album art.
+    case burgundy
+    /// Dynamic deep color wash derived directly from the playing cover art.
+    case dynamic
+
+    var displayName: String {
+        switch self {
+        case .burgundy: return "One UI Burgundy"
+        case .dynamic: return "Dynamic Artwork"
+        }
+    }
+
+    static let defaultsKey = "preferred_one_ui_widget_theme"
+
+    static func loadPreferred(from defaults: UserDefaults? = UserDefaults(suiteName: SharedConstants.appGroup)) -> OneUIWidgetTheme {
+        guard let raw = defaults?.string(forKey: defaultsKey), let theme = OneUIWidgetTheme(rawValue: raw) else {
+            return .burgundy
+        }
+        return theme
+    }
+
+    func savePreferred(to defaults: UserDefaults? = UserDefaults(suiteName: SharedConstants.appGroup)) {
+        defaults?.set(rawValue, forKey: Self.defaultsKey)
+        defaults?.synchronize()
+    }
+}

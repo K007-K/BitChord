@@ -154,6 +154,8 @@ final class AppRouter {
             if paths[selectedTab]?.last != .listenTogether { open(.listenTogether) }
         case .player:
             if player?.currentSong != nil { nowPlaying.open() }
+        case .audioOutput:
+            present(.audioOutput)
         case .resume:
             player?.play()
         case .track(let videoId):

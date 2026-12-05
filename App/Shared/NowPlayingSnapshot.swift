@@ -33,6 +33,10 @@ struct NowPlayingSnapshot: Codable, Hashable {
     var updatedAt: Date
     /// Active audio route display name (for example "Phone speaker" or connected AirPods).
     var outputName: String? = nil
+    /// Serialized pipeline state ("idle", "resolving", "buffering", "playing", "paused", "ended", "failed").
+    var playbackStatus: String? = nil
+    /// Optional human-readable error/unavailable message when `playbackStatus == "failed"`.
+    var statusMessage: String? = nil
 
     /// Where snapshots live: the App Group's defaults.
     static let defaultsKey = "now_playing_snapshot"

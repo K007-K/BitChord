@@ -31,6 +31,18 @@ struct WidgetFace: Equatable {
     var durationText: String
     /// Audio output label shown at top-left of the 4×1 Material-You player.
     var outputLabel: String
+    /// Real playback pipeline phase reflected by the One UI widget.
+    var statusKind: StatusKind
+    var statusDetail: String?
+
+    enum StatusKind: Equatable {
+        case idle
+        case loading
+        case playing
+        case paused
+        case ended
+        case failed
+    }
 
     init(_ snapshot: NowPlayingSnapshot?, at date: Date = .now) {
         hasTrack = snapshot != nil
@@ -54,6 +66,19 @@ struct WidgetFace: Equatable {
         nextEnabled = snapshot?.hasNext ?? false
         let output = snapshot?.outputName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         outputLabel = output.isEmpty ? "Phone speaker" : output
+        statusDetail = snapshot?.statusMessage
+        if snapshot == nil {
+            statusKind = .idle
+        } else {
+            switch snapshot?.playbackStatus {
+            case "resolving", "buffering": statusKind = .loading
+            case "failed": statusKind = .failed
+            case "ended": statusKind = .ended
+            case "paused": statusKind = .paused
+            case "playing": statusKind = .playing
+            default: statusKind = (snapshot?.isPlaying ?? false) ? .playing : .paused
+            }
+        }
         if let snapshot, snapshot.durationMs > 0 {
             let elapsedSinceWrite = snapshot.isPlaying ? max(0, date.timeIntervalSince(snapshot.updatedAt)) : 0
             let effectiveMs = min(snapshot.durationMs, max(0, snapshot.positionMs + Int64(elapsedSinceWrite * 1_000)))

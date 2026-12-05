@@ -9,8 +9,11 @@ import WidgetKit
 /// Shows live visual previews of every widget size/style, App Group status, and a manual reload trigger.
 struct WidgetsScreen: View {
     @Environment(AppModel.self) private var app
+    @Environment(AppRouter.self) private var router
+    @Environment(PlayerController.self) private var player
 
     @State private var selectedStyle: WidgetStyle = WidgetStyle.loadPreferred()
+    @State private var selectedOneUITheme: OneUIWidgetTheme = OneUIWidgetTheme.loadPreferred()
     @State private var selectedLockStyle: LockWidgetStyle = LockWidgetStyle.loadPreferred()
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
@@ -121,6 +124,32 @@ struct WidgetsScreen: View {
                     .font(.footnote)
             }
 
+            // MARK: - Samsung One UI Section
+            Section {
+                Picker("One UI Theme", selection: $selectedOneUITheme) {
+                    ForEach(OneUIWidgetTheme.allCases, id: \.self) { theme in
+                        Text(theme.displayName).tag(theme)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.vertical, 4)
+
+                LiveOneUIWidgetShowcase(
+                    theme: selectedOneUITheme,
+                    fallbackSnapshot: previewSnapshot,
+                    fallbackArt: previewArt,
+                    onOpenOutput: { router.present(.audioOutput) }
+                )
+                .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+            } header: {
+                Label("Samsung One UI Styles", systemImage: "rectangle.3.group.bubble.left.fill")
+                    .textCase(nil)
+                    .font(.subheadline.weight(.semibold))
+            } footer: {
+                Text("Interactive live Samsung One UI–inspired player widgets. Long-press your Home Screen → **+** → search **BitChord** → add **One UI Player** in Small, Medium, or Large.")
+                    .font(.footnote)
+            }
+
             // MARK: - Lock Screen Previews
             Section {
                 Picker("Lock Screen Style", selection: $selectedLockStyle) {
@@ -193,12 +222,17 @@ struct WidgetsScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .onAppear {
             selectedStyle = WidgetStyle.loadPreferred()
+            selectedOneUITheme = OneUIWidgetTheme.loadPreferred()
             selectedLockStyle = LockWidgetStyle.loadPreferred()
             loadLiveSnapshot()
         }
         .onChange(of: selectedStyle) { _, next in
             next.savePreferred()
             syncAndReloadWidgets(reason: "Synced \(next.displayName) style to Home Screen widgets")
+        }
+        .onChange(of: selectedOneUITheme) { _, next in
+            next.savePreferred()
+            syncAndReloadWidgets(reason: "Synced \(next.displayName) theme to One UI widgets")
         }
         .onChange(of: selectedLockStyle) { _, next in
             next.savePreferred()
@@ -311,6 +345,7 @@ struct WidgetsScreen: View {
 
     private func syncAndReloadWidgets(reason: String) {
         selectedStyle.savePreferred()
+        selectedOneUITheme.savePreferred()
         selectedLockStyle.savePreferred()
         app.refreshWidgets()
         let kinds = [
@@ -318,6 +353,7 @@ struct WidgetsScreen: View {
             "com.music.bitchord.widget.wide",
             "com.music.bitchord.widget.pill",
             "com.music.bitchord.widget.large",
+            "com.music.bitchord.widget.oneui",
             "com.music.bitchord.widget.lock.circular",
             "com.music.bitchord.widget.lock.rectangular",
         ]
@@ -327,5 +363,140 @@ struct WidgetsScreen: View {
         WidgetCenter.shared.reloadAllTimelines()
         loadLiveSnapshot()
         refreshNotice = reason
+    }
+}
+
+/// Isolated interactive Samsung One UI showcase driven live by PlayerController (drag-to-seek, Media output, symbol animations).
+private struct LiveOneUIWidgetShowcase: View {
+    let theme: OneUIWidgetTheme
+    let fallbackSnapshot: NowPlayingSnapshot
+    let fallbackArt: WidgetArt?
+    let onOpenOutput: () -> Void
+
+    @Environment(PlayerController.self) private var player
+    @State private var cachedArt: WidgetArt?
+
+    var body: some View {
+        let liveSnap = WidgetSnapshotObserver.snapshot(of: player) ?? fallbackSnapshot
+        let activeArt = (player.currentSong != nil ? (cachedArt ?? WidgetArt.load(for: NowPlayingSnapshot.load())) : nil) ?? fallbackArt
+        let hasRealSong = player.currentSong != nil
+        let interaction: OneUIInteraction? = hasRealSong ? OneUIInteraction(
+            onTogglePlayPause: { Haptics.shared.play(.select); player.togglePlayPause() },
+            onPrevious: { Haptics.shared.play(.select); _ = player.previous() },
+            onNext: { Haptics.shared.play(.select); _ = player.next() },
+            onToggleLike: {
+                Haptics.shared.play(.select)
+                _ = player.toggleLike()
+            },
+            onToggleShuffle: { Haptics.shared.play(.select); player.toggleShuffle() },
+            onSeek: { fraction in
+                let total = max(player.duration, 0)
+                guard total > 0 else { return }
+                Haptics.shared.play(.select)
+                player.seek(to: fraction * total)
+            },
+            onOpenOutput: {
+                Haptics.shared.play(.select)
+                onOpenOutput()
+            }
+        ) : nil
+
+        VStack(spacing: 16) {
+            VStack(spacing: 2) {
+                Text("SAMSUNG ONE UI GALLERY")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.72))
+                Text(hasRealSong ? "Interactive — drag slider or tap Media output" : "Play any song to control live playback")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.90))
+                    .lineLimit(1)
+            }
+
+            VStack(spacing: 6) {
+                OneUIMediaWidgetView(
+                    snapshot: liveSnap,
+                    art: activeArt,
+                    family: .systemMedium,
+                    theme: theme,
+                    canvas: .inline,
+                    entryDate: .now,
+                    interaction: interaction
+                )
+                .frame(width: 296, height: 146)
+                Text("4×2 Flagship One UI Player")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.82))
+            }
+
+            HStack(spacing: 12) {
+                VStack(spacing: 6) {
+                    OneUIMediaWidgetView(
+                        snapshot: liveSnap,
+                        art: activeArt,
+                        family: .systemSmall,
+                        theme: theme,
+                        canvas: .inline,
+                        entryDate: .now,
+                        interaction: interaction
+                    )
+                    .frame(width: 142, height: 142)
+                    Text("2×2 Compact")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
+                }
+
+                VStack(spacing: 6) {
+                    OneUIMediaWidgetView(
+                        snapshot: nil,
+                        art: nil,
+                        family: .systemSmall,
+                        theme: theme,
+                        canvas: .inline,
+                        entryDate: .now,
+                        interaction: nil
+                    )
+                    .frame(width: 142, height: 142)
+                    Text("2×2 Empty State")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
+                }
+            }
+
+            VStack(spacing: 6) {
+                OneUIMediaWidgetView(
+                    snapshot: liveSnap,
+                    art: activeArt,
+                    family: .systemLarge,
+                    theme: theme,
+                    canvas: .inline,
+                    entryDate: .now,
+                    interaction: interaction
+                )
+                .frame(width: 296, height: 296)
+                Text("4×4 Large One UI Player")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.82))
+            }
+        }
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        .background(
+            LinearGradient(
+                colors: [
+                    Color(red: 0.16, green: 0.04, blue: 0.06),
+                    Color(red: 0.08, green: 0.03, blue: 0.05),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .task(id: player.currentSong?.videoId) {
+            // Brief wait so WidgetSnapshotObserver finishes saving high-res artwork on track skip.
+            try? await Task.sleep(for: .milliseconds(250))
+            cachedArt = WidgetArt.load(for: NowPlayingSnapshot.load())
+        }
+        .animation(.smooth(duration: 0.35), value: liveSnap.videoId)
+        .animation(.smooth(duration: 0.25), value: theme)
     }
 }

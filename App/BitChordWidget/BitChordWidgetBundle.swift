@@ -10,6 +10,7 @@ struct BitChordWidgetBundle: WidgetBundle {
         NowPlayingWideWidget()
         NowPlayingPillWidget()
         NowPlayingLargeWidget()
+        NowPlayingOneUIWidget()
         // --- Lock Screen (Glass Ring / Vinyl & Controls) ---
         NowPlayingLockCircularWidget()
         NowPlayingLockRectangularWidget()
@@ -75,6 +76,86 @@ struct NowPlayingLargeWidget: Widget {
         .description(SharedStrings.widgetLargeDescription)
         .supportedFamilies([.systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+/// "One UI Player" – Samsung One UI–inspired adaptive widget (Small, Medium Flagship, Large).
+struct NowPlayingOneUIWidget: Widget {
+    static let kind = "com.music.bitchord.widget.oneui"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: Self.kind, intent: OneUIWidgetConfigurationIntent.self, provider: OneUIIntentProvider()) { entry in
+            OneUIWidgetFamilyHost(entry: entry)
+        }
+        .configurationDisplayName("One UI Player")
+        .description("Samsung One UI–inspired player with crimson blurred cover, wavy seekbar, and Media output.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+private struct OneUIIntentProvider: AppIntentTimelineProvider {
+    typealias Intent = OneUIWidgetConfigurationIntent
+    typealias Entry = OneUIIntentEntry
+
+    func placeholder(in context: Context) -> OneUIIntentEntry {
+        let live = NowPlayingSnapshot.load()
+        return OneUIIntentEntry(
+            snapshot: live ?? WidgetFace.previewSnapshot,
+            art: WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt(),
+            theme: OneUIWidgetTheme.loadPreferred()
+        )
+    }
+
+    func snapshot(for configuration: OneUIWidgetConfigurationIntent, in context: Context) async -> OneUIIntentEntry {
+        let live = NowPlayingSnapshot.load()
+        let snapshot = live ?? WidgetFace.previewSnapshot
+        let art = WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt()
+        return OneUIIntentEntry(snapshot: snapshot, art: art, theme: configuration.resolvedTheme)
+    }
+
+    func timeline(for configuration: OneUIWidgetConfigurationIntent, in context: Context) async -> Timeline<OneUIIntentEntry> {
+        let liveSnapshot = NowPlayingSnapshot.load()
+        let art = WidgetArt.load(for: liveSnapshot)
+        let theme = configuration.resolvedTheme
+        let now = Date()
+
+        if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0 {
+            let entries = (0..<12).map { step in
+                OneUIIntentEntry(
+                    date: now.addingTimeInterval(TimeInterval(step * 5)),
+                    snapshot: snap,
+                    art: art,
+                    theme: theme
+                )
+            }
+            return Timeline(entries: entries, policy: .never)
+        }
+
+        return Timeline(entries: [OneUIIntentEntry(date: now, snapshot: liveSnapshot, art: art, theme: theme)], policy: .never)
+    }
+}
+
+private struct OneUIIntentEntry: TimelineEntry {
+    var date: Date = .now
+    var snapshot: NowPlayingSnapshot?
+    var art: WidgetArt?
+    var theme: OneUIWidgetTheme
+}
+
+private struct OneUIWidgetFamilyHost: View {
+    var entry: OneUIIntentEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        OneUIMediaWidgetView(
+            snapshot: entry.snapshot,
+            art: entry.art,
+            family: family,
+            theme: entry.theme,
+            canvas: .widgetKit,
+            entryDate: entry.date
+        )
     }
 }
 
