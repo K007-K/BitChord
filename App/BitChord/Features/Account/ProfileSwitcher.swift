@@ -3,6 +3,7 @@
 import BitChordCore
 import InnerTube
 import SwiftUI
+import UIKit
 
 /// The account and profile selector opened from the top bar's avatar and from "Listen as" (ports
 /// ui/components/AccountProfileSelector.kt and its host in MainActivity.kt).
@@ -10,10 +11,11 @@ struct ProfileSwitcher: View {
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let identity = AccountIdentity(model.accounts)
-        let reduceBlur = model.settings.reduceDynamicBlur
+        let reduceBlur = model.settings.reduceDynamicBlur || reduceTransparency
         AccountProfileSelector(
             accounts: identity.accounts,
             activeAccountId: identity.activeAccountId,
@@ -37,11 +39,9 @@ struct ProfileSwitcher: View {
             },
             onOpenSettings: { Self.openSettings(router) }
         )
-        .presentationBackground(
-            reduceBlur
-                ? AnyShapeStyle(Color(.systemBackground))
-                : AnyShapeStyle(.ultraThinMaterial)
-        )
+        .presentationBackground {
+            FrostedSheetBackdrop(reduceBlur: reduceBlur)
+        }
         .presentationCornerRadius(28)
         .presentationDragIndicator(.visible)
     }
@@ -201,7 +201,81 @@ enum ProfileSelectorText {
     }
 }
 
-/// Frosted glass backdrop surface with specular rim border.
+/// Clear frosted backdrop for the modal sheet without UIKit's muddy dark-mode grey tint.
+private struct FrostedSheetBackdrop: View {
+    let reduceBlur: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        if reduceBlur {
+            Color(.systemBackground)
+        } else {
+            ZStack {
+                ScrubbedBlurView(style: .dark, intensity: 0.42)
+
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.white.opacity(0.11), location: 0),
+                        .init(color: Color.white.opacity(0.03), location: 0.28),
+                        .init(color: Color.black.opacity(0.24), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.32),
+                            Color.white.opacity(0.08),
+                            Color.white.opacity(0.14),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.9
+                )
+            }
+        }
+    }
+}
+
+/// Real UIKit backdrop blur scrubbed to partial intensity so underlying album art shines through
+/// cleanly without inheriting opaque dark-mode grey system material fill.
+private struct ScrubbedBlurView: UIViewRepresentable {
+    let style: UIBlurEffect.Style
+    let intensity: CGFloat
+
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: nil)
+        let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) {
+            view.effect = UIBlurEffect(style: style)
+        }
+        animator.pausesOnCompletion = true
+        animator.fractionComplete = intensity
+        context.coordinator.animator = animator
+        return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {
+        context.coordinator.animator?.fractionComplete = intensity
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    static func dismantleUIView(_ view: UIVisualEffectView, coordinator: Coordinator) {
+        coordinator.animator?.stopAnimation(true)
+        coordinator.animator = nil
+    }
+
+    final class Coordinator {
+        var animator: UIViewPropertyAnimator?
+    }
+}
+
+/// Sheer crystalline glassmorphism surface with top sheen and specular rim border.
 private struct GlassTileSurface: View {
     let cornerRadius: CGFloat
     let reduceBlur: Bool
@@ -210,31 +284,52 @@ private struct GlassTileSurface: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        ZStack {
+        Group {
             if reduceBlur {
                 shape.fill(Color(.secondarySystemGroupedBackground))
+            } else if #available(iOS 26.0, *) {
+                shape
+                    .fill(
+                        LinearGradient(
+                            colors: isActive
+                                ? [accent.opacity(0.18), accent.opacity(0.06)]
+                                : [Color.white.opacity(0.09), Color.white.opacity(0.02)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .glassEffect(
+                        isActive
+                            ? .clear.tint(accent.opacity(0.16)).interactive()
+                            : .clear.interactive(),
+                        in: shape
+                    )
             } else {
-                shape.fill(.ultraThinMaterial)
-                shape.fill(
-                    isActive
-                        ? accent.opacity(0.14)
-                        : Color.white.opacity(0.05)
-                )
+                shape
+                    .fill(
+                        LinearGradient(
+                            colors: isActive
+                                ? [accent.opacity(0.20), accent.opacity(0.07)]
+                                : [Color.white.opacity(0.11), Color.white.opacity(0.03)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
             }
         }
         .overlay {
             shape.strokeBorder(
                 LinearGradient(
                     colors: isActive
-                        ? [accent.opacity(0.55), accent.opacity(0.18)]
-                        : [Color.white.opacity(0.28), Color.white.opacity(0.06), Color.white.opacity(0.14)],
+                        ? [accent.opacity(0.60), accent.opacity(0.18)]
+                        : [Color.white.opacity(0.30), Color.white.opacity(0.06), Color.white.opacity(0.16)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
-                lineWidth: 1
+                lineWidth: 0.9
             )
         }
-        .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
     }
 }
 
@@ -301,17 +396,17 @@ private struct GlassActionTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 Image(systemName: symbol)
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(isActive ? .red : tint)
                     .frame(width: 42, height: 42)
                     .background(
-                        (isActive ? Color.red : tint).opacity(isActive ? 0.18 : 0.11),
+                        (isActive ? Color.red : tint).opacity(isActive ? 0.22 : 0.13),
                         in: Circle()
                     )
                     .overlay {
-                        Circle().strokeBorder(.white.opacity(0.14), lineWidth: 0.7)
+                        Circle().strokeBorder(.white.opacity(0.22), lineWidth: 0.8)
                     }
                     .accessibilityHidden(true)
 
@@ -321,8 +416,10 @@ private struct GlassActionTile: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.78)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .top)
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .aspectRatio(1, contentMode: .fit)
             .background {
