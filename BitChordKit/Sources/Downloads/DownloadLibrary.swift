@@ -326,6 +326,31 @@ public final class DownloadLibrary {
         persist()
     }
 
+    /// Registers a restored downloaded audio file (and any owning release collections) back into `library.json`.
+    @discardableResult
+    public func restoreDownloadedTrack(_ record: SavedTrackRecord, collections restoredCollections: [SavedCollection] = []) -> Bool {
+        guard store.exists(relativePath: record.path) else {
+            DebugLog.e("Downloads", "refusing to restore \(record.videoId): file missing at \(record.path)")
+            return false
+        }
+        saved[record.videoId] = record.path
+        records[record.videoId] = record
+        for collection in restoredCollections where collection.videoIds.contains(record.videoId) {
+            if var existing = collections[collection.id] {
+                var seen = Set(existing.videoIds)
+                let extra = collection.videoIds.filter { seen.insert($0).inserted }
+                existing.videoIds.append(contentsOf: extra)
+                if existing.artworkPath == nil { existing.artworkPath = collection.artworkPath }
+                if existing.thumbnailUrl == nil { existing.thumbnailUrl = collection.thumbnailUrl }
+                collections[collection.id] = existing
+            } else {
+                collections[collection.id] = collection
+            }
+        }
+        persist()
+        return true
+    }
+
     /// The imported record whose file has these bytes, if any (dedupe on re-import).
     func importedRecord(where matches: (SavedTrackRecord) -> Bool) -> SavedTrackRecord? {
         records.values.first { $0.origin == .imported && matches($0) }

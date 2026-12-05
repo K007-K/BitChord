@@ -59,6 +59,7 @@ struct RootTabView: View {
             if net.isOnline {
                 DriveBackupManager.shared.syncIfDueOnLaunch(
                     stats: model.replayStats,
+                    downloadLibrary: model.downloadLibrary,
                     isMetered: net.isMetered == true
                 )
             }

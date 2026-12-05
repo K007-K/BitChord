@@ -2,6 +2,7 @@
 import AuthenticationServices
 import BitChordCore
 import CryptoKit
+import Downloads
 import Foundation
 import Observation
 import OSLog
@@ -120,8 +121,11 @@ enum GzipCodec {
 
 private enum DriveKeychain {
     private static let service = "com.music.bitchord.drive"
+    /// Session fallback so OAuth tokens remain usable even if Keychain lacks entitlements (e.g. unsigned Simulator builds returning -34018).
+    private static var memoryFallback: [String: String] = [:]
 
     static func save(_ value: String, account: String) {
+        memoryFallback[account] = value
         let data = Data(value.utf8)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -131,7 +135,10 @@ private enum DriveKeychain {
         SecItemDelete(query as CFDictionary)
         var attrs = query
         attrs[kSecValueData as String] = data
-        SecItemAdd(attrs as CFDictionary, nil)
+        let status = SecItemAdd(attrs as CFDictionary, nil)
+        if status != errSecSuccess {
+            driveLog.error("DriveKeychain.save(\(account, privacy: .public)) failed with status \(status)")
+        }
     }
 
     static func load(account: String) -> String? {
@@ -143,27 +150,41 @@ private enum DriveKeychain {
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess,
+           let data = item as? Data,
+           let str = String(data: data, encoding: .utf8) {
+            memoryFallback[account] = str
+            return str
+        }
+        if status != errSecItemNotFound && status != errSecSuccess {
+            driveLog.error("DriveKeychain.load(\(account, privacy: .public)) failed with status \(status)")
+        }
+        return memoryFallback[account]
     }
 
     static func delete(account: String) {
+        memoryFallback.removeValue(forKey: account)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        if status != errSecSuccess && status != errSecItemNotFound {
+            driveLog.error("DriveKeychain.delete(\(account, privacy: .public)) failed with status \(status)")
+        }
     }
 }
 
 // MARK: - OAuth (PKCE via ASWebAuthenticationSession)
 
-/// Handles Google OAuth 2.0 PKCE sign-in, token refresh, and revocation for the `drive.appdata` scope.
+/// Handles Google OAuth 2.0 PKCE sign-in, token refresh, and revocation for `drive.appdata` and `drive.file`.
 @MainActor
 final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextProviding {
-    private static let scope = "https://www.googleapis.com/auth/drive.appdata"
+    static let appDataScope = "https://www.googleapis.com/auth/drive.appdata"
+    static let fileScope = "https://www.googleapis.com/auth/drive.file"
+    private static let combinedScope = "\(appDataScope) \(fileScope)"
     private static let authEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
     private static let tokenEndpoint = "https://oauth2.googleapis.com/token"
     private static let revokeEndpoint = "https://oauth2.googleapis.com/revoke"
@@ -171,9 +192,18 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
     private static let accessTokenKey = "drive_access_token"
     private static let refreshTokenKey = "drive_refresh_token"
     private static let expiresAtKey = "drive_expires_at"
+    private static let grantedScopeKey = "drive_granted_scope"
     /// Whether a Google Drive iOS OAuth Client ID is bundled or injected in the environment.
     static var isConfigured: Bool {
         resolvedClientId() != nil
+    }
+
+    var hasFileScope: Bool {
+        let raw = DriveKeychain.load(account: Self.grantedScopeKey)
+            ?? UserDefaults.standard.string(forKey: "drive_backup_granted_scope")
+        guard let raw else { return false }
+        let parts = raw.split(whereSeparator: \.isWhitespace).map(String.init)
+        return parts.contains(Self.fileScope) || parts.contains("https://www.googleapis.com/auth/drive")
     }
 
     /// Resolves the iOS OAuth Client ID from environment or Info.plist build configuration.
@@ -205,8 +235,11 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
             .first(where: \.isKeyWindow) ?? ASPresentationAnchor()
     }
 
-    func validAccessToken() async throws -> String {
+    func validAccessToken(requiringFileScope: Bool = false) async throws -> String {
         do {
+            if requiringFileScope && !hasFileScope {
+                return try await signIn(scope: Self.combinedScope, includeGrantedScopes: true)
+            }
             if let token = DriveKeychain.load(account: Self.accessTokenKey),
                let expRaw = DriveKeychain.load(account: Self.expiresAtKey),
                let exp = Double(expRaw),
@@ -215,7 +248,11 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
             }
             if let refresh = DriveKeychain.load(account: Self.refreshTokenKey),
                let clientId = Self.resolvedClientId() {
-                return try await refreshAccessToken(refreshToken: refresh, clientId: clientId)
+                let refreshed = try await refreshAccessToken(refreshToken: refresh, clientId: clientId)
+                if requiringFileScope && !hasFileScope {
+                    return try await signIn(scope: Self.combinedScope, includeGrantedScopes: true)
+                }
+                return refreshed
             }
             throw NSError(
                 domain: "DriveAuth",
@@ -228,7 +265,19 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
         }
     }
 
-    func signIn() async throws -> String {
+    /// Obtains a valid access token, prompting Google sign-in if stored credentials are missing or expired.
+    func interactiveAccessToken(requiringFileScope: Bool = false) async throws -> String {
+        do {
+            return try await validAccessToken(requiringFileScope: requiringFileScope)
+        } catch let err as NSError where err.code == 401 {
+            return try await signIn(scope: Self.combinedScope, includeGrantedScopes: true)
+        } catch {
+            driveLog.error("Interactive Google Drive auth failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    func signIn(scope requestedScope: String? = nil, includeGrantedScopes: Bool = false) async throws -> String {
         do {
             guard let clientId = Self.resolvedClientId() else {
                 throw NSError(
@@ -245,16 +294,20 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
             let redirectURI = "\(scheme):/oauth2redirect"
 
             var components = URLComponents(string: Self.authEndpoint)!
-            components.queryItems = [
+            var queryItems = [
                 URLQueryItem(name: "client_id", value: clientId),
                 URLQueryItem(name: "redirect_uri", value: redirectURI),
                 URLQueryItem(name: "response_type", value: "code"),
-                URLQueryItem(name: "scope", value: Self.scope),
+                URLQueryItem(name: "scope", value: requestedScope ?? Self.combinedScope),
                 URLQueryItem(name: "code_challenge", value: challenge),
                 URLQueryItem(name: "code_challenge_method", value: "S256"),
                 URLQueryItem(name: "access_type", value: "offline"),
                 URLQueryItem(name: "prompt", value: "consent"),
             ]
+            if includeGrantedScopes {
+                queryItems.append(URLQueryItem(name: "include_granted_scopes", value: "true"))
+            }
+            components.queryItems = queryItems
             guard let authURL = components.url else {
                 throw URLError(.badURL)
             }
@@ -315,6 +368,8 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
         DriveKeychain.delete(account: Self.accessTokenKey)
         DriveKeychain.delete(account: Self.refreshTokenKey)
         DriveKeychain.delete(account: Self.expiresAtKey)
+        DriveKeychain.delete(account: Self.grantedScopeKey)
+        UserDefaults.standard.removeObject(forKey: "drive_backup_granted_scope")
         guard let token, var components = URLComponents(string: Self.revokeEndpoint) else { return }
         components.queryItems = [URLQueryItem(name: "token", value: token)]
         guard let url = components.url else { return }
@@ -387,6 +442,10 @@ final class DriveAuthSession: NSObject, ASWebAuthenticationPresentationContextPr
             if let refresh = json["refresh_token"] as? String {
                 DriveKeychain.save(refresh, account: Self.refreshTokenKey)
             }
+            if let scope = json["scope"] as? String, !scope.isEmpty {
+                DriveKeychain.save(scope, account: Self.grantedScopeKey)
+                UserDefaults.standard.set(scope, forKey: "drive_backup_granted_scope")
+            }
             return access
         } catch {
             driveLog.error("OAuth token request failed: \(error.localizedDescription, privacy: .public)")
@@ -428,11 +487,12 @@ struct DriveProfile {
     let name: String?
 }
 
-/// Minimal Google Drive REST v3 client targeting `appDataFolder`.
+/// Google Drive REST v3 client targeting both hidden `appDataFolder` and visible `drive.file` folders.
 enum DriveApi {
     private static let apiBase = "https://www.googleapis.com/drive/v3"
     private static let uploadBase = "https://www.googleapis.com/upload/drive/v3"
     private static let fields = "id,name,md5Checksum,modifiedTime,size,appProperties"
+    private static let folderMimeType = "application/vnd.google-apps.folder"
 
     static func profile(token: String) async throws -> DriveProfile {
         do {
@@ -454,16 +514,23 @@ enum DriveApi {
     }
 
     static func listAll(token: String) async throws -> [DriveFileInfo] {
+        try await listFiles(token: token, spaces: "appDataFolder")
+    }
+
+    static func listFiles(token: String, spaces: String, query: String? = nil) async throws -> [DriveFileInfo] {
         do {
             var all: [DriveFileInfo] = []
             var pageToken: String?
             repeat {
                 var components = URLComponents(string: "\(apiBase)/files")!
                 var items = [
-                    URLQueryItem(name: "spaces", value: "appDataFolder"),
+                    URLQueryItem(name: "spaces", value: spaces),
                     URLQueryItem(name: "fields", value: "nextPageToken,files(\(fields))"),
                     URLQueryItem(name: "pageSize", value: "200"),
                 ]
+                if let query, !query.isEmpty {
+                    items.append(URLQueryItem(name: "q", value: query))
+                }
                 if let pageToken { items.append(URLQueryItem(name: "pageToken", value: pageToken)) }
                 components.queryItems = items
 
@@ -473,24 +540,66 @@ enum DriveApi {
                 let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
                 let files = root["files"] as? [[String: Any]] ?? []
                 for item in files {
-                    guard let id = item["id"] as? String,
-                          let name = item["name"] as? String else { continue }
-                    let sizeStr = item["size"] as? String
-                    let size = sizeStr.flatMap(Int64.init) ?? (item["size"] as? Int64) ?? 0
-                    all.append(DriveFileInfo(
-                        id: id,
-                        name: name,
-                        md5: item["md5Checksum"] as? String,
-                        modifiedAt: (item["modifiedTime"] as? String) ?? "",
-                        sizeBytes: size,
-                        properties: item["appProperties"] as? [String: String] ?? [:]
-                    ))
+                    if let parsed = parseFileInfo(from: item) {
+                        all.append(parsed)
+                    }
                 }
                 pageToken = root["nextPageToken"] as? String
             } while pageToken != nil
             return all
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let err as URLError where err.code == .cancelled {
+            throw err
         } catch {
-            driveLog.error("DriveApi.listAll failed: \(error.localizedDescription, privacy: .public)")
+            driveLog.error("DriveApi.listFiles(\(spaces, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    static func findFolder(token: String, name: String, parentId: String? = nil) async throws -> String? {
+        do {
+            let escaped = name.replacingOccurrences(of: "'", with: "\\'")
+            let parentClause = parentId.map { "'\($0)' in parents" } ?? "'root' in parents"
+            let query = "mimeType = '\(folderMimeType)' and name = '\(escaped)' and \(parentClause) and trashed = false"
+            let existing = try await listFiles(token: token, spaces: "drive", query: query)
+            return existing.first?.id
+        } catch {
+            driveLog.error("DriveApi.findFolder(\(name, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    static func findOrCreateFolder(token: String, name: String, parentId: String? = nil) async throws -> String {
+        do {
+            if let existingId = try await findFolder(token: token, name: name, parentId: parentId) {
+                return existingId
+            }
+
+            var components = URLComponents(string: "\(apiBase)/files")!
+            components.queryItems = [URLQueryItem(name: "fields", value: "id,name")]
+            var req = URLRequest(url: components.url!)
+            req.httpMethod = "POST"
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            let metadata: [String: Any] = [
+                "name": name,
+                "mimeType": folderMimeType,
+                "parents": [parentId ?? "root"],
+            ]
+            req.httpBody = try JSONSerialization.data(withJSONObject: metadata)
+            let (data, _) = try await execute(req)
+            let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+            guard let id = root["id"] as? String, !id.isEmpty else {
+                throw NSError(
+                    domain: "DriveApi",
+                    code: 500,
+                    userInfo: [NSLocalizedDescriptionKey: "Failed creating Google Drive folder \(name)"]
+                )
+            }
+            return id
+        } catch {
+            driveLog.error("DriveApi.findOrCreateFolder(\(name, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
             throw error
         }
     }
@@ -509,6 +618,34 @@ enum DriveApi {
         }
     }
 
+    static func downloadToFile(token: String, fileId: String, to destinationURL: URL) async throws {
+        do {
+            var components = URLComponents(string: "\(apiBase)/files/\(fileId)")!
+            components.queryItems = [URLQueryItem(name: "alt", value: "media")]
+            var req = URLRequest(url: components.url!)
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            let (tempURL, response) = try await URLSession.shared.download(for: req)
+            defer { try? FileManager.default.removeItem(at: tempURL) }
+            guard let http = response as? HTTPURLResponse else {
+                throw URLError(.badServerResponse)
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                let errData = (try? Data(contentsOf: tempURL)) ?? Data()
+                throw mapHttpError(statusCode: http.statusCode, data: errData)
+            }
+            let fm = FileManager.default
+            try fm.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
+                _ = try fm.replaceItemAt(destinationURL, withItemAt: tempURL)
+            } else {
+                try fm.moveItem(at: tempURL, to: destinationURL)
+            }
+        } catch {
+            driveLog.error("DriveApi.downloadToFile(\(fileId, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
     static func uploadGzip(
         token: String,
         name: String,
@@ -516,23 +653,43 @@ enum DriveApi {
         gzipData: Data,
         properties: [String: String]
     ) async throws -> DriveFileInfo {
+        try await uploadMultipart(
+            token: token,
+            name: name,
+            mimeType: "application/gzip",
+            parentId: "appDataFolder",
+            existingId: existingId,
+            data: gzipData,
+            properties: properties
+        )
+    }
+
+    static func uploadMultipart(
+        token: String,
+        name: String,
+        mimeType: String,
+        parentId: String,
+        existingId: String?,
+        data payload: Data,
+        properties: [String: String]
+    ) async throws -> DriveFileInfo {
         do {
             let boundary = "BitChordBoundary-\(UUID().uuidString)"
             var metadata: [String: Any] = [
                 "name": name,
-                "mimeType": "application/gzip",
+                "mimeType": mimeType,
                 "appProperties": properties,
             ]
             if existingId == nil {
-                metadata["parents"] = ["appDataFolder"]
+                metadata["parents"] = [parentId]
             }
             let metaData = try JSONSerialization.data(withJSONObject: metadata)
 
             var body = Data()
             body.append(Data("--\(boundary)\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".utf8))
             body.append(metaData)
-            body.append(Data("\r\n--\(boundary)\r\nContent-Type: application/gzip\r\n\r\n".utf8))
-            body.append(gzipData)
+            body.append(Data("\r\n--\(boundary)\r\nContent-Type: \(mimeType)\r\n\r\n".utf8))
+            body.append(payload)
             body.append(Data("\r\n--\(boundary)--\r\n".utf8))
 
             let endpoint = existingId.map { "\(uploadBase)/files/\($0)" } ?? "\(uploadBase)/files"
@@ -549,16 +706,74 @@ enum DriveApi {
 
             let (data, _) = try await execute(req)
             let item = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-            return DriveFileInfo(
-                id: (item["id"] as? String) ?? existingId ?? "",
-                name: (item["name"] as? String) ?? name,
-                md5: item["md5Checksum"] as? String,
-                modifiedAt: (item["modifiedTime"] as? String) ?? "",
-                sizeBytes: Int64(gzipData.count),
-                properties: item["appProperties"] as? [String: String] ?? properties
-            )
+            return parseFileInfo(from: item, fallbackId: existingId, fallbackName: name, fallbackSize: Int64(payload.count), fallbackProps: properties)
         } catch {
-            driveLog.error("DriveApi.uploadGzip(\(name, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
+            driveLog.error("DriveApi.uploadMultipart(\(name, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    /// Streams a local file to Google Drive via `uploadType=resumable` to avoid loading large audio files into memory.
+    static func uploadResumableFile(
+        token: String,
+        fileURL: URL,
+        name: String,
+        mimeType: String,
+        parentId: String,
+        existingId: String?,
+        properties: [String: String]
+    ) async throws -> DriveFileInfo {
+        do {
+            let attrs = try FileManager.default.attributesOfItem(atPath: fileURL.path(percentEncoded: false))
+            let fileSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+
+            let endpoint = existingId.map { "\(uploadBase)/files/\($0)" } ?? "\(uploadBase)/files"
+            var components = URLComponents(string: endpoint)!
+            components.queryItems = [
+                URLQueryItem(name: "uploadType", value: "resumable"),
+                URLQueryItem(name: "fields", value: fields),
+            ]
+            var metadata: [String: Any] = [
+                "name": name,
+                "mimeType": mimeType,
+                "appProperties": properties,
+            ]
+            if existingId == nil {
+                metadata["parents"] = [parentId]
+            }
+
+            var initReq = URLRequest(url: components.url!)
+            initReq.httpMethod = existingId == nil ? "POST" : "PATCH"
+            initReq.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            initReq.setValue("application/json; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+            initReq.setValue(mimeType, forHTTPHeaderField: "X-Upload-Content-Type")
+            initReq.setValue(String(fileSize), forHTTPHeaderField: "X-Upload-Content-Length")
+            initReq.httpBody = try JSONSerialization.data(withJSONObject: metadata)
+
+            let (_, initResponse) = try await execute(initReq)
+            guard let location = initResponse.value(forHTTPHeaderField: "Location"),
+                  let uploadURL = URL(string: location) else {
+                throw NSError(
+                    domain: "DriveApi",
+                    code: 500,
+                    userInfo: [NSLocalizedDescriptionKey: "Missing Google Drive resumable upload session URL"]
+                )
+            }
+
+            var putReq = URLRequest(url: uploadURL)
+            putReq.httpMethod = "PUT"
+            putReq.setValue(mimeType, forHTTPHeaderField: "Content-Type")
+            let (respData, putResponse) = try await URLSession.shared.upload(for: putReq, fromFile: fileURL)
+            guard let http = putResponse as? HTTPURLResponse else {
+                throw URLError(.badServerResponse)
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                throw mapHttpError(statusCode: http.statusCode, data: respData)
+            }
+            let item = try JSONSerialization.jsonObject(with: respData) as? [String: Any] ?? [:]
+            return parseFileInfo(from: item, fallbackId: existingId, fallbackName: name, fallbackSize: fileSize, fallbackProps: properties)
+        } catch {
+            driveLog.error("DriveApi.uploadResumableFile(\(name, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
             throw error
         }
     }
@@ -575,32 +790,91 @@ enum DriveApi {
         }
     }
 
+    private static func parseFileInfo(from item: [String: Any]) -> DriveFileInfo? {
+        guard let id = item["id"] as? String,
+              let name = item["name"] as? String else { return nil }
+        return parseFileInfo(from: item, fallbackId: id, fallbackName: name, fallbackSize: 0, fallbackProps: [:])
+    }
+
+    private static func parseFileInfo(
+        from item: [String: Any],
+        fallbackId: String?,
+        fallbackName: String,
+        fallbackSize: Int64,
+        fallbackProps: [String: String]
+    ) -> DriveFileInfo {
+        let sizeStr = item["size"] as? String
+        let size = sizeStr.flatMap(Int64.init) ?? (item["size"] as? Int64) ?? fallbackSize
+        return DriveFileInfo(
+            id: (item["id"] as? String) ?? fallbackId ?? "",
+            name: (item["name"] as? String) ?? fallbackName,
+            md5: item["md5Checksum"] as? String,
+            modifiedAt: (item["modifiedTime"] as? String) ?? "",
+            sizeBytes: size,
+            properties: item["appProperties"] as? [String: String] ?? fallbackProps
+        )
+    }
+
     private static func execute(_ req: URLRequest) async throws -> (Data, HTTPURLResponse) {
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse else {
                 throw URLError(.badServerResponse)
             }
-            if http.statusCode == 401 {
-                throw NSError(
-                    domain: "DriveApi",
-                    code: 401,
-                    userInfo: [NSLocalizedDescriptionKey: "Google Drive authorization expired"]
-                )
-            }
             guard (200..<300).contains(http.statusCode) else {
-                let msg = String(data: data, encoding: .utf8) ?? "Drive error \(http.statusCode)"
-                throw NSError(
-                    domain: "DriveApi",
-                    code: http.statusCode,
-                    userInfo: [NSLocalizedDescriptionKey: msg]
-                )
+                throw mapHttpError(statusCode: http.statusCode, data: data)
             }
             return (data, http)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let err as URLError where err.code == .cancelled {
+            throw err
         } catch {
             driveLog.error("DriveApi HTTP request failed: \(error.localizedDescription, privacy: .public)")
             throw error
         }
+    }
+
+    private static func mapHttpError(statusCode: Int, data: Data) -> NSError {
+        if statusCode == 401 {
+            return NSError(
+                domain: "DriveApi",
+                code: 401,
+                userInfo: [NSLocalizedDescriptionKey: "Google Drive authorization expired. Please reconnect."]
+            )
+        }
+        if let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let err = root["error"] as? [String: Any] {
+            let errors = err["errors"] as? [[String: Any]] ?? []
+            let reason = errors.first?["reason"] as? String ?? ""
+            if reason == "storageQuotaExceeded" || reason == "quotaExceeded" {
+                return NSError(
+                    domain: "DriveApi",
+                    code: statusCode,
+                    userInfo: [NSLocalizedDescriptionKey: "Google Drive storage is full. Free up Drive space and try again."]
+                )
+            }
+            if statusCode == 403 && (reason.localizedCaseInsensitiveContains("insufficient") || reason == "forbidden") {
+                return NSError(
+                    domain: "DriveApi",
+                    code: 403,
+                    userInfo: [NSLocalizedDescriptionKey: "Google Drive folder access is required. Grant folder permission in settings."]
+                )
+            }
+            if let message = err["message"] as? String, !message.isEmpty {
+                return NSError(
+                    domain: "DriveApi",
+                    code: statusCode,
+                    userInfo: [NSLocalizedDescriptionKey: message]
+                )
+            }
+        }
+        let msg = String(data: data, encoding: .utf8) ?? "Drive error \(statusCode)"
+        return NSError(
+            domain: "DriveApi",
+            code: statusCode,
+            userInfo: [NSLocalizedDescriptionKey: msg]
+        )
     }
 }
 
@@ -762,6 +1036,7 @@ final class DriveBackupManager {
     var isSyncing: Bool = false
     var statusText: String?
     var devices: [RemoteDriveDevice] = []
+    var hasDownloadsFileScope: Bool = false
 
     private let authSession = DriveAuthSession()
     private let defaults = UserDefaults.standard
@@ -795,9 +1070,48 @@ final class DriveBackupManager {
             installId = created
             defaults.set(created, forKey: Keys.installId)
         }
+        hasDownloadsFileScope = authSession.hasFileScope
     }
 
     var isConnected: Bool { accountEmail != nil }
+
+    private func syncScopeState() {
+        hasDownloadsFileScope = authSession.hasFileScope
+    }
+
+    func accessToken(requiringFileScope: Bool = false, interactive: Bool = false) async throws -> String {
+        do {
+            let token = interactive
+                ? try await authSession.interactiveAccessToken(requiringFileScope: requiringFileScope)
+                : try await authSession.validAccessToken(requiringFileScope: requiringFileScope)
+            syncScopeState()
+            return token
+        } catch {
+            syncScopeState()
+            driveLog.error("Failed getting Google Drive access token: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    func authorizeDownloadsFolderAccess() async -> Bool {
+        lastError = nil
+        statusText = "Authorizing BitChord Backups folder…"
+        defer { statusText = nil }
+        do {
+            _ = try await authSession.interactiveAccessToken(requiringFileScope: true)
+            syncScopeState()
+            guard hasDownloadsFileScope else {
+                lastError = "Google Drive folder permission wasn't granted. Make sure Google Drive access is checked on the consent screen and try again."
+                return false
+            }
+            return true
+        } catch {
+            syncScopeState()
+            driveLog.error("Failed authorizing My Drive folder scope: \(error.localizedDescription, privacy: .public)")
+            lastError = error.localizedDescription
+            return false
+        }
+    }
 
     func setFrequency(_ freq: BackupFrequency) {
         frequency = freq
@@ -819,6 +1133,7 @@ final class DriveBackupManager {
         statusText = "Connecting to Google Drive…"
         do {
             let token = try await authSession.signIn()
+            syncScopeState()
             let profile = try await DriveApi.profile(token: token)
             accountEmail = profile.email ?? "Connected"
             accountName = profile.name
@@ -832,6 +1147,7 @@ final class DriveBackupManager {
             }
             try await performSync(token: token, push: true, stats: stats)
         } catch {
+            syncScopeState()
             driveLog.error("Google Drive connect failed: \(error.localizedDescription, privacy: .public)")
             lastError = error.localizedDescription
         }
@@ -842,8 +1158,10 @@ final class DriveBackupManager {
         do {
             await authSession.revokeAndClear()
             stats.replacePeerMonths([:])
+            DriveDownloadsBackup.shared.resetOnDisconnect()
             accountEmail = nil
             accountName = nil
+            hasDownloadsFileScope = false
             devices = []
             lastError = nil
             statusText = nil
@@ -852,27 +1170,60 @@ final class DriveBackupManager {
         }
     }
 
-    func syncNow(stats: ReplayListeningStats) async {
+    func syncNow(stats: ReplayListeningStats, downloadLibrary: DownloadLibrary? = nil) async {
         guard !isSyncing else { return }
         lastError = nil
         do {
-            let token = try await authSession.validAccessToken()
+            let token = try await authSession.interactiveAccessToken()
+            syncScopeState()
             try await performSync(token: token, push: true, stats: stats)
         } catch {
+            syncScopeState()
             driveLog.error("Google Drive sync failed: \(error.localizedDescription, privacy: .public)")
             lastError = error.localizedDescription
         }
         statusText = nil
+        if let downloadLibrary, hasDownloadsFileScope {
+            await DriveDownloadsBackup.shared.backUpDownloads(library: downloadLibrary, interactive: true)
+        }
     }
 
-    func syncIfDueOnLaunch(stats: ReplayListeningStats, isMetered: Bool) {
+    func syncIfDueOnLaunch(
+        stats: ReplayListeningStats,
+        downloadLibrary: DownloadLibrary? = nil,
+        isMetered: Bool
+    ) {
         guard isConnected, frequency != .off, !isSyncing else { return }
         if !overCellular && isMetered { return }
+        let replayDue: Bool
         if let lastSyncAt, Date().timeIntervalSince(lastSyncAt) < frequency.intervalSeconds {
-            return
+            replayDue = false
+        } else {
+            replayDue = true
         }
+        let downloadsBackup = DriveDownloadsBackup.shared
+        let downloadsDue: Bool
+        if downloadLibrary != nil,
+           downloadsBackup.autoBackupEnabled,
+           hasDownloadsFileScope,
+           !downloadsBackup.isRunning {
+            if let lastDownloads = downloadsBackup.lastBackupAt,
+               Date().timeIntervalSince(lastDownloads) < frequency.intervalSeconds {
+                downloadsDue = false
+            } else {
+                downloadsDue = true
+            }
+        } else {
+            downloadsDue = false
+        }
+        guard replayDue || downloadsDue else { return }
         Task {
-            await syncNow(stats: stats)
+            if replayDue {
+                await syncNow(stats: stats)
+            }
+            if downloadsDue, let downloadLibrary {
+                await downloadsBackup.backUpDownloads(library: downloadLibrary, interactive: false)
+            }
         }
     }
 
@@ -886,7 +1237,8 @@ final class DriveBackupManager {
             statusText = nil
         }
         do {
-            let token = try await authSession.validAccessToken()
+            let token = try await authSession.interactiveAccessToken()
+            syncScopeState()
             let files = try await DriveApi.listAll(token: token)
             let monthFiles = files.filter {
                 $0.properties["kind"] == "replay" && $0.properties["deviceId"] == device.deviceId
@@ -916,11 +1268,27 @@ final class DriveBackupManager {
         statusText = "Removing \(device.name)…"
         defer { statusText = nil }
         do {
-            let token = try await authSession.validAccessToken()
+            let token = try await authSession.interactiveAccessToken()
+            syncScopeState()
             let files = try await DriveApi.listAll(token: token)
-            let toDelete = files.filter { $0.properties["deviceId"] == device.deviceId }
-            for file in toDelete {
-                try await DriveApi.delete(token: token, fileId: file.id)
+            var idsToDelete = Set(
+                files.filter { file in
+                    file.properties["deviceId"] == device.deviceId
+                        || file.id == device.manifestFileId
+                        || file.name == "device-\(device.deviceId).json.gz"
+                        || file.name.hasPrefix("replay-\(device.deviceId)-")
+                }
+                .map(\.id)
+            )
+            if !device.manifestFileId.isEmpty {
+                idsToDelete.insert(device.manifestFileId)
+            }
+            for fileId in idsToDelete {
+                do {
+                    try await DriveApi.delete(token: token, fileId: fileId)
+                } catch let err as NSError where err.code == 404 {
+                    continue
+                }
             }
             if device.deviceId == deviceId {
                 let newId = UUID().uuidString

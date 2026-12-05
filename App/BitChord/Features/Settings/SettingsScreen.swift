@@ -370,7 +370,7 @@ struct SettingsScreen: View {
 
         case .googleDriveBackup:
             SettingsRow(symbol: "icloud.and.arrow.up", title: "Google Drive Backup",
-                        subtitle: DriveBackupManager.shared.accountEmail ?? "Sync Replay across Android & iOS") {
+                        subtitle: DriveBackupManager.shared.accountEmail ?? "Back up Replay & Downloads to Google Drive") {
                 openingDriveBackup = true
             }
         case .replay:
