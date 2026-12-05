@@ -420,12 +420,33 @@ extension Image {
     }
 }
 
+/// Renders the cropped Home Screen wallpaper slice with optional dimming when a widget is idle.
+struct TransparentIdleBackdrop: View {
+    var image: UIImage
+    var dimOpacity: Double
+
+    var body: some View {
+        ZStack {
+            Image(uiImage: image)
+                .resizable()
+                .widgetAccentedArt()
+                .aspectRatio(contentMode: .fill)
+            if dimOpacity > 0 {
+                Color.black.opacity(dimOpacity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// The 2×2 (`systemSmall`) widget supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
 struct CompactWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var idleWallpaper: UIImage? = nil
+    var idleDimOpacity: Double = 0.16
 
     static let band: CGFloat = 72
 
@@ -433,7 +454,14 @@ struct CompactWidgetView: View {
         let face = WidgetFace(snapshot)
         StyledCompactContent(face: face, art: art, style: style)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .styleBackground(style, art: art, band: Self.band, canvas: canvas)
+            .styleBackground(
+                style,
+                art: art,
+                band: Self.band,
+                canvas: canvas,
+                idleWallpaper: snapshot == nil ? idleWallpaper : nil,
+                idleDimOpacity: idleDimOpacity
+            )
             .widgetURL(SharedConstants.openPlayerURL)
     }
 }
@@ -444,6 +472,8 @@ struct WideWidgetView: View {
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var idleWallpaper: UIImage? = nil
+    var idleDimOpacity: Double = 0.16
 
     static let band: CGFloat = 64
 
@@ -451,7 +481,14 @@ struct WideWidgetView: View {
         let face = WidgetFace(snapshot)
         StyledWideContent(face: face, art: art, style: style)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .styleBackground(style, art: art, band: Self.band, canvas: canvas)
+            .styleBackground(
+                style,
+                art: art,
+                band: Self.band,
+                canvas: canvas,
+                idleWallpaper: snapshot == nil ? idleWallpaper : nil,
+                idleDimOpacity: idleDimOpacity
+            )
             .widgetURL(SharedConstants.openPlayerURL)
     }
 }
@@ -465,6 +502,8 @@ struct PillWidgetView: View {
     var entryDate: Date = .now
     var interaction: PillWidgetInteraction? = nil
     var animateTransitions: Bool = false
+    var idleWallpaper: UIImage? = nil
+    var idleDimOpacity: Double = 0.16
 
     var body: some View {
         let face = WidgetFace(snapshot, at: entryDate)
@@ -475,7 +514,9 @@ struct PillWidgetView: View {
                 art: art,
                 trackKey: snapshot?.videoId ?? "idle",
                 animateTransitions: animateTransitions,
-                canvas: canvas
+                canvas: canvas,
+                idleWallpaper: snapshot == nil ? idleWallpaper : nil,
+                idleDimOpacity: idleDimOpacity
             )
             .widgetURL(interaction == nil ? SharedConstants.openPlayerURL : nil)
     }

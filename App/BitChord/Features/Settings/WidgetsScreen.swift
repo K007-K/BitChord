@@ -1,6 +1,8 @@
 // Widgets settings screen: live visual previews of Artwork, Glass, Vinyl, Minimal, and Lock Screen widgets with App Group diagnostics.
 
 import BitChordCore
+import os
+import PhotosUI
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -16,6 +18,13 @@ struct WidgetsScreen: View {
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
     @State private var refreshNotice: String?
+    @State private var wallpaperConfig: WidgetWallpaperConfig = WidgetWallpaperConfig.load()
+    @State private var hasWallpaper: Bool = WidgetWallpaperStore.hasWallpaper
+    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var idlePreviewSmall: UIImage?
+    @State private var idlePreviewMedium: UIImage?
+
+    private static let logger = Logger(subsystem: "com.music.bitchord", category: "WidgetsScreen")
 
     private static let fallbackArt: WidgetArt? = WidgetArt.makeSampleArt()
 
@@ -54,6 +63,9 @@ struct WidgetsScreen: View {
                 connectionStatusSection
             }
 
+            // MARK: - Transparent Idle Background
+            transparentIdleSection
+
             // MARK: - Live Visual Gallery
             Section {
                 Picker("Style", selection: $selectedStyle) {
@@ -78,8 +90,15 @@ struct WidgetsScreen: View {
                                 .frame(width: 142, height: 142)
                         }
                         widgetPreviewCard("2×2 Idle") {
-                            CompactWidgetView(snapshot: nil, art: nil, style: selectedStyle, canvas: .inline)
-                                .frame(width: 142, height: 142)
+                            CompactWidgetView(
+                                snapshot: nil,
+                                art: nil,
+                                style: selectedStyle,
+                                canvas: .inline,
+                                idleWallpaper: idlePreviewSmall,
+                                idleDimOpacity: wallpaperConfig.dimOpacity
+                            )
+                            .frame(width: 142, height: 142)
                         }
                     }
                     .allowsHitTesting(false)
@@ -199,7 +218,10 @@ struct WidgetsScreen: View {
         .onAppear {
             selectedStyle = WidgetStyle.loadPreferred()
             selectedLockStyle = LockWidgetStyle.loadPreferred()
+            wallpaperConfig = WidgetWallpaperConfig.load()
+            hasWallpaper = WidgetWallpaperStore.hasWallpaper
             loadLiveSnapshot()
+            refreshWallpaperPreviews()
         }
         .onChange(of: selectedStyle) { _, next in
             next.savePreferred()
@@ -209,9 +231,155 @@ struct WidgetsScreen: View {
             next.savePreferred()
             syncAndReloadWidgets(reason: "Synced \(next.displayName) style to Lock Screen widgets")
         }
+        .onChange(of: wallpaperConfig) { _, next in
+            next.save()
+            refreshWallpaperPreviews()
+            syncAndReloadWidgets(reason: "Updated transparent idle background")
+        }
+        .task(id: selectedPhotoItem) {
+            guard let item = selectedPhotoItem else { return }
+            await importWallpaperScreenshot(from: item)
+        }
     }
 
     // MARK: - Sections
+
+    private var transparentIdleSection: some View {
+        Section {
+            if hasWallpaper {
+                Toggle("Enable when idle", isOn: $wallpaperConfig.isEnabled)
+
+                if wallpaperConfig.isEnabled {
+                    VStack(spacing: 12) {
+                        widgetPreviewCard("Idle \(wallpaperConfig.defaultRow.displayName) Slot Preview") {
+                            WideWidgetView(
+                                snapshot: nil,
+                                art: nil,
+                                style: selectedStyle,
+                                canvas: .inline,
+                                idleWallpaper: idlePreviewMedium,
+                                idleDimOpacity: wallpaperConfig.dimOpacity
+                            )
+                            .frame(width: 296, height: 140)
+                        }
+                        .allowsHitTesting(false)
+                    }
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+                }
+
+                HStack {
+                    Text("Default row")
+                    Spacer()
+                    Picker("Default row", selection: $wallpaperConfig.defaultRow) {
+                        ForEach(WidgetWallpaperRow.allCases, id: \.self) { row in
+                            Text(row.displayName).tag(row)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 210)
+                }
+
+                HStack {
+                    Text("2×2 column")
+                    Spacer()
+                    Picker("2×2 column", selection: $wallpaperConfig.defaultColumn) {
+                        ForEach(WidgetWallpaperColumn.allCases, id: \.self) { col in
+                            Text(col.displayName).tag(col)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 150)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Darkness scrim")
+                        Spacer()
+                        Text("\(Int((wallpaperConfig.dimOpacity * 100).rounded()))%")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $wallpaperConfig.dimOpacity, in: 0...0.45, step: 0.02)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Background blur")
+                        Spacer()
+                        Text(wallpaperConfig.blurRadius < 0.5 ? "Off" : "\(Int(wallpaperConfig.blurRadius.rounded())) pt")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $wallpaperConfig.blurRadius, in: 0...16, step: 1)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Vertical align nudge")
+                        Spacer()
+                        Text(String(format: "%+.1f%%", wallpaperConfig.verticalOffsetFraction * 100))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $wallpaperConfig.verticalOffsetFraction, in: -0.05...0.05, step: 0.005)
+                }
+            }
+
+            PhotosPicker(selection: $selectedPhotoItem, matching: .images, photoLibrary: .shared()) {
+                Label(
+                    hasWallpaper ? "Replace Home Screen screenshot" : "Upload Home Screen screenshot",
+                    systemImage: "photo.on.rectangle.angled"
+                )
+            }
+
+            if hasWallpaper {
+                Button(role: .destructive) {
+                    WidgetWallpaperStore.clearWallpaper()
+                    hasWallpaper = false
+                    idlePreviewSmall = nil
+                    idlePreviewMedium = nil
+                    syncAndReloadWidgets(reason: "Cleared transparent idle wallpaper")
+                } label: {
+                    Label("Remove screenshot", systemImage: "trash")
+                }
+            }
+        } header: {
+            Label("Transparent Idle Background", systemImage: "rectangle.dashed")
+                .textCase(nil)
+                .font(.subheadline.weight(.semibold))
+        } footer: {
+            Text("Long-press your Home Screen until apps jiggle, swipe to an empty page, take a screenshot, and upload it here. Idle widgets automatically blend into your wallpaper; long-press a widget → **Edit Widget** → **Transparent Position** to match each slot.")
+                .font(.footnote)
+        }
+    }
+
+    private func refreshWallpaperPreviews() {
+        idlePreviewSmall = WidgetWallpaperStore.loadCroppedWallpaper(size: .small, config: wallpaperConfig)
+        idlePreviewMedium = WidgetWallpaperStore.loadCroppedWallpaper(size: .medium, config: wallpaperConfig)
+    }
+
+    private func importWallpaperScreenshot(from item: PhotosPickerItem) async {
+        do {
+            guard let data = try await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: data) else {
+                return
+            }
+            let saved = WidgetWallpaperStore.saveWallpaper(image)
+            await MainActor.run {
+                selectedPhotoItem = nil
+                hasWallpaper = saved
+                refreshWallpaperPreviews()
+                if saved {
+                    syncAndReloadWidgets(reason: "Applied transparent idle wallpaper")
+                }
+            }
+        } catch {
+            Self.logger.error("Failed importing transparent idle wallpaper screenshot: \(error.localizedDescription)")
+        }
+    }
 
     private var connectionStatusSection: some View {
         Section {

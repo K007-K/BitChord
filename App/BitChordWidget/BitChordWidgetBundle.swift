@@ -24,7 +24,13 @@ struct NowPlayingSquareWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
-            CompactWidgetView(snapshot: entry.snapshot, art: entry.art, style: entry.style)
+            CompactWidgetView(
+                snapshot: entry.snapshot,
+                art: entry.art,
+                style: entry.style,
+                idleWallpaper: entry.idleWallpaper,
+                idleDimOpacity: entry.idleDimOpacity
+            )
         }
         .configurationDisplayName(SharedStrings.widgetSquareLabel)
         .description(SharedStrings.widgetSquareDescription)
@@ -40,7 +46,13 @@ struct NowPlayingWideWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
-            WideWidgetView(snapshot: entry.snapshot, art: entry.art, style: entry.style)
+            WideWidgetView(
+                snapshot: entry.snapshot,
+                art: entry.art,
+                style: entry.style,
+                idleWallpaper: entry.idleWallpaper,
+                idleDimOpacity: entry.idleDimOpacity
+            )
         }
         .configurationDisplayName(SharedStrings.widgetWideLabel)
         .description(SharedStrings.widgetWideDescription)
@@ -56,7 +68,14 @@ struct NowPlayingPillWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
-            PillWidgetView(snapshot: entry.snapshot, art: entry.art, style: entry.style, entryDate: entry.date)
+            PillWidgetView(
+                snapshot: entry.snapshot,
+                art: entry.art,
+                style: entry.style,
+                entryDate: entry.date,
+                idleWallpaper: entry.idleWallpaper,
+                idleDimOpacity: entry.idleDimOpacity
+            )
         }
         .configurationDisplayName(SharedStrings.widgetPillLabel)
         .description(SharedStrings.widgetPillDescription)
@@ -72,7 +91,13 @@ struct NowPlayingLargeWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
-            LargeWidgetView(snapshot: entry.snapshot, art: entry.art, style: entry.style)
+            LargeWidgetView(
+                snapshot: entry.snapshot,
+                art: entry.art,
+                style: entry.style,
+                idleWallpaper: entry.idleWallpaper,
+                idleDimOpacity: entry.idleDimOpacity
+            )
         }
         .configurationDisplayName(SharedStrings.widgetLargeLabel)
         .description(SharedStrings.widgetLargeDescription)
@@ -141,6 +166,18 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
         let style = configuration.resolvedStyle
         let now = Date()
 
+        let wallpaperConfig = WidgetWallpaperConfig.load()
+        let idleCrop: UIImage? = if liveSnapshot == nil {
+            WidgetWallpaperStore.loadCroppedWallpaper(
+                size: Self.wallpaperSize(for: context.family),
+                overrideRow: configuration.idlePosition?.row,
+                overrideColumn: configuration.idlePosition?.column,
+                config: wallpaperConfig
+            )
+        } else {
+            nil
+        }
+
         // Emit dense 2s entries with .atEnd renewal while playing so elapsed bar and wave advance continuously.
         let status = liveSnapshot?.playbackStatus
         let activelyPlaying = (status != "resolving" && status != "buffering" && status != "failed" && status != "ended")
@@ -161,8 +198,23 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
             return Timeline(entries: entries, policy: .atEnd)
         }
 
-        let entry = NowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, style: style)
+        let entry = NowPlayingIntentEntry(
+            date: now,
+            snapshot: liveSnapshot,
+            art: art,
+            style: style,
+            idleWallpaper: idleCrop,
+            idleDimOpacity: wallpaperConfig.dimOpacity
+        )
         return Timeline(entries: [entry], policy: .never)
+    }
+
+    private static func wallpaperSize(for family: WidgetFamily) -> WidgetWallpaperSize {
+        switch family {
+        case .systemSmall: return .small
+        case .systemLarge, .systemExtraLarge: return .large
+        default: return .medium
+        }
     }
 }
 
@@ -172,6 +224,8 @@ struct NowPlayingIntentEntry: TimelineEntry {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle
+    var idleWallpaper: UIImage? = nil
+    var idleDimOpacity: Double = 0.16
 }
 
 /// Timeline provider wired to `LockWidgetStyleIntent`.

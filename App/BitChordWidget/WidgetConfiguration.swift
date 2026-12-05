@@ -64,13 +64,61 @@ struct WidgetStyleQuery: EntityQuery {
     }
 }
 
+/// Per-widget override in Edit Widget for which Home Screen grid slot a transparent idle widget occupies.
+struct WidgetIdlePositionEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation {
+        TypeDisplayRepresentation(name: "Transparent Position")
+    }
+
+    static var defaultQuery = WidgetIdlePositionQuery()
+
+    static let matchApp = WidgetIdlePositionEntity(id: "match_app", row: nil, column: nil, title: "Match App Setting", subtitle: "Follows Settings → Widgets")
+
+    var id: String
+    var row: WidgetWallpaperRow?
+    var column: WidgetWallpaperColumn?
+    var title: String
+    var subtitle: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)", subtitle: "\(subtitle)")
+    }
+}
+
+struct WidgetIdlePositionQuery: EntityQuery {
+    private static let presets: [WidgetIdlePositionEntity] = [
+        .matchApp,
+        WidgetIdlePositionEntity(id: "top_left", row: .top, column: .left, title: "Top / Top Left", subtitle: "Upper Home Screen row"),
+        WidgetIdlePositionEntity(id: "top_right", row: .top, column: .right, title: "Top Right (2×2)", subtitle: "Upper right 2×2 slot"),
+        WidgetIdlePositionEntity(id: "middle_left", row: .middle, column: .left, title: "Middle / Middle Left", subtitle: "Middle Home Screen row"),
+        WidgetIdlePositionEntity(id: "middle_right", row: .middle, column: .right, title: "Middle Right (2×2)", subtitle: "Middle right 2×2 slot"),
+        WidgetIdlePositionEntity(id: "bottom_left", row: .bottom, column: .left, title: "Bottom / Bottom Left", subtitle: "Lower Home Screen row"),
+        WidgetIdlePositionEntity(id: "bottom_right", row: .bottom, column: .right, title: "Bottom Right (2×2)", subtitle: "Lower right 2×2 slot"),
+    ]
+
+    func entities(for identifiers: [String]) async throws -> [WidgetIdlePositionEntity] {
+        Self.presets.filter { identifiers.contains($0.id) }
+    }
+
+    func suggestedEntities() async throws -> [WidgetIdlePositionEntity] {
+        Self.presets
+    }
+
+    func defaultResult() async -> WidgetIdlePositionEntity? {
+        .matchApp
+    }
+}
+
 /// The configurable intent stored with every home-screen BitChord widget.
 struct WidgetStyleIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Style"
-    static var description: IntentDescription = IntentDescription("Choose the visual style of the widget.")
+    static var description: IntentDescription = IntentDescription("Choose the visual style and idle wallpaper slot of the widget.")
 
     @Parameter(title: "Style")
     var widgetStyle: WidgetStyleEntity?
+
+    @Parameter(title: "Transparent Position")
+    var idlePosition: WidgetIdlePositionEntity?
 
     /// Resolves to explicit Edit Widget override if set, otherwise follows live Settings → Widgets choice.
     var resolvedStyle: WidgetStyle { widgetStyle?.style ?? WidgetStyle.loadPreferred() }

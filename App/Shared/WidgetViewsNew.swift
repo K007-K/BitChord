@@ -94,21 +94,29 @@ extension View {
         art: WidgetArt?,
         band: CGFloat,
         canvas: WidgetCanvas,
-        platterForLargeVinyl: Bool = false
+        platterForLargeVinyl: Bool = false,
+        idleWallpaper: UIImage? = nil,
+        idleDimOpacity: Double = 0.16
     ) -> some View {
-        switch style {
-        case .artwork:
-            self.widgetBackground(canvas) { WidgetCoverBackdrop(art: art, band: band) }
-        case .glass:
-            self.widgetBackground(canvas, borderOpacity: 0.12) { GlassBackground(art: art) }
-        case .vinyl:
-            if platterForLargeVinyl {
-                self.widgetBackground(canvas, borderOpacity: 0.10) { VinylPlatterBackground() }
-            } else {
-                self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
+        if let idleWallpaper {
+            self.widgetBackground(canvas) {
+                TransparentIdleBackdrop(image: idleWallpaper, dimOpacity: idleDimOpacity)
             }
-        case .minimal:
-            self.widgetBackground(canvas, borderOpacity: 0.09) { MinimalBackground() }
+        } else {
+            switch style {
+            case .artwork:
+                self.widgetBackground(canvas) { WidgetCoverBackdrop(art: art, band: band) }
+            case .glass:
+                self.widgetBackground(canvas, borderOpacity: 0.12) { GlassBackground(art: art) }
+            case .vinyl:
+                if platterForLargeVinyl {
+                    self.widgetBackground(canvas, borderOpacity: 0.10) { VinylPlatterBackground() }
+                } else {
+                    self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
+                }
+            case .minimal:
+                self.widgetBackground(canvas, borderOpacity: 0.09) { MinimalBackground() }
+            }
         }
     }
 
@@ -118,17 +126,25 @@ extension View {
         art: WidgetArt?,
         trackKey: String = "",
         animateTransitions: Bool = false,
-        canvas: WidgetCanvas
+        canvas: WidgetCanvas,
+        idleWallpaper: UIImage? = nil,
+        idleDimOpacity: Double = 0.16
     ) -> some View {
-        switch style {
-        case .artwork, .glass:
-            self.widgetBackground(canvas, borderOpacity: 0.10) {
-                WidgetPillBackdrop(art: art, trackKey: trackKey, animateTransitions: animateTransitions)
+        if let idleWallpaper {
+            self.widgetBackground(canvas) {
+                TransparentIdleBackdrop(image: idleWallpaper, dimOpacity: idleDimOpacity)
             }
-        case .vinyl:
-            self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
-        case .minimal:
-            self.widgetBackground(canvas, borderOpacity: 0.09) { MinimalBackground() }
+        } else {
+            switch style {
+            case .artwork, .glass:
+                self.widgetBackground(canvas, borderOpacity: 0.10) {
+                    WidgetPillBackdrop(art: art, trackKey: trackKey, animateTransitions: animateTransitions)
+                }
+            case .vinyl:
+                self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
+            case .minimal:
+                self.widgetBackground(canvas, borderOpacity: 0.09) { MinimalBackground() }
+            }
         }
     }
 }
@@ -274,6 +290,7 @@ struct StyledWideContent: View {
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         if face.hasTrack, let artist = face.artist {
                             Text(artist)
                                 .font(.caption)
@@ -697,6 +714,8 @@ struct LargeWidgetView: View {
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var idleWallpaper: UIImage? = nil
+    var idleDimOpacity: Double = 0.16
 
     static let artworkBand: CGFloat = 114
 
@@ -813,7 +832,15 @@ struct LargeWidgetView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .styleBackground(style, art: art, band: Self.artworkBand, canvas: canvas, platterForLargeVinyl: true)
+        .styleBackground(
+            style,
+            art: art,
+            band: Self.artworkBand,
+            canvas: canvas,
+            platterForLargeVinyl: true,
+            idleWallpaper: snapshot == nil ? idleWallpaper : nil,
+            idleDimOpacity: idleDimOpacity
+        )
         .widgetURL(SharedConstants.openPlayerURL)
     }
 
