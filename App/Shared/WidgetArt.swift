@@ -15,9 +15,9 @@ struct WidgetArt {
     var softened: UIImage
     /// Gaussian blurred texture kept for frosted 2×2/4×2/4×4 Glass backgrounds.
     var body: UIImage
-    /// Lightly softened crisp poster used for the recognizable upper half of the 4×1 card.
+    /// Original crisp unblurred artwork used for the recognizable upper poster band.
     var softPillBody: UIImage
-    /// Vertically stretched/motion-blurred poster used below the 4×1 slider.
+    /// Smoothly blurred ArtworkMesh backdrop matching BitChord's Legacy Mesh Gradient OFF look.
     var pillDistorted: UIImage
     /// Primary vibrant/representative ambient color extracted from the cover (RGB 0...1).
     var accentRed: Double
@@ -50,15 +50,15 @@ struct WidgetArt {
         let side = max(extent.width, extent.height)
         guard let softened = blurred(input, radius: side * 0.024, darken: 0),
               let body = blurred(input, radius: side * 0.036, darken: 0) else { return nil }
-        let pillTop = blurred(input, radius: side * 0.004, darken: 0) ?? cover
-        let pillDistorted = distortedBottom(input, side: side) ?? body
+        let pillTop = cover
+        let pillMesh = meshBackdrop(from: cover) ?? body
         let palette = extractPalette(from: cover)
         return WidgetArt(
             cover: cover,
             softened: softened,
             body: body,
             softPillBody: pillTop,
-            pillDistorted: pillDistorted,
+            pillDistorted: pillMesh,
             accentRed: palette.primary.r,
             accentGreen: palette.primary.g,
             accentBlue: palette.primary.b,
@@ -210,20 +210,141 @@ struct WidgetArt {
         return UIImage(cgImage: cg)
     }
 
-    /// Creates a vertically streaked and blurred artwork texture for the lower region below the 4×1 slider.
-    private static func distortedBottom(_ input: CIImage, side: CGFloat) -> UIImage? {
-        let clamped = input.clampedToExtent()
-        let motion = CIFilter.motionBlur()
-        motion.inputImage = clamped
-        motion.angle = Float.pi / 2
-        motion.radius = Float(side * 0.085)
+    /// Builds BitChord's Legacy-Mesh-OFF `ArtworkMesh` texture: 6×6 cover color grid with the
+    /// seam row held flat and lower rows flipped & cyclically shifted, smoothstep-resampled and blurred.
+    private static func meshBackdrop(from image: UIImage) -> UIImage? {
+        guard let cg = image.cgImage else { return nil }
+        let sampleSize = 72
+        var pixels = [UInt8](repeating: 0, count: sampleSize * sampleSize * 4)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: sampleSize,
+            height: sampleSize,
+            bitsPerComponent: 8,
+            bytesPerRow: sampleSize * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        ctx.interpolationQuality = .medium
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: sampleSize, height: sampleSize))
 
-        let gauss = CIFilter.gaussianBlur()
-        gauss.inputImage = (motion.outputImage ?? clamped).clampedToExtent()
-        gauss.radius = Float(side * 0.018)
+        let gridDim = 6
+        let cells = gridDim * gridDim
+        var rSum = [Double](repeating: 0, count: cells)
+        var gSum = [Double](repeating: 0, count: cells)
+        var bSum = [Double](repeating: 0, count: cells)
+        var counts = [Int](repeating: 0, count: cells)
 
-        guard let output = gauss.outputImage?.cropped(to: input.extent),
-              let cg = context.createCGImage(output, from: input.extent) else { return nil }
-        return UIImage(cgImage: cg)
+        // CoreGraphics draws origin bottom-left -> top-of-image is y = 0 in buffer depending on orientation,
+        // flip row mapping so row 0 aligns with the poster dissolve band and rows 1..5 carry the cover body.
+        var signature: UInt64 = 1_469_598_103_934_665_603
+        for y in 0..<sampleSize {
+            let flippedRow = min(gridDim - 1, ((sampleSize - 1 - y) * gridDim) / sampleSize)
+            for x in 0..<sampleSize {
+                let col = min(gridDim - 1, (x * gridDim) / sampleSize)
+                let cell = flippedRow * gridDim + col
+                let offset = (y * sampleSize + x) * 4
+                let r = Double(pixels[offset])
+                let g = Double(pixels[offset + 1])
+                let b = Double(pixels[offset + 2])
+                rSum[cell] += r
+                gSum[cell] += g
+                bSum[cell] += b
+                counts[cell] += 1
+                if (x & 7) == 0 && (y & 7) == 0 {
+                    signature = (signature ^ UInt64(pixels[offset])) &* 1_099_511_628_211
+                }
+            }
+        }
+
+        // Lift saturation gently (vibrance 1.12) and floor lightness (0.045) matching ArtworkMesh.lifted.
+        var grid = [(r: Double, g: Double, b: Double)](repeating: (0, 0, 0), count: cells)
+        for idx in 0..<cells {
+            let n = Double(max(counts[idx], 1))
+            let base = UIColor(
+                red: (rSum[idx] / n) / 255.0,
+                green: (gSum[idx] / n) / 255.0,
+                blue: (bSum[idx] / n) / 255.0,
+                alpha: 1
+            )
+            var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 1
+            base.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+            let lifted = UIColor(hue: h, saturation: min(1, s * 1.12), brightness: max(0.06, b), alpha: 1)
+            var lr: CGFloat = 0, lg: CGFloat = 0, lb: CGFloat = 0
+            lifted.getRed(&lr, green: &lg, blue: &lb, alpha: &a)
+            grid[idx] = (Double(lr), Double(lg), Double(lb))
+        }
+
+        // Cyclically rotate and optionally mirror rows below the seam (row 0 stays locked at the seam).
+        let mirror = ((signature >> 3) & 1) == 1
+        let shift = Int((signature >> 8) % UInt64(gridDim - 1)) + 1
+        var arranged = grid
+        for row in 1..<gridDim {
+            let base = row * gridDim
+            for col in 0..<gridDim {
+                let src = mirror ? (gridDim - 1 - col) : col
+                arranged[base + col] = grid[base + (src + shift) % gridDim]
+            }
+        }
+
+        // Smoothstep-resample into a 36×36 texture so cell boundaries dissolve smoothly before Gaussian blur.
+        let texSize = 36
+        var texPixels = [UInt8](repeating: 255, count: texSize * texSize * 4)
+        func smoothstep(_ t: Double) -> Double {
+            let x = min(1, max(0, t))
+            return x * x * (3 - 2 * x)
+        }
+        func mixRGB(_ a: (r: Double, g: Double, b: Double), _ b: (r: Double, g: Double, b: Double), _ t: Double) -> (r: Double, g: Double, b: Double) {
+            (a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t)
+        }
+
+        for ty in 0..<texSize {
+            let fy = (Double(ty) + 0.5) / Double(texSize) * Double(gridDim) - 0.5
+            let y0 = min(gridDim - 1, max(0, Int(floor(fy))))
+            let y1 = min(gridDim - 1, y0 + 1)
+            let wy = smoothstep(fy - Double(y0))
+            for tx in 0..<texSize {
+                let fx = (Double(tx) + 0.5) / Double(texSize) * Double(gridDim) - 0.5
+                let x0 = min(gridDim - 1, max(0, Int(floor(fx))))
+                let x1 = min(gridDim - 1, x0 + 1)
+                let wx = smoothstep(fx - Double(x0))
+                let top = mixRGB(arranged[y0 * gridDim + x0], arranged[y0 * gridDim + x1], wx)
+                let bot = mixRGB(arranged[y1 * gridDim + x0], arranged[y1 * gridDim + x1], wx)
+                let final = mixRGB(top, bot, wy)
+                let idx = (ty * texSize + tx) * 4
+                texPixels[idx] = UInt8(min(255, max(0, Int((final.r * 255).rounded()))))
+                texPixels[idx + 1] = UInt8(min(255, max(0, Int((final.g * 255).rounded()))))
+                texPixels[idx + 2] = UInt8(min(255, max(0, Int((final.b * 255).rounded()))))
+            }
+        }
+
+        guard let provider = CGDataProvider(data: Data(texPixels) as CFData),
+              let texCG = CGImage(
+                width: texSize,
+                height: texSize,
+                bitsPerComponent: 8,
+                bitsPerPixel: 32,
+                bytesPerRow: texSize * 4,
+                space: colorSpace,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                provider: provider,
+                decode: nil,
+                shouldInterpolate: true,
+                intent: .defaultIntent
+              ) else { return nil }
+
+        // Draw smoothstep texture into widget-proportioned canvas and apply ArtworkMeshBackdropStyle gaussian polish.
+        let canvas = CGSize(width: 480, height: 240)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let scaled = UIGraphicsImageRenderer(size: canvas, format: format).image { rc in
+            rc.cgContext.interpolationQuality = .high
+            rc.cgContext.draw(texCG, in: CGRect(origin: .zero, size: canvas))
+        }
+        guard let ci = CIImage(image: scaled) else { return scaled }
+        return blurred(ci, radius: 34, darken: 0) ?? scaled
     }
 }

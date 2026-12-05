@@ -191,82 +191,60 @@ struct DynamicArtworkBackground: View {
 
     @ViewBuilder
     private func layerContent(for art: WidgetArt) -> some View {
-        let primary = Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue)
-        let secondary = Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue)
-        // Adaptive contrast adjustments so bright artwork stays readable while dark posters keep rich saturation.
-        let lumAdjust = art.luminance * 0.16
+        let lumAdjust = art.luminance * 0.14
 
         GeometryReader { proxy in
             let w = max(proxy.size.width, 1)
             let h = max(proxy.size.height, 1)
-            let layout = posterLayout(for: art.softPillBody, in: CGSize(width: w, height: h))
+            let layout = posterLayout(for: art.cover, in: CGSize(width: w, height: h))
 
             ZStack {
-                // Layer 1A (Above slider): Recognizable lightly softened album poster framed cleanly across the card.
-                Image(uiImage: art.softPillBody)
-                    .resizable()
-                    .widgetAccentedArt()
-                    .frame(width: layout.width, height: layout.height)
-                    .offset(y: layout.yOffset)
-                    .saturation(1.16)
-                    .contrast(1.04)
-                    .frame(width: w, height: h, alignment: .top)
-                    .clipped()
-
-                // Layer 1B (At & below slider): Vertically stretched from the slider line downward with motion streaks & blur.
+                // Layer 1 (Legacy Mesh OFF base): Cover's own 6×6 ArtworkMesh color backdrop across the card.
                 Image(uiImage: art.pillDistorted)
                     .resizable()
                     .widgetAccentedArt()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: w, height: h, alignment: .center)
+                    .clipped()
+
+                // ArtworkMeshBackdropStyle scrim + gentle lower legibility floor.
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(0.06), location: 0),
+                        .init(color: Color.black.opacity(0.18 + lumAdjust * 0.5), location: 0.56),
+                        .init(color: Color.black.opacity(0.34 + lumAdjust), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                // Layer 2 (PlayerHeroBanner + BannerDissolve): Crisp unblurred cover dissolving into ArtworkMesh at the slider.
+                Image(uiImage: art.cover)
+                    .resizable()
+                    .widgetAccentedArt()
                     .frame(width: layout.width, height: layout.height)
                     .offset(y: layout.yOffset)
-                    .scaleEffect(x: 1.0, y: 1.22, anchor: UnitPoint(x: 0.5, y: 0.45))
-                    .saturation(1.22)
                     .frame(width: w, height: h, alignment: .top)
                     .clipped()
                     .mask {
                         LinearGradient(
                             stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .clear, location: 0.46),
-                                .init(color: .white.opacity(0.65), location: 0.56),
-                                .init(color: .white, location: 0.68),
-                                .init(color: .white, location: 1),
+                                .init(color: .black, location: 0),
+                                .init(color: .black, location: 0.28),
+                                .init(color: .black.opacity(0.45), location: 0.46),
+                                .init(color: .clear, location: 0.60),
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     }
 
-                // Layer 2A: Gentle outer-corner vignette keeping center-top poster sharp while framing edge labels.
-                RadialGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.25),
-                        .init(color: secondary.opacity(0.24), location: 0.68),
-                        .init(color: Color.black.opacity(0.38), location: 1),
-                    ],
-                    center: .init(x: 0.54, y: 0.34),
-                    startRadius: 8,
-                    endRadius: max(w, h) * 0.72
-                )
-
-                // Layer 2B: Minimal top header scrim, near-clear poster window, and deep moody bottom gradient below slider.
+                // Lightweight top band contrast fade (mirrors PortraitPlayer.topScrim) for header readability.
                 LinearGradient(
                     stops: [
-                        .init(color: Color.black.opacity(0.24 + lumAdjust), location: 0),
-                        .init(color: Color.black.opacity(0.06 + lumAdjust), location: 0.26),
-                        .init(color: primary.opacity(0.10), location: 0.44),
-                        .init(color: secondary.opacity(0.32), location: 0.68),
-                        .init(color: Color.black.opacity(0.46 + lumAdjust), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.42),
-                        .init(color: secondary.opacity(0.28), location: 0.70),
-                        .init(color: Color.black.opacity(0.28 + lumAdjust * 0.5), location: 1),
+                        .init(color: Color.black.opacity(0.28 + lumAdjust), location: 0),
+                        .init(color: Color.black.opacity(0.10 + lumAdjust * 0.4), location: 0.18),
+                        .init(color: .clear, location: 0.34),
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -275,7 +253,7 @@ struct DynamicArtworkBackground: View {
         }
     }
 
-    /// Computes aspect-fill geometry anchored at upper-center (focalY ~ 0.36) so subjects & cover typography sit cleanly above the slider.
+    /// Computes aspect-fill geometry anchored at upper-subject framing (focalY ~ 0.16) so faces & cover art stay intact above the dissolve seam.
     private func posterLayout(for image: UIImage, in container: CGSize) -> (width: CGFloat, height: CGFloat, yOffset: CGFloat) {
         let cw = max(container.width, 1)
         let ch = max(container.height, 1)
@@ -286,10 +264,10 @@ struct DynamicArtworkBackground: View {
         if containerAspect > imageAspect {
             let scaledHeight = cw / imageAspect
             let overflowY = max(0, scaledHeight - ch)
-            return (cw * 1.02, scaledHeight * 1.02, -overflowY * 0.24)
+            return (cw * 1.01, scaledHeight * 1.01, -overflowY * 0.16)
         } else {
             let scaledWidth = ch * imageAspect
-            return (scaledWidth * 1.02, ch * 1.02, 0)
+            return (scaledWidth * 1.01, ch * 1.01, 0)
         }
     }
 }

@@ -474,6 +474,10 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             artworkChanged = false
         } else {
             artworkChanged = snapshot.artworkURL != nil
+            // Keep the previous cover file active during the async fetch so WidgetKit never flashes placeholder grey.
+            if artworkChanged, let previous = lastWritten?.artworkFileName {
+                snapshot.artworkFileName = previous
+            }
             saveArtwork(snapshot.artworkURL)
         }
         snapshot.save(to: defaults)

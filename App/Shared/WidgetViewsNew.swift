@@ -501,6 +501,7 @@ struct StyledPillContent: View {
                     Text(face.outputLabel)
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.96))
+                        .shadow(color: .black.opacity(0.40), radius: 2, y: 1)
                         .lineLimit(1)
                 }
 
@@ -517,6 +518,7 @@ struct StyledPillContent: View {
                     Text(face.title)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.45), radius: 2.5, y: 1)
                         .lineLimit(1)
                     if face.statusKind == .loading && interaction != nil {
                         ProgressView()
@@ -527,7 +529,8 @@ struct StyledPillContent: View {
                 if let sub = statusSubtitle {
                     Text(sub)
                         .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(face.statusKind == .failed ? Color(red: 1, green: 0.74, blue: 0.74) : .white.opacity(0.86))
+                        .foregroundStyle(face.statusKind == .failed ? Color(red: 1, green: 0.74, blue: 0.74) : .white.opacity(0.90))
+                        .shadow(color: .black.opacity(0.40), radius: 2, y: 1)
                         .lineLimit(1)
                 }
             }
