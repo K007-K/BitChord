@@ -1,4 +1,4 @@
-// Frosted-glass Best Part skip pill anchored over player artwork.
+// Liquid Glass Best Part skip pill anchored over player artwork.
 import BitChordCore
 import Playback
 import SwiftUI
@@ -17,7 +17,7 @@ struct ArtworkFootOverlay: View {
 
     var body: some View {
         if visible && (settings.showBestPart || settings.showNerdStats) {
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 if settings.showBestPart {
                     BestPartPill(song: song, model: model)
                         .padding(.bottom, settings.showNerdStats ? 0 : 12)
@@ -44,7 +44,7 @@ struct ArtworkFootOverlay: View {
     }
 }
 
-/// Interactive frosted-glass pill that jumps directly to a song's most replayed section or chorus.
+/// Interactive Liquid Glass pill that jumps directly to a song's most replayed section or chorus.
 struct BestPartPill: View {
     let song: Song
     let model: NowPlayingModel
@@ -83,41 +83,33 @@ struct BestPartPill: View {
             && !player.controlsLocked
     }
 
+    private var reduceAnimation: Bool {
+        reduceMotion || settings.reduceAnimation
+    }
+
     var body: some View {
         ZStack {
             if isVisible {
                 Button(action: jumpToBestPart) {
-                    HStack(spacing: 6) {
-                        Image(systemName: AppSymbol.musicNote)
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("Best Part")
-                            .font(.footnote.weight(.bold))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.leading, 12)
-                    .padding(.trailing, 14)
-                    .padding(.vertical, 7)
-                    .frame(minHeight: 34)
-                    .background(pillBackground)
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
-                    )
-                    .clipShape(Capsule())
-                    .shadow(color: .black.opacity(0.32), radius: 8, y: 3)
+                    pillLabel
+                        .padding(.leading, 13)
+                        .padding(.trailing, 11)
+                        .padding(.vertical, 7)
+                        .frame(minHeight: 34)
+                        .modifier(BestPartGlassModifier(reduceBlur: settings.reduceDynamicBlur, transparency: settings.glassTransparency))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(BestPartPressStyle(reduceMotion: reduceAnimation))
                 .accessibilityLabel("Skip to the best part")
+                .accessibilityValue(formattedTimestamp ?? "")
                 .accessibilityIdentifier("nowPlaying.bestPart")
-                .transition(.opacity.combined(with: .scale(scale: 0.94)))
+                .transition(.opacity.combined(with: .scale(scale: 0.92)))
             } else {
                 Color.clear
                     .frame(width: 0, height: 0)
                     .allowsHitTesting(false)
             }
         }
-        .animation(reduceMotion || settings.reduceAnimation ? nil : .easeInOut(duration: 0.25), value: isVisible)
+        .animation(reduceAnimation ? nil : .easeInOut(duration: 0.25), value: isVisible)
         .onChange(of: isReaching) { _, reaching in
             if reaching {
                 model.markBestPartHeard(for: song)
@@ -125,16 +117,32 @@ struct BestPartPill: View {
         }
     }
 
-    @ViewBuilder
-    private var pillBackground: some View {
-        if settings.reduceDynamicBlur {
-            Capsule().fill(Color.black.opacity(0.72))
-        } else {
-            ZStack {
-                Capsule().fill(.ultraThinMaterial)
-                Capsule().fill(Color.black.opacity(0.18))
+    private var formattedTimestamp: String? {
+        guard let targetMs = currentBestPartMs else { return nil }
+        return PlayerTime.format(TimeInterval(targetMs) / 1_000)
+    }
+
+    private var pillLabel: some View {
+        HStack(spacing: 6) {
+            Image(systemName: AppSymbol.musicNote)
+                .font(.system(size: 12.5, weight: .bold))
+            Text("Best Part")
+                .font(.footnote.weight(.semibold))
+            if let formattedTimestamp {
+                Text("·")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.55))
+                Text(formattedTimestamp)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.88))
             }
+            Image(systemName: "chevron.forward")
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(.white.opacity(0.72))
         }
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .shadow(color: .black.opacity(0.32), radius: 1.5, y: 0.5)
     }
 
     private func jumpToBestPart() {
@@ -142,5 +150,62 @@ struct BestPartPill: View {
         Haptics.shared.play(.tap)
         model.markBestPartHeard(for: song)
         player.seek(to: TimeInterval(targetMs) / 1_000)
+    }
+}
+
+/// Applies optical Liquid Glass on iOS 26+ or a balanced translucent frost fallback.
+private struct BestPartGlassModifier: ViewModifier {
+    let reduceBlur: Bool
+    let transparency: Double
+
+    func body(content: Content) -> some View {
+        let t = min(max(transparency, 0), 1)
+        let rim = LinearGradient(
+            colors: [Color.white.opacity(0.46), Color.white.opacity(0.10), Color.white.opacity(0.24)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        let topSmoke = 0.18 + (0.14 * (1.0 - t))
+        let bottomSmoke = 0.32 + (0.18 * (1.0 - t))
+
+        content
+            .background {
+                if reduceBlur {
+                    Capsule().fill(Color.black.opacity(0.76))
+                } else if #available(iOS 26.0, *) {
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.black.opacity(bottomSmoke), Color.black.opacity(topSmoke)],
+                                startPoint: .bottom,
+                                endPoint: .top
+                            )
+                        )
+                        .glassEffect(.clear.tint(Color.black.opacity(0.26)).interactive(), in: Capsule())
+                } else {
+                    ZStack {
+                        Capsule().fill(.ultraThinMaterial)
+                        Capsule().fill(Color.black.opacity(0.38))
+                    }
+                }
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(rim, lineWidth: 0.85)
+            }
+            .clipShape(Capsule())
+            .shadow(color: .black.opacity(0.26), radius: 10, y: 4)
+    }
+}
+
+private struct BestPartPressStyle: ButtonStyle {
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .brightness(configuration.isPressed ? 0.06 : 0)
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.68), value: configuration.isPressed)
+            .contentShape(Capsule())
     }
 }
