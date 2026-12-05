@@ -31,6 +31,8 @@ struct NowPlayingSnapshot: Codable, Hashable {
     var durationMs: Int64
     /// When ``positionMs`` was sampled, so a widget can extrapolate a progress bar while playing.
     var updatedAt: Date
+    /// Active audio route display name (for example "Phone speaker" or connected AirPods).
+    var outputName: String? = nil
 
     /// Where snapshots live: the App Group's defaults.
     static let defaultsKey = "now_playing_snapshot"

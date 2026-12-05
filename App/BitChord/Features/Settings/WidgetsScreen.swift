@@ -10,8 +10,8 @@ import WidgetKit
 struct WidgetsScreen: View {
     @Environment(AppModel.self) private var app
 
-    @State private var selectedStyle: WidgetStyle = .artwork
-    @State private var selectedLockStyle: LockWidgetStyle = .classic
+    @State private var selectedStyle: WidgetStyle = WidgetStyle.loadPreferred()
+    @State private var selectedLockStyle: LockWidgetStyle = LockWidgetStyle.loadPreferred()
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
     @State private var refreshNotice: String?
@@ -89,7 +89,7 @@ struct WidgetsScreen: View {
 
                     widgetPreviewCard("4×1 Music Bar Pill") {
                         PillWidgetView(snapshot: previewSnapshot, art: previewArt, style: selectedStyle, canvas: .inline)
-                            .frame(width: 296, height: 108)
+                            .frame(width: 296, height: 140)
                     }
 
                     widgetPreviewCard("4×4 Large Player") {
@@ -117,7 +117,7 @@ struct WidgetsScreen: View {
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
-                Text("Long-press any widget on your Home Screen and tap **Edit Widget** to switch between **Artwork**, **Glass**, **Vinyl**, and **Minimal**.")
+                Text("Selecting a style above updates all Home Screen widgets set to **Match App Setting**. You can also long-press any widget and tap **Edit Widget** to override it per-widget.")
                     .font(.footnote)
             }
 
@@ -171,9 +171,7 @@ struct WidgetsScreen: View {
             // MARK: - Reload & Diagnostics
             Section {
                 Button {
-                    app.refreshWidgets()
-                    loadLiveSnapshot()
-                    refreshNotice = "Reloaded timelines for \(SharedConstants.appGroup)"
+                    syncAndReloadWidgets(reason: "Refreshed all widgets (\(selectedStyle.displayName))")
                 } label: {
                     HStack {
                         Label("Refresh all widgets now", systemImage: "arrow.clockwise")
@@ -193,7 +191,19 @@ struct WidgetsScreen: View {
         .collectionsListBottomInset()
         .navigationTitle("Widgets")
         .navigationBarTitleDisplayMode(.large)
-        .onAppear { loadLiveSnapshot() }
+        .onAppear {
+            selectedStyle = WidgetStyle.loadPreferred()
+            selectedLockStyle = LockWidgetStyle.loadPreferred()
+            loadLiveSnapshot()
+        }
+        .onChange(of: selectedStyle) { _, next in
+            next.savePreferred()
+            syncAndReloadWidgets(reason: "Synced \(next.displayName) style to Home Screen widgets")
+        }
+        .onChange(of: selectedLockStyle) { _, next in
+            next.savePreferred()
+            syncAndReloadWidgets(reason: "Synced \(next.displayName) style to Lock Screen widgets")
+        }
     }
 
     // MARK: - Sections
@@ -297,5 +307,25 @@ struct WidgetsScreen: View {
         let snapshot = NowPlayingSnapshot.load()
         liveSnapshot = snapshot
         liveArt = WidgetArt.load(for: snapshot)
+    }
+
+    private func syncAndReloadWidgets(reason: String) {
+        selectedStyle.savePreferred()
+        selectedLockStyle.savePreferred()
+        app.refreshWidgets()
+        let kinds = [
+            "com.music.bitchord.widget.square",
+            "com.music.bitchord.widget.wide",
+            "com.music.bitchord.widget.pill",
+            "com.music.bitchord.widget.large",
+            "com.music.bitchord.widget.lock.circular",
+            "com.music.bitchord.widget.lock.rectangular",
+        ]
+        for kind in kinds {
+            WidgetCenter.shared.reloadTimelines(ofKind: kind)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+        loadLiveSnapshot()
+        refreshNotice = reason
     }
 }

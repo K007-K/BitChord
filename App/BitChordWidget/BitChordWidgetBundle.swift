@@ -54,7 +54,7 @@ struct NowPlayingPillWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
-            PillWidgetView(snapshot: entry.snapshot, art: entry.art, style: entry.style)
+            PillWidgetView(snapshot: entry.snapshot, art: entry.art, style: entry.style, entryDate: entry.date)
         }
         .configurationDisplayName(SharedStrings.widgetPillLabel)
         .description(SharedStrings.widgetPillDescription)
@@ -116,22 +116,41 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Entry = NowPlayingIntentEntry
 
     func placeholder(in context: Context) -> NowPlayingIntentEntry {
-        NowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, style: .artwork)
+        let live = NowPlayingSnapshot.load()
+        return NowPlayingIntentEntry(
+            snapshot: live ?? WidgetFace.previewSnapshot,
+            art: WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt(),
+            style: WidgetStyle.loadPreferred()
+        )
     }
 
     func snapshot(for configuration: WidgetStyleIntent, in context: Context) async -> NowPlayingIntentEntry {
-        if context.isPreview {
-            return NowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, style: configuration.resolvedStyle)
-        }
-        let liveSnapshot = NowPlayingSnapshot.load()
-        let art = WidgetArt.load(for: liveSnapshot)
-        return NowPlayingIntentEntry(snapshot: liveSnapshot, art: art, style: configuration.resolvedStyle)
+        let live = NowPlayingSnapshot.load()
+        let snapshot = live ?? WidgetFace.previewSnapshot
+        let art = WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt()
+        return NowPlayingIntentEntry(snapshot: snapshot, art: art, style: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: WidgetStyleIntent, in context: Context) async -> Timeline<NowPlayingIntentEntry> {
         let liveSnapshot = NowPlayingSnapshot.load()
         let art = WidgetArt.load(for: liveSnapshot)
-        let entry = NowPlayingIntentEntry(snapshot: liveSnapshot, art: art, style: configuration.resolvedStyle)
+        let style = configuration.resolvedStyle
+        let now = Date()
+
+        // Emit incremental entries while playing so timestamps & wavy progress bar advance live.
+        if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0 {
+            let entries = (0..<12).map { step in
+                NowPlayingIntentEntry(
+                    date: now.addingTimeInterval(TimeInterval(step * 5)),
+                    snapshot: snap,
+                    art: art,
+                    style: style
+                )
+            }
+            return Timeline(entries: entries, policy: .never)
+        }
+
+        let entry = NowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, style: style)
         return Timeline(entries: [entry], policy: .never)
     }
 }
@@ -150,16 +169,19 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Entry = LockNowPlayingIntentEntry
 
     func placeholder(in context: Context) -> LockNowPlayingIntentEntry {
-        LockNowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, lockStyle: .classic)
+        let live = NowPlayingSnapshot.load()
+        return LockNowPlayingIntentEntry(
+            snapshot: live ?? WidgetFace.previewSnapshot,
+            art: WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt(),
+            lockStyle: LockWidgetStyle.loadPreferred()
+        )
     }
 
     func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
-        if context.isPreview {
-            return LockNowPlayingIntentEntry(snapshot: WidgetFace.previewSnapshot, art: nil, lockStyle: configuration.resolvedStyle)
-        }
-        let liveSnapshot = NowPlayingSnapshot.load()
-        let art = WidgetArt.load(for: liveSnapshot)
-        return LockNowPlayingIntentEntry(snapshot: liveSnapshot, art: art, lockStyle: configuration.resolvedStyle)
+        let live = NowPlayingSnapshot.load()
+        let snapshot = live ?? WidgetFace.previewSnapshot
+        let art = WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt()
+        return LockNowPlayingIntentEntry(snapshot: snapshot, art: art, lockStyle: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {

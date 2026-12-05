@@ -39,55 +39,58 @@ struct WidgetPlaceholderArt: View {
     }
 }
 
-/// Full-bleed cover whose foot dissolves into a blur for the transport band (MediaWidgetArt.render):
-/// the blurred copy ramps in over a region taller than the band and stops short of full, then a
-/// scrim darkens the band itself.
+/// Full-bleed crisp cover anchored with subject-safe alignment and a clean bottom scrim for transport controls.
 struct WidgetCoverBackdrop: View {
     var art: WidgetArt?
-    /// Height of the transport band in points (`widget_band_compact` 66 / `widget_band_wide` 64).
+    /// Height of the transport band in points (`widget_band_compact` 72 / `widget_band_wide` 64).
     var band: CGFloat
 
-    /// MediaWidgetArt.BLUR_REGION_SCALE: how much taller than the band the blur's ramp is.
-    static let blurRegionScale: CGFloat = 2.2
+    /// Keep subtle edge soften strictly within the bottom control band so the upper poster stays tack-sharp.
+    static let blurRegionScale: CGFloat = 1.15
 
     var body: some View {
         GeometryReader { proxy in
             let height = max(proxy.size.height, 1)
-            let region = min(band * Self.blurRegionScale, height)
-            let rampStart = (height - region) / height
-            let bandStart = (height - band) / height
-            ZStack {
+            let region = min(band * Self.blurRegionScale, height * 0.44)
+            let rampStart = max(0, (height - region) / height)
+            let bandStart = max(0, (height - band) / height)
+            ZStack(alignment: .top) {
                 if let art {
+                    let layout = coverLayout(for: art.cover, in: proxy.size)
                     Image(uiImage: art.cover)
                         .resizable()
                         .widgetAccentedArt()
-                        .scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .frame(width: layout.width, height: layout.height)
+                        .offset(y: layout.yOffset)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                         .clipped()
+
                     Image(uiImage: art.softened)
                         .resizable()
                         .widgetAccentedArt()
-                        .scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .frame(width: layout.width, height: layout.height)
+                        .offset(y: layout.yOffset)
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
                         .clipped()
                         .mask(
                             LinearGradient(
                                 stops: [
                                     .init(color: .clear, location: 0),
                                     .init(color: .clear, location: rampStart),
-                                    .init(color: .black.opacity(0.35), location: rampStart + (bandStart - rampStart) * 0.6),
-                                    .init(color: .black.opacity(0.94), location: bandStart),
-                                    .init(color: .black.opacity(0.94), location: 1),
+                                    .init(color: .black.opacity(0.32), location: (rampStart + bandStart) * 0.5),
+                                    .init(color: .black.opacity(0.86), location: 1),
                                 ],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
                         )
+
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: .clear, location: max(0, bandStart - 0.16)),
-                            .init(color: .black.opacity(0.66), location: 1),
+                            .init(color: .clear, location: max(0, bandStart - 0.10)),
+                            .init(color: .black.opacity(0.45), location: min(1, bandStart + 0.08)),
+                            .init(color: .black.opacity(0.76), location: 1),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -99,29 +102,55 @@ struct WidgetCoverBackdrop: View {
         }
         .accessibilityHidden(true)
     }
+
+    /// Computes aspect-fill dimensions and upper-subject focal crop for wide 4×2 posters so portraits aren't decapitated.
+    private func coverLayout(for image: UIImage, in container: CGSize) -> (width: CGFloat, height: CGFloat, yOffset: CGFloat) {
+        let cw = max(container.width, 1)
+        let ch = max(container.height, 1)
+        let iw = max(image.size.width * image.scale, 1)
+        let ih = max(image.size.height * image.scale, 1)
+        let imageAspect = iw / ih
+        let containerAspect = cw / ch
+        if containerAspect > imageAspect {
+            let scaledHeight = cw / imageAspect
+            let overflowY = max(0, scaledHeight - ch)
+            // Wide landscape slots crop heavily top/bottom; anchor near 10% from top so faces & hair stay framed cleanly.
+            let focalY: CGFloat = containerAspect > 1.35 ? 0.10 : 0.25
+            return (cw, scaledHeight, -overflowY * focalY)
+        } else {
+            let scaledWidth = ch * imageAspect
+            return (scaledWidth, ch, 0)
+        }
+    }
 }
 
-/// Rich blurred, darkened album-colour backdrop specifically for the 4×1 pill widget's Artwork style.
+/// Material-You color-washed translucent poster backdrop for the 4×1 wavy player widget.
 struct WidgetPillBackdrop: View {
     var art: WidgetArt?
 
     var body: some View {
-        ZStack {
-            if let art {
-                Image(uiImage: art.body)
-                    .resizable()
-                    .widgetAccentedArt()
-                    .scaledToFill()
-                LinearGradient(
-                    colors: [
-                        Color.black.opacity(0.24),
-                        Color.black.opacity(0.42),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            } else {
-                WidgetPlaceholderArt()
+        GeometryReader { proxy in
+            ZStack {
+                if let art {
+                    let wash = Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue)
+                    Image(uiImage: art.softPillBody)
+                        .resizable()
+                        .widgetAccentedArt()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                    wash.opacity(0.66)
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.14),
+                            Color.black.opacity(0.28),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                } else {
+                    WidgetPlaceholderArt()
+                }
             }
         }
         .accessibilityHidden(true)
@@ -244,12 +273,12 @@ extension View {
 }
 
 extension Image {
-    /// Ensures iOS 18+ Tinted/Accented Home Screen mode renders album covers cleanly instead of solid tint slabs.
+    /// Preserves true full-color album covers in iOS 18+ WidgetKit containers instead of desaturating them.
     @ViewBuilder
     func widgetAccentedArt() -> some View {
         #if os(iOS)
         if #available(iOS 18.0, *) {
-            self.widgetAccentedRenderingMode(.desaturated)
+            self.widgetAccentedRenderingMode(.fullColor)
         } else {
             self
         }
@@ -295,15 +324,16 @@ struct WideWidgetView: View {
     }
 }
 
-/// The 4×1 horizontal music bar pill placed in the `.systemMedium` slot supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
+/// The 4×1 Material-You wavy player placed in the `.systemMedium` slot supporting `.artwork`, `.glass`, `.vinyl`, and `.minimal`.
 struct PillWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var entryDate: Date = .now
 
     var body: some View {
-        let face = WidgetFace(snapshot)
+        let face = WidgetFace(snapshot, at: entryDate)
         StyledPillContent(face: face, art: art, style: style)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .pillBackground(style, art: art, canvas: canvas)

@@ -26,8 +26,13 @@ struct WidgetFace: Equatable {
     var nextEnabled: Bool
     /// Normalized playback progress (`0...1`) for progress bars and Lock Screen rings.
     var progress: Double
+    /// Formatted elapsed timestamp (`MM:SS`) and total duration (`MM:SS`) for the 4×1 wavy player.
+    var elapsedText: String
+    var durationText: String
+    /// Audio output label shown at top-left of the 4×1 Material-You player.
+    var outputLabel: String
 
-    init(_ snapshot: NowPlayingSnapshot?) {
+    init(_ snapshot: NowPlayingSnapshot?, at date: Date = .now) {
         hasTrack = snapshot != nil
         let title = snapshot?.title ?? ""
         let artist = snapshot?.artist.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -47,11 +52,26 @@ struct WidgetFace: Equatable {
         shuffleEnabled = snapshot?.shuffleEnabled ?? false
         previousEnabled = snapshot?.hasPrevious ?? false
         nextEnabled = snapshot?.hasNext ?? false
+        let output = snapshot?.outputName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        outputLabel = output.isEmpty ? "Phone speaker" : output
         if let snapshot, snapshot.durationMs > 0 {
-            progress = min(1, max(0, Double(snapshot.positionMs) / Double(snapshot.durationMs)))
+            let elapsedSinceWrite = snapshot.isPlaying ? max(0, date.timeIntervalSince(snapshot.updatedAt)) : 0
+            let effectiveMs = min(snapshot.durationMs, max(0, snapshot.positionMs + Int64(elapsedSinceWrite * 1_000)))
+            progress = min(1, max(0, Double(effectiveMs) / Double(snapshot.durationMs)))
+            elapsedText = Self.formatClock(effectiveMs)
+            durationText = Self.formatClock(snapshot.durationMs)
         } else {
             progress = 0
+            elapsedText = "00:00"
+            durationText = "00:00"
         }
+    }
+
+    private static func formatClock(_ ms: Int64) -> String {
+        let totalSeconds = max(0, Int(ms / 1_000))
+        let minutes = totalSeconds / 60
+        let seconds = totalSeconds % 60
+        return String(format: "%02d:%02d", minutes, seconds)
     }
 
     /// "Artist · Album" for wider cards, falling back gracefully when either is missing.

@@ -2,6 +2,7 @@ import BitChordCore
 import Foundation
 import Integrations
 import Playback
+import PlaybackPolicy
 import Replay
 import StreamResolution
 import UIKit
@@ -402,12 +403,16 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         case .all: "ALL"
         case .one: "ONE"
         }
+        let route = AudioOutputStatus.shared.current
+        let outputName = (route.routeKind == .phone || route.deviceName == "System default")
+            ? "Phone speaker"
+            : route.deviceName
         return NowPlayingSnapshot(
             videoId: song.videoId,
             title: song.title,
             artist: song.artist,
             albumName: song.albumName,
-            artworkURL: song.artworkAt(ArtworkSize.card),
+            artworkURL: song.artworkAt(ArtworkSize.player),
             artworkFileName: nil,
             isPlaying: playing ?? player.playWhenReady,
             isLiked: player.likeStatus(of: song) == .like,
@@ -417,7 +422,8 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             hasPrevious: player.hasPrevious,
             positionMs: Int64(player.position * 1_000),
             durationMs: Int64(player.duration * 1_000),
-            updatedAt: now
+            updatedAt: now,
+            outputName: outputName
         )
     }
 
@@ -488,7 +494,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         guard let raw, let url = URL(string: raw), let container = NowPlayingSnapshot.containerURL else { return }
         Task { [weak self] in
             guard let image = await ArtworkImageCache.shared.image(for: url),
-                  let data = image.jpegData(compressionQuality: 0.85) else { return }
+                  let data = image.jpegData(compressionQuality: 0.92) else { return }
             // Checked before the file is touched: after a quick skip an older cover can arrive
             // after the newer one, and must not overwrite the single shared file under it.
             guard let self, self.lastArtworkURL == raw, var snapshot = self.lastWritten else { return }

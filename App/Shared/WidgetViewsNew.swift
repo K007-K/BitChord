@@ -119,10 +119,8 @@ extension View {
         canvas: WidgetCanvas
     ) -> some View {
         switch style {
-        case .artwork:
-            self.widgetBackground(canvas, borderOpacity: 0.08) { WidgetPillBackdrop(art: art) }
-        case .glass:
-            self.widgetBackground(canvas, borderOpacity: 0.12) { GlassBackground(art: art) }
+        case .artwork, .glass:
+            self.widgetBackground(canvas, borderOpacity: 0.10) { WidgetPillBackdrop(art: art) }
         case .vinyl:
             self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
         case .minimal:
@@ -408,122 +406,139 @@ struct StyledPillContent: View {
     var style: WidgetStyle
 
     var body: some View {
-        let likeTint = (face.hasTrack && face.isLiked) ? WidgetPalette.crimson : .white
-        HStack(spacing: 12) {
-            Group {
-                switch style {
-                case .artwork:
-                    Group {
-                        if let art {
-                            Image(uiImage: art.cover)
-                                .resizable()
-                                .widgetAccentedArt()
-                                .scaledToFill()
-                        } else {
-                            WidgetPlaceholderArt()
-                        }
-                    }
-                    .frame(width: 64, height: 64)
-                    .clipShape(Circle())
-                    .overlay {
-                        Circle().strokeBorder(.white.opacity(0.20), lineWidth: 1)
-                    }
-                    .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
-                    .accessibilityLabel(SharedStrings.widgetArtwork)
-                case .glass, .minimal:
-                    ArtThumbnail(art: art, size: 64, corner: 14)
-                        .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
-                case .vinyl:
-                    VinylSleeveAndDiscView(art: art, sleeveSize: 56)
-                }
-            }
+        let likeTint = (face.hasTrack && face.isLiked) ? WidgetPalette.crimson : .white.opacity(0.95)
+        let likeSymbol = (face.hasTrack && face.isLiked) ? "hand.thumbsup.fill" : "hand.thumbsup"
 
-            VStack(alignment: .leading, spacing: 4) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(face.title)
-                        .font(.system(.callout, weight: .bold))
-                        .foregroundStyle(.white)
-                        .shadow(color: style == .artwork ? .black.opacity(0.35) : .clear, radius: 2, y: 1)
+        VStack(alignment: .leading, spacing: 0) {
+            // Top bar: device output label on the left + frosted "Media output" capsule on the right.
+            HStack(spacing: 6) {
+                HStack(spacing: 5) {
+                    Image(systemName: "smallcircle.filled.circle")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.95))
+                    Text(face.outputLabel)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.95))
                         .lineLimit(1)
-                    if face.hasTrack, let artist = face.artist {
-                        Text(artist)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.72))
-                            .lineLimit(1)
-                    }
                 }
-                .padding(.horizontal, 4)
 
-                HStack(spacing: 0) {
-                    WidgetControl(
-                        intent: ToggleLikeIntent(),
-                        symbol: face.likeSymbol,
-                        label: face.likeLabel,
-                        opacity: face.opacity(.like),
-                        isLive: face.hasTrack,
-                        glyph: 16,
-                        height: 34,
-                        fillsWidth: false,
-                        tint: likeTint
-                    )
-                    Spacer(minLength: 0)
-                    WidgetControl(
-                        intent: PreviousTrackIntent(),
-                        symbol: "backward.fill",
-                        label: SharedStrings.widgetPrevious,
-                        opacity: face.opacity(.previous),
-                        isLive: face.hasTrack,
-                        glyph: 16,
-                        height: 34,
-                        fillsWidth: false
-                    )
-                    Spacer(minLength: 0)
-                    if style == .glass {
-                        WidgetPlayControl(face: face, appearance: .frostedCircle(size: 32), glyphSize: 14)
-                    } else if style == .minimal {
-                        WidgetPlayControl(face: face, appearance: .minimalCapsule(width: 40, height: 28), glyphSize: 13)
-                    } else {
-                        WidgetControl(
-                            intent: TogglePlaybackIntent(),
-                            symbol: face.toggleSymbol,
-                            label: face.toggleLabel,
-                            opacity: face.opacity(.togglePlayPause),
-                            isLive: face.hasTrack,
-                            glyph: 20,
-                            height: 34,
-                            fillsWidth: false
-                        )
+                Spacer(minLength: 8)
+
+                Text("Media output")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.black.opacity(0.24), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(.white.opacity(0.10), lineWidth: 0.6)
                     }
-                    Spacer(minLength: 0)
-                    WidgetControl(
-                        intent: NextTrackIntent(),
-                        symbol: "forward.fill",
-                        label: SharedStrings.widgetNext,
-                        opacity: face.opacity(.next),
-                        isLive: face.hasTrack,
-                        glyph: 16,
-                        height: 34,
-                        fillsWidth: false
-                    )
-                    Spacer(minLength: 0)
-                    WidgetControl(
-                        intent: ToggleShuffleIntent(),
-                        symbol: "shuffle",
-                        label: face.shuffleLabel,
-                        opacity: face.opacity(.shuffle),
-                        isLive: face.hasTrack,
-                        glyph: 14,
-                        height: 34,
-                        fillsWidth: false,
-                        pillHighlight: face.hasTrack && face.shuffleEnabled
-                    )
-                }
-                .frame(height: 36)
             }
+
+            Spacer(minLength: 2)
+
+            // Left-aligned title + regular artist subtitle cleanly readable over the translucent poster wash.
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(face.title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if face.hasTrack, let artist = face.artist {
+                    Text(artist)
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.84))
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 2)
+
+            // Interactive wavy seekbar + tabular elapsed / duration timestamps.
+            VStack(spacing: 1) {
+                WidgetWavyProgressBar(
+                    progress: face.hasTrack ? face.progress : 0,
+                    art: style == .minimal ? nil : art,
+                    isLive: face.hasTrack
+                )
+
+                HStack {
+                    Text(face.elapsedText)
+                    Spacer(minLength: 0)
+                    Text(face.durationText)
+                }
+                .font(.system(size: 10.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.82))
+            }
+
+            Spacer(minLength: 2)
+
+            // Centered 5-control transport bar matching the Material-You layout.
+            HStack {
+                WidgetControl(
+                    intent: ToggleLikeIntent(),
+                    symbol: likeSymbol,
+                    label: face.likeLabel,
+                    opacity: face.opacity(.like),
+                    isLive: face.hasTrack,
+                    glyph: 17,
+                    height: 28,
+                    fillsWidth: false,
+                    tint: likeTint
+                )
+                Spacer(minLength: 0)
+                WidgetControl(
+                    intent: PreviousTrackIntent(),
+                    symbol: "backward.end.fill",
+                    label: SharedStrings.widgetPrevious,
+                    opacity: face.opacity(.previous),
+                    isLive: face.hasTrack,
+                    glyph: 16,
+                    height: 28,
+                    fillsWidth: false
+                )
+                Spacer(minLength: 0)
+                WidgetControl(
+                    intent: TogglePlaybackIntent(),
+                    symbol: face.toggleSymbol,
+                    label: face.toggleLabel,
+                    opacity: face.opacity(.togglePlayPause),
+                    isLive: face.hasTrack,
+                    glyph: 21,
+                    height: 30,
+                    fillsWidth: false
+                )
+                Spacer(minLength: 0)
+                WidgetControl(
+                    intent: NextTrackIntent(),
+                    symbol: "forward.end.fill",
+                    label: SharedStrings.widgetNext,
+                    opacity: face.opacity(.next),
+                    isLive: face.hasTrack,
+                    glyph: 16,
+                    height: 28,
+                    fillsWidth: false
+                )
+                Spacer(minLength: 0)
+                WidgetControl(
+                    intent: ToggleShuffleIntent(),
+                    symbol: "shuffle",
+                    label: face.shuffleLabel,
+                    opacity: face.opacity(.shuffle),
+                    isLive: face.hasTrack,
+                    glyph: 15,
+                    height: 28,
+                    fillsWidth: false,
+                    pillHighlight: face.hasTrack && face.shuffleEnabled
+                )
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 

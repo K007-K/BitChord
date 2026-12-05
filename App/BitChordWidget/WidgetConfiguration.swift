@@ -13,10 +13,16 @@ struct WidgetStyleEntity: AppEntity {
 
     static var defaultQuery = WidgetStyleQuery()
 
+    static let matchAppID = "match_app"
+    static let matchApp = WidgetStyleEntity(id: matchAppID, style: nil)
+
     var id: String
-    var style: WidgetStyle
+    var style: WidgetStyle?
 
     var displayRepresentation: DisplayRepresentation {
+        guard let style else {
+            return DisplayRepresentation(title: "Match App Setting", subtitle: "Follows Settings → Widgets")
+        }
         switch style {
         case .artwork:
             return DisplayRepresentation(title: "Artwork", subtitle: "Full-bleed cover with smooth scrim")
@@ -29,6 +35,11 @@ struct WidgetStyleEntity: AppEntity {
         }
     }
 
+    init(id: String, style: WidgetStyle?) {
+        self.id = id
+        self.style = style
+    }
+
     init(_ style: WidgetStyle) {
         self.id = style.rawValue
         self.style = style
@@ -36,18 +47,20 @@ struct WidgetStyleEntity: AppEntity {
 }
 
 struct WidgetStyleQuery: EntityQuery {
+    private static var allEntities: [WidgetStyleEntity] {
+        [.matchApp] + WidgetStyle.allCases.map { WidgetStyleEntity($0) }
+    }
+
     func entities(for identifiers: [String]) async throws -> [WidgetStyleEntity] {
-        WidgetStyle.allCases
-            .filter { identifiers.contains($0.rawValue) }
-            .map { WidgetStyleEntity($0) }
+        Self.allEntities.filter { identifiers.contains($0.id) }
     }
 
     func suggestedEntities() async throws -> [WidgetStyleEntity] {
-        WidgetStyle.allCases.map { WidgetStyleEntity($0) }
+        Self.allEntities
     }
 
     func defaultResult() async -> WidgetStyleEntity? {
-        WidgetStyleEntity(.artwork)
+        .matchApp
     }
 }
 
@@ -57,10 +70,10 @@ struct WidgetStyleIntent: WidgetConfigurationIntent {
     static var description: IntentDescription = IntentDescription("Choose the visual style of the widget.")
 
     @Parameter(title: "Style")
-    var style: WidgetStyleEntity?
+    var widgetStyle: WidgetStyleEntity?
 
-    /// Resolved style with a safe fallback.
-    var resolvedStyle: WidgetStyle { style?.style ?? .artwork }
+    /// Resolves to explicit Edit Widget override if set, otherwise follows live Settings → Widgets choice.
+    var resolvedStyle: WidgetStyle { widgetStyle?.style ?? WidgetStyle.loadPreferred() }
 }
 
 // MARK: - Lock Screen Style Entity
@@ -73,16 +86,27 @@ struct LockWidgetStyleEntity: AppEntity {
 
     static var defaultQuery = LockWidgetStyleQuery()
 
+    static let matchAppID = "match_app"
+    static let matchApp = LockWidgetStyleEntity(id: matchAppID, style: nil)
+
     var id: String
-    var style: LockWidgetStyle
+    var style: LockWidgetStyle?
 
     var displayRepresentation: DisplayRepresentation {
+        guard let style else {
+            return DisplayRepresentation(title: "Match App Setting", subtitle: "Follows Settings → Widgets")
+        }
         switch style {
         case .classic:
             return DisplayRepresentation(title: "Glass Ring", subtitle: "Progress bar with clean toggle")
         case .vinyl:
             return DisplayRepresentation(title: "Vinyl & Controls", subtitle: "Vinyl disc & full skip buttons")
         }
+    }
+
+    init(id: String, style: LockWidgetStyle?) {
+        self.id = id
+        self.style = style
     }
 
     init(_ style: LockWidgetStyle) {
@@ -92,18 +116,20 @@ struct LockWidgetStyleEntity: AppEntity {
 }
 
 struct LockWidgetStyleQuery: EntityQuery {
+    private static var allEntities: [LockWidgetStyleEntity] {
+        [.matchApp] + LockWidgetStyle.allCases.map { LockWidgetStyleEntity($0) }
+    }
+
     func entities(for identifiers: [String]) async throws -> [LockWidgetStyleEntity] {
-        LockWidgetStyle.allCases
-            .filter { identifiers.contains($0.rawValue) }
-            .map { LockWidgetStyleEntity($0) }
+        Self.allEntities.filter { identifiers.contains($0.id) }
     }
 
     func suggestedEntities() async throws -> [LockWidgetStyleEntity] {
-        LockWidgetStyle.allCases.map { LockWidgetStyleEntity($0) }
+        Self.allEntities
     }
 
     func defaultResult() async -> LockWidgetStyleEntity? {
-        LockWidgetStyleEntity(.classic)
+        .matchApp
     }
 }
 
@@ -113,7 +139,7 @@ struct LockWidgetStyleIntent: WidgetConfigurationIntent {
     static var description: IntentDescription = IntentDescription("Choose the Lock Screen widget layout.")
 
     @Parameter(title: "Style")
-    var style: LockWidgetStyleEntity?
+    var lockStyle: LockWidgetStyleEntity?
 
-    var resolvedStyle: LockWidgetStyle { style?.style ?? .classic }
+    var resolvedStyle: LockWidgetStyle { lockStyle?.style ?? LockWidgetStyle.loadPreferred() }
 }

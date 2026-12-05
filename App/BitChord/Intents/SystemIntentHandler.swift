@@ -14,6 +14,12 @@ final class SystemIntentHandler: NSObject, SystemIntentHandling {
     }
 
     @MainActor
+    static func seek(toFraction fraction: Double) async {
+        guard let model = SystemAppAccess.model() else { return }
+        WidgetTransport.seek(toFraction: fraction, player: model.player)
+    }
+
+    @MainActor
     static func play(request: String?) async -> SystemPlayOutcome {
         guard let model = SystemAppAccess.model() else { return .unavailable }
         return await VoicePlayback.play(request: request, player: model.player, router: model.router, search: VoicePlayback.searchSongs(model.repository))
@@ -47,6 +53,28 @@ enum WidgetTransport {
             player.toggleShuffle()
             publishQueueShape(of: player, to: defaults, reload: reloadWidgets)
         }
+    }
+
+    /// Seeks the active track to `fraction` (`0...1`) and updates the widget snapshot immediately.
+    static func seek(
+        toFraction fraction: Double,
+        player: PlayerController,
+        defaults: UserDefaults? = NowPlayingSnapshot.sharedDefaults,
+        reloadWidgets: Bool = true
+    ) {
+        guard player.currentSong != nil else { return }
+        let clamped = min(1, max(0, fraction))
+        let duration = max(player.duration, 0)
+        guard duration > 0 else { return }
+        let targetSeconds = clamped * duration
+        player.seek(to: targetSeconds)
+        if var snapshot = NowPlayingSnapshot.load(from: defaults) {
+            snapshot.positionMs = Int64(targetSeconds * 1_000)
+            snapshot.durationMs = Int64(duration * 1_000)
+            snapshot.updatedAt = Date()
+            snapshot.save(to: defaults)
+        }
+        if reloadWidgets { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     /// Shuffle changes the widget's face (the 4×1's Shuffle, and which ends of the queue are

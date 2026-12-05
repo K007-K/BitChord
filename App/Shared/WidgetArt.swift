@@ -9,17 +9,21 @@ import UIKit
 /// sits on and the 4×1's body are drawn here on the CPU, from the cover the app copied into the App
 /// Group, and handed to the views as plain images.
 struct WidgetArt {
-    /// The cover, downscaled to what a widget can show.
+    /// Crisp original cover artwork scaled for sharp widget rendering.
     var cover: UIImage
-    /// The cover blurred for the band at the foot of the 2×2 / 4×2 (masked in by the view so the
-    /// blur ramps in over a region taller than the band, rather than starting at a hard edge).
+    /// Subtle blurred foot layer for narrow bottom transport bands.
     var softened: UIImage
-    /// The cover blurred to colour and darkened: the 4×1's body.
+    /// Deep blurred album body texture used by Liquid Glass cards.
     var body: UIImage
+    /// Lightly diffused cover art for the 4×1 wavy player so poster text & shapes stay subtly recognizable.
+    var softPillBody: UIImage
+    /// Dominant Material-You wash RGB components extracted from the cover.
+    var accentRed: Double
+    var accentGreen: Double
+    var accentBlue: Double
 
-    /// Longest side kept. The widget archive holds these images for as long as it is on screen, and
-    /// a medium widget is at most ~364 pt wide at 3×.
-    static let maxPixels: CGFloat = 720
+    /// Longest side kept for widget snapshot rendering (960px matches Retina 3× sharpness without bloating archive size).
+    static let maxPixels: CGFloat = 960
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -35,11 +39,20 @@ struct WidgetArt {
     static func make(from image: UIImage) -> WidgetArt? {
         guard let cover = downscaled(image), let input = CIImage(image: cover) else { return nil }
         let extent = input.extent
-        // Radii relative to the picture, so a small cover and a large one blur alike.
         let side = max(extent.width, extent.height)
-        guard let softened = blurred(input, radius: side * 0.035, darken: 0),
-              let body = blurred(input, radius: side * 0.12, darken: 0.18) else { return nil }
-        return WidgetArt(cover: cover, softened: softened, body: body)
+        guard let softened = blurred(input, radius: side * 0.03, darken: 0),
+              let body = blurred(input, radius: side * 0.11, darken: 0.10),
+              let softPillBody = blurred(input, radius: side * 0.022, darken: 0) else { return nil }
+        let wash = dominantWashRGB(from: input)
+        return WidgetArt(
+            cover: cover,
+            softened: softened,
+            body: body,
+            softPillBody: softPillBody,
+            accentRed: wash.r,
+            accentGreen: wash.g,
+            accentBlue: wash.b
+        )
     }
 
     private static func downscaled(_ image: UIImage) -> UIImage? {
@@ -50,9 +63,46 @@ struct WidgetArt {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
+        format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: target, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: target))
         }
+    }
+
+    /// Extracts a deep, saturated Material-You wash color from the album cover without greyish flat midtones.
+    private static func dominantWashRGB(from input: CIImage) -> (r: Double, g: Double, b: Double) {
+        let filter = CIFilter.areaAverage()
+        filter.inputImage = input
+        filter.extent = input.extent
+        var rgba = [UInt8](repeating: 0, count: 4)
+        if let output = filter.outputImage {
+            context.render(
+                output,
+                toBitmap: &rgba,
+                rowBytes: 4,
+                bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                format: .RGBA8,
+                colorSpace: CGColorSpaceCreateDeviceRGB()
+            )
+        }
+        let color = UIColor(
+            red: CGFloat(rgba[0]) / 255.0,
+            green: CGFloat(rgba[1]) / 255.0,
+            blue: CGFloat(rgba[2]) / 255.0,
+            alpha: 1
+        )
+        var hue: CGFloat = 0
+        var sat: CGFloat = 0
+        var bright: CGFloat = 0
+        var alpha: CGFloat = 1
+        color.getHue(&hue, saturation: &sat, brightness: &bright, alpha: &alpha)
+        // Boost saturation gently on colored covers and keep value in rich dark Material-You band (0.26...0.42).
+        let enrichedSat = sat > 0.08 ? min(1.0, max(sat * 1.35, 0.55)) : sat
+        let clampedBright = min(0.42, max(0.24, bright * 0.82))
+        let tuned = UIColor(hue: hue, saturation: enrichedSat, brightness: clampedBright, alpha: 1)
+        var r: CGFloat = 0.25, g: CGFloat = 0.08, b: CGFloat = 0.12
+        tuned.getRed(&r, green: &g, blue: &b, alpha: &alpha)
+        return (Double(r), Double(g), Double(b))
     }
 
     /// A Gaussian blur that doesn't darken at the edges: the input is clamped to extent first, so

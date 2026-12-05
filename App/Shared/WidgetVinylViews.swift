@@ -30,6 +30,115 @@ struct WidgetProgressBar: View {
     }
 }
 
+/// Material-You organic filled wave slider with circular thumb dot, straight unplayed track, and interactive tap seek zones.
+struct WidgetWavyProgressBar: View {
+    var progress: Double
+    var art: WidgetArt?
+    var isLive: Bool
+
+    private static let seekFractions: [Double] = [0.08, 0.22, 0.36, 0.50, 0.65, 0.80, 0.93]
+
+    var body: some View {
+        let clamped = min(1, max(0, progress))
+        let fillTint: Color = {
+            if let art {
+                return Color(
+                    red: min(1, 0.82 + art.accentRed * 0.28),
+                    green: min(1, 0.80 + art.accentGreen * 0.16),
+                    blue: min(1, 0.80 + art.accentBlue * 0.16)
+                )
+            }
+            return Color.white.opacity(0.88)
+        }()
+
+        GeometryReader { proxy in
+            let w = max(proxy.size.width, 1)
+            let h = proxy.size.height
+            let thumbDiameter: CGFloat = 13
+            let radius = thumbDiameter * 0.5
+            let usable = max(w - thumbDiameter, 1)
+            let thumbX = radius + usable * clamped
+            let trackHeight: CGFloat = 5.0
+            let trackCenterY = h - radius
+            let floorY = trackCenterY + trackHeight * 0.5
+
+            ZStack(alignment: .leading) {
+                // Remaining unplayed track extending right from the thumb center cleanly concentric with baseline.
+                Capsule()
+                    .fill(.white.opacity(0.24))
+                    .frame(width: max(0, w - thumbX), height: trackHeight)
+                    .position(x: thumbX + max(0, w - thumbX) * 0.5, y: trackCenterY)
+
+                // Organic wave fill with flat bottom aligned to trackCenterY and gentle cosine hills up to the thumb dot.
+                if thumbX > 2 {
+                    Canvas { context, _ in
+                        let path = Self.wavyFillPath(upTo: thumbX, floorY: floorY, baseHeight: trackHeight)
+                        context.fill(path, with: .color(fillTint))
+                    }
+                }
+
+                // Crisp circular slider thumb dot concentrically centered on trackCenterY.
+                Circle()
+                    .fill(Color(white: 0.96))
+                    .frame(width: thumbDiameter, height: thumbDiameter)
+                    .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+                    .position(x: thumbX, y: trackCenterY)
+
+                if isLive {
+                    HStack(spacing: 0) {
+                        ForEach(Self.seekFractions, id: \.self) { fraction in
+                            Button(intent: SeekTrackIntent(fraction: fraction)) {
+                                Color.clear
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Seek to \(Int((fraction * 100).rounded())) percent")
+                        }
+                    }
+                }
+            }
+        }
+        .frame(height: 18)
+    }
+
+    /// Generates the flat-bottom organic wave fill shape matching Material-You media sliders.
+    private static func wavyFillPath(upTo endX: CGFloat, floorY: CGFloat, baseHeight: CGFloat) -> Path {
+        let minTopY = floorY - baseHeight
+        let amp: CGFloat = 6.2
+        let steps = max(18, Int((endX / 2.5).rounded()))
+        let cap = min(baseHeight * 0.5, endX * 0.35)
+
+        var path = Path()
+        path.move(to: CGPoint(x: cap, y: floorY))
+
+        for i in 0...steps {
+            let t = CGFloat(i) / CGFloat(steps)
+            let x = t * endX
+            let leftEnv = min(1, x / 16)
+            let rightEnv = min(1, max(0, endX - x) / 14)
+            let envelope = leftEnv * rightEnv
+            // Smooth ~88pt wavelength creating 2–3 graceful wide hills when 60–80% played.
+            let angle = (x / 88.0) * .pi * 2.0 - .pi * 0.5
+            let crest = (sin(angle) * 0.5 + 0.5)
+            let topY = minTopY - crest * amp * envelope
+            if i == 0 {
+                path.addQuadCurve(
+                    to: CGPoint(x: x, y: topY),
+                    control: CGPoint(x: 0, y: (floorY + minTopY) * 0.5)
+                )
+            } else {
+                path.addLine(to: CGPoint(x: x, y: topY))
+            }
+        }
+
+        path.addLine(to: CGPoint(x: endX, y: floorY))
+        path.addLine(to: CGPoint(x: cap, y: floorY))
+        path.closeSubpath()
+        return path
+    }
+}
+
 // MARK: - Vinyl LP Record
 
 /// Detailed dark vinyl disc with concentric grooves, dual angular sheen, centered album cover label, and spindle hole.

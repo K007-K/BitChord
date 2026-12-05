@@ -21,6 +21,22 @@ enum WidgetStyle: String, CaseIterable, Codable, Sendable {
         case .minimal: return "Minimal"
         }
     }
+
+    static let defaultsKey = "preferred_widget_style"
+
+    /// Loads the active widget style stored in the shared App Group container.
+    static func loadPreferred(from defaults: UserDefaults? = UserDefaults(suiteName: SharedConstants.appGroup)) -> WidgetStyle {
+        guard let raw = defaults?.string(forKey: defaultsKey), let style = WidgetStyle(rawValue: raw) else {
+            return .artwork
+        }
+        return style
+    }
+
+    /// Saves the preferred widget style into the shared App Group so Home Screen widgets follow app changes.
+    func savePreferred(to defaults: UserDefaults? = UserDefaults(suiteName: SharedConstants.appGroup)) {
+        defaults?.set(rawValue, forKey: Self.defaultsKey)
+        defaults?.synchronize()
+    }
 }
 
 /// Visual variant for Lock Screen widgets.
@@ -35,5 +51,21 @@ enum LockWidgetStyle: String, CaseIterable, Codable, Sendable {
         case .classic: return "Glass Ring"
         case .vinyl: return "Vinyl & Controls"
         }
+    }
+
+    static let defaultsKey = "preferred_lock_widget_style"
+
+    /// Loads the active Lock Screen widget style stored in the shared App Group container.
+    static func loadPreferred(from defaults: UserDefaults? = UserDefaults(suiteName: SharedConstants.appGroup)) -> LockWidgetStyle {
+        guard let raw = defaults?.string(forKey: defaultsKey), let style = LockWidgetStyle(rawValue: raw) else {
+            return .classic
+        }
+        return style
+    }
+
+    /// Saves the preferred Lock Screen widget style into the shared App Group.
+    func savePreferred(to defaults: UserDefaults? = UserDefaults(suiteName: SharedConstants.appGroup)) {
+        defaults?.set(rawValue, forKey: Self.defaultsKey)
+        defaults?.synchronize()
     }
 }

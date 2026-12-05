@@ -23,8 +23,14 @@ enum WidgetTransportAction: String, CaseIterable, Sendable {
 protocol SystemIntentHandling: AnyObject {
     /// Runs a widget button's command against the app's player.
     @MainActor static func perform(_ action: WidgetTransportAction) async
+    /// Seeks the playing track to a normalized progress fraction (`0...1`).
+    @MainActor static func seek(toFraction: Double) async
     /// "Play X": searches and plays the best match; an empty request resumes.
     @MainActor static func play(request: String?) async -> SystemPlayOutcome
+}
+
+extension SystemIntentHandling {
+    @MainActor static func seek(toFraction: Double) async {}
 }
 
 /// What a spoken or typed "play" request ended up doing.
@@ -53,6 +59,11 @@ enum SystemIntentBridge {
     @MainActor
     static func perform(_ action: WidgetTransportAction) async {
         await handler?.perform(action)
+    }
+
+    @MainActor
+    static func seek(toFraction: Double) async {
+        await handler?.seek(toFraction: toFraction)
     }
 }
 
@@ -117,6 +128,30 @@ struct ToggleShuffleIntent: AudioPlaybackIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await SystemIntentBridge.perform(.shuffle)
+        return .result()
+    }
+}
+
+/// Interactive slider seek triggered when tapping along the 4×1 wavy progress track.
+struct SeekTrackIntent: AudioPlaybackIntent {
+    static var title: LocalizedStringResource = LocalizedStringResource("widget_seek", defaultValue: "Seek")
+    static var isDiscoverable = false
+    static var openAppWhenRun = false
+
+    @Parameter(title: "Progress")
+    var fraction: Double
+
+    init() {
+        self.fraction = 0
+    }
+
+    init(fraction: Double) {
+        self.fraction = min(1, max(0, fraction))
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await SystemIntentBridge.seek(toFraction: fraction)
         return .result()
     }
 }
