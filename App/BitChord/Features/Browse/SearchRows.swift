@@ -6,20 +6,20 @@ import SwiftUI
 
 /// `SearchFilterTabs`: squarish pills scrolling sideways, the selected one inverted.
 struct SearchFilterPills: View {
-    let filter: SearchFilter
-    let onChange: (SearchFilter) -> Void
+    let scope: SearchScope
+    let onChange: (SearchScope) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(SearchFilter.allCases) { entry in
-                    let selected = entry == filter
+                ForEach(SearchModel.allScopes) { entry in
+                    let selected = entry == scope
                     Button {
                         // Re-tapping the current filter changes nothing, so it doesn't buzz.
                         if !selected { Haptics.shared.play(.select) }
                         onChange(entry)
                     } label: {
-                        Text(BrowseStrings.filterLabel(entry))
+                        Text(label(for: entry))
                             .font(BrowseFont.label)
                             .lineLimit(1)
                             .foregroundStyle(selected ? Color(.systemBackground) : Color.primary)
@@ -33,11 +33,18 @@ struct SearchFilterPills: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? [.isSelected] : [])
-                    .accessibilityIdentifier("search.filter.\(entry.rawValue)")
+                    .accessibilityIdentifier("search.filter.\(entry.id)")
                 }
             }
             .padding(.horizontal, BrowseMetrics.gutter)
             .padding(.vertical, 6)
+        }
+    }
+
+    private func label(for entry: SearchScope) -> String {
+        switch entry {
+        case .catalog(let filter): return BrowseStrings.filterLabel(filter)
+        case .library: return BrowseStrings.filterLibrary
         }
     }
 }

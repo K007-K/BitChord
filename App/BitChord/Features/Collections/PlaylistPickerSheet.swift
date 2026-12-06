@@ -18,6 +18,7 @@ struct PlaylistPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var creating: Bool
     @State private var selection = PlaylistPickerSelection()
+    @State private var searchQuery = ""
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
 
@@ -46,15 +47,26 @@ struct PlaylistPickerSheet: View {
     }
 
     private var picker: some View {
-        ScrollView {
+        let displayed = filteredPlaylists
+        return ScrollView {
             VStack(spacing: 0) {
-                if let song = songs.first {
+                if songs.count > 1, let first = songs.first {
+                    SheetBatchHeader(
+                        artwork: first.thumbnailUrl,
+                        title: first.playbackSource ?? first.albumName ?? first.title,
+                        subtitle: L10n.songCountPlural(songs.count)
+                    )
+                    SheetDivider()
+                } else if let song = songs.first {
                     SheetTrackHeader(song: song)
                     SheetDivider()
                 }
                 SheetHeading(text: songs.isEmpty ? L10n.yourPlaylists : L10n.addToPlaylist)
                 SheetActionRow(symbol: AppSymbol.plus, label: L10n.newPlaylist, identifier: "picker.newPlaylist") {
                     creating = true
+                }
+                if !store.playlists.isEmpty {
+                    PlaylistSearchField(text: $searchQuery)
                 }
                 if store.playlistsLoading && store.playlists.isEmpty {
                     // Only while there is nothing to show: a refetch under a list already up would
@@ -69,9 +81,18 @@ struct PlaylistPickerSheet: View {
                         .padding(.vertical, 18)
                 } else {
                     SheetDivider(vertical: 6)
-                    ForEach(store.playlists) { playlist in
-                        PlaylistRow(playlist: playlist, selected: selection.isTicked(playlist.playlistId)) {
-                            selection.toggle(playlist.playlistId)
+                    if displayed.isEmpty {
+                        Text(L10n.noResults)
+                            .font(CollectionsType.bodySmall)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 18)
+                    } else {
+                        ForEach(displayed) { playlist in
+                            PlaylistRow(playlist: playlist, selected: selection.isTicked(playlist.playlistId)) {
+                                selection.toggle(playlist.playlistId)
+                            }
                         }
                     }
                     Button(action: addTicked) {
@@ -91,7 +112,14 @@ struct PlaylistPickerSheet: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var filteredPlaylists: [UserPlaylist] {
+        let needle = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return store.playlists }
+        return store.playlists.filter { $0.title.localizedCaseInsensitiveContains(needle) }
     }
 
     /// One line for the whole batch, saying the outcome that matters most (MainActivity's `onAdd`).
@@ -142,6 +170,65 @@ struct PlaylistPickerSelection: Equatable {
     /// The ticked playlists in the list's order — the order they are added in.
     func picked(from playlists: [UserPlaylist]) -> [UserPlaylist] {
         playlists.filter { isTicked($0.playlistId) }
+    }
+}
+
+private struct SheetBatchHeader: View {
+    let artwork: String?
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ArtworkImage(artwork, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
+                .artworkFrame(52, cornerRadius: AppTheme.artCorner)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(CollectionsType.title)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(CollectionsType.bodySmall)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct PlaylistSearchField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: AppSymbol.search)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
+            TextField(L10n.search, text: $text)
+                .font(CollectionsType.body)
+                .submitLabel(.search)
+                .accessibilityIdentifier("picker.searchField")
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.clearSearch)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .padding(.horizontal, 22)
+        .padding(.vertical, 6)
     }
 }
 

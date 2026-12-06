@@ -32,7 +32,7 @@ struct SearchScreen: View {
                     .padding(.horizontal, BrowseMetrics.gutter)
                     .padding(.bottom, 4)
                 if search.showsFilters {
-                    SearchFilterPills(filter: search.filter) { search.onFilterChange($0) }
+                    SearchFilterPills(scope: search.scope) { search.onScopeChange($0) }
                 }
             }
             .padding(.top, 4)
@@ -67,7 +67,7 @@ struct SearchScreen: View {
             }
         }
         .onAppear {
-            if search.catalog == nil { search.catalog = model.repository }
+            wireSources()
             #if DEBUG
             if let text = BrowseDebugLaunch.take("typing:") { search.onQueryChange(text) }
             #endif
@@ -114,6 +114,11 @@ struct SearchScreen: View {
                 BrowseMessage(message: message)
             case .success(let rows):
                 resultList(rows)
+            }
+        } else if search.scope == .library {
+            VStack(spacing: 0) {
+                SearchFilterPills(scope: search.scope) { search.onScopeChange($0) }
+                BrowseMessage(message: L10n.searchEmpty)
             }
         } else if history.recent.isEmpty {
             BrowseMessage(message: L10n.searchEmpty)
@@ -174,14 +179,16 @@ struct SearchScreen: View {
     }
 
     private func resultList(_ rows: [SearchResult]) -> some View {
+        let inLibrary = search.scope == .library
+        let activeFilter = inLibrary ? SearchFilter.all : search.filter
         let top = rows.lazy.compactMap { row -> Song? in
             if case .topTrack(let song) = row { return song } else { return nil }
         }.first
-        let sections = SearchSection.sections(rows, filter: search.filter)
+        let sections = SearchSection.sections(rows, filter: activeFilter)
         let ordered = sections.flatMap(\.rows)
         let total = ordered.count
         return LazyVStack(alignment: .leading, spacing: 0) {
-            if search.filter == .all, let top {
+            if !inLibrary, activeFilter == .all, let top {
                 TopResultCard(song: top) { playSong(top) } onPlaylist: {
                     history.record(SearchHistoryEntity(song: top))
                     model.router.present(.playlistPicker([top]))
@@ -218,8 +225,10 @@ struct SearchScreen: View {
     @ViewBuilder
     private func resultRow(_ row: SearchResult) -> some View {
         switch row {
-        case .topTrack:
-            EmptyView()
+        case .topTrack(let song):
+            if search.filter != .all || search.scope == .library {
+                SongRow(song: song) { playSong(song) }
+            }
         case .track(let song):
             // The shared row: tap, the More button, long-press → song menu, swipe → queue.
             SongRow(song: song) { playSong(song) }
@@ -251,13 +260,129 @@ struct SearchScreen: View {
 
     /// A search handed over by a deep link or Siri: run it, and play the best match if asked.
     private func consumePendingSearch() {
-        if search.catalog == nil { search.catalog = model.repository }
+        wireSources()
         guard let pending = model.router.pendingSearch else { return }
         model.router.pendingSearch = nil
         fieldFocused = false
         search.searchFromOutside(pending.query)
         pendingPlay = pending.play ? pending.query : nil
         playPendingIfReady()
+    }
+
+    private func wireSources() {
+        if search.catalog == nil { search.catalog = model.repository }
+        if search.searchLibrary == nil {
+            let app = model
+            search.searchLibrary = { query in
+                await Self.libraryMatches(for: query, in: app)
+            }
+        }
+    }
+
+    private static func libraryMatches(for query: String, in model: AppModel) async -> [SearchResult] {
+        let tokens = query
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+        guard !tokens.isEmpty else { return [] }
+
+        async let localList = model.downloadLibrary.listSongs(includeImported: true)
+        async let cachedList = model.offlineBackup.songs()
+
+        let store = CollectionsStore.shared(for: model)
+        if store.service.isSignedIn {
+            if store.library.value == nil { await store.loadLibraryIfNeeded() }
+            if store.playlists.isEmpty { await store.loadPlaylistsIfNeeded() }
+        }
+
+        let localSongs = await localList
+        let cachedSongs = await cachedList
+        let isOnline = model.network.status.isOnline
+        let libraryPage = store.library.value
+
+        func matches(_ values: [String?]) -> Bool {
+            let searchable = values.compactMap { $0 }.filter { !$0.isEmpty }
+            guard !searchable.isEmpty else { return false }
+            return tokens.allSatisfy { token in
+                searchable.contains { $0.localizedStandardContains(token) }
+            }
+        }
+
+        var seenVideoIds = Set<String>()
+        var songPool: [Song] = []
+        for song in localSongs + cachedSongs + (libraryPage?.likedSongs ?? []) + (libraryPage?.librarySongs ?? []) {
+            if seenVideoIds.insert(song.videoId).inserted {
+                songPool.append(song)
+            }
+        }
+
+        let leading = tokens.first ?? ""
+        let matchedSongs = songPool
+            .filter { matches([$0.title, $0.artist, $0.albumName]) }
+            .sorted { lhs, rhs in
+                let lhsPrefix = lhs.title.localizedStandardContains(leading) && lhs.title.lowercased().hasPrefix(leading.lowercased())
+                let rhsPrefix = rhs.title.localizedStandardContains(leading) && rhs.title.lowercased().hasPrefix(leading.lowercased())
+                if lhsPrefix != rhsPrefix { return lhsPrefix }
+                let lhsLocal = lhs.localUri != nil
+                let rhsLocal = rhs.localUri != nil
+                if lhsLocal != rhsLocal { return lhsLocal }
+                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            }
+
+        var seenBrowseIds = Set<String>()
+        var browsePool: [BrowseItem] = []
+
+        func appendBrowse(_ item: BrowseItem) {
+            let normalizedId = item.browseId.hasPrefix(LocalBrowseID.playlistPrefix)
+                ? String(item.browseId.dropFirst(LocalBrowseID.playlistPrefix.count))
+                : item.browseId
+            guard seenBrowseIds.insert(normalizedId).inserted else { return }
+            browsePool.append(item)
+        }
+
+        if !isOnline {
+            for collection in model.downloadLibrary.collectionsAmong(localSongs) {
+                appendBrowse(BrowseItem(
+                    browseId: LocalBrowseID.playlistPrefix + collection.id,
+                    title: collection.title,
+                    subtitle: collection.subtitle,
+                    thumbnailUrl: collection.thumbnailUrl,
+                    type: collection.playlist ? .playlist : .album
+                ))
+            }
+        }
+        for playlist in store.playlists {
+            appendBrowse(BrowseItem(
+                browseId: playlist.browseId,
+                title: playlist.title,
+                subtitle: playlist.subtitle,
+                thumbnailUrl: playlist.thumbnailUrl,
+                type: .playlist
+            ))
+        }
+        if isOnline {
+            for collection in model.downloadLibrary.collectionsAmong(localSongs) {
+                appendBrowse(BrowseItem(
+                    browseId: LocalBrowseID.playlistPrefix + collection.id,
+                    title: collection.title,
+                    subtitle: collection.subtitle,
+                    thumbnailUrl: collection.thumbnailUrl,
+                    type: collection.playlist ? .playlist : .album
+                ))
+            }
+        }
+        for shelf in libraryPage?.shelves ?? [] {
+            for item in shelf.items {
+                guard let browse = item.asBrowseItem(), !LocalBrowseID.isLocal(browse.browseId) else { continue }
+                appendBrowse(browse)
+            }
+        }
+
+        let matchedBrowse = browsePool
+            .filter { matches([$0.title, $0.subtitle]) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+
+        return matchedSongs.map(SearchResult.track) + matchedBrowse.map(SearchResult.browse)
     }
 
     private func playPendingIfReady() {

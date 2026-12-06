@@ -71,6 +71,7 @@ enum BrowseStrings {
 
     static var topResult: String { tr("search_top_result") }
     static var sectionMore: String { tr("search_section_more") }
+    static var filterLibrary: String { tr("search_filter_library") }
 
     static func filterLabel(_ filter: SearchFilter) -> String {
         switch filter {

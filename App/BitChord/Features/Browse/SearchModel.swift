@@ -2,6 +2,18 @@ import BitChordCore
 import Foundation
 import InnerTube
 
+enum SearchScope: Equatable, Hashable, Identifiable {
+    case catalog(SearchFilter)
+    case library
+
+    var id: String {
+        switch self {
+        case .catalog(let filter): return filter.rawValue
+        case .library: return "LIBRARY"
+        }
+    }
+}
+
 /// Search's state (ports the search half of ui/MainViewModel.kt: `onQueryChange`, `submitSearch`,
 /// `searchFor`, `onFilterChange`, the search / suggestion / typeahead pipelines and
 /// `loadMoreSearchResults`).
@@ -15,9 +27,22 @@ import InnerTube
 @MainActor
 @Observable
 final class SearchModel {
+    static var allScopes: [SearchScope] {
+        [
+            .catalog(.all),
+            .library,
+            .catalog(.songs),
+            .catalog(.videos),
+            .catalog(.albums),
+            .catalog(.artists),
+            .catalog(.playlists),
+        ]
+    }
+
     /// What is in the field.
     private(set) var query = ""
     private(set) var filter: SearchFilter = .all
+    private(set) var scope: SearchScope = .catalog(.all)
     /// Nil until something has been searched (the page then shows recent searches).
     private(set) var results: LoadState<[SearchResult]>?
     /// Whether `results` answer the query in the field. False while an earlier, shorter query's
@@ -32,6 +57,7 @@ final class SearchModel {
     private(set) var scrollResetTrigger = 0
 
     @ObservationIgnored var catalog: BrowseCatalog?
+    @ObservationIgnored var searchLibrary: (@MainActor (String) async -> [SearchResult])?
     @ObservationIgnored private var searchSubmitted = false
     @ObservationIgnored private var newestRequestId = 0
     @ObservationIgnored private var session: Session?
@@ -96,6 +122,15 @@ final class SearchModel {
             typeaheadTask?.cancel()
             return
         }
+        if scope == .library {
+            searchSubmitted = true
+            suggestions = []
+            typeahead = []
+            suggestTask?.cancel()
+            typeaheadTask?.cancel()
+            runSearch()
+            return
+        }
         searchSubmitted = false
         requestCompletions(for: newValue)
     }
@@ -104,6 +139,8 @@ final class SearchModel {
     func submit() {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         searchSubmitted = true
+        suggestTask?.cancel()
+        typeaheadTask?.cancel()
         suggestions = []
         typeahead = []
         runSearch()
@@ -113,6 +150,8 @@ final class SearchModel {
     func searchFor(_ term: String) {
         query = term
         searchSubmitted = true
+        suggestTask?.cancel()
+        typeaheadTask?.cancel()
         suggestions = []
         typeahead = []
         runSearch()
@@ -121,13 +160,25 @@ final class SearchModel {
     /// A search handed over from outside the screen (a link, Siri): whatever pill was up before
     /// doesn't narrow it. One request, for the unfiltered query.
     func searchFromOutside(_ term: String) {
+        scope = .catalog(.all)
         filter = .all
         searchFor(term)
     }
 
     func onFilterChange(_ value: SearchFilter) {
-        guard value != filter else { return }
-        filter = value
+        onScopeChange(.catalog(value))
+    }
+
+    func onScopeChange(_ value: SearchScope) {
+        guard value != scope else { return }
+        scope = value
+        if case .catalog(let nextFilter) = value {
+            filter = nextFilter
+        }
+        suggestTask?.cancel()
+        typeaheadTask?.cancel()
+        suggestions = []
+        typeahead = []
         searchSubmitted = true
         runSearch()
     }
@@ -149,6 +200,22 @@ final class SearchModel {
         scrollResetTrigger += 1
         session = nil
         loadingMore = false
+        if scope == .library {
+            guard let searchLibrary else {
+                results = .error(L10n.noResults)
+                resultsAreFinal = true
+                return
+            }
+            if results == nil { results = .loading }
+            resultsAreFinal = false
+            Task {
+                let matched = await searchLibrary(query)
+                guard id == newestRequestId else { return }
+                results = matched.isEmpty ? .error(L10n.noResults) : .success(matched)
+                resultsAreFinal = true
+            }
+            return
+        }
         let filter = self.filter
         let key = Self.cacheKey(query, filter)
         // Something to look at immediately: the exact answer if this query ran before, else the
@@ -197,8 +264,9 @@ final class SearchModel {
             let current = results?.value ?? []
             var seen = Set<String>()
             let merged = (current + next.rows).filter { seen.insert(Self.identity($0)).inserted }
-            cache.put(session.key, SearchCache.Entry(rows: merged, continuation: next.continuation))
-            self.session?.continuation = next.continuation
+            let nextContinuation = (merged.count > current.count && next.continuation != token) ? next.continuation : nil
+            cache.put(session.key, SearchCache.Entry(rows: merged, continuation: nextContinuation))
+            self.session?.continuation = nextContinuation
             results = .success(merged)
         }
         loadingMore = false
@@ -232,9 +300,8 @@ final class SearchModel {
         suggestTask = Task {
             try? await Task.sleep(for: suggestDelay)
             guard !Task.isCancelled, stillWanted(input) else { return }
-            // A failure is left on the floor: the typed text is a working first row regardless.
-            guard let fetched = try? await catalog.searchSuggestions(input: input),
-                  !Task.isCancelled, stillWanted(input) else { return }
+            let fetched = (try? await catalog.searchSuggestions(input: input)) ?? []
+            guard !Task.isCancelled, stillWanted(input) else { return }
             suggestions = [input] + fetched.filter { $0.caseInsensitiveCompare(input) != .orderedSame }
         }
         typeaheadTask = Task {
@@ -245,11 +312,7 @@ final class SearchModel {
                 return
             }
             let page = try? await catalog.searchTypeahead(input: input)
-            guard !Task.isCancelled else { return }
-            guard query == input else {
-                typeahead = []
-                return
-            }
+            guard !Task.isCancelled, stillWanted(input) else { return }
             typeahead = Array((page?.rows ?? []).prefix(Self.typeaheadMaxResults))
         }
     }

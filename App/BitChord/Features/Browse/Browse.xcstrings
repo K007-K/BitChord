@@ -5,6 +5,10 @@
       "comment" : "Search filter pill: every kind of result (SearchFilter.ALL's label on Android).",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } } }
     },
+    "search_filter_library" : {
+      "comment" : "Search filter pill: matches from downloads, local files, and saved library.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In Your Library" } } }
+    },
     "search_filter_videos" : {
       "comment" : "Search filter pill: music videos (SearchFilter.VIDEOS's label on Android).",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Videos" } } }
