@@ -283,6 +283,7 @@ final class CollectionsStore {
     /// Which playlists the account made, by browse id; absent means nobody has asked yet.
     private(set) var playlistOwned: [String: Bool] = [:]
     @ObservationIgnored private var ownershipInFlight: Set<String> = []
+    @ObservationIgnored private var reorderQueue: [String: Task<Void, Never>] = [:]
     /// Whose `playlists` and `playlistOwned` these are.
     @ObservationIgnored private var playlistsListener: String?
     /// The load that is out, joined by anyone who asks meanwhile rather than turned away empty.
@@ -304,6 +305,8 @@ final class CollectionsStore {
         playlistsLoad = nil
         playlistOwned = [:]
         ownershipInFlight = []
+        reorderQueue.values.forEach { $0.cancel() }
+        reorderQueue.removeAll()
     }
 
     /// Re-fetched rather than cached for the session: playlists are edited here.
@@ -443,6 +446,81 @@ final class CollectionsStore {
             [ShelfItem(title: created.title, subtitle: created.subtitle, thumbnailUrl: created.thumbnailUrl, videoId: nil, browseId: created.browseId)]
                 + items.filter { $0.browseId != created.browseId }
         }
+    }
+
+    /// Whether `browseId` supports manual drag-and-drop song reordering: owned YouTube
+    /// playlists when signed in, or downloaded playlists stored on-device.
+    func isPlaylistReorderable(_ browseId: String) -> Bool {
+        if DownloadLibrary.recordId(of: browseId) != nil { return true }
+        guard service.isSignedIn, playlistsListener == service.listenerKey else { return false }
+        return playlistOwned[browseId] == true
+    }
+
+    /// Reorders tracks inside an owned or downloaded playlist optimistically, persisting
+    /// downloaded order on-device and serializing remote `ACTION_MOVE_VIDEO_BEFORE` edits per list.
+    func reorderPlaylist(_ browseId: String, fromOffsets source: IndexSet, toOffset destination: Int) {
+        guard isPlaylistReorderable(browseId) else { return }
+        guard source.count == 1, let from = source.first else { return }
+        guard let currentPage = pages[browseId], let before = currentPage.songs.value else { return }
+        guard from >= 0, from < before.count else { return }
+        let to = destination > from ? destination - 1 : destination
+        guard to >= 0, to < before.count, to != from else { return }
+
+        var updated = before
+        let movedSong = updated.remove(at: from)
+        updated.insert(movedSong, at: to)
+
+        if DownloadLibrary.recordId(of: browseId) != nil {
+            updatePage(browseId) { $0.songs = .success(updated) }
+            service.reorderDownloadedCollection(browseId, videoIds: updated.map(\.videoId))
+            return
+        }
+
+        guard let setVideoId = movedSong.setVideoId, !setVideoId.isEmpty else {
+            collectionsLog.error("Playlist reorder skipped for \(browseId, privacy: .public): missing setVideoId")
+            notify(L10n.somethingWentWrong, AppSymbol.error)
+            return
+        }
+        let successorSetVideoId: String?
+        if to + 1 < updated.count {
+            guard let nextId = updated[to + 1].setVideoId, !nextId.isEmpty else {
+                collectionsLog.error("Playlist reorder skipped for \(browseId, privacy: .public): missing successor setVideoId")
+                notify(L10n.somethingWentWrong, AppSymbol.error)
+                return
+            }
+            successorSetVideoId = nextId
+        } else {
+            successorSetVideoId = nil
+        }
+
+        updatePage(browseId) { $0.songs = .success(updated) }
+        service.reorderDownloadedCollection(browseId, videoIds: updated.map(\.videoId))
+
+        let playlistId = browseId.hasPrefix("VL") ? String(browseId.dropFirst(2)) : browseId
+        let listener = service.listenerKey
+        let expectedIds = updated.map(\.id)
+        let previous = reorderQueue[browseId]
+
+        let task = Task { @MainActor [weak self] in
+            if let previous { await previous.value }
+            guard let self, listener == self.service.listenerKey else { return }
+            do {
+                try await self.service.moveInPlaylist(
+                    playlistId: playlistId,
+                    setVideoId: setVideoId,
+                    successorSetVideoId: successorSetVideoId
+                )
+                self.libraryStale = true
+            } catch {
+                collectionsLog.error("Playlist reorder failed for \(browseId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                if self.pages[browseId]?.songs.value?.map(\.id) == expectedIds {
+                    self.updatePage(browseId) { $0.songs = .success(before) }
+                    self.service.reorderDownloadedCollection(browseId, videoIds: before.map(\.videoId))
+                }
+                self.notify(L10n.somethingWentWrong, AppSymbol.error)
+            }
+        }
+        reorderQueue[browseId] = task
     }
 
     /// Drops `song` from the playlist page it is being read on, taking the row out from under the

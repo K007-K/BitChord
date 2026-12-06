@@ -133,6 +133,12 @@ struct BrowseActionsSheet: View {
                 close()
             }
         }
+        if store.isPlaylistReorderable(item.browseId), (context == nil || songs.count >= 2) {
+            SheetActionRow(symbol: "arrow.up.and.down.text.horizontal", label: "Reorder songs", identifier: "browseActions.reorder") {
+                settings.setDetailSongSort(.default, for: item.browseId)
+                model.router.present(.reorderPlaylist(item))
+            }
+        }
         if playlist != nil {
             SheetActionRow(symbol: "pencil", label: L10n.rename, identifier: "browseActions.rename") { renaming = true }
             if confirmingDelete {
