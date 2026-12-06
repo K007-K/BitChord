@@ -45,11 +45,20 @@ enum LockWidgetStyle: String, CaseIterable, Codable, Sendable {
     case classic
     /// Vinyl disc / transport controls focus.
     case vinyl
+    /// Compact header with 4-action transport deck (Previous / Play / Next / Like).
+    case deck
+    /// Telemetry bar with live audio meter, ticking timer, and bold progress track.
+    case waveform
+    /// Clean typographic focus leaving maximum width for long track & artist names.
+    case minimal
 
     var displayName: String {
         switch self {
         case .classic: return "Glass Ring"
-        case .vinyl: return "Vinyl & Controls"
+        case .vinyl: return "Vinyl"
+        case .deck: return "Controls"
+        case .waveform: return "Meter"
+        case .minimal: return "Clean"
         }
     }
 

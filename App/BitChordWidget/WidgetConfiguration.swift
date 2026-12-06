@@ -146,9 +146,15 @@ struct LockWidgetStyleEntity: AppEntity {
         }
         switch style {
         case .classic:
-            return DisplayRepresentation(title: "Glass Ring", subtitle: "Progress bar with clean toggle")
+            return DisplayRepresentation(title: "Glass Ring", subtitle: "Album art with live progress & play toggle")
         case .vinyl:
-            return DisplayRepresentation(title: "Vinyl & Controls", subtitle: "Vinyl disc & full skip buttons")
+            return DisplayRepresentation(title: "Vinyl", subtitle: "Vinyl disc & skip/play controls")
+        case .deck:
+            return DisplayRepresentation(title: "Controls", subtitle: "Compact header with 4-button transport & Like")
+        case .waveform:
+            return DisplayRepresentation(title: "Meter", subtitle: "Live telemetry, ticking timer & bold progress")
+        case .minimal:
+            return DisplayRepresentation(title: "Clean", subtitle: "Full-width track & artist typography")
         }
     }
 

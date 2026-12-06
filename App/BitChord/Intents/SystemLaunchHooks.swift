@@ -133,10 +133,15 @@ struct SystemWidgetGallery: View {
                 PillWidgetView(snapshot: snapshot, art: art, style: .artwork, canvas: .inline).frame(width: 332, height: 112)
                 LargeWidgetView(snapshot: snapshot, art: art, style: .vinyl, canvas: .inline).frame(width: 332, height: 332)
                 LargeWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 332, height: 332)
+                LockInlineWidgetView(snapshot: snapshot, lockStyle: .classic, canvas: .inline)
                 HStack(spacing: 16) {
                     LockCircularWidgetView(snapshot: snapshot, art: art, lockStyle: .classic, canvas: .inline).frame(width: 58, height: 58)
-                    LockCircularWidgetView(snapshot: snapshot, art: art, lockStyle: .vinyl, canvas: .inline).frame(width: 58, height: 58)
-                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .classic, canvas: .inline).frame(width: 204, height: 58)
+                    LockCircularWidgetView(snapshot: snapshot, art: art, lockStyle: .waveform, canvas: .inline).frame(width: 58, height: 58)
+                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .waveform, canvas: .inline).frame(width: 204, height: 58)
+                }
+                HStack(spacing: 16) {
+                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .deck, canvas: .inline).frame(width: 162, height: 58)
+                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .minimal, canvas: .inline).frame(width: 162, height: 58)
                 }
                 HStack(spacing: 16) {
                     CompactWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 158, height: 158)

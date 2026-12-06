@@ -147,28 +147,53 @@ struct WidgetsScreen: View {
 
             // MARK: - Lock Screen Previews
             Section {
-                Picker("Lock Screen Style", selection: $selectedLockStyle) {
-                    ForEach(LockWidgetStyle.allCases, id: \.self) { lockStyle in
-                        Text(lockStyle.displayName).tag(lockStyle)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(LockWidgetStyle.allCases, id: \.self) { lockStyle in
+                            let selected = selectedLockStyle == lockStyle
+                            Button {
+                                Haptics.shared.play(.select)
+                                selectedLockStyle = lockStyle
+                            } label: {
+                                Text(lockStyle.displayName)
+                                    .font(.subheadline.weight(selected ? .semibold : .medium))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        selected ? Color.accentColor : Color.secondary.opacity(0.14),
+                                        in: Capsule()
+                                    )
+                                    .foregroundStyle(selected ? .white : .primary)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
+                    .padding(.vertical, 4)
                 }
-                .pickerStyle(.segmented)
-                .padding(.vertical, 4)
 
-                HStack(spacing: 18) {
-                    VStack(spacing: 6) {
-                        LockCircularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
-                            .frame(width: 56, height: 56)
-                        Text("Circular")
+                VStack(spacing: 14) {
+                    VStack(spacing: 5) {
+                        LockInlineWidgetView(snapshot: previewSnapshot, lockStyle: selectedLockStyle, canvas: .inline)
+                        Text("Above Clock (Inline)")
                             .font(.caption2.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(.white.opacity(0.75))
                     }
-                    VStack(spacing: 6) {
-                        LockRectangularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
-                            .frame(width: 214, height: 58)
-                        Text("Bar")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
+
+                    HStack(spacing: 18) {
+                        VStack(spacing: 6) {
+                            LockCircularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
+                                .frame(width: 56, height: 56)
+                            Text("Circular")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        VStack(spacing: 6) {
+                            LockRectangularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
+                                .frame(width: 214, height: 58)
+                            Text("Bar")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
                     }
                 }
                 .padding(.vertical, 16)
@@ -188,7 +213,7 @@ struct WidgetsScreen: View {
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
-                Text("Long-press your Lock Screen → **Customize** → **Lock Screen** to add and customize these widgets.")
+                Text("Long-press your Lock Screen → **Customize** → tap above the clock for **Inline**, or below the clock for **Circular** & **Bar**. Tap any widget while customizing to override its style per-widget.")
                     .font(.footnote)
             }
 
@@ -493,6 +518,7 @@ struct WidgetsScreen: View {
             "com.music.bitchord.widget.large",
             "com.music.bitchord.widget.lock.circular",
             "com.music.bitchord.widget.lock.rectangular",
+            "com.music.bitchord.widget.lock.inline",
         ]
         for kind in kinds {
             WidgetCenter.shared.reloadTimelines(ofKind: kind)

@@ -902,51 +902,138 @@ struct LargeWidgetView: View {
     }
 }
 
+// MARK: - Lock Screen Inline
+
+/// Lock Screen inline widget displayed above the clock (`♫ Track · Artist`).
+struct LockInlineWidgetView: View {
+    var snapshot: NowPlayingSnapshot?
+    var lockStyle: LockWidgetStyle = .classic
+    var canvas: WidgetCanvas = .widgetKit
+    var entryDate: Date = .now
+
+    var body: some View {
+        let face = WidgetFace(snapshot, at: entryDate)
+        let symbol: String = {
+            guard face.hasTrack else { return "music.note" }
+            if face.statusKind == .loading { return "ellipsis" }
+            switch lockStyle {
+            case .vinyl: return "opticaldisc.fill"
+            case .waveform: return face.isPlaying ? "waveform" : "pause.fill"
+            case .deck: return face.isPlaying ? "pause.circle" : "play.circle"
+            case .classic, .minimal: return face.isPlaying ? "music.quarternote.3" : "music.note"
+            }
+        }()
+        let headline: String = {
+            guard face.hasTrack else { return SharedStrings.widgetNothingPlayed }
+            if let artist = face.artist {
+                return "\(face.title) · \(artist)"
+            }
+            return face.title
+        }()
+
+        Group {
+            if canvas == .widgetKit {
+                Label(headline, systemImage: symbol)
+                    .containerBackground(.clear, for: .widget)
+            } else {
+                HStack(spacing: 5) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(headline)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.white.opacity(0.14), in: Capsule())
+            }
+        }
+        .widgetURL(SharedConstants.openPlayerURL)
+        .accessibilityLabel(face.pillTitle)
+    }
+}
+
 // MARK: - Lock Screen Circular
 
-/// Lock Screen circular widget: sleek native progress ring or mini vinyl gauge with crisp play/pause toggle.
+/// Lock Screen circular widget: 5 distinct complication designs with real artwork & live progress ring.
 struct LockCircularWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var lockStyle: LockWidgetStyle = .classic
     var canvas: WidgetCanvas = .widgetKit
-    @Environment(\.widgetRenderingMode) private var renderingMode
+    var entryDate: Date = .now
 
     var body: some View {
-        let face = WidgetFace(snapshot)
+        let face = WidgetFace(snapshot, at: entryDate)
         let glyph = face.hasTrack ? face.toggleSymbol : "music.note"
-        let ringProgress = face.hasTrack ? max(0.08, face.progress) : 0
+        let ringProgress = face.hasTrack ? max(0.06, face.progress) : 0
 
         let badge = ZStack {
-            if lockStyle == .vinyl {
-                VinylRecordDisc(art: renderingMode == .fullColor || canvas == .inline ? art : nil, diameter: 52)
-                Circle()
-                    .fill(.black.opacity(0.36))
-            } else {
-                if canvas == .inline {
-                    Circle().fill(Color.white.opacity(0.14))
+            switch lockStyle {
+            case .classic:
+                if let art {
+                    Image(uiImage: art.cover)
+                        .resizable()
+                        .widgetAccentedArt()
+                        .scaledToFill()
+                        .frame(width: 46, height: 46)
+                        .clipShape(Circle())
+                    Circle().fill(.black.opacity(0.22))
                 } else {
-                    AccessoryWidgetBackground()
+                    lockCircularSurface
                 }
-            }
+                lockRingTrack(progress: ringProgress, lineWidth: 3.5, padding: 2.5)
+                lockCenterGlyphPill(symbol: glyph, glyphSize: 11.5, pillSize: 24)
 
-            Circle()
-                .stroke(.white.opacity(0.20), lineWidth: 3)
-                .padding(3)
+            case .vinyl:
+                VinylRecordDisc(art: art, diameter: 52)
+                Circle().fill(.black.opacity(0.18))
+                lockRingTrack(progress: ringProgress, lineWidth: 2.8, padding: 2.5)
+                lockCenterGlyphPill(symbol: glyph, glyphSize: 11, pillSize: 22)
 
-            if ringProgress > 0 {
+            case .deck:
+                lockCircularSurface
+                if let art {
+                    ArtThumbnail(art: art, size: 32, corner: 7, translucentEmpty: true)
+                        .opacity(0.92)
+                }
+                lockRingTrack(progress: ringProgress, lineWidth: 3, padding: 2.5)
+                lockCenterGlyphPill(symbol: glyph, glyphSize: 11, pillSize: 22)
+
+            case .waveform:
+                lockCircularSurface
                 Circle()
-                    .trim(from: 0, to: ringProgress)
-                    .stroke(.white.opacity(0.95), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(3)
+                    .trim(from: 0, to: 0.76)
+                    .stroke(.white.opacity(0.22), style: StrokeStyle(lineWidth: 4.2, lineCap: .round))
+                    .rotationEffect(.degrees(133))
+                    .padding(3.5)
+                if ringProgress > 0 {
+                    Circle()
+                        .trim(from: 0, to: 0.76 * ringProgress)
+                        .stroke(.white.opacity(0.96), style: StrokeStyle(lineWidth: 4.2, lineCap: .round))
+                        .rotationEffect(.degrees(133))
+                        .padding(3.5)
+                        .widgetAccentable()
+                }
+                Image(systemName: face.hasTrack && face.isPlaying ? "waveform" : glyph)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .widgetAccentable()
+                Image(systemName: face.hasTrack ? glyph : "circle.fill")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.88))
+                    .offset(y: 19)
+                    .widgetAccentable()
+
+            case .minimal:
+                lockCircularSurface
+                lockRingTrack(progress: ringProgress, lineWidth: 2.5, padding: 3)
+                Image(systemName: glyph)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
                     .widgetAccentable()
             }
-
-            Image(systemName: glyph)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.white)
-                .widgetAccentable()
         }
 
         Group {
@@ -961,88 +1048,397 @@ struct LockCircularWidgetView: View {
         .widgetURL(SharedConstants.openPlayerURL)
         .accessibilityLabel(face.hasTrack ? face.toggleLabel : SharedStrings.widgetNothingPlayed)
     }
+
+    @ViewBuilder
+    private var lockCircularSurface: some View {
+        if canvas == .inline {
+            Circle().fill(Color.white.opacity(0.14))
+        } else {
+            AccessoryWidgetBackground()
+        }
+    }
+
+    @ViewBuilder
+    private func lockCenterGlyphPill(symbol: String, glyphSize: CGFloat, pillSize: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .fill(.black.opacity(0.62))
+                .frame(width: pillSize, height: pillSize)
+                .overlay {
+                    Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.7)
+                }
+            Image(systemName: symbol)
+                .font(.system(size: glyphSize, weight: .bold))
+                .foregroundStyle(.white)
+                .widgetAccentable()
+        }
+    }
+
+    @ViewBuilder
+    private func lockRingTrack(progress: Double, lineWidth: CGFloat, padding inset: CGFloat) -> some View {
+        Circle()
+            .stroke(.white.opacity(0.22), lineWidth: lineWidth)
+            .padding(inset)
+        if progress > 0 {
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(.white.opacity(0.96), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(inset)
+                .widgetAccentable()
+        }
+    }
 }
 
 // MARK: - Lock Screen Rectangular
 
-/// Lock Screen rectangular widget: clean thumbnail + title/artist + progress bar or transport buttons.
+/// Lock Screen rectangular widget: 5 distinct high-contrast designs with real artwork, live progress & controls.
 struct LockRectangularWidgetView: View {
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
     var lockStyle: LockWidgetStyle = .classic
     var canvas: WidgetCanvas = .widgetKit
-    @Environment(\.widgetRenderingMode) private var renderingMode
+    var entryDate: Date = .now
 
     var body: some View {
-        let face = WidgetFace(snapshot)
-        HStack(spacing: 8) {
-            if renderingMode == .fullColor || canvas == .inline, let art {
-                ArtThumbnail(art: art, size: 32, corner: 7)
-            } else {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(.white.opacity(0.16))
-                    .frame(width: 32, height: 32)
-                    .overlay {
-                        Image(systemName: "music.note")
-                            .font(.system(size: 13, weight: .semibold))
-                            .widgetAccentable()
-                    }
-            }
+        let face = WidgetFace(snapshot, at: entryDate)
 
-            if lockStyle == .classic {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(face.title)
-                        .font(.system(size: 13, weight: .bold))
-                        .lineLimit(1)
-                    if face.hasTrack, let artist = face.artist {
-                        Text(artist)
-                            .font(.system(size: 11, weight: .regular))
-                            .opacity(0.75)
-                            .lineLimit(1)
-                    }
-                    WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.92), height: 2.5)
-                        .padding(.top, 2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Button(intent: TogglePlaybackIntent()) {
-                    Image(systemName: face.toggleSymbol)
-                        .font(.system(size: 14, weight: .bold))
-                        .frame(width: 26, height: 26)
-                }
-                .buttonStyle(.plain)
-                .disabled(!face.hasTrack)
-            } else {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(face.title)
-                        .font(.system(size: 13, weight: .bold))
-                        .lineLimit(1)
-                    HStack(spacing: 12) {
-                        Button(intent: PreviousTrackIntent()) {
-                            Image(systemName: "backward.fill").font(.system(size: 11, weight: .semibold))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!face.hasTrack)
-
-                        Button(intent: TogglePlaybackIntent()) {
-                            Image(systemName: face.toggleSymbol).font(.system(size: 13, weight: .bold))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!face.hasTrack)
-
-                        Button(intent: NextTrackIntent()) {
-                            Image(systemName: "forward.fill").font(.system(size: 11, weight: .semibold))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!face.hasTrack)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            switch lockStyle {
+            case .classic:
+                classicLayout(face: face)
+            case .vinyl:
+                vinylLayout(face: face)
+            case .deck:
+                deckLayout(face: face)
+            case .waveform:
+                waveformLayout(face: face)
+            case .minimal:
+                minimalLayout(face: face)
             }
         }
         .lockWidgetContainer(canvas: canvas, circular: false)
         .widgetURL(SharedConstants.openPlayerURL)
         .accessibilityLabel(face.pillTitle)
+    }
+
+    private func classicLayout(face: WidgetFace) -> some View {
+        HStack(spacing: 8) {
+            LockArtTile(art: art, size: 38, corner: 8)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(face.title)
+                    .font(.system(size: 13, weight: .bold))
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.84)
+                if face.hasTrack, let artist = face.artist {
+                    Text(artist)
+                        .font(.system(size: 11, weight: .regular))
+                        .opacity(0.80)
+                        .lineLimit(1)
+                        .allowsTightening(true)
+                        .minimumScaleFactor(0.86)
+                }
+                LockProgressTrack(face: face, height: 3.5, canvas: canvas)
+                    .padding(.top, 2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            LockTransportButton(
+                intent: TogglePlaybackIntent(),
+                symbol: face.toggleSymbol,
+                label: face.toggleLabel,
+                glyph: 12,
+                frame: 24,
+                enabled: face.hasTrack,
+                opacity: face.opacity(.togglePlayPause)
+            )
+            .background(.white.opacity(0.14), in: Circle())
+        }
+    }
+
+    private func vinylLayout(face: WidgetFace) -> some View {
+        HStack(spacing: 8) {
+            VinylRecordDisc(art: art, diameter: 42)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(face.title)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.84)
+                HStack(spacing: 10) {
+                    LockTransportButton(
+                        intent: PreviousTrackIntent(),
+                        symbol: "backward.fill",
+                        label: SharedStrings.widgetPrevious,
+                        glyph: 11,
+                        frame: 20,
+                        enabled: face.hasTrack && face.previousEnabled,
+                        opacity: face.opacity(.previous)
+                    )
+                    LockTransportButton(
+                        intent: TogglePlaybackIntent(),
+                        symbol: face.toggleSymbol,
+                        label: face.toggleLabel,
+                        glyph: 12.5,
+                        frame: 22,
+                        enabled: face.hasTrack,
+                        opacity: face.opacity(.togglePlayPause)
+                    )
+                    LockTransportButton(
+                        intent: NextTrackIntent(),
+                        symbol: "forward.fill",
+                        label: SharedStrings.widgetNext,
+                        glyph: 11,
+                        frame: 20,
+                        enabled: face.hasTrack && face.nextEnabled,
+                        opacity: face.opacity(.next)
+                    )
+                }
+                LockProgressTrack(face: face, height: 2.5, canvas: canvas)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func deckLayout(face: WidgetFace) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                LockArtTile(art: art, size: 18, corner: 4)
+                Text(face.title)
+                    .font(.system(size: 12, weight: .bold))
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                LockTransportButton(
+                    intent: ToggleLikeIntent(),
+                    symbol: face.likeSymbol,
+                    label: face.likeLabel,
+                    glyph: 11,
+                    frame: 18,
+                    enabled: face.hasTrack,
+                    opacity: face.opacity(.like)
+                )
+            }
+
+            HStack(spacing: 8) {
+                LockTransportButton(
+                    intent: PreviousTrackIntent(),
+                    symbol: "backward.fill",
+                    label: SharedStrings.widgetPrevious,
+                    glyph: 11,
+                    frame: 22,
+                    enabled: face.hasTrack && face.previousEnabled,
+                    opacity: face.opacity(.previous)
+                )
+                Button(intent: TogglePlaybackIntent()) {
+                    Image(systemName: face.toggleSymbol)
+                        .font(.system(size: 11.5, weight: .bold))
+                        .frame(maxWidth: .infinity, minHeight: 20, maxHeight: 20)
+                        .background(.white.opacity(0.18), in: Capsule())
+                        .widgetAccentable()
+                }
+                .buttonStyle(.plain)
+                .disabled(!face.hasTrack)
+                .opacity(face.opacity(.togglePlayPause))
+
+                LockTransportButton(
+                    intent: NextTrackIntent(),
+                    symbol: "forward.fill",
+                    label: SharedStrings.widgetNext,
+                    glyph: 11,
+                    frame: 22,
+                    enabled: face.hasTrack && face.nextEnabled,
+                    opacity: face.opacity(.next)
+                )
+            }
+
+            LockProgressTrack(face: face, height: 2.5, canvas: canvas)
+        }
+    }
+
+    private func waveformLayout(face: WidgetFace) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                LockArtTile(art: art, size: 18, corner: 4)
+                LockSpectrumBars(isPlaying: face.hasTrack && face.isPlaying)
+                Text(face.artist ?? face.statusDetail ?? SharedStrings.appName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .opacity(0.84)
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.86)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                lockLiveTimer(face: face)
+            }
+
+            HStack(spacing: 6) {
+                Text(face.title)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.84)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                LockTransportButton(
+                    intent: TogglePlaybackIntent(),
+                    symbol: face.toggleSymbol,
+                    label: face.toggleLabel,
+                    glyph: 11,
+                    frame: 18,
+                    enabled: face.hasTrack,
+                    opacity: face.opacity(.togglePlayPause)
+                )
+            }
+
+            LockProgressTrack(face: face, height: 5.5, canvas: canvas)
+        }
+    }
+
+    private func minimalLayout(face: WidgetFace) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(face.title)
+                        .font(.system(size: 13.5, weight: .bold))
+                        .lineLimit(1)
+                        .allowsTightening(true)
+                        .minimumScaleFactor(0.85)
+                    if face.hasTrack, let artist = face.artist {
+                        Text(artist)
+                            .font(.system(size: 11, weight: .medium))
+                            .opacity(0.82)
+                            .lineLimit(1)
+                            .allowsTightening(true)
+                            .minimumScaleFactor(0.86)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                LockTransportButton(
+                    intent: TogglePlaybackIntent(),
+                    symbol: face.toggleSymbol,
+                    label: face.toggleLabel,
+                    glyph: 13,
+                    frame: 22,
+                    enabled: face.hasTrack,
+                    opacity: face.opacity(.togglePlayPause)
+                )
+            }
+
+            LockProgressTrack(face: face, height: 2.5, canvas: canvas)
+                .padding(.top, 1)
+        }
+    }
+
+    @ViewBuilder
+    private func lockLiveTimer(face: WidgetFace) -> some View {
+        Group {
+            if !face.hasTrack {
+                Text("0:00")
+            } else if canvas == .widgetKit, let interval = face.timerInterval {
+                Text(
+                    timerInterval: interval,
+                    pauseTime: nil,
+                    countsDown: false,
+                    showsHours: interval.upperBound.timeIntervalSince(interval.lowerBound) >= 3_600
+                )
+            } else {
+                Text(face.elapsedText)
+            }
+        }
+        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+        .monospacedDigit()
+        .lineLimit(1)
+        .fixedSize()
+        .opacity(face.hasTrack ? 0.94 : 0.60)
+    }
+}
+
+// MARK: - Lock Screen Helpers
+
+private struct LockArtTile: View {
+    var art: WidgetArt?
+    var size: CGFloat
+    var corner: CGFloat
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        ArtThumbnail(art: art, size: size, corner: corner, translucentEmpty: true)
+            .contrast(renderingMode == .vibrant && art != nil ? 1.08 : 1.0)
+            .overlay {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(.white.opacity(0.24), lineWidth: 0.7)
+            }
+    }
+}
+
+private struct LockProgressTrack: View {
+    var face: WidgetFace
+    var height: CGFloat
+    var canvas: WidgetCanvas
+
+    var body: some View {
+        if canvas == .widgetKit, let interval = face.timerInterval {
+            ProgressView(timerInterval: interval, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .progressViewStyle(.linear)
+            .labelsHidden()
+            .tint(.white)
+            .scaleEffect(x: 1, y: max(0.75, height / 4.0), anchor: .center)
+            .frame(height: height)
+            .clipShape(Capsule())
+            .widgetAccentable()
+            .accessibilityHidden(true)
+        } else {
+            WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.95), height: height)
+                .widgetAccentable()
+        }
+    }
+}
+
+private struct LockSpectrumBars: View {
+    var isPlaying: Bool
+
+    var body: some View {
+        let heights: [CGFloat] = isPlaying ? [6, 11, 8] : [4, 4, 4]
+        HStack(spacing: 1.8) {
+            ForEach(0..<heights.count, id: \.self) { idx in
+                Capsule()
+                    .fill(.white.opacity(isPlaying ? 0.95 : 0.45))
+                    .frame(width: 2.2, height: heights[idx])
+            }
+        }
+        .frame(height: 12)
+        .widgetAccentable()
+        .accessibilityHidden(true)
+    }
+}
+
+private struct LockTransportButton<I: AppIntent>: View {
+    var intent: I
+    var symbol: String
+    var label: String
+    var glyph: CGFloat
+    var frame: CGFloat
+    var enabled: Bool
+    var opacity: Double
+
+    var body: some View {
+        Button(intent: intent) {
+            Image(systemName: symbol)
+                .font(.system(size: glyph, weight: .bold))
+                .frame(width: frame, height: frame)
+                .contentShape(Rectangle())
+                .widgetAccentable()
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(opacity)
+        .accessibilityLabel(label)
     }
 }
 
@@ -1058,7 +1454,7 @@ private extension View {
             } else {
                 self
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 9)
                     .background(
                         Color.white.opacity(0.14),
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous)

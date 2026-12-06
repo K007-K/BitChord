@@ -32,6 +32,8 @@ struct WidgetArt {
 
     /// Longest side kept for widget snapshot rendering.
     static let maxPixels: CGFloat = 960
+    /// Lightweight cover budget for Lock Screen widgets (avoids CoreImage blur overhead inside tight WidgetKit memory limits).
+    static let compactPixels: CGFloat = 160
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -42,6 +44,34 @@ struct WidgetArt {
             return nil
         }
         return make(from: image)
+    }
+
+    /// Loads a low-memory compact art payload for Lock Screen widgets without CoreImage blur/mesh passes.
+    static func loadCompact(for snapshot: NowPlayingSnapshot?, maxPixels: CGFloat = compactPixels) -> WidgetArt? {
+        guard let url = snapshot?.artworkFileURL, let data = try? Data(contentsOf: url), let image = UIImage(data: data) else {
+            return nil
+        }
+        return makeCompact(from: image, maxPixels: maxPixels)
+    }
+
+    /// Builds a memory-lightweight `WidgetArt` retaining crisp downscaled cover & extracted palette colors.
+    static func makeCompact(from image: UIImage, maxPixels: CGFloat = compactPixels) -> WidgetArt? {
+        guard let cover = downscaled(image, maxPixels: maxPixels) else { return nil }
+        let palette = extractPalette(from: cover)
+        return WidgetArt(
+            cover: cover,
+            softened: cover,
+            body: cover,
+            softPillBody: cover,
+            pillDistorted: cover,
+            accentRed: palette.primary.r,
+            accentGreen: palette.primary.g,
+            accentBlue: palette.primary.b,
+            secondaryRed: palette.secondary.r,
+            secondaryGreen: palette.secondary.g,
+            secondaryBlue: palette.secondary.b,
+            luminance: palette.luminance
+        )
     }
 
     static func make(from image: UIImage) -> WidgetArt? {
@@ -69,7 +99,7 @@ struct WidgetArt {
         )
     }
 
-    private static func downscaled(_ image: UIImage) -> UIImage? {
+    private static func downscaled(_ image: UIImage, maxPixels: CGFloat = WidgetArt.maxPixels) -> UIImage? {
         let size = image.size
         guard size.width > 0, size.height > 0 else { return nil }
         let scale = min(1, maxPixels / max(size.width * image.scale, size.height * image.scale))

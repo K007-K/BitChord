@@ -54,9 +54,11 @@ enum SharedStrings {
     static var widgetLargeLabel: String { tr("widget_large_label", "Now playing 4×4") }
     static var widgetLargeDescription: String { tr("widget_large_description", "Full album art with track info and all playback controls, in a large square.") }
     static var widgetLockCircularLabel: String { tr("widget_lock_circular_label", "Lock Screen circular") }
-    static var widgetLockCircularDescription: String { tr("widget_lock_circular_description", "Album art with a play/pause button on the Lock Screen.") }
+    static var widgetLockCircularDescription: String { tr("widget_lock_circular_description", "Album art with live progress ring and play/pause toggle.") }
     static var widgetLockRectangularLabel: String { tr("widget_lock_rectangular_label", "Lock Screen bar") }
-    static var widgetLockRectangularDescription: String { tr("widget_lock_rectangular_description", "Track name, artist and playback controls on the Lock Screen.") }
+    static var widgetLockRectangularDescription: String { tr("widget_lock_rectangular_description", "Track name, album art, live progress, and controls on the Lock Screen.") }
+    static var widgetLockInlineLabel: String { tr("widget_lock_inline_label", "Lock Screen inline") }
+    static var widgetLockInlineDescription: String { tr("widget_lock_inline_description", "Shows the current track right above your Lock Screen clock.") }
     static var widgetPreviewTitle: String { tr("widget_preview_title", "Song title") }
     static var widgetPreviewArtist: String { tr("widget_preview_artist", "Artist") }
     static var like: String { tr("like", "Like") }

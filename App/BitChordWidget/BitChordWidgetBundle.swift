@@ -10,7 +10,8 @@ struct BitChordWidgetBundle: WidgetBundle {
         NowPlayingWideWidget()
         NowPlayingPillWidget()
         NowPlayingLargeWidget()
-        // --- Lock Screen (Glass Ring / Vinyl & Controls) ---
+        // --- Lock Screen (Glass Ring / Vinyl / Controls / Meter / Clean) ---
+        NowPlayingLockInlineWidget()
         NowPlayingLockCircularWidget()
         NowPlayingLockRectangularWidget()
     }
@@ -109,13 +110,27 @@ struct NowPlayingLargeWidget: Widget {
 
 // MARK: - Lock Screen Widgets
 
-/// Lock Screen circular – progress ring or mini vinyl gauge with play/pause toggle.
+/// Lock Screen inline – track & artist line rendered above the Lock Screen clock.
+struct NowPlayingLockInlineWidget: Widget {
+    static let kind = "com.music.bitchord.widget.lock.inline"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
+            LockInlineWidgetView(snapshot: entry.snapshot, lockStyle: entry.lockStyle, entryDate: entry.date)
+        }
+        .configurationDisplayName(SharedStrings.widgetLockInlineLabel)
+        .description(SharedStrings.widgetLockInlineDescription)
+        .supportedFamilies([.accessoryInline])
+    }
+}
+
+/// Lock Screen circular – progress ring or vinyl/telemetry complication with play/pause toggle.
 struct NowPlayingLockCircularWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.circular"
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
-            LockCircularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle)
+            LockCircularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle, entryDate: entry.date)
         }
         .configurationDisplayName(SharedStrings.widgetLockCircularLabel)
         .description(SharedStrings.widgetLockCircularDescription)
@@ -123,13 +138,13 @@ struct NowPlayingLockCircularWidget: Widget {
     }
 }
 
-/// Lock Screen rectangular – track, artist, progress bar, and playback toggle/controls.
+/// Lock Screen rectangular – track, artwork, live progress bar, and playback controls.
 struct NowPlayingLockRectangularWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.rectangular"
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
-            LockRectangularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle)
+            LockRectangularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle, entryDate: entry.date)
         }
         .configurationDisplayName(SharedStrings.widgetLockRectangularLabel)
         .description(SharedStrings.widgetLockRectangularDescription)
@@ -235,9 +250,10 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> LockNowPlayingIntentEntry {
         let live = NowPlayingSnapshot.load()
+        let art = context.family == .accessoryInline ? nil : (WidgetArt.loadCompact(for: live) ?? WidgetArt.makeSampleArt())
         return LockNowPlayingIntentEntry(
             snapshot: live ?? WidgetFace.previewSnapshot,
-            art: WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt(),
+            art: art,
             lockStyle: LockWidgetStyle.loadPreferred()
         )
     }
@@ -245,14 +261,37 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
         let live = NowPlayingSnapshot.load()
         let snapshot = live ?? WidgetFace.previewSnapshot
-        let art = WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt()
+        let art = context.family == .accessoryInline ? nil : (WidgetArt.loadCompact(for: live) ?? WidgetArt.makeSampleArt())
         return LockNowPlayingIntentEntry(snapshot: snapshot, art: art, lockStyle: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {
         let liveSnapshot = NowPlayingSnapshot.load()
-        let art = WidgetArt.load(for: liveSnapshot)
-        let entry = LockNowPlayingIntentEntry(snapshot: liveSnapshot, art: art, lockStyle: configuration.resolvedStyle)
+        let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: liveSnapshot)
+        let lockStyle = configuration.resolvedStyle
+        let now = Date()
+
+        // Emit stepped entries while actively playing so circular rings advance smoothly and linear timers stay aligned.
+        let status = liveSnapshot?.playbackStatus
+        let activelyPlaying = (status != "resolving" && status != "buffering" && status != "failed" && status != "ended")
+        if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0, activelyPlaying {
+            let elapsedAtNow = max(0, Double(snap.positionMs) / 1_000 + max(0, now.timeIntervalSince(snap.updatedAt)))
+            let remainingSeconds = max(0, Double(snap.durationMs) / 1_000 - elapsedAtNow)
+            let stepSeconds: TimeInterval = 8
+            let stepsNeeded = max(1, Int(ceil(remainingSeconds / stepSeconds)) + 1)
+            let count = min(24, stepsNeeded)
+            let entries = (0..<count).map { step in
+                LockNowPlayingIntentEntry(
+                    date: now.addingTimeInterval(TimeInterval(step) * stepSeconds),
+                    snapshot: snap,
+                    art: art,
+                    lockStyle: lockStyle
+                )
+            }
+            return Timeline(entries: entries, policy: .atEnd)
+        }
+
+        let entry = LockNowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, lockStyle: lockStyle)
         return Timeline(entries: [entry], policy: .never)
     }
 }
