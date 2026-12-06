@@ -1,24 +1,24 @@
 /* Shared styles for BitChord legal documentation pages (Privacy Policy and Terms of Service). */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --bg: light-dark(#f5f5f7, #000000);
-  --bg-elevated: light-dark(#ffffff, #000000);
-  --surface: light-dark(rgba(255, 255, 255, 0.84), #000000);
-  --surface-hover: light-dark(rgba(255, 255, 255, 0.98), #0a0a0a);
-  --nav-bg: light-dark(rgba(245, 245, 247, 0.82), rgba(0, 0, 0, 0.88));
-  --border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.12));
+  --bg: #000000;
+  --bg-elevated: #000000;
+  --surface: #000000;
+  --surface-hover: #0a0a0a;
+  --nav-bg: rgba(0, 0, 0, 0.88);
+  --border: rgba(255, 255, 255, 0.12);
 
-  --text-primary: light-dark(#1d1d1f, #f5f5f7);
-  --text-secondary: light-dark(#424245, #b4b4bb);
-  --text-muted: light-dark(#6e6e73, #8e8e93);
+  --text-primary: #f5f5f7;
+  --text-secondary: #b4b4bb;
+  --text-muted: #8e8e93;
 
-  --btn-primary-bg: light-dark(#1d1d1f, #f5f5f7);
-  --btn-primary-fg: light-dark(#ffffff, #000000);
-  --accent-blue: light-dark(#0071e3, #0a84ff);
-  --accent-pink: light-dark(#e11d48, #ff375f);
+  --btn-primary-bg: #f5f5f7;
+  --btn-primary-fg: #000000;
+  --accent-blue: #0a84ff;
+  --accent-pink: #ff375f;
 
-  --shadow-card: light-dark(0 12px 34px rgba(0, 0, 0, 0.06), 0 18px 40px rgba(0, 0, 0, 0.45));
+  --shadow-card: 0 18px 40px rgba(0, 0, 0, 0.45);
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
   --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
@@ -26,14 +26,6 @@
   --radius-md: 14px;
   --radius-pill: 999px;
   --max-width: 920px;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  color-scheme: dark;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-  color-scheme: light;
 }
 
 *, *::before, *::after {
@@ -177,54 +169,6 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.theme-toggle {
-  min-width: 34px;
-  min-height: 34px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  display: grid;
-  place-items: center;
-  color: var(--text-primary);
-  transition: background-color 0.2s ease, transform 0.2s ease;
-}
-
-.theme-toggle:hover {
-  background: var(--surface-hover);
-  transform: translateY(-1px);
-}
-
-.theme-icon-sun,
-.theme-icon-moon,
-.theme-text-light,
-.theme-text-dark {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-sun,
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-text-light {
-    display: block;
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) .theme-icon-moon,
-  :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) .theme-text-dark {
-    display: block;
-  }
-}
-
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-sun,
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-text-light {
-  display: block;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-moon,
-:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-text-dark {
-  display: block;
 }
 
 .nav-cta {

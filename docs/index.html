@@ -3,15 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
-  <script>
-    try {
-      const saved = localStorage.getItem("color-scheme");
-      if (saved === "light" || saved === "dark") {
-        document.querySelector('meta[name="color-scheme"]').content = saved;
-      }
-    } catch {}
-  </script>
+  <meta name="color-scheme" content="dark">
   <title>BitChord for iOS — Your music. Your way.</title>
   <link rel="icon" type="image/png" href="assets/bitchord-icon.png">
   <link rel="apple-touch-icon" href="assets/bitchord-icon.png">
@@ -23,34 +15,34 @@
 
   <style>
     :root {
-      color-scheme: light dark;
+      color-scheme: dark;
 
-      --bg: light-dark(#f5f5f7, #000000);
-      --bg-elevated: light-dark(#ffffff, #000000);
-      --bg-subtle: light-dark(#ebebf0, #080808);
-      --box-surface: light-dark(#ffffff, #070709);
-      --surface: light-dark(rgba(255, 255, 255, 0.78), #08080a);
-      --surface-hover: light-dark(rgba(255, 255, 255, 0.96), #101014);
-      --nav-bg: light-dark(rgba(245, 245, 247, 0.78), rgba(0, 0, 0, 0.88));
-      --border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
-      --border-strong: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.22));
+      --bg: #000000;
+      --bg-elevated: #000000;
+      --bg-subtle: #080808;
+      --box-surface: #070709;
+      --surface: #08080a;
+      --surface-hover: #101014;
+      --nav-bg: rgba(0, 0, 0, 0.88);
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.22);
 
-      --text-primary: light-dark(#1d1d1f, #f5f5f7);
-      --text-secondary: light-dark(#515154, #a1a1a6);
-      --text-muted: light-dark(#6e6e73, #86868b);
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a1a6;
+      --text-muted: #86868b;
 
-      --btn-primary-bg: light-dark(#1d1d1f, #f5f5f7);
-      --btn-primary-fg: light-dark(#ffffff, #000000);
-      --btn-secondary-bg: light-dark(rgba(0, 0, 0, 0.05), #0a0a0a);
+      --btn-primary-bg: #f5f5f7;
+      --btn-primary-fg: #000000;
+      --btn-secondary-bg: #0a0a0a;
 
-      --accent-indigo: light-dark(#4f46e5, #5e5ce6);
-      --accent-purple: light-dark(#9333ea, #bf5af2);
-      --accent-pink: light-dark(#e11d48, #ff375f);
-      --accent-green: light-dark(#16a34a, #30d158);
-      --accent-blue: light-dark(#0071e3, #0a84ff);
+      --accent-indigo: #5e5ce6;
+      --accent-purple: #bf5af2;
+      --accent-pink: #ff375f;
+      --accent-green: #30d158;
+      --accent-blue: #0a84ff;
 
-      --shadow-card: light-dark(0 12px 34px rgba(0, 0, 0, 0.06), 0 18px 42px rgba(0, 0, 0, 0.55));
-      --shadow-phone: light-dark(0 32px 80px rgba(0, 0, 0, 0.18), 0 36px 90px rgba(0, 0, 0, 0.75));
+      --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.55);
+      --shadow-phone: 0 36px 90px rgba(0, 0, 0, 0.75);
 
       --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
       --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -64,38 +56,12 @@
       --radius-pill: 999px;
       --max-width: 1140px;
 
-      /* Gradient Box Surfaces (Dark Theme default, tuned for Light Theme below) */
+      /* Dark Gradient Box Surfaces */
       --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(161, 161, 170, 0.24), transparent 62%), linear-gradient(145deg, #202024 0%, #0b0b0d 100%);
       --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.22), transparent 62%), linear-gradient(145deg, #252221 0%, #0c0b0b 100%);
       --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.40), transparent 62%), linear-gradient(145deg, #19163a 0%, #090912 100%);
       --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.30), transparent 62%), linear-gradient(145deg, #1f2614 0%, #0a0c08 100%);
       --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.30), transparent 62%), linear-gradient(145deg, #0d2322 0%, #080d0d 100%);
-    }
-
-    @media (prefers-color-scheme: light) {
-      :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) {
-        --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(113, 113, 122, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f4f4f6 100%);
-        --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.12), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f6f4f3 100%);
-        --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f1f0fa 100%);
-        --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f3f7ee 100%);
-        --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #eef7f6 100%);
-      }
-    }
-
-    :root:has(> head > meta[name="color-scheme"][content="light"]) {
-      --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(113, 113, 122, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f4f4f6 100%);
-      --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.12), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f6f4f3 100%);
-      --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f1f0fa 100%);
-      --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f3f7ee 100%);
-      --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #eef7f6 100%);
-    }
-
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
-      color-scheme: dark;
-    }
-
-    :root:has(> head > meta[name="color-scheme"][content="light"]) {
-      color-scheme: light;
     }
 
     *, *::before, *::after {
@@ -176,27 +142,18 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: -0.025em;
+      flex-shrink: 0;
     }
 
-    .brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      overflow: hidden;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
-    }
-
-    .brand-mark img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+    .brand-wordmark {
+      height: 26px;
+      width: auto;
       display: block;
+      transition: transform 0.28s var(--ease-spring);
+    }
+
+    .nav-brand:hover .brand-wordmark {
+      transform: scale(1.02);
     }
 
     .nav-links {
@@ -216,46 +173,6 @@
       display: flex;
       align-items: center;
       gap: 10px;
-    }
-
-    .theme-toggle {
-      width: 34px;
-      height: 34px;
-      border-radius: var(--radius-pill);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      display: grid;
-      place-items: center;
-      color: var(--text-primary);
-      transition: background-color 0.2s ease, transform 0.2s ease;
-    }
-
-    .theme-toggle:hover {
-      background: var(--surface-hover);
-      transform: translateY(-1px);
-    }
-
-    .theme-icon-sun,
-    .theme-icon-moon {
-      display: none;
-    }
-
-    /* Show sun when currently dark (action: switch to light), moon when currently light */
-    @media (prefers-color-scheme: dark) {
-      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-sun {
-        display: block;
-      }
-    }
-    @media (prefers-color-scheme: light) {
-      :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) .theme-icon-moon {
-        display: block;
-      }
-    }
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-sun {
-      display: block;
-    }
-    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-moon {
-      display: block;
     }
 
     .nav-cta {
@@ -285,67 +202,6 @@
       overflow: hidden;
     }
 
-    .mesh-bg {
-      position: absolute;
-      inset: -32% -16% -8%;
-      z-index: 0;
-      pointer-events: none;
-      filter: blur(95px);
-      opacity: 0.32;
-      transition: opacity 0.25s ease;
-      -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-      mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-    }
-
-    .mesh-orb {
-      position: absolute;
-      border-radius: 50%;
-      will-change: transform;
-    }
-
-    .orb-1 {
-      width: 520px;
-      height: 520px;
-      top: 8%;
-      left: 14%;
-      background: radial-gradient(circle, rgba(94, 92, 230, 0.72), transparent 70%);
-    }
-
-    .orb-2 {
-      width: 480px;
-      height: 480px;
-      top: 22%;
-      right: 12%;
-      background: radial-gradient(circle, rgba(255, 55, 95, 0.58), transparent 70%);
-    }
-
-    .orb-3 {
-      width: 440px;
-      height: 440px;
-      bottom: 6%;
-      left: 38%;
-      background: radial-gradient(circle, rgba(191, 90, 242, 0.52), transparent 70%);
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .orb-1 { animation: float-1 18s ease-in-out infinite alternate; }
-      .orb-2 { animation: float-2 22s ease-in-out infinite alternate; }
-      .orb-3 { animation: float-3 20s ease-in-out infinite alternate; }
-    }
-
-    @keyframes float-1 {
-      from { transform: translate3d(0, 0, 0) scale(1); }
-      to { transform: translate3d(55px, -35px, 0) scale(1.1); }
-    }
-    @keyframes float-2 {
-      from { transform: translate3d(0, 0, 0) scale(1); }
-      to { transform: translate3d(-65px, 45px, 0) scale(1.08); }
-    }
-    @keyframes float-3 {
-      from { transform: translate3d(0, 0, 0) scale(1); }
-      to { transform: translate3d(35px, -55px, 0) scale(0.94); }
-    }
-
     .hero-grid {
       position: relative;
       z-index: 2;
@@ -353,14 +209,22 @@
       width: 100%;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
       align-items: center;
       gap: 36px;
     }
 
+    .hero-copy {
+      min-width: 0;
+      width: 100%;
+    }
+
     @media (max-width: 920px) {
+      .hero {
+        padding: 84px 20px 42px;
+      }
       .hero-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         text-align: center;
         gap: 44px;
       }
@@ -400,12 +264,21 @@
     }
 
     .hero-title {
-      font-family: var(--font-display);
-      font-size: clamp(3.3rem, 2.2rem + 4.8vw, 5.75rem);
-      font-weight: 700;
-      letter-spacing: -0.045em;
-      line-height: 0.98;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+      line-height: 1;
+    }
+
+    .hero-wordmark {
+      width: clamp(230px, 28vw, 336px);
+      height: auto;
+      display: block;
+      transition: filter 0.25s ease;
+    }
+
+    @media (max-width: 920px) {
+      .hero-wordmark {
+        margin: 0 auto;
+      }
     }
 
     .hero-tagline {
@@ -485,8 +358,10 @@
       align-items: center;
     }
 
-    /* 3D Interactive iPhone Stage */
+    /* 2D Interactive Synced-Lyrics iPhone Frame */
     .phone-stage {
+      min-width: 0;
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -494,145 +369,266 @@
       position: relative;
     }
 
-    .phone-stage::before {
-      content: "";
-      position: absolute;
-      width: 440px;
-      height: 500px;
-      top: 46%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: radial-gradient(circle, rgba(255, 55, 95, 0.34), rgba(94, 92, 230, 0.24) 48%, transparent 74%);
-      filter: blur(65px);
-      opacity: 1;
-      z-index: 0;
-      pointer-events: none;
-      transition: background 0.5s ease, opacity 0.25s ease;
-    }
-
-    /* Pitch-black dark theme: remove hero ambient glows cleanly */
-    @media (prefers-color-scheme: dark) {
-      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .mesh-bg,
-      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .phone-stage::before {
-        opacity: 0;
-      }
-    }
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) .mesh-bg,
-    :root:has(> head > meta[name="color-scheme"][content="dark"]) .phone-stage::before {
-      opacity: 0;
-    }
-
-    .phone-stage[data-mode="lyrics"]::before {
-      background: radial-gradient(circle, rgba(191, 90, 242, 0.38), rgba(255, 159, 10, 0.2) 50%, transparent 74%);
-    }
-    .phone-stage[data-mode="actions"]::before {
-      background: radial-gradient(circle, rgba(255, 59, 48, 0.42), rgba(94, 92, 230, 0.2) 50%, transparent 74%);
-    }
-    .phone-stage[data-mode="widgets"]::before {
-      background: radial-gradient(circle, rgba(10, 132, 255, 0.36), rgba(48, 209, 88, 0.24) 50%, transparent 74%);
-    }
-
-    .canvas-3d-wrap {
+    .iphone-2d {
       position: relative;
       z-index: 1;
-      width: 100%;
-      max-width: 440px;
-      height: clamp(500px, 65vh, 610px);
-      display: grid;
-      place-items: center;
+      width: min(326px, 100%);
+      height: 560px;
+      border-radius: 44px;
+      background: #0d0d10;
+      padding: 10px;
+      box-shadow:
+        0 32px 76px -14px rgba(0, 0, 0, 0.72),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+        inset 0 0 0 3px #1b1b20;
+      user-select: none;
+      cursor: pointer;
+      transition: transform 0.45s var(--ease-spring), box-shadow 0.45s var(--ease-spring);
     }
 
-    #iphone-canvas {
+    .iphone-2d:hover {
+      transform: translateY(-4px);
+    }
+
+    .iphone-2d-screen {
+      position: relative;
       width: 100%;
       height: 100%;
-      display: block;
-      cursor: grab;
-      touch-action: pan-y;
+      border-radius: 35px;
+      overflow: hidden;
+      background: #141115;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      color: #ffffff;
     }
 
-    #iphone-canvas:active {
-      cursor: grabbing;
+    .iphone-2d-blur {
+      position: absolute;
+      inset: -26px;
+      background-color: #1f171c;
+      background-image: url("https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/500x500bb.jpg");
+      background-size: cover;
+      background-position: center;
+      filter: blur(44px) saturate(1.4);
+      transform: scale(1.26);
+      opacity: 0.76;
     }
 
-    .glb-loader {
+    .iphone-2d-scrim {
       position: absolute;
       inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.34) 0%,
+        rgba(0, 0, 0, 0.46) 52%,
+        rgba(0, 0, 0, 0.78) 100%
+      );
+    }
+
+    .iphone-2d-island {
+      position: relative;
+      z-index: 3;
+      width: 96px;
+      height: 26px;
+      margin: 12px auto 0;
+      border-radius: 999px;
+      background: #000000;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    .iphone-2d-grabber {
+      position: relative;
+      z-index: 3;
+      width: 36px;
+      height: 4px;
+      margin: 11px auto 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.34);
+      flex-shrink: 0;
+    }
+
+    .iphone-2d-header {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px 10px;
+      flex-shrink: 0;
+    }
+
+    .iphone-2d-track {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .iphone-2d-art {
+      width: 44px;
+      height: 44px;
+      border-radius: 9px;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      background: #18141a;
+    }
+
+    .iphone-2d-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .iphone-2d-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    .iphone-2d-artist {
+      font-size: 0.74rem;
+      color: rgba(255, 255, 255, 0.68);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    .iphone-2d-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .iphone-2d-btn {
+      width: 31px;
+      height: 31px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
       display: grid;
       place-items: center;
-      pointer-events: none;
-      font-size: 0.84rem;
-      color: var(--text-secondary);
-      transition: opacity 0.3s ease;
+      color: rgba(255, 255, 255, 0.92);
+      transition: transform 0.25s var(--ease-spring), background-color 0.2s ease;
     }
 
-    .glb-loader.hidden {
-      opacity: 0;
+    .iphone-2d-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+      transform: scale(1.06);
     }
 
-    .phone-controls-bar {
+    .iphone-2d-btn.liked svg {
+      fill: #ff375f;
+      stroke: #ff375f;
+    }
+
+    .lyrics-stage {
       position: relative;
-      z-index: 2;
+      z-index: 3;
+      flex: 1;
+      overflow: hidden;
+      padding: 14px 20px 10px;
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 84%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 84%, transparent 100%);
+    }
+
+    .lyrics-track {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 18px;
+      transition: transform 0.68s var(--ease-spring);
+      will-change: transform;
+    }
+
+    .lyric-line {
+      font-family: var(--font-display);
+      font-size: 1.26rem;
+      font-weight: 700;
+      line-height: 1.24;
+      letter-spacing: -0.025em;
+      color: rgba(255, 255, 255, 0.34);
+      filter: blur(0.9px);
+      transform-origin: left center;
+      transform: scale(0.96);
+      cursor: pointer;
+      transition:
+        color 0.48s var(--ease-smooth),
+        filter 0.48s var(--ease-smooth),
+        transform 0.55s var(--ease-spring),
+        text-shadow 0.48s var(--ease-smooth);
+    }
+
+    .lyric-line:hover {
+      color: rgba(255, 255, 255, 0.72);
+      filter: blur(0px);
+    }
+
+    .lyric-line.past {
+      color: rgba(255, 255, 255, 0.22);
+      filter: blur(1.2px);
+    }
+
+    .lyric-line.active {
+      color: #ffffff;
+      filter: blur(0px);
+      transform: scale(1);
+      text-shadow: 0 2px 24px rgba(255, 255, 255, 0.24);
+    }
+
+    .lyric-line .lit-word {
+      color: #ffffff;
+    }
+
+    .lyric-line .dim-word {
+      color: rgba(255, 255, 255, 0.48);
+    }
+
+    .iphone-2d-footer {
+      position: relative;
+      z-index: 3;
+      padding: 8px 20px 10px;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
       gap: 10px;
+      flex-shrink: 0;
     }
 
-    /* Phone Mode Switcher Tabs */
-    .phone-tabs {
-      position: relative;
-      z-index: 2;
+    .iphone-2d-badge-row {
+      width: 100%;
       display: flex;
-      flex-wrap: nowrap;
       align-items: center;
-      justify-content: center;
-      max-width: 100%;
-      overflow-x: auto;
-      scrollbar-width: none;
-      gap: 3px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 4px;
-      border-radius: var(--radius-pill);
-      backdrop-filter: blur(12px);
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.62);
     }
 
-    .phone-tabs::-webkit-scrollbar {
-      display: none;
-    }
-
-    .phone-tab {
-      flex: none;
-      white-space: nowrap;
-      border: none;
-      background: transparent;
-      padding: 6px 11px;
-      border-radius: var(--radius-pill);
-      font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      position: relative;
-      transition: color 0.25s ease, background-color 0.32s var(--ease-spring), transform 0.25s var(--ease-spring);
-    }
-
-    .phone-tab:hover {
-      color: var(--text-primary);
-    }
-
-    .phone-tab[aria-selected="true"] {
-      background: var(--btn-primary-bg);
-      color: var(--btn-primary-fg);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    .iphone-2d-homebar {
+      width: 106px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.42);
     }
 
     @media (max-width: 920px) {
       .hero {
         padding: 78px 18px 40px;
       }
-      .canvas-3d-wrap {
-        height: clamp(390px, 50vh, 500px);
-      }
+      .iphone-2d { width: min(304px, 100%); height: 500px; }
     }
 
     @media (max-width: 560px) {
@@ -642,10 +638,6 @@
       }
       .hero-meta > span:nth-child(2) {
         display: none;
-      }
-      .phone-tab {
-        padding: 4px 8px;
-        font-size: 0.71rem;
       }
       .section {
         padding: 56px 18px;
@@ -998,8 +990,8 @@
     .mini-pill.hires-pill {
       border-color: rgba(255, 200, 90, 0.55);
       box-shadow: 0 0 18px rgba(255, 198, 88, 0.22);
-      background: light-dark(rgba(255, 248, 232, 0.9), rgba(255, 200, 90, 0.12));
-      color: light-dark(#9a6700, #ffe08a);
+      background: rgba(255, 200, 90, 0.12);
+      color: #ffe08a;
       font-weight: 600;
     }
 
@@ -1343,11 +1335,9 @@
 <body>
   <header class="nav">
     <div class="nav-inner">
-      <a href="#" class="nav-brand">
-        <span class="brand-mark">
-          <img src="assets/bitchord-icon.png" alt="BitChord icon">
-        </span>
-        <span>BitChord</span>
+      <a href="#" class="nav-brand" aria-label="BitChord Home">
+        <img src="assets/bitchord-wordmark.png" alt="BitChord" class="brand-wordmark">
+        <span class="sr-only">BitChord</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary">
@@ -1358,28 +1348,14 @@
       </nav>
 
       <div class="nav-actions">
-        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle color theme">
-          <svg class="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-          </svg>
-          <svg class="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-        </button>
         <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="nav-cta">iOS Releases</a>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- Hero + Interactive iPhone Preview -->
+    <!-- Hero + Interactive 2D Synced-Lyrics iPhone -->
     <section class="hero">
-      <div class="mesh-bg" aria-hidden="true">
-        <div class="mesh-orb orb-1"></div>
-        <div class="mesh-orb orb-2"></div>
-        <div class="mesh-orb orb-3"></div>
-      </div>
-
       <div class="hero-grid">
         <div class="hero-copy">
           <div class="eyebrow">
@@ -1387,7 +1363,10 @@
             <span>Open Source iOS Client &middot; iOS 17+</span>
           </div>
 
-          <h1 class="hero-title">BitChord</h1>
+          <h1 class="hero-title">
+            <img src="assets/bitchord-wordmark.png" alt="BitChord" class="hero-wordmark">
+            <span class="sr-only">BitChord</span>
+          </h1>
           <p class="hero-tagline">Your music. Your way.</p>
           <p class="hero-subtitle">
             A native YouTube Music experience for iOS featuring Hi-Res Lossless FLAC streaming via addons in our official Discord, Listen Together parties, intelligent AutoMix, synced lyrics, iOS Widgets, and Google Drive backup.
@@ -1411,20 +1390,58 @@
           </div>
         </div>
 
-        <div class="phone-stage" id="phone-stage" data-mode="player">
-          <div class="canvas-3d-wrap">
-            <div class="glb-loader" id="glb-loader">Loading 3D iPhone&hellip;</div>
-            <canvas id="iphone-canvas" aria-label="Interactive 3D iPhone running BitChord"></canvas>
-          </div>
+        <div class="phone-stage" id="phone-stage">
+          <div class="iphone-2d" id="hero-phone-toggle" title="Click anywhere to pause/resume · Click a line to jump">
+            <div class="iphone-2d-screen">
+              <div class="iphone-2d-blur" aria-hidden="true"></div>
+              <div class="iphone-2d-scrim" aria-hidden="true"></div>
 
-          <div class="phone-controls-bar">
-            <div class="phone-tabs" role="tablist" aria-label="BitChord screen previews">
-              <button type="button" class="phone-tab" role="tab" aria-selected="true" data-mode="player">Player</button>
-              <button type="button" class="phone-tab" role="tab" aria-selected="false" data-mode="lyrics">Lyrics</button>
-              <button type="button" class="phone-tab" role="tab" aria-selected="false" data-mode="home">Home</button>
-              <button type="button" class="phone-tab" role="tab" aria-selected="false" data-mode="explore">Explore</button>
-              <button type="button" class="phone-tab" role="tab" aria-selected="false" data-mode="library">Library</button>
-              <button type="button" class="phone-tab" role="tab" aria-selected="false" data-mode="search">Search</button>
+              <div class="iphone-2d-island" aria-hidden="true"></div>
+              <div class="iphone-2d-grabber" aria-hidden="true"></div>
+
+              <div class="iphone-2d-header">
+                <div class="iphone-2d-track">
+                  <img class="iphone-2d-art" src="https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/120x120bb.jpg" alt="Raga of Madness cover">
+                  <div class="iphone-2d-meta">
+                    <div class="iphone-2d-title">Raga of Madness</div>
+                    <div class="iphone-2d-artist">Anirudh Ravichander &amp; Vishal Mishra</div>
+                  </div>
+                </div>
+                <div class="iphone-2d-actions">
+                  <button type="button" class="iphone-2d-btn liked" id="hero-heart-btn" aria-label="Favorite song">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+                    </svg>
+                  </button>
+                  <a href="#install" class="iphone-2d-btn" aria-label="Install guide">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+                    </svg>
+                  </a>
+                </div>
+              </div>
+
+              <div class="lyrics-stage">
+                <div class="lyrics-track" id="lyrics-track">
+                  <div class="lyric-line past" data-idx="0">ப-நி, ச-நி, ப-நி-த-ப, ம-க-ச</div>
+                  <div class="lyric-line active" data-idx="1">
+                    <span class="lit-word">Move to the rhythm</span> <span class="dim-word">of the beat-beat</span>
+                  </div>
+                  <div class="lyric-line" data-idx="2">Move to the rhythm that-that'll dance all night</div>
+                  <div class="lyric-line" data-idx="3">ம-ச-ரி-க, ச-ரி, ரி-க, ச-ரி</div>
+                  <div class="lyric-line" data-idx="4">Move to the rhythm of the beat-beat</div>
+                  <div class="lyric-line" data-idx="5">Move to the rhythm that-that'll dance all night</div>
+                  <div class="lyric-line" data-idx="6">ப-நி, ச-நி, ப-நி-த-ப, ம-த-ப</div>
+                </div>
+              </div>
+
+              <div class="iphone-2d-footer">
+                <div class="iphone-2d-badge-row">
+                  <span>HI-RES LOSSLESS · SYNCED</span>
+                  <span id="lyrics-state-label">PLAYING</span>
+                </div>
+                <div class="iphone-2d-homebar" aria-hidden="true"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1843,7 +1860,7 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <div>Maintained by Karthik (K007-K) &middot; &copy; 2026 BitChord &middot; 3D iPhone model by <a href="https://sketchfab.com/Polyman_3D" target="_blank" rel="noopener" style="text-decoration: underline;">Polyman_3D</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="text-decoration: underline;">CC BY 4.0</a>)</div>
+      <div>Maintained by Karthik (K007-K) &middot; &copy; 2026 BitChord</div>
       <div class="footer-links">
         <a href="privacy.html">Privacy Policy</a>
         <a href="terms.html">Terms of Service</a>
@@ -1862,44 +1879,6 @@
     const syncNavScroll = () => topNav && topNav.classList.toggle('scrolled', window.scrollY > 18);
     window.addEventListener('scroll', syncNavScroll, { passive: true });
     syncNavScroll();
-
-    // 1. Dark/Light Theme Toggle (per modern-web-guidance dark-mode-toggle)
-    const themeMeta = document.querySelector('meta[name="color-scheme"]');
-    const themeBtn = document.getElementById('theme-toggle');
-    const osDarkQuery = matchMedia('(prefers-color-scheme: dark)');
-
-    function applyThemeFromStorage() {
-      try {
-        const stored = localStorage.getItem('color-scheme');
-        themeMeta.content = (stored === 'light' || stored === 'dark') ? stored : 'light dark';
-      } catch {
-        themeMeta.content = 'light dark';
-      }
-    }
-
-    themeBtn.addEventListener('click', () => {
-      let stored = null;
-      try { stored = localStorage.getItem('color-scheme'); } catch {}
-      const systemScheme = osDarkQuery.matches ? 'dark' : 'light';
-      const currentRendered = (stored === 'light' || stored === 'dark') ? stored : systemScheme;
-      const target = currentRendered === 'dark' ? 'light' : 'dark';
-
-      try {
-        if (target === systemScheme) {
-          localStorage.removeItem('color-scheme');
-          themeMeta.content = 'light dark';
-        } else {
-          localStorage.setItem('color-scheme', target);
-          themeMeta.content = target;
-        }
-      } catch {
-        themeMeta.content = target;
-      }
-    });
-
-    window.addEventListener('storage', (e) => {
-      if (e.key === 'color-scheme') applyThemeFromStorage();
-    });
 
     // 2. Accessible Tabbed Interface helper (Install Guide)
     const installTablist = document.querySelector('#install [role="tablist"]');
@@ -1976,1059 +1955,61 @@
       revealTargets.forEach((el) => el.classList.add('is-visible'));
     }
   </script>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
-  </script>
-
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-
-    const canvas = document.getElementById('iphone-canvas');
-    const loaderEl = document.getElementById('glb-loader');
-    const phoneStage = document.getElementById('phone-stage');
-    const phoneTabs = Array.from(document.querySelectorAll('.phone-tab'));
-
-    const SCREEN_ASSETS = {
-      player: { url: 'assets/screen-player-raga.webp' },
-      lyrics: { url: 'assets/screen-lyrics-raga.webp' },
-      home: { url: 'assets/screen-home.webp' },
-      explore: { url: 'assets/screen-explore.webp' },
-      library: { url: 'assets/screen-library.webp' },
-      search: { url: 'assets/screen-search.webp' },
-      playerAlt: { url: 'assets/screen-player.png' },
-      lyricsAlt: { url: 'assets/screen-lyrics.png' }
-    };
-
-    const TRACKS = [
-      {
-        id: 'raga',
-        title: 'Raga of Madness',
-        artist: 'Anirudh Ravichander & Vishal Mishra',
-        duration: 198,
-        playerKey: 'player',
-        lyricsKey: 'lyrics',
-        liked: false
-      },
-      {
-        id: 'powerhouse',
-        title: 'Powerhouse x Disco',
-        artist: 'Anirudh Ravichander',
-        duration: 85,
-        playerKey: 'playerAlt',
-        lyricsKey: null,
-        liked: false
-      }
-    ];
-
-    // Interactive OLED Playback State + Composited Screen Canvas
-    const SCREEN_W = 1179;
-    const SCREEN_H = 2556;
-    const screenCanvas = document.createElement('canvas');
-    screenCanvas.width = SCREEN_W;
-    screenCanvas.height = SCREEN_H;
-    const sctx = screenCanvas.getContext('2d');
-    const liveScreenTex = new THREE.CanvasTexture(screenCanvas);
-    liveScreenTex.colorSpace = THREE.SRGBColorSpace;
-    liveScreenTex.flipY = true;
-    liveScreenTex.wrapS = THREE.ClampToEdgeWrapping;
-    liveScreenTex.wrapT = THREE.ClampToEdgeWrapping;
-
-    const loadedImages = new Map();
-    let screenMesh = null;
-    let currentMode = 'player';
-    let currentTrackIdx = 0;
-    let isPlaying = true;
-    let isLiked = false;
-    let currentSec = 5;
-    let durationSec = TRACKS[0].duration;
-    let toastMessage = '';
-    let toastUntil = 0;
-
-    function fmtTime(sec) {
-      const s = Math.max(0, Math.floor(sec));
-      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    }
-
-    function showScreenToast(msg) {
-      toastMessage = msg;
-      toastUntil = performance.now() + 2200;
-      renderLiveScreen();
-    }
-
-    // Clone a horizontal strip directly above/below to erase baked UI cleanly with matched gradient
-    function patchRegion(img, xFrac, yFrac, wFrac, hFrac, sampleYFrac) {
-      const sx = xFrac * img.width;
-      const sw = wFrac * img.width;
-      const sy = sampleYFrac * img.height;
-      const sh = Math.max(2, img.height * 0.008);
-      sctx.drawImage(
-        img, sx, sy, sw, sh,
-        xFrac * SCREEN_W, yFrac * SCREEN_H, wFrac * SCREEN_W, hFrac * SCREEN_H
-      );
-    }
-
-    // Clone a clean vertical strip beside an icon to match vertical pill glass sheen row-for-row
-    function patchVertical(img, xFrac, yFrac, wFrac, hFrac, sampleXFrac) {
-      const sx = sampleXFrac * img.width;
-      const sw = Math.max(4, img.width * 0.015);
-      const sy = yFrac * img.height;
-      const sh = hFrac * img.height;
-      sctx.drawImage(
-        img, sx, sy, sw, sh,
-        xFrac * SCREEN_W, yFrac * SCREEN_H, wFrac * SCREEN_W, hFrac * SCREEN_H
-      );
-    }
-
-    function drawHeart(cx, cy, r, filled) {
-      sctx.save();
-      sctx.beginPath();
-      sctx.moveTo(cx, cy + r * 0.72);
-      sctx.bezierCurveTo(cx - r * 1.15, cy + r * 0.05, cx - r * 0.95, cy - r * 0.85, cx, cy - r * 0.28);
-      sctx.bezierCurveTo(cx + r * 0.95, cy - r * 0.85, cx + r * 1.15, cy + r * 0.05, cx, cy + r * 0.72);
-      sctx.closePath();
-      if (filled) {
-        sctx.fillStyle = '#ff375f';
-        sctx.fill();
-      } else {
-        sctx.strokeStyle = '#ffffff';
-        sctx.lineWidth = 4.2;
-        sctx.stroke();
-      }
-      sctx.restore();
-    }
-
-    function drawPlayGlyph(cx, cy, size, playing) {
-      sctx.save();
-      sctx.fillStyle = '#ffffff';
-      if (playing) {
-        const bw = size * 0.30;
-        const bh = size * 1.05;
-        const gap = size * 0.22;
-        sctx.beginPath();
-        sctx.roundRect(cx - gap / 2 - bw, cy - bh / 2, bw, bh, bw * 0.32);
-        sctx.roundRect(cx + gap / 2, cy - bh / 2, bw, bh, bw * 0.32);
-        sctx.fill();
-      } else {
-        const r = size * 0.54;
-        sctx.beginPath();
-        sctx.moveTo(cx - r * 0.65, cy - r * 0.85);
-        sctx.lineTo(cx + r * 0.95, cy);
-        sctx.lineTo(cx - r * 0.65, cy + r * 0.85);
-        sctx.closePath();
-        sctx.lineJoin = 'round';
-        sctx.fill();
-      }
-      sctx.restore();
-    }
-
-    function getActiveAssetKey(modeKey = currentMode) {
-      const track = TRACKS[currentTrackIdx] || TRACKS[0];
-      if (modeKey === 'player') return track.playerKey;
-      if (modeKey === 'lyrics') return track.lyricsKey || 'lyricsAlt';
-      return modeKey;
-    }
-
-    function switchTrack(delta, forcedIdx = null, toastPrefix = '') {
-      const prevTrack = TRACKS[currentTrackIdx];
-      if (prevTrack) prevTrack.liked = isLiked;
-
-      currentTrackIdx = forcedIdx !== null
-        ? ((forcedIdx % TRACKS.length) + TRACKS.length) % TRACKS.length
-        : (currentTrackIdx + delta + TRACKS.length) % TRACKS.length;
-
-      const nextTrack = TRACKS[currentTrackIdx];
-      if (currentMode === 'lyrics' && !nextTrack.lyricsKey) {
-        currentMode = 'player';
-        phoneStage.dataset.mode = 'player';
-        phoneTabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === 'player')));
-      }
-      durationSec = nextTrack.duration;
-      currentSec = 4;
-      isLiked = Boolean(nextTrack.liked);
-      isPlaying = true;
-
-      const msg = `${toastPrefix || (delta < 0 ? 'Previous' : 'Next')}: ${nextTrack.title}`;
-      const assetKey = getActiveAssetKey();
-      if (loadedImages.has(assetKey)) {
-        showScreenToast(msg);
-      } else {
-        loadScreenImage(assetKey).then(() => showScreenToast(msg));
-      }
-    }
-
-    // Left-to-right smooth scrolling marquee for composer & singer names
-    function drawArtistMarquee(img, text, nowMs) {
-      patchRegion(img, 0.060, 0.558, 0.615, 0.026, 0.587);
-      const clipX = SCREEN_W * 0.068;
-      const clipW = SCREEN_W * 0.595;
-      const clipY = SCREEN_H * 0.555;
-      const clipH = SCREEN_H * 0.032;
-      const baseY = SCREEN_H * 0.576;
-
-      sctx.save();
-      sctx.beginPath();
-      sctx.rect(clipX, clipY, clipW, clipH);
-      sctx.clip();
-
-      sctx.font = '400 42px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-      sctx.textAlign = 'left';
-      sctx.textBaseline = 'alphabetic';
-
-      const tw = sctx.measureText(text).width;
-      const gap = 84;
-      const period = tw + gap;
-      const shift = isPlaying ? ((nowMs * 0.055) % period) : 0;
-
-      // Directional horizontal gradient with soft left & right fade at box edges
-      const edgeFade = sctx.createLinearGradient(clipX, 0, clipX + clipW, 0);
-      edgeFade.addColorStop(0, 'rgba(255,255,255,0.18)');
-      edgeFade.addColorStop(0.06, 'rgba(255,255,255,0.78)');
-      edgeFade.addColorStop(0.92, 'rgba(255,255,255,0.78)');
-      edgeFade.addColorStop(1, 'rgba(255,255,255,0.12)');
-      sctx.fillStyle = edgeFade;
-
-      if (isPlaying) {
-        const xA = clipX + shift;
-        sctx.fillText(text, xA, baseY);
-        sctx.fillText(text, xA - period, baseY);
-      } else {
-        sctx.fillText(text, clipX, baseY);
-      }
-      sctx.restore();
-    }
-
-    // Radiant glowing + sweeping shimmer Hi-Res Lossless quality badge
-    function drawHiResBadge(img, cyBaseline, nowMs) {
-      patchRegion(img, 0.34, 0.654, 0.32, 0.021, 0.680);
-      const cx = SCREEN_W * 0.506;
-      const label = 'Hi-Res Lossless';
-      const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.004);
-      const sweep = ((nowMs % 2800) / 2800);
-
-      sctx.save();
-      sctx.font = '600 26px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-      const tw = sctx.measureText(label).width;
-      const iconGap = 32;
-      const totalW = tw + iconGap;
-      const startX = cx - totalW / 2;
-
-      // Ambient warm-white radiant glow behind icon and label
-      sctx.shadowColor = `rgba(255, 218, 128, ${0.65 + pulse * 0.35})`;
-      sctx.shadowBlur = 18 + pulse * 10;
-
-      // Sweep highlight gradient across text & headphone icon
-      const gradX0 = startX - totalW * 0.4 + sweep * (totalW * 1.8);
-      const grad = sctx.createLinearGradient(gradX0 - 60, 0, gradX0 + 60, 0);
-      grad.addColorStop(0, 'rgba(255, 224, 152, 0.85)');
-      grad.addColorStop(0.5, '#ffffff');
-      grad.addColorStop(1, 'rgba(255, 224, 152, 0.85)');
-
-      // Crisp headphones glyph
-      const hx = startX + 12;
-      const hy = cyBaseline - 7;
-      sctx.strokeStyle = grad;
-      sctx.fillStyle = grad;
-      sctx.lineWidth = 2.6;
-      sctx.beginPath();
-      sctx.arc(hx, hy, 9, Math.PI, 0, false);
-      sctx.stroke();
-      sctx.beginPath();
-      sctx.roundRect(hx - 11.5, hy - 1, 5, 10, 2);
-      sctx.roundRect(hx + 6.5, hy - 1, 5, 10, 2);
-      sctx.fill();
-
-      sctx.textAlign = 'left';
-      sctx.textBaseline = 'alphabetic';
-      sctx.fillText(label, startX + iconGap, cyBaseline);
-      sctx.restore();
-    }
-
-    function renderLiveScreen(nowMs = performance.now()) {
-      const track = TRACKS[currentTrackIdx] || TRACKS[0];
-      const imgKey = getActiveAssetKey();
-      const img = loadedImages.get(imgKey) || loadedImages.get(currentMode);
-      if (!img) return;
-
-      sctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
-      sctx.drawImage(img, 0, 0, SCREEN_W, SCREEN_H);
-      const progress = Math.min(1, Math.max(0, currentSec / durationSec));
-
-      if (currentMode === 'player') {
-        // Left-to-right moving artist / composer credits
-        drawArtistMarquee(img, track.artist, nowMs);
-
-        // Patch Play/Pause button area (sample clean gradient right above & below)
-        const topPatch = currentTrackIdx === 1 ? 0.722 : 0.732;
-        patchRegion(img, 0.43, 0.725, 0.14, 0.036, topPatch);
-        patchRegion(img, 0.43, 0.761, 0.14, 0.036, 0.794);
-        drawPlayGlyph(SCREEN_W * 0.502, SCREEN_H * 0.759, 92, isPlaying);
-
-        // Live Scrubber Track
-        patchRegion(img, 0.055, 0.639, 0.89, 0.015, 0.6355);
-        const sx = SCREEN_W * 0.069;
-        const sy = SCREEN_H * 0.6465;
-        const sw = SCREEN_W * 0.862;
-        sctx.fillStyle = 'rgba(255,255,255,0.28)';
-        sctx.beginPath(); sctx.roundRect(sx, sy - 5, sw, 10, 5); sctx.fill();
-        sctx.fillStyle = '#ffffff';
-        sctx.beginPath(); sctx.roundRect(sx, sy - 5, Math.max(12, sw * progress), 10, 5); sctx.fill();
-        sctx.beginPath(); sctx.arc(sx + sw * progress, sy, 13, 0, Math.PI * 2); sctx.fill();
-
-        // Live Elapsed, Glowing Hi-Res Lossless Badge & Remaining Timecodes
-        patchRegion(img, 0.055, 0.655, 0.14, 0.018, 0.680);
-        patchRegion(img, 0.805, 0.655, 0.14, 0.018, 0.680);
-        sctx.font = '500 26px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-        sctx.fillStyle = 'rgba(255,255,255,0.72)';
-        sctx.textBaseline = 'alphabetic';
-        sctx.textAlign = 'left'; sctx.fillText(fmtTime(currentSec), sx, SCREEN_H * 0.6685);
-        sctx.textAlign = 'right'; sctx.fillText('-' + fmtTime(durationSec - currentSec), sx + sw, SCREEN_H * 0.6685);
-        drawHiResBadge(img, SCREEN_H * 0.6685, nowMs);
-
-        // Heart overlay inside circular button when toggled ON
-        if (isLiked) {
-          sctx.fillStyle = 'rgba(255,255,255,0.16)';
-          sctx.beginPath(); sctx.arc(SCREEN_W * 0.764, SCREEN_H * 0.555, 40, 0, Math.PI * 2); sctx.fill();
-          drawHeart(SCREEN_W * 0.764, SCREEN_H * 0.556, 17, true);
-        }
-      } else if (currentMode === 'lyrics') {
-        const isAlt = currentTrackIdx === 1;
-        patchRegion(img, 0.43, 0.735, 0.14, 0.036, 0.732);
-        patchRegion(img, 0.43, 0.771, 0.14, 0.036, 0.805);
-        drawPlayGlyph(SCREEN_W * 0.502, SCREEN_H * (isAlt ? 0.767 : 0.759), 92, isPlaying);
-
-        if (isAlt) {
-          patchRegion(img, 0.075, 0.648, 0.85, 0.017, 0.640);
-          const sx = SCREEN_W * 0.088;
-          const sy = SCREEN_H * 0.6565;
-          const sw = SCREEN_W * 0.824;
-          sctx.fillStyle = 'rgba(255,255,255,0.28)';
-          sctx.beginPath(); sctx.roundRect(sx, sy - 5, sw, 10, 5); sctx.fill();
-          sctx.fillStyle = '#ffffff';
-          sctx.beginPath(); sctx.roundRect(sx, sy - 5, Math.max(12, sw * progress), 10, 5); sctx.fill();
-          sctx.beginPath(); sctx.arc(sx + sw * progress, sy, 13, 0, Math.PI * 2); sctx.fill();
-
-          patchRegion(img, 0.085, 0.683, 0.12, 0.016, 0.710);
-          patchRegion(img, 0.795, 0.683, 0.13, 0.016, 0.710);
-          sctx.font = '500 26px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-          sctx.fillStyle = 'rgba(255,255,255,0.72)';
-          sctx.textBaseline = 'alphabetic';
-          sctx.textAlign = 'left'; sctx.fillText(fmtTime(currentSec), sx, SCREEN_H * 0.695);
-          sctx.textAlign = 'right'; sctx.fillText('-' + fmtTime(durationSec - currentSec), sx + sw, SCREEN_H * 0.695);
-
-          if (isLiked) drawHeart(SCREEN_W * 0.785, SCREEN_H * 0.116, 16, true);
-        } else {
-          // Raga Lyrics (IMG_0527) aligns identically with Raga Player
-          patchRegion(img, 0.055, 0.639, 0.89, 0.015, 0.6355);
-          const sx = SCREEN_W * 0.069;
-          const sy = SCREEN_H * 0.6465;
-          const sw = SCREEN_W * 0.862;
-          sctx.fillStyle = 'rgba(255,255,255,0.28)';
-          sctx.beginPath(); sctx.roundRect(sx, sy - 5, sw, 10, 5); sctx.fill();
-          sctx.fillStyle = '#ffffff';
-          sctx.beginPath(); sctx.roundRect(sx, sy - 5, Math.max(12, sw * progress), 10, 5); sctx.fill();
-          sctx.beginPath(); sctx.arc(sx + sw * progress, sy, 13, 0, Math.PI * 2); sctx.fill();
-
-          patchRegion(img, 0.055, 0.655, 0.14, 0.018, 0.680);
-          patchRegion(img, 0.805, 0.655, 0.14, 0.018, 0.680);
-          sctx.font = '500 26px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-          sctx.fillStyle = 'rgba(255,255,255,0.72)';
-          sctx.textBaseline = 'alphabetic';
-          sctx.textAlign = 'left'; sctx.fillText(fmtTime(currentSec), sx, SCREEN_H * 0.6685);
-          sctx.textAlign = 'right'; sctx.fillText('-' + fmtTime(durationSec - currentSec), sx + sw, SCREEN_H * 0.6685);
-          drawHiResBadge(img, SCREEN_H * 0.6685, nowMs);
-
-          if (isLiked) {
-            sctx.fillStyle = 'rgba(255,255,255,0.16)';
-            sctx.beginPath(); sctx.arc(SCREEN_W * 0.764, SCREEN_H * 0.1394, 38, 0, Math.PI * 2); sctx.fill();
-            drawHeart(SCREEN_W * 0.764, SCREEN_H * 0.1404, 16, true);
-          }
-        }
-      } else {
-        // Home / Explore / Library / Search: Liquid Glass Mini-Player bar (y=0.848..0.903)
-        patchVertical(img, 0.750, 0.854, 0.060, 0.042, 0.725);
-        drawPlayGlyph(SCREEN_W * 0.777, SCREEN_H * 0.8755, 48, isPlaying);
-
-        // If user skipped to Powerhouse x Disco, swap Mini-Player thumbnail + title/artist seamlessly
-        if (track.id === 'powerhouse') {
-          patchVertical(img, 0.172, 0.852, 0.565, 0.047, 0.725);
-          const altImg = loadedImages.get('playerAlt');
-          if (altImg) {
-            const tx = SCREEN_W * 0.064, ty = SCREEN_H * 0.855, tw = SCREEN_W * 0.090, th = SCREEN_H * 0.041;
-            sctx.save();
-            sctx.beginPath();
-            sctx.roundRect(tx, ty, tw, th, 14);
-            sctx.clip();
-            sctx.drawImage(altImg, altImg.width * 0.14, altImg.height * 0.12, altImg.width * 0.72, altImg.height * 0.33, tx, ty, tw, th);
-            sctx.restore();
-          }
-          sctx.save();
-          sctx.textAlign = 'left';
-          sctx.textBaseline = 'alphabetic';
-          sctx.fillStyle = '#ffffff';
-          sctx.font = '600 32px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-          sctx.fillText(track.title, SCREEN_W * 0.180, SCREEN_H * 0.872);
-          sctx.fillStyle = 'rgba(255,255,255,0.68)';
-          sctx.font = '400 25px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-          sctx.fillText(track.artist, SCREEN_W * 0.180, SCREEN_H * 0.889);
-          sctx.restore();
-        }
-      }
-
-      // Aligned Dynamic Island / Live Activity pill matched seamlessly to 3D GLB cutout (0.0122..0.0515)
-      {
-        const iy = SCREEN_H * 0.0114, ih = SCREEN_H * 0.0410;
-        const ix = SCREEN_W * 0.278, iw = SCREEN_W * 0.436, ir = ih / 2;
-        sctx.save();
-        sctx.fillStyle = '#000000';
-        sctx.beginPath(); sctx.roundRect(ix, iy, iw, ih, ir); sctx.fill();
-
-        // Continuous outer glass border completely outside 3D cutout bounds (y=0.0098..0.0540) on dark tab views
-        if (currentMode !== 'player' && !(currentMode === 'lyrics' && currentTrackIdx === 0)) {
-          const gy = SCREEN_H * 0.0098, gh = SCREEN_H * 0.0442;
-          sctx.strokeStyle = 'rgba(255,255,255,0.16)';
-          sctx.lineWidth = 2.2;
-          sctx.beginPath(); sctx.roundRect(ix - 3, gy, iw + 6, gh, gh / 2); sctx.stroke();
-        }
-
-        // Left mini album art centered inside aligned capsule
-        const pad = 13, artSz = ih - pad * 2;
-        const artSrc = currentTrackIdx === 1 ? loadedImages.get('playerAlt') : loadedImages.get('player');
-        if (artSrc) {
-          sctx.save();
-          sctx.beginPath(); sctx.roundRect(ix + pad + 6, iy + pad, artSz, artSz, 14); sctx.clip();
-          if (currentTrackIdx === 1) {
-            sctx.drawImage(artSrc, artSrc.width * 0.18, artSrc.height * 0.12, artSrc.width * 0.64, artSrc.height * 0.30, ix + pad + 6, iy + pad, artSz, artSz);
-          } else {
-            sctx.drawImage(artSrc, artSrc.width * 0.289, artSrc.height * 0.020, artSrc.width * 0.058, artSrc.height * 0.027, ix + pad + 6, iy + pad, artSz, artSz);
-          }
-          sctx.restore();
-        }
-
-        // Right live waveform bars inside aligned capsule (animate while playing)
-        const wx = ix + iw - pad - 56, cy = iy + ih / 2;
-        const baseHeights = [14, 24, 34, 22, 16, 20];
-        sctx.fillStyle = currentTrackIdx === 1 ? '#ff375f' : 'rgba(255,255,255,0.90)';
-        for (let i = 0; i < baseHeights.length; i++) {
-          const bh = isPlaying
-            ? Math.round(10 + Math.abs(Math.sin(nowMs * 0.009 + i * 1.25)) * 26)
-            : Math.round(baseHeights[i] * 0.35);
-          sctx.beginPath();
-          sctx.roundRect(wx + i * 9, cy - bh / 2, 5, bh, 2.5);
-          sctx.fill();
-        }
-        sctx.restore();
-      }
-
-      // Native Frosted Status Toast overlay for interactive feedback
-      if (toastMessage && nowMs < toastUntil) {
-        sctx.save();
-        sctx.font = '600 28px -apple-system, BlinkMacSystemFont, Inter, sans-serif';
-        const tw = Math.min(SCREEN_W * 0.78, sctx.measureText(toastMessage).width + 68);
-        const tx = (SCREEN_W - tw) / 2;
-        const ty = SCREEN_H * 0.092;
-        sctx.fillStyle = 'rgba(24, 24, 30, 0.90)';
-        sctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-        sctx.lineWidth = 2;
-        sctx.beginPath(); sctx.roundRect(tx, ty, tw, 72, 36); sctx.fill(); sctx.stroke();
-        sctx.fillStyle = '#ffffff';
-        sctx.textAlign = 'center';
-        sctx.textBaseline = 'middle';
-        sctx.fillText(toastMessage, SCREEN_W / 2, ty + 37);
-        sctx.restore();
-      }
-
-      liveScreenTex.needsUpdate = true;
-    }
-
-    function setScreenMode(modeKey) {
-      if (!SCREEN_ASSETS[modeKey]) return;
-      toastMessage = '';
-      toastUntil = 0;
-      currentMode = modeKey;
-      phoneStage.dataset.mode = modeKey;
-      phoneTabs.forEach((b) => {
-        const selected = b.dataset.mode === modeKey;
-        b.setAttribute('aria-selected', String(selected));
-        b.tabIndex = selected ? 0 : -1;
-      });
-      const assetKey = getActiveAssetKey(modeKey);
-      if (loadedImages.has(assetKey)) {
-        renderLiveScreen();
-      } else {
-        loadScreenImage(assetKey).then(() => renderLiveScreen());
-      }
-    }
-
-    function togglePlayback() {
-      isPlaying = !isPlaying;
-      renderLiveScreen();
-    }
-
-    // Never recolor screen, front glass, Dynamic Island, camera lens wells, sapphire optics, flash glass, or LiDAR
-    const KEEP_DARK_MATS = new Set([
-      'pIJKfZsazmcpEiU', // OLED Screen
-      'zFdeDaGNRwzccye', // Front Bezel
-      'ujsvqBWRMnqdwPx', // Dynamic Island
-      'sxNzrmuTqVeaXdg', // Front Camera Glass
-      'TBLSREBUyLMVtJa', // Front Camera Ring
-      'hUlRcbieVuIiOXG', // Front Glass Bezel Lip
-      'jlzuBkUzuJqgiAK', // Camera Inner Black Barrels
-      'xNrofRCqOXXHVZt', // Rear Camera Sapphire Glass (transparent)
-      'yQQySPTfbEJufve', // Inner Camera Optics (blue/black)
-      'hiVunnLeAHkwGEo', // Flash Glass
-      'HGhEhpqSBZRnjHC', // Flash Diffuser Ring
-      'vhaEJjZoqGtyLdo', // LiDAR Scanner (deep black)
-      'yiDkEwDSyEhavuP'  // Rear Mic Pinhole
-    ]);
-
-    const BACK_GLASS_MATS = new Set(['yhcAXNGcJWCqtIS', 'oZRkkORNzkufnGD']);
-    const PLATEAU_GLASS_MATS = new Set(['bCgzXjHOanGdTFV', 'PaletteMaterial003']);
-    const LOGO_MAT_NAME = 'PaletteMaterial004';
-
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance'
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-
-    const scene = new THREE.Scene();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-    const DEFAULT_CAM_POS = new THREE.Vector3(0.85, 0.22, 5.15);
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    camera.position.copy(DEFAULT_CAM_POS);
-
-    const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.enableZoom = false;
-    controls.enablePan = false;
-    controls.rotateSpeed = 0.72;
-    // Restore pan-y so vertical mobile page scrolling isn't blocked by OrbitControls
-    controls.domElement.style.touchAction = 'pan-y';
-
-    // Neutral crisp Apple studio lighting so White & Black Titanium render cleanly on all angles
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(4, 6, 5);
-    scene.add(keyLight);
-
-    const backKeyLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    backKeyLight.position.set(-4, 5, -5);
-    scene.add(backKeyLight);
-
-    const rimLight = new THREE.DirectionalLight(0xffffff, 1.2);
-    rimLight.position.set(5, -2, -3);
-    scene.add(rimLight);
-
-    const phoneRig = new THREE.Group();
-    scene.add(phoneRig);
-
-    let screenMaterial = null;
-    const finishParts = [];
-    const retonedTexCache = new Map();
-    const textureCache = new Map();
-    const texLoader = new THREE.TextureLoader();
-
-    function normalizeScreenUVs(mesh) {
-      const geo = mesh.geometry;
-      geo.computeBoundingBox();
-      const bb = geo.boundingBox;
-      const pos = geo.attributes.position;
-      const uvs = new Float32Array(pos.count * 2);
-      const spanX = bb.max.x - bb.min.x || 1;
-      const spanY = bb.max.y - bb.min.y || 1;
-      for (let i = 0; i < pos.count; i++) {
-        // After Ry(PI), screen (-Z) faces +Z camera: +X local -> viewer left (u=0), +Y local -> top (v=1)
-        uvs[i * 2] = 1 - (pos.getX(i) - bb.min.x) / spanX;
-        uvs[i * 2 + 1] = (pos.getY(i) - bb.min.y) / spanY;
-      }
-      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      geo.attributes.uv.needsUpdate = true;
-    }
-
-    // Re-tone an existing albedo map's RGB while preserving its original Alpha mask and grain!
-    function getRetonedTexture(origTex, targetRgb, liftStrength = 1) {
-      if (!origTex || !origTex.image) return null;
-      const cacheKey = `${origTex.uuid}_${targetRgb.join(',')}`;
-      if (retonedTexCache.has(cacheKey)) return retonedTexCache.get(cacheKey);
-
-      const img = origTex.image;
-      const w = img.width || img.naturalWidth;
-      const h = img.height || img.naturalHeight;
-      if (!w || !h) return origTex;
-
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-
-      // Measure average luminance so we normalize relative surface grain cleanly onto targetRgb
-      let lumSum = 0;
-      const pxCount = w * h;
-      for (let i = 0; i < d.length; i += 4) {
-        lumSum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-      }
-      const avgLum = Math.max(lumSum / pxCount, 1);
-
-      for (let i = 0; i < d.length; i += 4) {
-        const lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-        const ratio = Math.min(Math.max(lum / avgLum, 0.75), 1.28);
-        const factor = 1 + (ratio - 1) * liftStrength;
-        d[i]     = Math.min(255, Math.round(targetRgb[0] * factor));
-        d[i + 1] = Math.min(255, Math.round(targetRgb[1] * factor));
-        d[i + 2] = Math.min(255, Math.round(targetRgb[2] * factor));
-        // Preserve original alpha d[i + 3] untouched!
-      }
-      ctx.putImageData(imgData, 0, 0);
-
-      const newTex = new THREE.CanvasTexture(c);
-      newTex.colorSpace = origTex.colorSpace;
-      newTex.flipY = origTex.flipY;
-      newTex.wrapS = origTex.wrapS;
-      newTex.wrapT = origTex.wrapT;
-      newTex.needsUpdate = true;
-      retonedTexCache.set(cacheKey, newTex);
-      return newTex;
-    }
-
-    function loadScreenImage(modeKey) {
-      if (loadedImages.has(modeKey)) return Promise.resolve(loadedImages.get(modeKey));
-      return new Promise((res, rej) => {
-        const im = new Image();
-        im.onload = () => { loadedImages.set(modeKey, im); res(im); };
-        im.onerror = rej;
-        im.src = SCREEN_ASSETS[modeKey].url;
-      });
-    }
-
-    function bindLiveScreenTexture() {
-      if (!screenMaterial) return;
-      liveScreenTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      screenMaterial.map = null;
-      screenMaterial.color = new THREE.Color(0x000000);
-      screenMaterial.emissive = new THREE.Color(0xffffff);
-      screenMaterial.emissiveIntensity = 1;
-      screenMaterial.emissiveMap = liveScreenTex;
-      screenMaterial.toneMapped = false;
-      screenMaterial.metalness = 0;
-      screenMaterial.roughness = 1;
-      screenMaterial.envMapIntensity = 0;
-      screenMaterial.needsUpdate = true;
-      renderLiveScreen();
-    }
-
-    const FINISH_PROFILES = {
-      black: {
-        frameHex: '#2e2f34', frameRgb: [46, 47, 52], frameMetal: 0.86, frameRough: 0.24,
-        backHex: '#1b1c20',  backRgb: [28, 29, 34],   backMetal: 0.10, backRough: 0.44,
-        plateauHex: '#202126', plateauRgb: [32, 33, 38],
-        logoHex: '#4f5158',  logoRgb: [79, 81, 88]
-      },
-      white: {
-        frameHex: '#e4e5e8', frameRgb: [228, 229, 232], frameMetal: 0.88, frameRough: 0.22,
-        backHex: '#f5f5f7',  backRgb: [245, 245, 247], backMetal: 0.06, backRough: 0.38,
-        plateauHex: '#ececef', plateauRgb: [236, 236, 239],
-        logoHex: '#d2d4da',  logoRgb: [210, 212, 218]
-      }
-    };
-    const metaTheme = document.querySelector('meta[name="color-scheme"]');
-    const osDarkMedia = matchMedia('(prefers-color-scheme: dark)');
-
-    function getRenderedScheme() {
-      const c = metaTheme?.getAttribute('content');
-      if (c === 'dark' || c === 'light') return c;
-      return osDarkMedia.matches ? 'dark' : 'light';
-    }
-
-    function applyFinish(finishKey) {
-      const p = FINISH_PROFILES[finishKey] || FINISH_PROFILES.white;
-      for (const { mat, origMap, role } of finishParts) {
-        if (role === 'logo') {
-          mat.map = origMap ? getRetonedTexture(origMap, p.logoRgb, 0.3) : null;
-          mat.color.set(origMap ? '#ffffff' : p.logoHex);
-          mat.metalness = 0.88;
-          mat.roughness = 0.10;
-          mat.emissive.set('#000000');
-        } else if (role === 'back') {
-          mat.map = origMap ? getRetonedTexture(origMap, p.backRgb, 0.4) : null;
-          mat.color.set(origMap ? '#ffffff' : p.backHex);
-          mat.metalness = p.backMetal;
-          mat.roughness = p.backRough;
-        } else if (role === 'plateau') {
-          mat.map = origMap ? getRetonedTexture(origMap, p.plateauRgb, 0.5) : null;
-          mat.color.set(origMap ? '#ffffff' : p.plateauHex);
-          mat.metalness = 0.12;
-          mat.roughness = 0.34;
-        } else {
-          // Titanium rails, buttons, mmWave pill & camera outer metal rings keep brushed metal grain
-          mat.map = origMap ? getRetonedTexture(origMap, p.frameRgb, 0.85) : null;
-          mat.color.set(origMap ? '#ffffff' : p.frameHex);
-          mat.metalness = p.frameMetal;
-          mat.roughness = p.frameRough;
-          mat.envMapIntensity = 1.15;
-        }
-        mat.needsUpdate = true;
-      }
-    }
-
-    function selectFinish(finishKey) {
-      applyFinish(finishKey);
-    }
-
-    function syncFinishWithTheme() {
-      // Black Titanium in light mode, White Titanium in dark mode
-      selectFinish(getRenderedScheme() === 'dark' ? 'white' : 'black');
-    }
-
-    if (metaTheme) {
-      new MutationObserver(() => syncFinishWithTheme()).observe(metaTheme, {
-        attributes: true,
-        attributeFilter: ['content']
-      });
-    }
-    osDarkMedia.addEventListener('change', () => {
-      if (metaTheme?.getAttribute('content') === 'light dark') syncFinishWithTheme();
-    });
-
-    // Load 887KB GLB + initial BitChord Player PNG in parallel before showing 3D model
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.setDRACOLoader(dracoLoader);
-
-    const loadGltf = () => new Promise((res, rej) => gltfLoader.load('assets/iphone.glb', res, undefined, rej));
-
-    Promise.all([loadGltf(), loadScreenImage('player')])
-      .then(([gltf]) => {
-        const root = gltf.scene;
-        // Turn screen (-Z) toward +Z camera
-        root.rotation.set(0, Math.PI, 0);
-        root.updateMatrixWorld(true);
-
-        const box = new THREE.Box3().setFromObject(root);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        root.scale.setScalar(2.95 / size.y);
-        root.updateMatrixWorld(true);
-        const center = new THREE.Box3().setFromObject(root).getCenter(new THREE.Vector3());
-        root.position.sub(center);
-
-        const seenMats = new Set();
-        root.traverse((obj) => {
-          if (!obj.isMesh) return;
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const m of mats) {
-            if (!m) continue;
-            if (m.name === 'pIJKfZsazmcpEiU') {
-              normalizeScreenUVs(obj);
-              screenMesh = obj;
-              screenMaterial = m;
-              continue;
-            }
-            if (seenMats.has(m)) continue;
-            seenMats.add(m);
-
-            if (m.name === 'ujsvqBWRMnqdwPx') {
-              // Pure unlit OLED black inside 3D Dynamic Island so it blends seamlessly into Live Activity pill
-              obj.material = new THREE.MeshBasicMaterial({ color: 0x000000 });
-            } else if (!KEEP_DARK_MATS.has(m.name)) {
-              const role = m.name === LOGO_MAT_NAME
-                ? 'logo'
-                : BACK_GLASS_MATS.has(m.name)
-                  ? 'back'
-                  : PLATEAU_GLASS_MATS.has(m.name)
-                    ? 'plateau'
-                    : 'frame';
-              finishParts.push({ mat: m, origMap: m.map || null, role });
-            } else if (m.name === 'jlzuBkUzuJqgiAK') {
-              // Deep optical black camera wells inside titanium rings
-              m.color.set('#050508');
-              m.metalness = 0.25;
-              m.roughness = 0.22;
-              m.needsUpdate = true;
-            } else if (m.name === 'vhaEJjZoqGtyLdo') {
-              // Ensure LiDAR circle stays crisp dark black on top of camera plateau
-              m.color.set('#050507');
-              m.polygonOffset = true;
-              m.polygonOffsetFactor = -4;
-              m.needsUpdate = true;
-              obj.renderOrder = 2;
-            } else if (
-              m.roughness !== undefined &&
-              m.roughness <= 0.1 &&
-              m.metalness !== undefined &&
-              !(m.map || m.emissiveMap || m.normalMap)
-            ) {
-              // Rich deep black front OLED bezel & Dynamic Island pill without gray glare
-              m.metalness = 0;
-              m.roughness = 0.85;
-              m.envMapIntensity = 0.08;
-              m.needsUpdate = true;
-            }
-          }
+  <script>
+    // 5. Interactive 2D Synced Lyrics Player
+    (() => {
+      const lyricsTrack = document.getElementById('lyrics-track');
+      const heroPhone = document.getElementById('hero-phone-toggle');
+      const stateLabel = document.getElementById('lyrics-state-label');
+      const heartBtn = document.getElementById('hero-heart-btn');
+      if (!lyricsTrack || !heroPhone) return;
+
+      const lines = Array.from(lyricsTrack.querySelectorAll('.lyric-line'));
+      let currentIdx = 1;
+      let paused = false;
+
+      function renderLyrics() {
+        lines.forEach((el, idx) => {
+          el.classList.remove('active', 'past');
+          if (idx < currentIdx) el.classList.add('past');
+          if (idx === currentIdx) el.classList.add('active');
         });
+        const target = lines[currentIdx];
+        if (!target) return;
+        const offset = Math.max(0, target.offsetTop - 52);
+        lyricsTrack.style.transform = `translateY(-${offset}px)`;
+      }
 
-        phoneRig.add(root);
-        syncFinishWithTheme();
-        bindLiveScreenTexture();
-        loaderEl.style.display = 'none';
-
-        // Background preload remaining screenshots
-        Object.keys(SCREEN_ASSETS).forEach((k) => loadScreenImage(k));
-      })
-      .catch(() => {
-        loaderEl.textContent = '3D preview unavailable';
+      lines.forEach((el, idx) => {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          currentIdx = idx;
+          renderLyrics();
+        });
       });
 
-    // Direct 3D OLED Screen Touch/Hover Raycasting
-    const raycaster = new THREE.Raycaster();
-    const pointerNDC = new THREE.Vector2();
-    let downPt = { x: 0, y: 0 };
-
-    function getScreenHit(clientX, clientY) {
-      if (!screenMesh) return null;
-      const rect = canvas.getBoundingClientRect();
-      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointerNDC, camera);
-      const hits = raycaster.intersectObject(screenMesh);
-      if (!hits.length || !hits[0].uv) return null;
-      return { x: hits[0].uv.x, y: 1 - hits[0].uv.y };
-    }
-
-    function isInteractiveHit(pt) {
-      if (!pt) return false;
-      const { x, y } = pt;
-      if (currentMode === 'player' || currentMode === 'lyrics') {
-        return (
-          (y > 0.70 && y < 0.82 && x > 0.14 && x < 0.86) || // Prev / Play / Next song
-          (y > 0.625 && y < 0.668 && x > 0.05 && x < 0.95) || // Scrubber
-          (y > 0.52 && y < 0.59 && x > 0.70 && x < 0.94 && currentMode === 'player') || // Heart / More
-          (y > 0.10 && y < 0.18 && x > 0.70 && x < 0.94 && currentMode === 'lyrics') || // Lyrics Heart / Share
-          (currentMode === 'lyrics' && y >= 0.21 && y <= 0.57 && x > 0.05 && x < 0.90) || // Tappable lyric lines
-          (y > 0.59 && y < 0.638) || // Lyrics line or BiniLyrics Change
-          (y > 0.87 && y < 0.95 && (x < 0.22 || x > 0.80)) || // Quote / Queue
-          (y > 0.06 && y < 0.14 && x > 0.35 && x < 0.65) // Grabber pill dismiss to Home
-        );
-      }
-      // Home / Explore / Library / Search: Liquid Glass Bottom Tabs, Mini-Player & rows/cards
-      return (
-        (y > 0.91 && y < 0.975) || // Bottom Tab Bar
-        (y > 0.844 && y < 0.908) || // Floating Mini-Player
-        (currentMode === 'home' && y > 0.23 && y < 0.75) ||
-        (currentMode === 'explore' && y > 0.22 && y < 0.84) ||
-        (currentMode === 'library' && y > 0.19 && y < 0.84) ||
-        (currentMode === 'search' && y > 0.24 && y < 0.80)
-      );
-    }
-
-    canvas.addEventListener('pointerdown', (e) => {
-      downPt = { x: e.clientX, y: e.clientY };
-    });
-
-    canvas.addEventListener('pointermove', (e) => {
-      const hit = getScreenHit(e.clientX, e.clientY);
-      canvas.style.cursor = isInteractiveHit(hit) ? 'pointer' : 'grab';
-    });
-
-    canvas.addEventListener('pointerup', (e) => {
-      if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 7) return;
-      const pt = getScreenHit(e.clientX, e.clientY);
-      if (!pt) return;
-      const { x, y } = pt;
-
-      if (currentMode === 'player') {
-        if (y > 0.70 && y < 0.82) {
-          if (x > 0.39 && x < 0.61) togglePlayback();
-          else if (x >= 0.14 && x <= 0.39) switchTrack(-1);
-          else if (x >= 0.61 && x <= 0.86) switchTrack(1);
-        } else if (y > 0.625 && y < 0.668 && x > 0.05 && x < 0.95) {
-          currentSec = Math.round(Math.min(1, Math.max(0, (x - 0.069) / 0.862)) * durationSec);
-          renderLiveScreen();
-        } else if (y > 0.52 && y < 0.59 && x > 0.70 && x < 0.82) {
-          isLiked = !isLiked;
-          renderLiveScreen();
-          showScreenToast(isLiked ? 'Added to Liked Songs' : 'Removed from Liked');
-        } else if (y > 0.52 && y < 0.59 && x >= 0.82 && x < 0.95) {
-          showScreenToast('FLAC · 24-bit · 48.0 kHz');
-        } else if ((y > 0.59 && y < 0.635) || (y > 0.87 && y < 0.95 && x < 0.22)) {
-          setScreenMode('lyrics');
-        } else if (y > 0.87 && y < 0.95 && x > 0.80) {
-          showScreenToast('Up Next · Queue');
-        } else if (y > 0.06 && y < 0.14 && x > 0.35 && x < 0.65) {
-          setScreenMode('home');
-        }
-      } else if (currentMode === 'lyrics') {
-        if (y > 0.70 && y < 0.82) {
-          if (x > 0.39 && x < 0.61) togglePlayback();
-          else if (x >= 0.14 && x <= 0.39) switchTrack(-1);
-          else if (x >= 0.61 && x <= 0.86) switchTrack(1);
-        } else if (y > 0.625 && y < 0.668 && x > 0.05 && x < 0.95) {
-          const leftEdge = currentTrackIdx === 1 ? 0.088 : 0.069;
-          const trackSpan = currentTrackIdx === 1 ? 0.824 : 0.862;
-          currentSec = Math.round(Math.min(1, Math.max(0, (x - leftEdge) / trackSpan)) * durationSec);
-          renderLiveScreen();
-        } else if (y > 0.10 && y < 0.18 && x > 0.70 && x < 0.82) {
-          isLiked = !isLiked;
-          renderLiveScreen();
-          showScreenToast(isLiked ? 'Added to Liked Songs' : 'Removed from Liked');
-        } else if (y > 0.10 && y < 0.18 && x >= 0.82 && x < 0.94) {
-          showScreenToast('Share lyrics link copied');
-        } else if (y > 0.60 && y < 0.638 && x > 0.42 && x < 0.65) {
-          showScreenToast('BiniLyrics synced');
-        } else if (y >= 0.21 && y <= 0.57 && x > 0.05 && x < 0.90) {
-          const lineFrac = Math.min(1, Math.max(0, (y - 0.21) / 0.36));
-          currentSec = Math.round((0.18 + lineFrac * 0.55) * durationSec);
-          isPlaying = true;
-          renderLiveScreen();
-          showScreenToast(`Synced lyric · ${fmtTime(currentSec)}`);
-        } else if (y > 0.87 && y < 0.95 && x < 0.24) {
-          setScreenMode('player');
-        } else if (y > 0.06 && y < 0.105 && x > 0.35 && x < 0.65) {
-          setScreenMode('home');
-        }
-      } else {
-        // Home / Explore / Library / Search shared Liquid Glass Navigation & Mini-Player
-        if (y > 0.91 && y < 0.975) {
-          if (x < 0.285) setScreenMode('home');
-          else if (x < 0.50) setScreenMode('explore');
-          else if (x < 0.715) setScreenMode('library');
-          else setScreenMode('search');
-        } else if (y > 0.844 && y < 0.908) {
-          if (x > 0.725 && x < 0.835) togglePlayback();
-          else if (x >= 0.835) switchTrack(1);
-          else setScreenMode('player');
-        } else if (currentMode === 'home') {
-          if (y > 0.52 && y < 0.75) {
-            if (x > 0.30 && x < 0.65) {
-              setScreenMode('player');
-              switchTrack(0, 0, 'Now Playing');
-            } else if (x >= 0.65) {
-              showScreenToast('Queued · Pavazha Malli');
-            } else {
-              showScreenToast('Playing Alaakaa Loova');
-            }
-          } else if (y > 0.23 && y < 0.46) {
-            const recents = [[0.295, 'Aeroplane'], [0.355, 'Bindaas'], [0.41, 'Naanga Naalu Peru'], [0.46, 'O.M Special Duty']];
-            const found = recents.find(([my]) => y <= my) || recents[recents.length - 1];
-            showScreenToast(`Playing ${found[1]}`);
-          }
-        } else if (currentMode === 'explore') {
-          const col = x < 0.50 ? 0 : 1;
-          const moods = [
-            [0.335, ['Indian indie', 'Hip-hop']],
-            [0.455, ['Focus', 'Desi hip-hop']],
-            [0.575, ['Energize', 'Feel good']],
-            [0.755, ['Chill', 'Commute']],
-            [0.844, ['Energize', 'Feel good']]
-          ];
-          const found = moods.find(([my]) => y <= my);
-          if (found) showScreenToast(`Explore · ${found[1][col]}`);
-        } else if (currentMode === 'library') {
-          if (y > 0.19 && y < 0.38) {
-            if (x > 0.73) {
-              setScreenMode('player');
-              switchTrack(0, 0, 'Top Song');
-            } else {
-              showScreenToast('188 minutes · 63 plays');
-            }
-          } else if (y >= 0.42 && y < 0.68) {
-            const label = x < 0.38 ? 'Downloads' : x < 0.74 ? 'Local Music' : 'Offline';
-            showScreenToast(`Library · ${label}`);
-          } else if (y >= 0.72 && y < 0.844) {
-            const label = x < 0.36 ? 'New Playlist' : x < 0.74 ? 'Liked Music' : 'Mine Playlist';
-            showScreenToast(`Playlist · ${label}`);
-          }
-        } else if (currentMode === 'search') {
-          if (y > 0.485 && y < 0.55) {
-            setScreenMode('player');
-            switchTrack(0, 0, 'Now Playing');
-          } else if (y >= 0.55 && y < 0.615) {
-            setScreenMode('player');
-            switchTrack(0, 1, 'Now Playing');
-          } else if (y > 0.24 && y < 0.80) {
-            showScreenToast('Opening track…');
-          }
-        }
-      }
-    });
-
-    phoneTabs.forEach((btn, idx) => {
-      btn.tabIndex = idx === 0 ? 0 : -1;
-      btn.addEventListener('click', () => setScreenMode(btn.dataset.mode));
-      btn.addEventListener('keydown', (e) => {
-        let nextIdx = null;
-        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % phoneTabs.length;
-        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + phoneTabs.length) % phoneTabs.length;
-        else if (e.key === 'Home') nextIdx = 0;
-        else if (e.key === 'End') nextIdx = phoneTabs.length - 1;
-        if (nextIdx !== null) {
-          e.preventDefault();
-          phoneTabs[nextIdx].focus();
-          setScreenMode(phoneTabs[nextIdx].dataset.mode);
-        }
+      heroPhone.addEventListener('click', (e) => {
+        if (e.target.closest('button, a, .lyric-line')) return;
+        paused = !paused;
+        if (stateLabel) stateLabel.textContent = paused ? 'PAUSED' : 'PLAYING';
       });
-    });
 
-    function resize3D() {
-      const wrap = canvas.parentElement;
-      const w = wrap.clientWidth;
-      const h = wrap.clientHeight;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
-    window.addEventListener('resize', resize3D);
-    resize3D();
+      heartBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        heartBtn.classList.toggle('liked');
+      });
 
-    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let lastTick = performance.now();
-    let lastDraw = 0;
-
-    function animate(now) {
-      requestAnimationFrame(animate);
-      if (!reduceMotion) {
-        phoneRig.position.y = Math.sin(now * 0.0013) * 0.035;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setInterval(() => {
+          if (paused) return;
+          currentIdx = (currentIdx + 1) % lines.length;
+          if (currentIdx === 0) currentIdx = 1;
+          renderLyrics();
+        }, 2500);
       }
-      if (isPlaying) {
-        const dt = (now - lastTick) / 1000;
-        if (dt > 0) {
-          currentSec = (currentSec + dt) % durationSec;
-          lastTick = now;
-        }
-        if (now - lastDraw > 33) {
-          lastDraw = now;
-          renderLiveScreen(now);
-        }
-      } else {
-        lastTick = now;
-        if (toastMessage && now >= toastUntil) {
-          toastMessage = '';
-          renderLiveScreen(now);
-        }
-      }
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    requestAnimationFrame(animate);
+
+      renderLyrics();
+    })();
   </script>
 </body>
 </html>
