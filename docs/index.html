@@ -1,33 +1,67 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#000000" />
-  <meta name="color-scheme" content="dark" />
-  <title>BitChord for iPhone — Aesthetic Music Streaming</title>
-  <link rel="icon" type="image/png" href="assets/bitchord-icon.png" />
-  <link rel="apple-touch-icon" href="assets/bitchord-icon.png" />
-  <meta name="description" content="Open-source YouTube Music client for iPhone with Hi-Res Lossless FLAC streaming, synced lyrics, AutoMix, Listen Together parties, iOS Widgets, Google Drive backup, and Apple CarPlay." />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>BitChord for iOS — Your music. Your way.</title>
+  <link rel="icon" type="image/png" href="assets/bitchord-icon.png">
+  <link rel="apple-touch-icon" href="assets/bitchord-icon.png">
+  <meta name="description" content="BitChord is an open-source iOS YouTube Music client with Hi-Res FLAC audio, cross-platform Listen Together parties, AutoMix, synced lyrics, iOS Widgets, Google Drive backup, and Discord Rich Presence.">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <style>
     :root {
       color-scheme: dark;
+
       --bg: #000000;
-      --hero-bg: #060504;
-      --card: #0a0a0a;
+      --bg-elevated: #000000;
+      --bg-subtle: #080808;
+      --box-surface: #070709;
+      --surface: #08080a;
+      --surface-hover: #101014;
+      --nav-bg: rgba(0, 0, 0, 0.88);
       --border: rgba(255, 255, 255, 0.1);
-      --text: #ffffff;
-      --text-muted: rgba(255, 255, 255, 0.5);
-      --text-dim: rgba(255, 255, 255, 0.45);
-      --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      --font-mono: "JetBrains Mono", ui-monospace, monospace;
-      --container: 1200px;
+      --border-strong: rgba(255, 255, 255, 0.22);
+
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a1a6;
+      --text-muted: #86868b;
+
+      --btn-primary-bg: #f5f5f7;
+      --btn-primary-fg: #000000;
+      --btn-secondary-bg: #0a0a0a;
+
+      --accent-indigo: #5e5ce6;
+      --accent-purple: #bf5af2;
+      --accent-pink: #ff375f;
+      --accent-green: #30d158;
+      --accent-blue: #0a84ff;
+
+      --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.55);
+      --shadow-phone: 0 36px 90px rgba(0, 0, 0, 0.75);
+
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+      --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
       --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+      --radius-box: 28px;
+      --radius-xl: 22px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --max-width: 1140px;
+
+      /* Dark Gradient Box Surfaces */
+      --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(161, 161, 170, 0.24), transparent 62%), linear-gradient(145deg, #202024 0%, #0b0b0d 100%);
+      --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.22), transparent 62%), linear-gradient(145deg, #252221 0%, #0c0b0b 100%);
+      --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.40), transparent 62%), linear-gradient(145deg, #19163a 0%, #090912 100%);
+      --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.30), transparent 62%), linear-gradient(145deg, #1f2614 0%, #0a0c08 100%);
+      --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.30), transparent 62%), linear-gradient(145deg, #0d2322 0%, #080d0d 100%);
     }
 
     *, *::before, *::after {
@@ -39,40 +73,106 @@
     html {
       scroll-behavior: smooth;
       background: var(--bg);
-      color: var(--text);
-      font-family: var(--font-sans);
+      color: var(--text-primary);
+      font-family: var(--font-body);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
 
     body {
       background: var(--bg);
-      color: var(--text);
+      color: var(--text-primary);
+      line-height: 1.55;
       overflow-x: hidden;
+      transition: background-color 0.35s var(--ease-smooth), color 0.25s ease;
     }
 
-    a { color: inherit; text-decoration: none; }
-    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
-    ul { list-style: none; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
 
     :focus-visible {
-      outline: 2px solid rgba(255, 255, 255, 0.72);
-      outline-offset: 2px;
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 3px;
     }
 
-    .page-container {
-      width: 100%;
-      max-width: var(--container);
-      margin-left: auto;
-      margin-right: auto;
-      padding-left: 20px;
-      padding-right: 20px;
+    /* Navigation */
+    .nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: transparent;
+      border-bottom: none;
+      transition: background-color 0.25s ease, box-shadow 0.25s ease, backdrop-filter 0.25s ease;
     }
 
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .nav.scrolled {
+      background: var(--nav-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      box-shadow: 0 1px 0 var(--border);
+    }
 
-    /* Mesh Drift Keyframes (matching reference hero & stage motion) */
+    .nav-inner {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 24px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .nav-links a:hover {
+      color: var(--text-primary);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-cta {
+      padding: 7px 15px;
+      border-radius: var(--radius-pill);
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-fg);
+      font-weight: 600;
+      font-size: 0.82rem;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .nav-cta:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    /* Hero (#top matching bitchord.kushagrasingh.in/#top) */
     @keyframes mesh-drift-a {
       0% { transform: translate3d(0, 0, 0) scale(1); }
       100% { transform: translate3d(4%, -4%, 0) scale(1.06); }
@@ -86,57 +186,31 @@
       100% { transform: translate3d(3%, 5%, 0) scale(1.05); }
     }
 
-    /* Minimal Top Header — NO app name on left since brand logo is centered in hero */
-    .site-header {
-      height: 76px;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      padding-top: 10px;
+    .hero-top-section {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 66px 24px 20px;
     }
 
-    .header-links {
-      display: flex;
-      align-items: center;
-      gap: 22px;
-      font-size: 13.5px;
-      color: rgba(255, 255, 255, 0.6);
-      white-space: nowrap;
-    }
-
-    .header-links a,
-    .header-links button {
-      padding: 8px 0;
-      transition: color 0.2s ease;
-    }
-
-    .header-links a:hover,
-    .header-links button:hover {
-      color: #ffffff;
-    }
-
-    @media (max-width: 480px) {
-      .header-links {
-        gap: 14px;
-        font-size: 12.5px;
+    @media (max-width: 680px) {
+      .hero-top-section {
+        padding: 64px 16px 14px;
+      }
+      .nav-links {
+        display: none;
       }
     }
 
-    /* Hero Card (matching 1200px rounded-3xl #060504 container & warm amber mesh) */
-    .hero-wrap {
-      padding-top: 8px;
-    }
-
-    .hero-card {
+    .hero-ref-card {
       position: relative;
       isolation: isolate;
       overflow: hidden;
-      border-radius: 24px;
-      background: var(--hero-bg);
+      border-radius: var(--radius-box);
+      background: #060504;
       box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1);
     }
 
-    .hero-glow-wrap {
+    .hero-mesh-wrap {
       position: absolute;
       inset: 0;
       z-index: -1;
@@ -156,48 +230,49 @@
       background: radial-gradient(120% 90% at 50% 40%, transparent 30%, rgba(0, 0, 0, 0.58) 100%);
     }
 
-    .hero-top {
+    .hero-ref-header {
       position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 52px 24px 42px;
+      padding: 46px 24px 36px;
       text-align: center;
     }
 
     @media (min-width: 640px) {
-      .hero-top {
-        padding-top: 60px;
+      .hero-ref-header {
+        padding-top: 56px;
+        padding-bottom: 40px;
       }
     }
 
-    .hero-brand-logo {
+    .hero-brand-wordmark {
       height: 44px;
       width: auto;
       display: block;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
 
     @media (min-width: 640px) {
-      .hero-brand-logo {
+      .hero-brand-wordmark {
         height: 52px;
       }
     }
 
-    .hero-title {
-      font-size: clamp(32px, 4.6vw, 48px);
+    .hero-ref-title {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 4.4vw, 48px);
       font-weight: 800;
       line-height: 1.05;
       letter-spacing: -0.035em;
       text-wrap: balance;
     }
 
-    .hero-title .muted {
-      color: var(--text-dim);
-    }
+    .hero-ref-title .white { color: #ffffff; }
+    .hero-ref-title .muted { color: rgba(255, 255, 255, 0.45); }
 
-    .hero-cta-row {
-      margin-top: 28px;
+    .hero-ref-actions {
+      margin-top: 26px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -205,7 +280,7 @@
       gap: 12px;
     }
 
-    .btn-white {
+    .btn-ref-white {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -219,13 +294,13 @@
       transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-spring);
     }
 
-    .btn-white:hover {
+    .btn-ref-white:hover {
       background: #ffffff;
       box-shadow: 0 0 24px rgba(255, 255, 255, 0.28);
       transform: translateY(-1px);
     }
 
-    .btn-glass {
+    .btn-ref-glass {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -239,48 +314,45 @@
       transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-spring);
     }
 
-    .btn-glass:hover {
+    .btn-ref-glass:hover {
       background: rgba(255, 255, 255, 0.08);
       box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.45);
       transform: translateY(-1px);
     }
 
-    .hero-meta-1 {
+    .hero-ref-meta-1 {
       margin-top: 20px;
       font-size: 13px;
       color: rgba(255, 255, 255, 0.5);
     }
 
-    .hero-meta-2 {
+    .hero-ref-meta-2 {
       margin-top: 4px;
       font-size: 13px;
       color: rgba(255, 255, 255, 0.5);
     }
 
-    .hero-meta-1 strong,
-    .hero-meta-2 a,
-    .hero-meta-2 button {
+    .hero-ref-meta-1 strong,
+    .hero-ref-meta-2 a {
       color: rgba(255, 255, 255, 0.82);
       font-weight: 500;
-      transition: color 0.2s ease;
     }
 
-    .hero-meta-2 button:hover,
-    .hero-meta-2 a:hover {
+    .hero-ref-meta-2 a:hover {
       color: #ffffff;
       text-decoration: underline;
       text-underline-offset: 4px;
     }
 
-    /* Cropped Centered 2D iPhone Stage (matching reference 416px frame & 560px crop) */
+    /* Cropped Centered 2D iPhone */
     .hero-phone-clip {
       position: relative;
-      height: 470px;
+      height: 440px;
     }
 
     @media (min-width: 640px) {
       .hero-phone-clip {
-        height: 550px;
+        height: 520px;
       }
     }
 
@@ -289,19 +361,15 @@
       left: 50%;
       top: 0;
       transform-origin: top center;
-      transform: translateX(-50%) scale(0.79);
+      transform: translateX(-50%) scale(0.78);
     }
 
     @media (min-width: 460px) {
-      .hero-phone-scaler {
-        transform: translateX(-50%) scale(0.9);
-      }
+      .hero-phone-scaler { transform: translateX(-50%) scale(0.9); }
     }
 
     @media (min-width: 640px) {
-      .hero-phone-scaler {
-        transform: translateX(-50%) scale(1);
-      }
+      .hero-phone-scaler { transform: translateX(-50%) scale(1); }
     }
 
     .iphone-chassis {
@@ -310,8 +378,8 @@
       background: #1b1b1d;
       padding: 2px;
       box-shadow: 0 40px 120px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      cursor: pointer;
       user-select: none;
+      cursor: pointer;
     }
 
     .iphone-bezel {
@@ -325,7 +393,7 @@
       height: 760px;
       overflow: hidden;
       border-radius: 46px;
-      background: #14100c;
+      background: radial-gradient(circle at 54% 48%, #854d0e 0%, #451a03 45%, #160c04 82%, #090603 100%);
       text-align: left;
     }
 
@@ -335,21 +403,16 @@
       background-image: url("https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/500x500bb.jpg");
       background-size: cover;
       background-position: center;
-      filter: blur(48px) saturate(1.45);
+      filter: blur(48px) saturate(1.2);
       transform: scale(1.25);
-      opacity: 0.72;
-      transition: background-image 0.45s ease;
+      mix-blend-mode: soft-light;
+      opacity: 0.55;
     }
 
-    .iphone-scrim {
+    .iphone-amber-glow {
       position: absolute;
       inset: 0;
-      background: linear-gradient(
-        to bottom,
-        rgba(12, 10, 8, 0.42) 0%,
-        rgba(12, 10, 8, 0.48) 45%,
-        rgba(8, 6, 4, 0.85) 100%
-      );
+      background: radial-gradient(circle at 54% 52%, rgba(217, 119, 6, 0.34) 0%, rgba(120, 53, 15, 0.18) 46%, rgba(10, 8, 5, 0.72) 100%);
     }
 
     .iphone-island {
@@ -380,7 +443,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 16px 24px 10px;
+      padding: 18px 24px 12px;
     }
 
     .iphone-track-left {
@@ -397,14 +460,10 @@
       border-radius: 10px;
       object-fit: cover;
       flex-shrink: 0;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      background: #1c1610;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
 
-    .iphone-track-meta {
-      min-width: 0;
-      flex: 1;
-    }
+    .iphone-track-meta { min-width: 0; flex: 1; }
 
     .iphone-track-title {
       font-size: 15px;
@@ -442,7 +501,7 @@
       place-items: center;
       background: rgba(255, 255, 255, 0.14);
       backdrop-filter: blur(12px);
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(255, 255, 255, 0.92);
       transition: background-color 0.2s ease, transform 0.25s var(--ease-spring);
     }
 
@@ -456,41 +515,12 @@
       stroke: #ff375f;
     }
 
-    .iphone-lyrics-switch {
-      position: relative;
-      z-index: 3;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 2px 24px 8px;
-    }
-
-    .hero-track-pill {
-      height: 22px;
-      padding: 0 10px;
-      border-radius: 9999px;
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: rgba(255, 255, 255, 0.64);
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      transition: all 0.2s ease;
-    }
-
-    .hero-track-pill.active {
-      background: rgba(255, 255, 255, 0.92);
-      color: #000000;
-      border-color: transparent;
-    }
-
     .iphone-lyrics-viewport {
       position: relative;
       z-index: 3;
       height: 410px;
       overflow: hidden;
-      padding: 12px 26px 0;
+      padding: 16px 26px 0;
       mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 84%, transparent 100%);
       -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 84%, transparent 100%);
     }
@@ -504,12 +534,13 @@
     }
 
     .lyric-line {
-      font-size: 25px;
+      font-family: var(--font-display);
+      font-size: 26px;
       font-weight: 700;
       line-height: 1.24;
       letter-spacing: -0.025em;
-      color: rgba(255, 255, 255, 0.34);
-      filter: blur(0.8px);
+      color: rgba(255, 255, 255, 0.36);
+      filter: blur(0.6px);
       transform-origin: left center;
       transform: scale(0.96);
       cursor: pointer;
@@ -517,13 +548,13 @@
     }
 
     .lyric-line:hover {
-      color: rgba(255, 255, 255, 0.72);
+      color: rgba(255, 255, 255, 0.78);
       filter: blur(0);
     }
 
     .lyric-line.past {
-      color: rgba(255, 255, 255, 0.22);
-      filter: blur(1.2px);
+      color: rgba(255, 255, 255, 0.24);
+      filter: blur(1px);
     }
 
     .lyric-line.active {
@@ -535,764 +566,716 @@
     .lyric-line .lit-word { color: #ffffff; }
     .lyric-line .dim-word { color: rgba(255, 255, 255, 0.45); }
 
-    /* Integrations Strip (mt-20 = 80px) */
-    .mt-20 { margin-top: 80px; }
-    .mt-10 { margin-top: 40px; }
-
-    .sec-head {
-      text-align: center;
-      padding: 0 24px;
+    /* Sections & Framed Showcase Containers */
+    .section {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 20px 24px;
+      scroll-margin-top: 72px;
     }
 
-    .sec-head h2 {
-      font-size: 15px;
-      font-weight: 500;
-      color: #ffffff;
+    .section-box {
+      border-radius: var(--radius-box);
+      background: var(--box-surface);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      padding: 52px 36px 46px;
+      transition: background-color 0.35s var(--ease-smooth), box-shadow 0.35s var(--ease-smooth);
     }
 
-    .sec-head p {
-      max-width: 540px;
-      margin: 4px auto 0;
-      font-size: 13px;
-      line-height: 18px;
-      color: var(--text-muted);
-      text-wrap: balance;
-    }
-
-    .integrations-list {
-      margin-top: 32px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 20px 34px;
-      color: rgba(255, 255, 255, 0.72);
-      font-size: 14px;
-      font-weight: 500;
-    }
-
-    .integration-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: color 0.2s ease;
-    }
-
-    .integration-item:hover { color: #ffffff; }
-    .integration-item svg { width: 17px; height: 17px; opacity: 0.85; }
-
-    /* Rounded Box Sections (#0a0a0a, rounded-3xl, 0.8px inset border) */
-    .dark-box {
-      position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      border-radius: 24px;
-      background: var(--card);
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1);
-      padding-top: 48px;
-      padding-bottom: 32px;
-    }
-
-    @media (min-width: 640px) {
-      .dark-box {
-        padding-top: 56px;
+    @media (max-width: 680px) {
+      .section {
+        padding: 14px 16px;
+      }
+      .section-box {
+        border-radius: 22px;
+        padding: 32px 18px 28px;
       }
     }
 
-    /* Replay / Highlight Cards */
-    .replay-track {
-      margin-top: 32px;
+    .section-header {
+      max-width: 680px;
+      margin-bottom: 36px;
+    }
+
+    .section-header.centered {
+      max-width: 620px;
+      margin: 0 auto 36px;
+      text-align: center;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent-purple);
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.85rem, 1.35rem + 1.8vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+      margin-bottom: 12px;
+    }
+
+    .section-header.centered .section-title {
+      font-size: clamp(1.55rem, 1.25rem + 1.1vw, 2.1rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .section-desc {
+      font-size: 0.98rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    /* Highlight Gradient Cards Carousel (matching reference box showcase) */
+    .showcase-track {
       display: flex;
       gap: 14px;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
       scroll-behavior: smooth;
-      padding: 4px 24px 12px;
+      padding: 4px 2px 10px;
+      scrollbar-width: none;
     }
 
-    @media (min-width: 1020px) {
-      .replay-track {
+    .showcase-track::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 1080px) {
+      .showcase-track {
         justify-content: safe center;
-        padding-left: 40px;
-        padding-right: 40px;
       }
     }
 
-    .replay-card {
-      flex: none;
+    .showcase-card {
+      position: relative;
       scroll-snap-align: center;
-      width: 248px;
-      height: 164px;
+      flex: 0 0 248px;
+      height: 168px;
       border-radius: 18px;
       padding: 18px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.12), 0 18px 40px rgba(0, 0, 0, 0.45);
-      transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-spring);
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), background 0.35s var(--ease-smooth);
     }
 
-    .replay-card:hover {
-      transform: translateY(-3px);
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.24), 0 24px 48px rgba(0, 0, 0, 0.65);
+    .showcase-card--slate { background: var(--box-grad-slate); }
+    .showcase-card--teal { background: var(--box-grad-teal); }
+    .showcase-card--indigo { background: var(--box-grad-indigo); }
+    .showcase-card--moss { background: var(--box-grad-moss); }
+    .showcase-card--taupe { background: var(--box-grad-taupe); }
+
+    .showcase-card:hover {
+      transform: translateY(-4px) scale(1.008);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.45);
     }
 
-    .replay-card--slate { background: radial-gradient(circle at 20% 20%, rgba(161, 161, 170, 0.28), transparent 60%), linear-gradient(145deg, #27272a 0%, #111113 100%); }
-    .replay-card--taupe { background: radial-gradient(circle at 20% 25%, rgba(168, 162, 158, 0.26), transparent 60%), linear-gradient(145deg, #2b2726 0%, #121111 100%); }
-    .replay-card--indigo { background: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.45), transparent 60%), linear-gradient(145deg, #1b1840 0%, #0d0c18 100%); }
-    .replay-card--moss { background: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.34), transparent 60%), linear-gradient(145deg, #262e19 0%, #10120c 100%); }
-    .replay-card--teal { background: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.36), transparent 60%), linear-gradient(145deg, #102a29 0%, #091212 100%); }
-
-    .replay-top {
+    .sc-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      font-family: var(--font-mono);
       font-size: 9px;
       font-weight: 600;
       letter-spacing: 0.12em;
-      color: rgba(255, 255, 255, 0.72);
+      color: var(--text-secondary);
+      text-transform: uppercase;
     }
 
-    .replay-stat {
-      font-size: 24px;
+    .sc-main-stat {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
       font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.08;
-      color: #ffffff;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      color: var(--text-primary);
     }
 
-    .replay-stat--md { font-size: 18px; }
-
-    .replay-label {
-      margin-top: 3px;
+    .sc-main-label {
+      margin-top: 4px;
+      font-family: var(--font-mono);
       font-size: 9px;
       font-weight: 600;
       letter-spacing: 0.1em;
-      color: rgba(255, 255, 255, 0.56);
+      text-transform: uppercase;
+      color: var(--text-muted);
     }
 
-    .replay-bottom {
+    .sc-bottom {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       gap: 8px;
     }
 
-    .replay-user {
+    .sc-owner {
+      font-family: var(--font-mono);
       font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: rgba(255, 255, 255, 0.78);
-    }
-
-    .replay-sub {
-      margin-top: 2px;
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.5);
-    }
-
-    .replay-since {
-      text-align: right;
-      font-family: var(--font-mono);
-    }
-
-    .replay-since span {
-      display: block;
-      font-size: 7px;
-      letter-spacing: 0.1em;
-      color: rgba(255, 255, 255, 0.42);
-    }
-
-    .replay-since strong {
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.85);
-    }
-
-    .carousel-arrows {
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 8px;
-    }
-
-    .arrow-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 9999px;
-      display: grid;
-      place-items: center;
-      color: rgba(255, 255, 255, 0.65);
-      transition: color 0.2s ease, background-color 0.2s ease;
-    }
-
-    .arrow-btn:hover {
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    /* Big Interactive iPhone Stage Showcase (matching "Now on the big screen.") */
-    .stage-frame-wrap {
-      position: relative;
-      z-index: 2;
-      max-width: 760px;
-      margin: 40px auto 0;
-      padding: 0 24px;
-    }
-
-    .stage-bezel {
-      border-radius: 10px;
-      background: #050505;
-      padding: 10px;
-      box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-    }
-
-    .stage-viewport {
-      aspect-ratio: 16 / 9;
-      background: #000000;
-      border-radius: 6px;
-      overflow: hidden;
-      display: grid;
-      grid-template-columns: 205px 1fr;
-      align-items: center;
-      padding: 20px 30px;
-      gap: 28px;
-    }
-
-    @media (max-width: 680px) {
-      .stage-viewport {
-        aspect-ratio: auto;
-        grid-template-columns: 1fr;
-        text-align: center;
-        padding: 24px 18px;
-      }
-    }
-
-    .stage-phone-shot {
-      width: 158px;
-      margin: 0 auto;
-      border-radius: 26px;
-      overflow: hidden;
-      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.14);
-      background: #0c0c0f;
-      transition: transform 0.35s var(--ease-spring);
-    }
-
-    .stage-phone-shot img {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-
-    .stage-copy {
-      text-align: left;
-    }
-
-    @media (max-width: 680px) {
-      .stage-copy { text-align: center; }
-    }
-
-    .stage-badge {
-      display: inline-block;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
       font-weight: 600;
       letter-spacing: 0.08em;
-      color: rgba(255, 255, 255, 0.72);
-      background: rgba(255, 255, 255, 0.08);
-      padding: 4px 10px;
-      border-radius: 9999px;
-      margin-bottom: 12px;
+      color: var(--text-primary);
+      opacity: 0.85;
     }
 
-    .stage-copy h3 {
-      font-size: 23px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      color: #ffffff;
+    .sc-sub {
+      margin-top: 2px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
     }
 
-    .stage-copy p {
-      margin-top: 8px;
-      font-size: 13.5px;
-      line-height: 1.55;
-      color: rgba(255, 255, 255, 0.6);
+    .sc-meta {
+      text-align: right;
+      font-family: var(--font-mono);
+      flex-shrink: 0;
     }
 
-    .stage-pills {
-      margin-top: 14px;
+    .sc-meta span {
+      display: block;
+      font-size: 7.5px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .sc-meta strong {
+      font-size: 10px;
+      color: var(--text-primary);
+    }
+
+    .showcase-arrows {
       display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-
-    @media (max-width: 680px) {
-      .stage-pills { justify-content: center; }
-    }
-
-    .stage-pill {
-      font-size: 11px;
-      font-weight: 500;
-      padding: 4px 10px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: rgba(255, 255, 255, 0.78);
-    }
-
-    .stage-footer-cta {
-      position: relative;
-      z-index: 2;
-      margin-top: 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .stage-footer-meta {
-      font-size: 12.5px;
-      color: rgba(255, 255, 255, 0.45);
-    }
-
-    .stage-dots {
-      display: flex;
-      align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 10px;
       margin-top: 10px;
     }
 
-    .stage-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.25);
-      transition: all 0.28s var(--ease-spring);
+    .arrow-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      transition: color 0.25s ease, background-color 0.25s ease, transform 0.28s var(--ease-spring), border-color 0.25s ease;
     }
 
-    .stage-dot.active {
-      width: 22px;
-      background: #ffffff;
+    .arrow-circle:hover {
+      color: var(--text-primary);
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: scale(1.08);
     }
 
-    /* Full-Bleed Telugu & Tamil Discovery Shelves (pt-10 = 40px) */
-    .shelf-section {
-      position: relative;
-      padding-top: 40px;
+    /* Bento Grid */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 16px;
+      align-items: stretch;
     }
 
-    .shelf-header {
+    .bento-card {
+      grid-column: span 2;
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      gap: 18px;
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), background 0.35s var(--ease-smooth);
+    }
+
+    .bento-indigo { background: var(--box-grad-indigo); }
+    .bento-teal { background: var(--box-grad-teal); }
+    .bento-moss { background: var(--box-grad-moss); }
+    .bento-taupe { background: var(--box-grad-taupe); }
+
+    .bento-card:hover {
+      transform: translateY(-4px) scale(1.005);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.4);
+    }
+
+    .bento-wide {
+      grid-column: span 3;
+    }
+
+    @media (max-width: 960px) {
+      .bento-card,
+      .bento-wide {
+        grid-column: span 3;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .bento-card,
+      .bento-wide {
+        grid-column: span 6;
+      }
+    }
+
+    .bento-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-    }
-
-    .shelf-header h2 {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 14px;
-      font-weight: 500;
-      color: #ffffff;
-    }
-
-    .shelf-arrows {
-      display: none;
-      margin-right: -6px;
-    }
-
-    @media (min-width: 640px) {
-      .shelf-arrows { display: flex; }
-    }
-
-    .songs-scroller {
-      margin-top: 12px;
-      display: grid;
-      grid-auto-flow: column;
-      grid-template-rows: repeat(4, auto);
-      grid-auto-columns: 280px;
-      gap: 10px 24px;
-      overflow-x: auto;
-      scroll-behavior: smooth;
-      padding: 0 max(20px, calc((100vw - var(--container)) / 2 + 20px));
-    }
-
-    .song-row {
-      display: flex;
-      align-items: center;
       gap: 12px;
-      padding: 4px 0;
-      min-width: 0;
-      border-radius: 8px;
-      transition: opacity 0.2s ease;
+      margin-bottom: 14px;
     }
 
-    .song-row:hover { opacity: 0.82; }
-
-    .song-thumb {
-      width: 48px;
-      height: 48px;
-      border-radius: 6px;
-      object-fit: cover;
-      flex-shrink: 0;
-      background: #141418;
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1);
-    }
-
-    .song-info { min-width: 0; flex: 1; }
-
-    .song-title-line {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 13px;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.92);
-    }
-
-    .song-title-line span:first-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .explicit-badge {
-      display: inline-grid;
+    .bento-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: grid;
       place-items: center;
-      width: 14px;
-      height: 14px;
-      border-radius: 3px;
-      background: rgba(255, 255, 255, 0.24);
-      color: #000000;
-      font-size: 9px;
-      font-weight: 800;
+      color: var(--accent-blue);
       flex-shrink: 0;
+      transition: transform 0.35s var(--ease-spring), border-color 0.25s ease;
     }
 
-    .song-artist {
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.48);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-top: 1px;
+    .bento-card:hover .bento-icon {
+      transform: scale(1.06);
+      border-color: var(--border-strong);
     }
 
-    .albums-scroller {
-      margin-top: 12px;
+    .bento-tag {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .bento-card h3 {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 8px;
+    }
+
+    .bento-card p {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.58;
+    }
+
+    .bento-visual {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+    }
+
+    .pill-list {
       display: flex;
-      gap: 16px;
-      overflow-x: auto;
-      scroll-behavior: smooth;
-      padding: 0 max(20px, calc((100vw - var(--container)) / 2 + 20px));
+      flex-wrap: wrap;
+      gap: 7px;
+      font-family: var(--font-body);
     }
 
-    .album-card {
-      flex: 0 0 184px;
-      width: 184px;
-      min-width: 0;
-      transition: opacity 0.2s ease;
+    .mini-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.28s var(--ease-spring);
     }
 
-    @media (min-width: 640px) {
-      .album-card {
-        flex: 0 0 206px;
-        width: 206px;
+    a.mini-pill:hover {
+      transform: translateY(-1px);
+    }
+
+    .mini-pill.hires-pill {
+      border-color: rgba(255, 200, 90, 0.55);
+      box-shadow: 0 0 18px rgba(255, 198, 88, 0.22);
+      background: rgba(255, 200, 90, 0.12);
+      color: #ffe08a;
+      font-weight: 600;
+    }
+
+    a.mini-pill.hires-pill:hover {
+      box-shadow: 0 0 24px rgba(255, 198, 88, 0.42);
+    }
+
+    /* Install Guide Tabs */
+    .install-shell {
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      border-radius: var(--radius-xl);
+      padding: 32px;
+    }
+
+    @media (max-width: 640px) {
+      .install-shell {
+        padding: 22px 16px;
       }
     }
 
-    .album-card:hover { opacity: 0.84; }
-
-    .album-art {
-      display: block;
-      width: 100%;
-      height: 184px;
-      aspect-ratio: 1 / 1;
-      border-radius: 10px;
-      object-fit: cover;
-      background: #141418;
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1), 0 10px 26px rgba(0, 0, 0, 0.45);
-    }
-
-    @media (min-width: 640px) {
-      .album-art { height: 206px; }
-    }
-
-    .album-title {
-      margin-top: 8px;
+    .install-top {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 5px;
-      font-size: 13px;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.9);
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
     }
 
-    .album-title span:first-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
     }
 
-    .album-artist {
-      font-size: 12px;
-      color: rgba(255, 255, 255, 0.48);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-top: 2px;
+    .tablist [role="tab"] {
+      position: relative;
+      flex: none;
+      background: none;
+      border: none;
+      padding: 12px 18px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      transition: color 0.25s ease;
     }
 
-    /* Closing CTA Box (matching 40px / 800 two-tone headline) */
-    .closing-box {
+    .tablist [role="tab"]:hover {
+      color: var(--text-primary);
+    }
+
+    .tablist [role="tab"][aria-selected="true"] {
+      color: var(--accent-blue);
+    }
+
+    .tablist [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 2.5px solid var(--accent-blue);
+    }
+
+    @keyframes tab-panel-enter {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    [role="tabpanel"]:not([hidden]) {
+      animation: tab-panel-enter 0.36s var(--ease-spring);
+    }
+
+    .panel-inner {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .panel-inner {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .panel-inner {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .step-card {
+      background: var(--surface);
+      box-shadow: inset 0 0 0 0.8px var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      transition: transform 0.36s var(--ease-spring), box-shadow 0.36s var(--ease-spring), background-color 0.25s ease;
+    }
+
+    .step-card:hover {
+      transform: translateY(-3px);
+      background: var(--surface-hover);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--accent-blue);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .step-card h4 {
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .step-card p {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .trust-note {
+      margin-top: 18px;
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .trust-note strong {
+      color: var(--text-primary);
+    }
+
+    /* Credits & Contributions */
+    .credits-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 940px) {
+      .credits-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .credit-card {
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      border-radius: var(--radius-lg);
+      padding: 26px;
       display: flex;
       flex-direction: column;
+      gap: 12px;
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring);
+    }
+
+    .credit-card:hover {
+      transform: translateY(-4px);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.4);
+    }
+
+    .credit-card.highlight {
+      background: var(--box-grad-indigo);
+      box-shadow: inset 0 0 0 1px rgba(94, 92, 230, 0.55), var(--shadow-card);
+    }
+
+    .credit-card.highlight:hover {
+      box-shadow: inset 0 0 0 1.2px rgba(94, 92, 230, 0.85), 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .credit-header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .credit-role {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .credit-card.highlight .credit-role {
+      color: var(--accent-indigo);
+      border-color: var(--accent-indigo);
+    }
+
+    .credit-card h3 {
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .credit-card p, .credit-list {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.58;
+    }
+
+    .credit-list {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .credit-link {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--accent-blue);
+      margin-top: auto;
+      display: inline-flex;
       align-items: center;
-      border-radius: 24px;
-      background: var(--card);
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1);
-      padding: 64px 24px;
-      text-align: center;
+      gap: 6px;
+      transition: transform 0.28s var(--ease-spring), opacity 0.2s ease;
     }
 
-    @media (min-width: 640px) {
-      .closing-box { padding: 80px 24px; }
+    .credit-link:hover {
+      transform: translateX(3px);
     }
 
-    .closing-title {
-      max-width: 720px;
-      font-size: clamp(28px, 4vw, 40px);
-      font-weight: 800;
-      line-height: 1.08;
-      letter-spacing: -0.03em;
-      text-wrap: balance;
+    /* Smooth Staggered Scroll Reveals */
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal {
+        opacity: 0;
+        transform: translateY(20px) scale(0.985);
+        transition:
+          opacity 0.65s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
+          transform 0.65s var(--ease-spring) calc(var(--stagger, 0) * 55ms);
+        will-change: opacity, transform;
+      }
+
+      .reveal.is-visible {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        will-change: auto;
+      }
+
+      .showcase-track .showcase-card {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+        transition:
+          opacity 0.6s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
+          transform 0.42s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
+          box-shadow 0.42s var(--ease-spring),
+          background 0.35s var(--ease-smooth);
+      }
+
+      .showcase-track.is-visible .showcase-card {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+
+      .showcase-track.is-visible .showcase-card:hover {
+        transition-delay: 0ms;
+        transform: translateY(-4px) scale(1.008);
+      }
     }
 
-    .closing-title .muted { color: rgba(255, 255, 255, 0.45); }
-
-    /* Footer (border-t border-white/10, 1200px container) */
-    .site-footer {
-      margin-top: 80px;
-      border-top: 0.8px solid rgba(255, 255, 255, 0.1);
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 44px 24px 60px;
     }
 
     .footer-inner {
-      padding-top: 32px;
-      padding-bottom: 48px;
-    }
-
-    .footer-top {
+      max-width: var(--max-width);
+      margin: 0 auto;
       display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    @media (min-width: 768px) {
-      .footer-top {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-      }
-    }
-
-    .footer-brand {
-      display: inline-flex;
-      width: fit-content;
-    }
-
-    .footer-brand img {
-      height: 28px;
-      width: auto;
-      display: block;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      font-size: 0.86rem;
+      color: var(--text-muted);
     }
 
     .footer-links {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 18px;
-      font-size: 13px;
-      color: rgba(255, 255, 255, 0.56);
+      gap: 22px;
     }
 
-    .footer-links a,
-    .footer-links button {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: color 0.2s ease;
+    .footer-links a {
+      color: var(--text-secondary);
     }
 
-    .footer-links a:hover,
-    .footer-links button:hover { color: #ffffff; }
-
-    .footer-legal {
-      margin-top: 24px;
-      max-width: 780px;
-      font-size: 12px;
-      line-height: 18px;
-      color: rgba(255, 255, 255, 0.4);
+    .footer-links a:hover {
+      color: var(--text-primary);
     }
 
-    .footer-legal p + p { margin-top: 8px; }
-
-    .footer-legal a {
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-
-    .footer-legal a:hover { color: #ffffff; }
-
-    .footer-credit {
-      margin-top: 22px;
-      font-size: 12px;
-      font-style: italic;
-      color: rgba(255, 255, 255, 0.5);
-    }
-
-    .footer-credit a { color: rgba(255, 255, 255, 0.78); }
-    .footer-credit a:hover { color: #ffffff; text-decoration: underline; text-underline-offset: 4px; }
-
-    /* Install Guide Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 200;
-      background: rgba(0, 0, 0, 0.78);
-      backdrop-filter: blur(14px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal-card {
-      width: 100%;
-      max-width: 520px;
-      border-radius: 24px;
-      background: #0b0b0e;
-      padding: 28px;
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.14), 0 32px 80px rgba(0, 0, 0, 0.85);
-      text-align: left;
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-
-    .modal-head h3 {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .modal-close {
-      width: 30px;
-      height: 30px;
-      border-radius: 9999px;
-      display: grid;
-      place-items: center;
-      background: rgba(255, 255, 255, 0.08);
-      color: rgba(255, 255, 255, 0.78);
-    }
-
-    .modal-close:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
-
-    .install-tabs {
-      display: flex;
-      gap: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      margin-bottom: 16px;
-    }
-
-    .install-tab {
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.52);
-      border-bottom: 2px solid transparent;
-      margin-bottom: -1px;
-    }
-
-    .install-tab.active {
-      color: #ffffff;
-      border-bottom-color: #ffffff;
-    }
-
-    .install-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .install-step {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-    }
-
-    .step-num {
-      width: 22px;
-      height: 22px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.12);
-      font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .install-step strong {
-      display: block;
-      font-size: 13.5px;
-      font-weight: 600;
-      color: #ffffff;
-    }
-
-    .install-step span {
-      display: block;
-      margin-top: 2px;
-      font-size: 12.5px;
-      line-height: 1.45;
-      color: rgba(255, 255, 255, 0.58);
-    }
-
-    .install-step code {
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      color: rgba(255, 255, 255, 0.85);
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
   </style>
 </head>
 <body id="top">
+  <header class="nav">
+    <div class="nav-inner">
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#highlights">Highlights</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install on iOS</a>
+        <a href="#credits">Developers</a>
+        <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener">Discord</a>
+      </nav>
 
-  <!-- Clean Top Bar (NO app name on top-left; centered logo already displayed inside Hero) -->
-  <header class="page-container site-header">
-    <nav class="header-links" aria-label="Primary Navigation">
-      <a href="#features">Features</a>
-      <a href="#charts">Charts</a>
-      <button type="button" id="open-install-nav">Install Guide</button>
-      <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener noreferrer">Discord</a>
-      <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener noreferrer">GitHub</a>
-    </nav>
+      <div class="nav-actions">
+        <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="nav-cta">iOS Releases</a>
+      </div>
+    </div>
   </header>
 
   <main>
-    <!-- Hero Section (exact 1200px rounded-3xl warm radial container + cropped centered 2D iPhone) -->
-    <section class="page-container hero-wrap" aria-label="BitChord">
-      <div class="hero-card">
-        <div aria-hidden="true" class="hero-glow-wrap">
+    <!-- Hero (#top) -->
+    <section class="hero-top-section" aria-label="BitChord">
+      <div class="hero-ref-card">
+        <div aria-hidden="true" class="hero-mesh-wrap">
           <div class="mesh-blob" style="width:820px;height:820px;left:-14%;top:-22%;background:radial-gradient(closest-side, rgb(74 42 6 / 0.95) 0%, rgb(74 42 6 / 0.7) 25%, rgb(74 42 6 / 0.38) 50%, rgb(74 42 6 / 0.12) 75%, rgb(74 42 6 / 0) 100%);animation:mesh-drift-a 26s ease-in-out infinite alternate"></div>
           <div class="mesh-blob" style="width:720px;height:720px;left:56%;top:-12%;background:radial-gradient(closest-side, rgb(58 29 5 / 0.95) 0%, rgb(58 29 5 / 0.7) 25%, rgb(58 29 5 / 0.38) 50%, rgb(58 29 5 / 0.12) 75%, rgb(58 29 5 / 0) 100%);animation:mesh-drift-b 31s ease-in-out infinite alternate"></div>
           <div class="mesh-blob" style="width:700px;height:700px;left:16%;top:40%;background:radial-gradient(closest-side, rgb(42 36 8 / 0.95) 0%, rgb(42 36 8 / 0.7) 25%, rgb(42 36 8 / 0.38) 50%, rgb(42 36 8 / 0.12) 75%, rgb(42 36 8 / 0) 100%);animation:mesh-drift-c 22s ease-in-out infinite alternate"></div>
@@ -1300,34 +1283,33 @@
           <div class="hero-vignette"></div>
         </div>
 
-        <div class="hero-top">
-          <img src="assets/bitchord-wordmark.png" alt="BitChord" class="hero-brand-logo" />
+        <div class="hero-ref-header">
+          <img src="assets/bitchord-wordmark.png" alt="BitChord" class="hero-brand-wordmark" />
 
-          <h1 class="hero-title">
-            <span>Instant Stream.</span> <span class="muted">No Compromise.</span>
+          <h1 class="hero-ref-title">
+            <span class="white">Instant Stream.</span> <span class="muted">No Compromise.</span>
           </h1>
 
-          <div class="hero-cta-row">
-            <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener noreferrer" class="btn-white">
+          <div class="hero-ref-actions">
+            <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener" class="btn-ref-white">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
               </svg>
               <span id="hero-download-label">Download v1.1.0</span>
             </a>
-
-            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener noreferrer" class="btn-glass">
+            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="btn-ref-glass">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
               </svg>
-              <span id="hero-star-label">Star on GitHub</span>
+              <span>Star on GitHub</span>
             </a>
           </div>
 
-          <p class="hero-meta-1" id="hero-release-meta">
-            <strong>v1.1.0</strong> &middot; 46.0 MB unsigned IPA &middot; In-app updater included
+          <p class="hero-ref-meta-1" id="hero-release-meta">
+            <strong>v1.1.0</strong> &middot; unsigned IPA &middot; In-app updater included
           </p>
-          <p class="hero-meta-2">
-            Available on <strong>iPhone</strong> &amp; <strong>iPad</strong> &middot; iOS 17+ &middot; Install via <button type="button" id="open-install-hero">AltStore, ESign or SideStore</button>
+          <p class="hero-ref-meta-2">
+            Available on <a href="#install">iPhone &amp; iPad</a> (iOS 17+) via <a href="#install">AltStore, ESign &amp; SideStore</a> &middot; Maintained by <strong style="white-space:nowrap">Karthik (K007&#8209;K)</strong>
           </p>
         </div>
 
@@ -1336,18 +1318,18 @@
             <div class="iphone-chassis" id="hero-phone-toggle" title="Click a lyric line to jump · Click anywhere else to pause or resume">
               <div class="iphone-bezel">
                 <div class="iphone-screen">
-                  <div class="iphone-blur-bg" id="hero-blur-bg" aria-hidden="true"></div>
-                  <div class="iphone-scrim" aria-hidden="true"></div>
+                  <div class="iphone-blur-bg" aria-hidden="true"></div>
+                  <div class="iphone-amber-glow" aria-hidden="true"></div>
 
                   <div class="iphone-island" aria-hidden="true"></div>
                   <div class="iphone-grabber" aria-hidden="true"></div>
 
                   <div class="iphone-track-bar">
                     <div class="iphone-track-left">
-                      <img class="iphone-cover" id="hero-cover-img" src="https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/120x120bb.jpg" alt="Track artwork" />
+                      <img class="iphone-cover" src="https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/120x120bb.jpg" alt="Raga of Madness artwork" />
                       <div class="iphone-track-meta">
-                        <div class="iphone-track-title" id="hero-track-title">Raga of Madness</div>
-                        <div class="iphone-track-artist" id="hero-track-artist">Anirudh Ravichander &amp; Vishal Mishra</div>
+                        <div class="iphone-track-title">Raga of Madness</div>
+                        <div class="iphone-track-artist">Anirudh Ravichander &amp; Vishal Mishra</div>
                       </div>
                     </div>
                     <div class="iphone-track-btns">
@@ -1356,31 +1338,25 @@
                           <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
                         </svg>
                       </button>
-                      <button type="button" class="iphone-circle-btn" id="open-install-phone" aria-label="Install guide">
+                      <a href="#install" class="iphone-circle-btn" aria-label="Install guide">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
                         </svg>
-                      </button>
+                      </a>
                     </div>
-                  </div>
-
-                  <div class="iphone-lyrics-switch">
-                    <button type="button" class="hero-track-pill active" data-hero-track="raga">Raga of Madness</button>
-                    <button type="button" class="hero-track-pill" data-hero-track="te">Chuttamalle</button>
-                    <button type="button" class="hero-track-pill" data-hero-track="ta">Powerhouse</button>
                   </div>
 
                   <div class="iphone-lyrics-viewport">
                     <div class="lyrics-track" id="lyrics-track">
-                      <div class="lyric-line past" data-idx="0">&#xBAA;-&#xBA8;&#xBBF;, &#xB9A;-&#xBA8;&#xBBF;, &#xBAA;-&#xBA8;&#xBBF;-&#xBA4;-&#xBAA;, &#xBAE;-&#xB95;-&#xB9A;</div>
+                      <div class="lyric-line past" data-idx="0">ப-நி, ச-நி, ப-நி-த-ப, ம-க-ச</div>
                       <div class="lyric-line active" data-idx="1">
                         <span class="lit-word">Move to the rhythm</span> <span class="dim-word">of the beat-beat</span>
                       </div>
                       <div class="lyric-line" data-idx="2">Move to the rhythm that-that'll dance all night</div>
-                      <div class="lyric-line" data-idx="3">&#xBAE;-&#xB9A;-&#xBB0;&#xBBF;-&#xB95;, &#xB9A;-&#xBB0;&#xBBF;, &#xBB0;&#xBBF;-&#xB95;, &#xB9A;-&#xBB0;&#xBBF;</div>
+                      <div class="lyric-line" data-idx="3">ம-ச-ரி-க, ச-ரி, ரி-க, ச-ரி</div>
                       <div class="lyric-line" data-idx="4">Move to the rhythm of the beat-beat</div>
                       <div class="lyric-line" data-idx="5">Move to the rhythm that-that'll dance all night</div>
-                      <div class="lyric-line" data-idx="6">&#xBAA;-&#xBA8;&#xBBF;, &#xB9A;-&#xBA8;&#xBBF;, &#xBAA;-&#xBA8;&#xBBF;-&#xBA4;-&#xBAA;, &#xBAE;-&#xBA4;-&#xBAA;</div>
+                      <div class="lyric-line" data-idx="6">ப-நி, ச-நி, ப-நி-த-ப, ம-த-ப</div>
                     </div>
                   </div>
                 </div>
@@ -1391,979 +1367,588 @@
       </div>
     </section>
 
-    <!-- Integrations Row -->
-    <section aria-labelledby="integrations-title" class="page-container mt-20">
-      <div class="sec-head">
-        <h2 id="integrations-title">Plays nicely with everything you already use.</h2>
-        <p>Hi-Res FLAC addons, Listen Together rooms, Google Drive backup, synced lyrics and Apple CarPlay, all built in.</p>
-      </div>
-
-      <ul class="integrations-list">
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/></svg>
-          <span>YouTube Music</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/><polygon points="12 15 17 21 7 21 12 15"/></svg>
-          <span>AirPlay</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
-          <span>Apple CarPlay</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03z"/></svg>
-          <span>Discord</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.584 17.21l-.88-2.392s-1.43 1.594-3.573 1.594c-1.897 0-3.244-1.649-3.244-4.288 0-3.381 1.704-4.591 3.381-4.591 2.42 0 3.189 1.567 3.849 3.574l.88 2.749c.88 2.666 2.529 4.81 7.285 4.81 3.409 0 5.718-1.044 5.718-3.793 0-2.227-1.265-3.381-3.63-3.931l-1.758-.385c-1.21-.275-1.567-.77-1.567-1.595 0-.934.742-1.484 1.952-1.484 1.32 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.492-4.729-3.492-2.474 0-4.893.935-4.893 3.932 0 1.87.907 3.051 3.189 3.601l1.87.44c1.402.33 1.869.907 1.869 1.704 0 1.017-.99 1.43-2.86 1.43-2.776 0-3.931-1.457-4.59-3.464l-.907-2.75c-1.155-3.573-2.997-4.893-6.653-4.893C2.144 5.333 0 7.89 0 12.233c0 4.18 2.144 6.434 5.993 6.434 3.106 0 4.591-1.457 4.591-1.457z"/></svg>
-          <span>Last.fm</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.5l8.8 5.1v10.8L12 22.5l-8.8-5.1V6.6L12 1.5zm0 2.4L5.3 7.8v8.4L12 20.1l6.7-3.9V7.8L12 3.9z"/></svg>
-          <span>ListenBrainz</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 19h7l3-5 3 5h7L12 2z"/></svg>
-          <span>Google Drive</span>
-        </li>
-        <li class="integration-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span>iOS Widgets</span>
-        </li>
-      </ul>
-    </section>
-
-    <!-- Replay Cards Carousel -->
-    <section aria-labelledby="replay-title" class="page-container mt-20">
-      <div class="dark-box">
-        <div class="sec-head">
-          <h2 id="replay-title">Your year in music, in your pocket.</h2>
-          <p>Replay counts every minute, song, artist and album you play, and deals it out as cards that are yours to keep and share.</p>
+    <!-- Highlights Showcase Box -->
+    <section id="highlights" aria-labelledby="highlights-title" class="section">
+      <div class="section-box">
+        <div class="section-header centered reveal">
+          <p class="section-kicker">At a Glance</p>
+          <h2 id="highlights-title" class="section-title">Everything BitChord, in your pocket.</h2>
+          <p class="section-desc">Native SwiftUI speed, lossless FLAC add-ons, real-time Listen Together rooms, and widgets designed for iOS 17+.</p>
         </div>
 
-        <ul class="replay-track no-scrollbar" id="replay-track">
-          <li class="replay-card replay-card--slate">
-            <div class="replay-top">
-              <span>HI-RES ENGINE</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <ul class="showcase-track reveal" id="showcase-track">
+          <li class="showcase-card showcase-card--slate" style="--stagger: 0;">
+            <div class="sc-top">
+              <span>AUDIO ENGINE</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat">24-bit / 48 kHz+</div>
-              <div class="replay-label">LOSSLESS FLAC ADDONS</div>
+              <div class="sc-main-stat">24-bit / 48 kHz+</div>
+              <div class="sc-main-label">HI-RES LOSSLESS FLAC</div>
             </div>
-            <div class="replay-bottom">
+            <div class="sc-bottom">
               <div>
-                <div class="replay-user">BITCHORD FOR IPHONE</div>
-                <div class="replay-sub">Parametric EQ &amp; AutoMix</div>
+                <div class="sc-owner">BITCHORD AUDIO</div>
+                <div class="sc-sub">Parametric EQ &amp; Addons</div>
               </div>
-              <div class="replay-since"><span>RELEASE</span><strong>v1.1.0</strong></div>
+              <div class="sc-meta"><span>CODEC</span><strong>FLAC</strong></div>
             </div>
           </li>
 
-          <li class="replay-card replay-card--teal">
-            <div class="replay-top">
-              <span>TOP TELUGU HIT</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <li class="showcase-card showcase-card--indigo" style="--stagger: 1;">
+            <div class="sc-top">
+              <span>REAL-TIME ROOMS</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat">Chuttamalle</div>
-              <div class="replay-label">DEVARA PART 1</div>
+              <div class="sc-main-stat">Listen Together</div>
+              <div class="sc-main-label">IOS &harr; ANDROID SYNC</div>
             </div>
-            <div class="replay-bottom">
+            <div class="sc-bottom">
               <div>
-                <div class="replay-user">ANIRUDH · SHILPA RAO</div>
-                <div class="replay-sub">Most Played Telugu</div>
+                <div class="sc-owner">SHARED QUEUE</div>
+                <div class="sc-sub">WebSocket clock &amp; QR invites</div>
               </div>
-              <div class="replay-since"><span>CHART</span><strong>#1 TE</strong></div>
+              <div class="sc-meta"><span>SYNC</span><strong>LIVE</strong></div>
             </div>
           </li>
 
-          <li class="replay-card replay-card--indigo">
-            <div class="replay-top">
-              <span>TOP TAMIL ANTHEM</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <li class="showcase-card showcase-card--teal" style="--stagger: 2;">
+            <div class="sc-top">
+              <span>NOW PLAYING STAGE</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat">Powerhouse</div>
-              <div class="replay-label">COOLIE SOUNDTRACK</div>
+              <div class="sc-main-stat">Synced Lyrics</div>
+              <div class="sc-main-label">AUTOMIX &amp; CARDS</div>
             </div>
-            <div class="replay-bottom">
+            <div class="sc-bottom">
               <div>
-                <div class="replay-user">ANIRUDH &amp; ARIVU</div>
-                <div class="replay-sub">Most Played Tamil</div>
+                <div class="sc-owner">LIQUID GLASS</div>
+                <div class="sc-sub">Word glow &amp; translation</div>
               </div>
-              <div class="replay-since"><span>CHART</span><strong>#1 TA</strong></div>
+              <div class="sc-meta"><span>STAGE</span><strong>SWIFTUI</strong></div>
             </div>
           </li>
 
-          <li class="replay-card replay-card--moss">
-            <div class="replay-top">
-              <span>HOME &amp; LOCK SCREEN</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <li class="showcase-card showcase-card--moss" style="--stagger: 3;">
+            <div class="sc-top">
+              <span>WIDGETKIT · ISLAND</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat replay-stat--md">4&times;2, 4&times;1 &amp;<br/>StandBy Widgets</div>
-              <div class="replay-label">WIDGETKIT · ISLAND</div>
+              <div class="sc-main-stat">Home &amp; Island</div>
+              <div class="sc-main-label">LIVE ACTIVITIES</div>
             </div>
-            <div class="replay-bottom">
+            <div class="sc-bottom">
               <div>
-                <div class="replay-user">IOS NATIVE UI</div>
-                <div class="replay-sub">Live cover art &amp; controls</div>
+                <div class="sc-owner">IOS INTEGRATIONS</div>
+                <div class="sc-sub">Home, Lock Screen &amp; CarPlay</div>
               </div>
-              <div class="replay-since"><span>TARGET</span><strong>iOS 17+</strong></div>
+              <div class="sc-meta"><span>TARGET</span><strong>iOS 17+</strong></div>
             </div>
           </li>
 
-          <li class="replay-card replay-card--taupe">
-            <div class="replay-top">
-              <span>SYNC &amp; BACKUP</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <li class="showcase-card showcase-card--taupe" style="--stagger: 4;">
+            <div class="sc-top">
+              <span>CLOUD &amp; UPDATES</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat replay-stat--md">Listen Together<br/>&amp; Drive Backup</div>
-              <div class="replay-label">REAL-TIME JAM ROOMS</div>
+              <div class="sc-main-stat">Drive Backup</div>
+              <div class="sc-main-label">IN-APP IPA UPDATER</div>
             </div>
-            <div class="replay-bottom">
+            <div class="sc-bottom">
               <div>
-                <div class="replay-user">IOS &harr; ANDROID</div>
-                <div class="replay-sub">Private cloud AppData sync</div>
+                <div class="sc-owner">PRIVATE LIBRARY</div>
+                <div class="sc-sub">AppData restore &amp; releases</div>
               </div>
-              <div class="replay-since"><span>BACKUP</span><strong>E2E</strong></div>
+              <div class="sc-meta"><span>BACKUP</span><strong>E2E</strong></div>
             </div>
           </li>
         </ul>
 
-        <div class="carousel-arrows">
-          <button type="button" class="arrow-btn" id="replay-prev" aria-label="Scroll Replay left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <div class="showcase-arrows">
+          <button type="button" class="arrow-circle" id="highlights-prev" aria-label="Scroll highlights left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button type="button" class="arrow-btn" id="replay-next" aria-label="Scroll Replay right">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <button type="button" class="arrow-circle" id="highlights-next" aria-label="Scroll highlights right">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- Blue Mesh Interactive iPhone Showcase Stage (matching Section 3 of reference site) -->
-    <section id="features" aria-labelledby="stage-title" class="page-container mt-10">
-      <div class="dark-box">
-        <div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none">
-          <div class="mesh-blob" style="width:700px;height:700px;left:-12%;top:-30%;background:radial-gradient(closest-side, rgb(22 54 108) 0%, rgb(22 54 108 / 0.7) 25%, rgb(22 54 108 / 0.38) 50%, rgb(22 54 108 / 0.12) 75%, transparent 100%);animation:mesh-drift-a 26s ease-in-out infinite alternate"></div>
-          <div class="mesh-blob" style="width:520px;height:520px;left:58%;top:-22%;background:radial-gradient(closest-side, rgb(92 108 140) 0%, rgb(92 108 140 / 0.7) 25%, rgb(92 108 140 / 0.38) 50%, rgb(92 108 140 / 0.12) 75%, transparent 100%);animation:mesh-drift-b 31s ease-in-out infinite alternate"></div>
-          <div class="mesh-blob" style="width:640px;height:640px;left:8%;top:50%;background:radial-gradient(closest-side, rgb(12 32 70) 0%, rgb(12 32 70 / 0.7) 25%, rgb(12 32 70 / 0.38) 50%, rgb(12 32 70 / 0.12) 75%, transparent 100%);animation:mesh-drift-c 22s ease-in-out infinite alternate"></div>
-          <div class="mesh-blob" style="width:600px;height:600px;left:62%;top:48%;background:radial-gradient(closest-side, rgb(40 78 132) 0%, rgb(40 78 132 / 0.7) 25%, rgb(40 78 132 / 0.38) 50%, rgb(40 78 132 / 0.12) 75%, transparent 100%);animation:mesh-drift-b 34s reverse ease-in-out infinite alternate"></div>
-          <div class="hero-vignette"></div>
+    <!-- Features Bento Grid -->
+    <section id="features" class="section">
+      <div class="section-box">
+        <div class="section-header reveal">
+          <p class="section-kicker">Everything inside BitChord</p>
+          <h2 class="section-title">Built for audiophiles. Crafted for iOS.</h2>
+          <p class="section-desc">
+            Every feature from lossless streaming and cross-platform jam sessions to Apple-native widgets and cloud backups, unified in one fast app.
+          </p>
         </div>
 
-        <div class="sec-head" style="position:relative;z-index:2">
-          <h2 id="stage-title">Built natively for iPhone &amp; iPad.</h2>
-          <p>BitChord for iOS brings full-screen Liquid Glass playback, Best Part chorus jump, word-synced lyrics, widgets, and Google Drive backup into one SwiftUI app.</p>
-        </div>
-
-        <div class="stage-frame-wrap">
-          <div class="stage-bezel">
-            <div class="stage-viewport">
-              <div class="stage-phone-shot">
-                <img id="stage-img" src="assets/screen-player-raga.webp" alt="BitChord iPhone Now Playing screenshot" />
-              </div>
-              <div class="stage-copy">
-                <span class="stage-badge" id="stage-badge">24-BIT / 48 KHZ+ · LIQUID GLASS</span>
-                <h3 id="stage-heading">Now Playing &amp; Best Part Jump</h3>
-                <p id="stage-copy">Dynamic full-bleed album artwork, Hi-Res FLAC streaming via Discord addons, YouTube heatmap chorus jump, and live Listen Together parties.</p>
-                <div class="stage-pills" id="stage-pills">
-                  <span class="stage-pill">24-bit Hi-Res FLAC</span>
-                  <span class="stage-pill">AutoMix</span>
-                  <span class="stage-pill">Listen Together</span>
-                  <span class="stage-pill">CarPlay</span>
+        <div class="bento-grid">
+          <article class="bento-card bento-wide bento-slate reveal" style="--stagger: 0;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
                 </div>
+                <span class="bento-tag">01 · AUDIO ENGINE</span>
               </div>
+              <h3>Hi-Res Lossless &amp; Audio Engine</h3>
+              <p>Stream FLAC up to 24-bit / 48 kHz+ using Hi-Res Lossless addons available in our <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">official Discord group</a>, paired with automatic quality upgrades, parametric Equalizer, Spatial Audio routing, and live codec telemetry.</p>
+            </div>
+            <div class="bento-visual">
+              <div class="pill-list">
+                <span class="mini-pill hires-pill">Hi-Res Lossless · FLAC 24-bit / 48 kHz</span>
+                <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="mini-pill hires-pill">Addons in Official Discord &rarr;</a>
+                <span class="mini-pill">Parametric EQ</span>
+                <span class="mini-pill">Spatial Audio</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-wide bento-indigo reveal" style="--stagger: 1;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </div>
+                <span class="bento-tag">02 · LIVE SYNC</span>
+              </div>
+              <h3>Listen Together (iOS &harr; Android)</h3>
+              <p>Host synchronized jam rooms with QR invites, shared queues, and host controls. Updated to <code>api.bitchord.kushagrasingh.in</code> for seamless compatibility with the latest Android APK.</p>
+            </div>
+            <div class="bento-visual">
+              <div class="pill-list">
+                <span class="mini-pill">WebSocket Clock Sync</span>
+                <span class="mini-pill">QR Code Invites</span>
+                <span class="mini-pill">Custom Server Support</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="bento-card bento-teal reveal" style="--stagger: 2;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+                </div>
+                <span class="bento-tag">03 · TRANSITIONS</span>
+              </div>
+              <h3>AutoMix</h3>
+              <p>Beat-matched and vocal-aware transitions keep your queue flowing smoothly without abrupt endings.</p>
+            </div>
+            <div class="bento-visual">Smart beat &amp; vocal transition planner</div>
+          </article>
+
+          <article class="bento-card bento-taupe reveal" style="--stagger: 3;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <span class="bento-tag">04 · LYRICS</span>
+              </div>
+              <h3>Synced Lyrics &amp; Cards</h3>
+              <p>Word and line-synced lyrics with instant translation, offset tuning, and Apple Music-style shareable lyric cards.</p>
+            </div>
+            <div class="bento-visual">Multi-provider lyrics + live translation</div>
+          </article>
+
+          <article class="bento-card bento-moss reveal" style="--stagger: 4;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                </div>
+                <span class="bento-tag">05 · WIDGETS</span>
+              </div>
+              <h3>iOS Widgets &amp; Dynamic Island</h3>
+              <p>Interactive Home Screen widgets, Lock Screen controls, and Live Activities in the Dynamic Island.</p>
+            </div>
+            <div class="bento-visual">Home Screen &middot; Lock Screen &middot; Live Activity</div>
+          </article>
+
+          <article class="bento-card bento-teal reveal" style="--stagger: 5;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 19h20L12 2z"/></svg>
+                </div>
+                <span class="bento-tag">06 · BACKUP</span>
+              </div>
+              <h3>Google Drive Backup</h3>
+              <p>Back up and restore your playlists, library, and preferences securely to your own Google Drive account.</p>
+            </div>
+            <div class="bento-visual">One-tap cloud backup &amp; restore</div>
+          </article>
+
+          <article class="bento-card bento-indigo reveal" style="--stagger: 6;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                </div>
+                <span class="bento-tag">07 · RELEASES</span>
+              </div>
+              <h3>In-App Release Updater</h3>
+              <p>Check for new <code>K007-K/BitChord</code> IPA releases directly inside Settings with release notes and install links.</p>
+            </div>
+            <div class="bento-visual">Tracks GitHub Releases automatically</div>
+          </article>
+
+          <article class="bento-card bento-slate reveal" style="--stagger: 7;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                </div>
+                <span class="bento-tag">08 · ECOSYSTEM</span>
+              </div>
+              <h3>Integrations &amp; Extras</h3>
+              <p>Discord Rich Presence, Last.fm &amp; ListenBrainz scrobbling, Spotify Canvas, CarPlay, Siri App Intents, SMB/WebDAV, and 4 Alternate App Icons.</p>
+            </div>
+            <div class="bento-visual">
+              <div class="pill-list">
+                <span class="mini-pill">Discord RPC</span>
+                <span class="mini-pill">CarPlay</span>
+                <span class="mini-pill">SMB / WebDAV</span>
+                <span class="mini-pill">Offline Downloads</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How to Download & Install on iOS -->
+    <section id="install" class="section">
+      <div class="section-box">
+        <div class="section-header reveal">
+          <p class="section-kicker">Sideloading Guide</p>
+          <h2 class="section-title">How to install BitChord on iOS.</h2>
+          <p class="section-desc">
+            Download the latest signed-ready <code>.ipa</code> from GitHub Releases and install it on your iPhone or iPad using AltStore, ESign, or SideStore.
+          </p>
+        </div>
+
+        <div class="install-shell reveal">
+        <div class="install-top">
+          <div>
+            <h3 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 4px;">Latest iOS IPA Release</h3>
+            <p style="font-size: 0.9rem; color: var(--text-secondary);">Always download official builds directly from Karthik's GitHub Releases.</p>
+          </div>
+          <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="btn btn-primary">
+            Open GitHub Releases &rarr;
+          </a>
+        </div>
+
+        <div class="tablist" role="tablist" aria-label="iOS installation methods">
+          <button type="button" role="tab" id="tab-altstore" aria-selected="true">AltStore</button>
+          <button type="button" role="tab" id="tab-esign" aria-selected="false">ESign</button>
+          <button type="button" role="tab" id="tab-sidestore" aria-selected="false">SideStore</button>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="tab-altstore" tabindex="0">
+          <div class="panel-inner">
+            <div class="step-card">
+              <span class="step-num">1</span>
+              <h4>Set up AltStore</h4>
+              <p>Install AltServer on your Mac or Windows PC, connect your iPhone via USB, and install <strong>AltStore</strong> onto your device.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">2</span>
+              <h4>Download the IPA</h4>
+              <p>Open <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">GitHub Releases</a> in Safari on your iPhone and download the latest <code>BitChord.ipa</code> file to Files.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">3</span>
+              <h4>Import into AltStore</h4>
+              <p>Open <strong>AltStore &rarr; My Apps</strong>, tap the <strong>+</strong> button in the top-left corner, and select the downloaded <code>BitChord.ipa</code>.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">4</span>
+              <h4>Sign &amp; Refresh</h4>
+              <p>Wait for AltStore to sign and install (keep AltServer running on the same Wi-Fi). Refresh once every 7 days on free Apple IDs.</p>
             </div>
           </div>
         </div>
 
-        <div class="stage-footer-cta">
-          <a id="stage-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener noreferrer" class="btn-white">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
-            </svg>
-            <span id="stage-download-label">Download iOS v1.1.0</span>
-          </a>
-          <p class="stage-footer-meta" id="stage-release-meta">Signed-ready IPA for iPhone &amp; iPad &middot; 46.0 MB</p>
-
-          <div class="stage-dots" role="tablist" aria-label="iOS screen previews">
-            <button type="button" class="stage-dot active" data-slide="0" aria-label="Now Playing Player" aria-selected="true"></button>
-            <button type="button" class="stage-dot" data-slide="1" aria-label="Synced Lyrics" aria-selected="false"></button>
-            <button type="button" class="stage-dot" data-slide="2" aria-label="Home Feed" aria-selected="false"></button>
-            <button type="button" class="stage-dot" data-slide="3" aria-label="Explore Moods" aria-selected="false"></button>
-            <button type="button" class="stage-dot" data-slide="4" aria-label="Library &amp; Backups" aria-selected="false"></button>
-            <button type="button" class="stage-dot" data-slide="5" aria-label="Fast Search" aria-selected="false"></button>
+        <div role="tabpanel" aria-labelledby="tab-esign" hidden>
+          <div class="panel-inner">
+            <div class="step-card">
+              <span class="step-num">1</span>
+              <h4>Open ESign</h4>
+              <p>Install <strong>ESign</strong> on your iPhone and import your Apple developer or enterprise signing certificate (<code>.p12</code> + <code>.mobileprovision</code>).</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">2</span>
+              <h4>Download the IPA</h4>
+              <p>Grab the latest <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">GitHub Releases</a> in Safari.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">3</span>
+              <h4>Import &amp; Sign</h4>
+              <p>In ESign, tap <strong>Import</strong>, choose <code>BitChord.ipa</code>, tap it under <strong>Apps</strong>, select <strong>Signature</strong>, and sign with your certificate.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">4</span>
+              <h4>Install On-Device</h4>
+              <p>Once signing finishes, tap <strong>Install</strong> directly on your iPhone—no computer needed.</p>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- Full-Bleed Discovery Shelf 1: Telugu & Tamil Top Songs -->
-    <section id="charts" class="shelf-section">
-      <div class="page-container shelf-header">
-        <h2>Telugu &amp; Tamil Top Songs</h2>
-        <div class="shelf-arrows">
-          <button type="button" class="arrow-btn" data-scroll="songs-scroller" data-dir="-1" aria-label="Scroll Telugu and Tamil Top Songs left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <button type="button" class="arrow-btn" data-scroll="songs-scroller" data-dir="1" aria-label="Scroll Telugu and Tamil Top Songs right">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
+        <div role="tabpanel" aria-labelledby="tab-sidestore" hidden>
+          <div class="panel-inner">
+            <div class="step-card">
+              <span class="step-num">1</span>
+              <h4>Install SideStore</h4>
+              <p>Complete the one-time SideStore setup with pairing file and WireGuard/StosVPN enabled on your iPhone.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">2</span>
+              <h4>Download the IPA</h4>
+              <p>Download <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">GitHub Releases</a>.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">3</span>
+              <h4>Sideload Wirelessly</h4>
+              <p>Turn on your SideStore VPN, open SideStore &rarr; <strong>My Apps &rarr; +</strong>, and select <code>BitChord.ipa</code>.</p>
+            </div>
+            <div class="step-card">
+              <span class="step-num">4</span>
+              <h4>Auto-Refresh</h4>
+              <p>Refresh BitChord anytime over Wi-Fi directly on your iPhone without touching a PC or Mac.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="trust-note">
+          <strong>First launch tip:</strong> If iOS asks to trust the app, open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong>, tap your Apple ID / certificate under Developer App, and tap <strong>Trust</strong>.
         </div>
       </div>
-      <div class="songs-scroller no-scrollbar" id="songs-scroller"></div>
-    </section>
-
-    <!-- Full-Bleed Discovery Shelf 2: Popular Telugu Hits -->
-    <section class="shelf-section">
-      <div class="page-container shelf-header">
-        <h2>Popular Telugu Hits</h2>
-        <div class="shelf-arrows">
-          <button type="button" class="arrow-btn" data-scroll="telugu-scroller" data-dir="-1" aria-label="Scroll Popular Telugu Hits left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <button type="button" class="arrow-btn" data-scroll="telugu-scroller" data-dir="1" aria-label="Scroll Popular Telugu Hits right">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
-        </div>
       </div>
-      <div class="albums-scroller no-scrollbar" id="telugu-scroller"></div>
     </section>
 
-    <!-- Full-Bleed Discovery Shelf 3: Popular Tamil Hits -->
-    <section class="shelf-section">
-      <div class="page-container shelf-header">
-        <h2>Popular Tamil Hits</h2>
-        <div class="shelf-arrows">
-          <button type="button" class="arrow-btn" data-scroll="tamil-scroller" data-dir="-1" aria-label="Scroll Popular Tamil Hits left">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <button type="button" class="arrow-btn" data-scroll="tamil-scroller" data-dir="1" aria-label="Scroll Popular Tamil Hits right">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
+    <!-- Original Developers & Karthik's Contributions -->
+    <section id="credits" class="section">
+      <div class="section-box">
+        <div class="section-header reveal">
+          <p class="section-kicker">Open Source Lineage</p>
+          <h2 class="section-title">Original creators &amp; contributions.</h2>
+          <p class="section-desc">
+            BitChord stands on the shoulders of open-source contributors. Here is who built the foundation and what we added for this iOS edition.
+          </p>
         </div>
-      </div>
-      <div class="albums-scroller no-scrollbar" id="tamil-scroller"></div>
-    </section>
 
-    <!-- Closing CTA Card -->
-    <section class="page-container mt-20">
-      <div class="closing-box">
-        <h2 class="closing-title">
-          <span>A modern YouTube Music client</span> <span class="muted">with clean aesthetics inspired from Apple Music</span>
-        </h2>
+        <div class="credits-grid">
+          <article class="credit-card highlight reveal" style="--stagger: 0;">
+            <div class="credit-header">
+              <h3>Karthik (K007-K)</h3>
+              <span class="credit-role">Maintainer &amp; iOS Releases</span>
+            </div>
+            <ul class="credit-list">
+              <li>Updated <strong>Listen Together</strong> to <code>api.bitchord.kushagrasingh.in</code> for full Android APK compatibility</li>
+              <li>Built &amp; wired the <strong>in-app GitHub Release Updater</strong> for future IPA updates</li>
+              <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
+              <li>Updated developer credits, release packaging, and built this BitChord website</li>
+            </ul>
+            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/K007-K/BitChord &rarr;</a>
+          </article>
 
-        <div class="hero-cta-row">
-          <a id="closing-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener noreferrer" class="btn-white">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
-            </svg>
-            <span id="closing-download-label">Download v1.1.0</span>
-          </a>
-
-          <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener noreferrer" class="btn-glass">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
-            <span>Star on GitHub</span>
-          </a>
+          <article class="credit-card reveal" style="--stagger: 1;">
+            <div class="credit-header">
+              <h3>Kushagra Singh (kushagrasinghx)</h3>
+              <span class="credit-role">Original Creator &amp; Android</span>
+            </div>
+            <p>
+              Created BitChord for Android, designed the Listen Together party protocol and backend server, and established the core music streaming architecture.
+            </p>
+            <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/kushagrasinghx/BitChord &rarr;</a>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Minimalist Reference Footer -->
-  <footer class="site-footer">
-    <div class="page-container footer-inner">
-      <div class="footer-top">
-        <a href="#top" class="footer-brand" aria-label="BitChord Home">
-          <img src="assets/bitchord-wordmark.png" alt="BitChord" />
-        </a>
-
-        <ul class="footer-links">
-          <li>
-            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener noreferrer">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              <span id="footer-star-label">Star this repo</span>
-            </a>
-          </li>
-          <li><a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener noreferrer">Releases</a></li>
-          <li><a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-          <li><button type="button" id="open-install-footer">Install Guide</button></li>
-          <li><a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener noreferrer">Discord</a></li>
-          <li><a href="https://github.com/K007-K/BitChord/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0</a></li>
-          <li><a href="privacy.html">Privacy Policy</a></li>
-          <li><a href="terms.html">Terms of Service</a></li>
-        </ul>
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>Maintained by Karthik (K007-K) &middot; &copy; 2026 BitChord</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener">iOS Releases</a>
+        <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener">Discord</a>
+        <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">Upstream Android</a>
+        <a href="https://github.com/K007-K" target="_blank" rel="noopener">K007-K</a>
       </div>
-
-      <div class="footer-legal">
-        <p>BitChord is not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion. See the <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Service</a>.</p>
-        <p>The album artwork, titles and artist names shown on this site are taken from publicly available Apple Music pages and are displayed for illustration only. All of it remains the property of Apple and the respective artists, labels and rights holders. BitChord does not own this content and is not affiliated with Apple.</p>
-      </div>
-
-      <p class="footer-credit">
-        Maintained for iPhone by <a href="https://github.com/K007-K" target="_blank" rel="noopener noreferrer">@K007-K</a> &middot; Built on BitChord (<a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener noreferrer">@kushagrasinghx</a>)
-      </p>
     </div>
   </footer>
 
-  <!-- Sideload Install Guide Modal -->
-  <div class="modal-backdrop" id="install-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3 id="modal-title">Install BitChord on iPhone</h3>
-        <button type="button" class="modal-close" id="modal-close" aria-label="Close install guide">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
-      </div>
-
-      <div class="install-tabs" role="tablist">
-        <button type="button" class="install-tab active" data-install="altstore" role="tab" aria-selected="true">AltStore</button>
-        <button type="button" class="install-tab" data-install="esign" role="tab" aria-selected="false">ESign</button>
-        <button type="button" class="install-tab" data-install="sidestore" role="tab" aria-selected="false">SideStore</button>
-      </div>
-
-      <div class="install-steps" id="install-steps-body">
-        <div class="install-step"><span class="step-num">1</span><div><strong>Download the latest IPA</strong><span>Grab <code>BitChord-v1.1.0.ipa</code> directly from GitHub Releases in Safari.</span></div></div>
-        <div class="install-step"><span class="step-num">2</span><div><strong>Open AltStore</strong><span>Navigate to My Apps, tap the + button, and choose the downloaded IPA file.</span></div></div>
-        <div class="install-step"><span class="step-num">3</span><div><strong>Trust Developer App</strong><span>Open Settings &rarr; General &rarr; VPN &amp; Device Management and tap Trust.</span></div></div>
-      </div>
-
-      <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
-        <a id="modal-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener noreferrer" class="btn-white" style="height:38px;font-size:13px;padding:0 16px">Download IPA (v1.1.0)</a>
-        <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener noreferrer" class="btn-glass" style="height:38px;font-size:13px;padding:0 16px">Hi-Res Addons on Discord</a>
-      </div>
-    </div>
-  </div>
-
   <script>
-    // 1. Hero 2D iPhone Synced Lyrics & Track Switcher
-    const heroTracks = {
-      raga: {
-        title: "Raga of Madness",
-        artist: "Anirudh Ravichander & Vishal Mishra",
-        art120: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/120x120bb.jpg",
-        art500: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/500x500bb.jpg",
-        lines: [
-          "ப-நி, ச-நி, ப-நி-த-ப, ம-க-ச",
-          ["Move to the rhythm", "of the beat-beat"],
-          "Move to the rhythm that-that'll dance all night",
-          "ம-ச-ரி-க, ச-ரி, ரி-க, ச-ரி",
-          "Move to the rhythm of the beat-beat",
-          "Move to the rhythm that-that'll dance all night",
-          "ப-நி, ச-நி, ப-நி-த-ப, ம-த-ப"
-        ]
-      },
-      te: {
-        title: "Chuttamalle",
-        artist: "Anirudh Ravichander, Shilpa Rao · Devara Part 1",
-        art120: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/120x120bb.jpg",
-        art500: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/500x500bb.jpg",
-        lines: [
-          "Turn up the midnight tide",
-          ["Feel every beat", "lock into place"],
-          "Studio-grade 24-bit FLAC",
-          "Word-synced glow tuned for Liquid Glass",
-          "Tap any line to seek ahead",
-          "Right into the Best Part"
-        ]
-      },
-      ta: {
-        title: "Powerhouse",
-        artist: "Anirudh Ravichander & Arivu · Coolie",
-        art120: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/120x120bb.jpg",
-        art500: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/500x500bb.jpg",
-        lines: [
-          "Cue the brass, drop the bass",
-          ["Pure Hi-Res headroom", "zero ads in the way"],
-          "AutoMix blends track to track",
-          "Listen Together with iOS & Android",
-          "Widgets on your Lock Screen",
-          "Built natively for iPhone"
-        ]
-      }
-    };
+    // 0. Seamless Transparent Top Navbar until Scrolled
+    const topNav = document.querySelector('.nav');
+    const syncNavScroll = () => topNav && topNav.classList.toggle('scrolled', window.scrollY > 18);
+    window.addEventListener('scroll', syncNavScroll, { passive: true });
+    syncNavScroll();
 
-    const lyricsTrack = document.getElementById("lyrics-track");
-    const heroPhone = document.getElementById("hero-phone-toggle");
-    const heroCover = document.getElementById("hero-cover-img");
-    const heroBlur = document.getElementById("hero-blur-bg");
-    const heroTrackTitle = document.getElementById("hero-track-title");
-    const heroTrackArtist = document.getElementById("hero-track-artist");
-    let currentLineIdx = 1;
-    let lyricsPaused = false;
+    // 2. Accessible Tabbed Interface helper (Install Guide)
+    const installTablist = document.querySelector('#install [role="tablist"]');
+    const installTabs = Array.from(installTablist.querySelectorAll('[role="tab"]'));
+    const installPanels = Array.from(document.querySelectorAll('#install [role="tabpanel"]'));
 
-    function updateLyricsFrame() {
-      const lines = Array.from(lyricsTrack.querySelectorAll(".lyric-line"));
-      lines.forEach((el, idx) => {
-        el.classList.remove("active", "past");
-        if (idx < currentLineIdx) el.classList.add("past");
-        if (idx === currentLineIdx) el.classList.add("active");
-      });
-      const active = lines[currentLineIdx];
-      if (!active) return;
-      const offset = Math.max(0, active.offsetTop - 52);
-      lyricsTrack.style.transform = `translateY(-${offset}px)`;
-    }
-
-    function bindLyricClicks() {
-      lyricsTrack.querySelectorAll(".lyric-line").forEach((el, idx) => {
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          currentLineIdx = idx;
-          updateLyricsFrame();
-        });
-      });
-    }
-
-    function selectHeroTrack(key) {
-      const t = heroTracks[key];
-      if (!t) return;
-      heroCover.src = t.art120;
-      heroBlur.style.backgroundImage = `url("${t.art500}")`;
-      heroTrackTitle.textContent = t.title;
-      heroTrackArtist.textContent = t.artist;
-      document.querySelectorAll(".hero-track-pill").forEach((b) => {
-        b.classList.toggle("active", b.dataset.heroTrack === key);
-      });
-      lyricsTrack.innerHTML = t.lines.map((line, i) => {
-        if (Array.isArray(line)) {
-          return `<div class="lyric-line" data-idx="${i}"><span class="lit-word">${line[0]}</span> <span class="dim-word">${line[1]}</span></div>`;
+    function selectInstallTab(nextTab) {
+      installTabs.forEach((tab, idx) => {
+        const selected = tab === nextTab;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        installPanels[idx].hidden = !selected;
+        if (selected) {
+          installPanels[idx].setAttribute('tabindex', '0');
+        } else {
+          installPanels[idx].removeAttribute('tabindex');
         }
-        return `<div class="lyric-line" data-idx="${i}">${line}</div>`;
-      }).join("");
-      bindLyricClicks();
-      currentLineIdx = 1;
-      updateLyricsFrame();
+      });
     }
 
-    document.querySelectorAll(".hero-track-pill").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        selectHeroTrack(btn.dataset.heroTrack);
+    installTabs.forEach((tab, idx) => {
+      tab.tabIndex = idx === 0 ? 0 : -1;
+      tab.addEventListener('click', () => selectInstallTab(tab));
+      tab.addEventListener('keydown', (e) => {
+        let nextIdx = null;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % installTabs.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + installTabs.length) % installTabs.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = installTabs.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          installTabs[nextIdx].focus();
+          selectInstallTab(installTabs[nextIdx]);
+        }
       });
     });
 
-    heroPhone.addEventListener("click", (e) => {
-      if (e.target.closest("button, a, .lyric-line")) return;
-      lyricsPaused = !lyricsPaused;
+    // 3. Highlight Showcase Carousel Arrows
+    const showcaseTrack = document.getElementById('showcase-track');
+    document.getElementById('highlights-prev')?.addEventListener('click', () => {
+      showcaseTrack?.scrollBy({ left: -270, behavior: 'smooth' });
+    });
+    document.getElementById('highlights-next')?.addEventListener('click', () => {
+      showcaseTrack?.scrollBy({ left: 270, behavior: 'smooth' });
     });
 
-    document.getElementById("hero-heart-btn").addEventListener("click", function (e) {
-      e.stopPropagation();
-      this.classList.toggle("liked");
-    });
-
-    bindLyricClicks();
-    updateLyricsFrame();
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setInterval(() => {
-        if (lyricsPaused) return;
-        const count = lyricsTrack.querySelectorAll(".lyric-line").length || 6;
-        currentLineIdx = (currentLineIdx + 1) % count;
-        if (currentLineIdx === 0) currentLineIdx = 1;
-        updateLyricsFrame();
-      }, 2500);
-    }
-
-    // 2. Interactive iOS Stage Slides (dot pagination + auto cycle)
-    const stageSlides = [
-      {
-        img: "assets/screen-player-raga.webp",
-        badge: "24-BIT / 48 KHZ+ · LIQUID GLASS",
-        heading: "Now Playing & Best Part Jump",
-        copy: "Dynamic full-bleed album artwork, Hi-Res FLAC streaming via Discord addons, YouTube heatmap chorus jump, and live Listen Together parties.",
-        pills: ["24-bit Hi-Res FLAC", "AutoMix", "Listen Together", "CarPlay"]
-      },
-      {
-        img: "assets/screen-lyrics-raga.webp",
-        badge: "WORD & SYLLABLE SYNC",
-        heading: "Synced Lyrics & Translation",
-        copy: "Apple-Music-grade synced lyrics with word glow, tap-to-seek verses, BiniLyrics / LRCLIB / YouTube sources, and live translation.",
-        pills: ["Word-Synced Glow", "Tap Line to Seek", "Live Translation", "Share Cards"]
-      },
-      {
-        img: "assets/screen-home.webp",
-        badge: "IOS 17+ NATIVE SWIFTUI",
-        heading: "Home, Quick Picks & Widgets",
-        copy: "Instant native SwiftUI feed synced with your YouTube Music library, Listen Again shelves, and interactive Lock Screen widgets.",
-        pills: ["Zero Ads", "Background Play", "Lock Screen Widgets", "Live Activity"]
-      },
-      {
-        img: "assets/screen-explore.webp",
-        badge: "ADDONS & SOURCES",
-        heading: "Moods, Charts & Custom Addons",
-        copy: "Browse regional charts, mood stations, and Discord Hi-Res FLAC addons seamlessly prioritized above standard streams.",
-        pills: ["Custom Addons", "FLAC Priority", "Mood Stations", "Regional Charts"]
-      },
-      {
-        img: "assets/screen-library.webp",
-        badge: "GOOGLE DRIVE APP DATA",
-        heading: "Private Cloud Backup & Offline",
-        copy: "Back up and restore your playlists, history, and preferences securely via Google Drive AppData, plus offline FLAC/AAC caching.",
-        pills: ["Drive Backup", "Keychain Auth", "SMB / WebDAV", "In-App Updater"]
-      },
-      {
-        img: "assets/screen-search.webp",
-        badge: "UNIFIED SEARCH",
-        heading: "Songs, Albums & Videos Instantly",
-        copy: "Fast unified search across songs, albums, artists, playlists, and podcasts with instant Play Next and queue controls.",
-        pills: ["Instant Results", "Queue Controls", "Lyrics Preview", "Podcasts"]
+    // 4. Staggered Spring Scroll Reveal
+    const revealTargets = Array.from(document.querySelectorAll('.reveal'));
+    const revealScrolledTargets = () => {
+      const limit = window.innerHeight + 80;
+      for (const el of revealTargets) {
+        if (!el.classList.contains('is-visible') && el.getBoundingClientRect().top <= limit) {
+          el.classList.add('is-visible');
+        }
       }
-    ];
-
-    let activeSlide = 0;
-    const stageImg = document.getElementById("stage-img");
-    const stageBadge = document.getElementById("stage-badge");
-    const stageHeading = document.getElementById("stage-heading");
-    const stageCopy = document.getElementById("stage-copy");
-    const stagePills = document.getElementById("stage-pills");
-    const stageDots = Array.from(document.querySelectorAll(".stage-dot"));
-
-    function setStageSlide(idx) {
-      activeSlide = idx;
-      const s = stageSlides[idx];
-      if (!s) return;
-      stageImg.src = s.img;
-      stageBadge.textContent = s.badge;
-      stageHeading.textContent = s.heading;
-      stageCopy.textContent = s.copy;
-      stagePills.innerHTML = s.pills.map((p) => `<span class="stage-pill">${p}</span>`).join("");
-      stageDots.forEach((d, i) => {
-        d.classList.toggle("active", i === idx);
-        d.setAttribute("aria-selected", String(i === idx));
-      });
-    }
-
-    stageDots.forEach((d, i) => d.addEventListener("click", () => setStageSlide(i)));
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setInterval(() => setStageSlide((activeSlide + 1) % stageSlides.length), 5200);
-    }
-
-    // 3. Telugu & Tamil Discovery Shelves (verified Apple Music chart artwork)
-    const teluguTamilTop = [
-  {
-    "t": "Chuttamalle",
-    "a": "Anirudh Ravichander, Shilpa Rao · Devara Part 1",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Powerhouse",
-    "a": "Anirudh Ravichander & Arivu · Coolie",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Sooseki",
-    "a": "Shreya Ghoshal · Pushpa 2 the Rule",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/45/b6/2d/45b62dd5-8ae8-05ce-d145-2ec3b87510b9/8903431001597_cover.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Manasilaayo",
-    "a": "Anirudh Ravichander, Malaysia Vasudevan, Deepthi Suresh & Yugendran Vasudevan · Vettaiyan",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b5/fa/46/b5fa4632-dd53-32fc-25fc-e390940f7a43/196872454130.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Kurchi Madathapetti",
-    "a": "S.S. Thaman, Sri Krishna, Sahithi Chaganti · Guntur Kaaram",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ff/e9/12/ffe9126b-d040-f90c-2df7-6baf1d00d1e6/cover.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Naa Ready",
-    "a": "Anirudh Ravichander, Vijay & Asal Kolaar · Leo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/b0/bf/d4/b0bfd46c-da95-2f95-1f7d-a75aa51c2465/196871252386.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Naatu Naatu",
-    "a": "Rahul Sipligunj, Kaala Bhairava & M.M. Keeravani · RRR",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/39/14/dd3914e5-a2f3-b355-51f3-9a1f0e3ca246/8903431853592_cover.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Hukum - Thalaivar Alappara",
-    "a": "Anirudh Ravichander & Super Subu · Jailer",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/29/10/dc/2910dce9-8973-7957-6a39-e8afc074aa55/197189422959.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Fear Song",
-    "a": "Anirudh Ravichander · Devara Part 1",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1d/c6/af/1dc6af82-69e9-5341-5010-a9223fc25709/8903431001368_cover.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Kaavaalaa",
-    "a": "Shilpa Rao, Anirudh Ravichander & Arunraja Kamaraj · Jailer",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/87/97/75/879775f4-51f6-dda5-9e13-f762d8f9a1fd/197189290183.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Sooreede",
-    "a": "Ravi Basrur, Krishna Kanth & Harini Ivaturi · Salaar Cease Fire - Telugu",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/20/f0/5d/20f05d1b-38f8-4eba-a650-c08b0c3c745c/197338120330.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Badass",
-    "a": "Anirudh Ravichander · Leo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/13/a8/70/13a87001-28ba-1bc7-0ca6-52cf10dd6f52/196871556415.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Bhairava Anthem",
-    "a": "Diljit Dosanjh, Deepak Blue, Santhosh Narayanan, Ramajogayya Sastry & Kumaar · Kalki 2898 Ad",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e7/8e/31/e78e31e9-b22a-f3bc-d4a2-32eebd1b9878/198588442685.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Pathala Pathala",
-    "a": "Anirudh Ravichander & Kamal Haasan · Vikram",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/41/41/01/41410135-baa0-1aab-7417-f6746b0f3c25/196589186973.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Butta Bomma",
-    "a": "S.S. Thaman, Armaan Malik · Ala Vaikunthapurramuloo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/46/aa/48/46aa4863-c1ec-4574-e98e-80b8c1f3ef69/cover.jpg/120x120bb.jpg"
-  },
-  {
-    "t": "Hey Minnale",
-    "a": "Haricharan, Shweta Mohan, G.V. Prakash Kumar & Karthik Netha · Amaran",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/14/42/d0/1442d02e-1d78-b997-d6fa-3be56a4a9fac/198846526584.jpg/120x120bb.jpg"
-  }
-];
-    const popularTelugu = [
-  {
-    "t": "Chuttamalle",
-    "a": "Anirudh Ravichander, Shilpa Rao · Devara Part 1",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Sooseki",
-    "a": "Shreya Ghoshal · Pushpa 2 the Rule",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/45/b6/2d/45b62dd5-8ae8-05ce-d145-2ec3b87510b9/8903431001597_cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Kurchi Madathapetti",
-    "a": "S.S. Thaman, Sri Krishna, Sahithi Chaganti · Guntur Kaaram",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ff/e9/12/ffe9126b-d040-f90c-2df7-6baf1d00d1e6/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Naatu Naatu",
-    "a": "Rahul Sipligunj, Kaala Bhairava & M.M. Keeravani · RRR",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/39/14/dd3914e5-a2f3-b355-51f3-9a1f0e3ca246/8903431853592_cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Fear Song",
-    "a": "Anirudh Ravichander · Devara Part 1",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1d/c6/af/1dc6af82-69e9-5341-5010-a9223fc25709/8903431001368_cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Sooreede",
-    "a": "Ravi Basrur, Krishna Kanth & Harini Ivaturi · Salaar Cease Fire - Telugu",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/20/f0/5d/20f05d1b-38f8-4eba-a650-c08b0c3c745c/197338120330.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Bhairava Anthem",
-    "a": "Diljit Dosanjh, Deepak Blue, Santhosh Narayanan, Ramajogayya Sastry & Kumaar · Kalki 2898 Ad",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e7/8e/31/e78e31e9-b22a-f3bc-d4a2-32eebd1b9878/198588442685.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Butta Bomma",
-    "a": "S.S. Thaman, Armaan Malik · Ala Vaikunthapurramuloo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/46/aa/48/46aa4863-c1ec-4574-e98e-80b8c1f3ef69/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Inkem Inkem Inkem Kaavaale",
-    "a": "Sid Sriram · Geetha Govindam",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/68/f1/52/68f1523b-3c40-f2cc-7d4a-376642897adb/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Samajavaragamana",
-    "a": "S.S. Thaman & Sid Sriram · Ala Vaikunthapurramuloo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/53/98/c1/5398c1cf-7c16-24a6-bfa3-391dc6015376/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Srivalli",
-    "a": "Javed Ali & Devi Sri Prasad · Pushpa the Rise Part - 01",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/88/6f/bd/886fbdc1-7ad7-7e3d-538e-da19319e05e0/8903431858658_cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Daavudi",
-    "a": "Nakash Aziz, Akasa · Devara Part 1 - TELUGU",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ce/84/04/ce8404fd-0fb3-b42a-7497-642e68feb574/8903431001313_cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Garam Garam",
-    "a": "Jakes Bejoy & Vishal Dadlani · Saripodhaa Sanivaaram",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/85/cf/c3/85cfc31c-c1c3-1583-3c5a-ec70f0218cc6/196872425536.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Oy Oy",
-    "a": "Siddharth & Prashanthi · Oy",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/60/23/8b/60238b0a-47d8-3c62-a227-2a18104dbc8f/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Kumkumala",
-    "a": "Pritam & Sid Sriram · Brahmastra",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/0d/bd/a7/0dbda72a-7294-9a39-b075-7a40a59811de/196589323606.jpg/500x500bb.jpg"
-  }
-];
-    const popularTamil = [
-  {
-    "t": "Powerhouse",
-    "a": "Anirudh Ravichander & Arivu · Coolie",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Manasilaayo",
-    "a": "Anirudh Ravichander, Malaysia Vasudevan, Deepthi Suresh & Yugendran Vasudevan · Vettaiyan",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b5/fa/46/b5fa4632-dd53-32fc-25fc-e390940f7a43/196872454130.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Naa Ready",
-    "a": "Anirudh Ravichander, Vijay & Asal Kolaar · Leo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/b0/bf/d4/b0bfd46c-da95-2f95-1f7d-a75aa51c2465/196871252386.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Hukum - Thalaivar Alappara",
-    "a": "Anirudh Ravichander & Super Subu · Jailer",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/29/10/dc/2910dce9-8973-7957-6a39-e8afc074aa55/197189422959.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Kaavaalaa",
-    "a": "Shilpa Rao, Anirudh Ravichander & Arunraja Kamaraj · Jailer",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/87/97/75/879775f4-51f6-dda5-9e13-f762d8f9a1fd/197189290183.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Badass",
-    "a": "Anirudh Ravichander · Leo",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/13/a8/70/13a87001-28ba-1bc7-0ca6-52cf10dd6f52/196871556415.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Pathala Pathala",
-    "a": "Anirudh Ravichander & Kamal Haasan · Vikram",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/41/41/01/41410135-baa0-1aab-7417-f6746b0f3c25/196589186973.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Hey Minnale",
-    "a": "Haricharan, Shweta Mohan, G.V. Prakash Kumar & Karthik Netha · Amaran",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/14/42/d0/1442d02e-1d78-b997-d6fa-3be56a4a9fac/198846526584.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Oorum Blood",
-    "a": "Sai Abhyankkar, Paal Dabba, bebhumika & Deepthi Suresh · Dude",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b4/62/92/b462925b-979e-4cd1-f162-4d62090d6588/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Katchi Sera",
-    "a": "Sai Abhyankkar · Think Indie",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/80/df/08/80df0808-17e7-ab41-5972-fec5f83e3819/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Aasa Kooda",
-    "a": "Sai Abhyankkar & Sai Smriti · Think Indie",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/39/42/ba/3942ba45-40bd-5d0a-d7ad-0595f1336f3f/cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Rowdy Baby",
-    "a": "Dhanush & Dhee · Maari 2",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/09/0b/4f/090b4ffb-f4eb-f975-ae79-ce5446eeabc8/718598836276.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Arabic Kuthu",
-    "a": "Anirudh Ravichander & Jonita Gandhi · Beast",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/e9/19/b9/e919b921-d5a8-9e9a-8508-3551da375aee/196626458629.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Munbe Vaa",
-    "a": "Naresh Iyer & Shreya Ghoshal · A. R. Rahman Vibration",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/18/22/45/18224513-8229-7496-7947-74b154f01686/Cover.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Kannazhaga [The Kiss of Love]",
-    "a": "Anirudh Ravichander, Dhanush & Shruti Haasan · 3",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/14/68/0b/14680b61-b04d-f50e-dd26-35725cfb8e6a/886444343015.jpg/500x500bb.jpg"
-  },
-  {
-    "t": "Vaseegara",
-    "a": "Bombay Jayashri, Harris Jayaraj & Thamarai · Minnalae",
-    "e": false,
-    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/2a/08/79/2a087906-6b83-f9f1-f369-2b3d5dc6d917/197189259401.jpg/500x500bb.jpg"
-  }
-];
-
-    document.getElementById("songs-scroller").innerHTML = teluguTamilTop.map((s) => `
-      <div class="song-row">
-        <img class="song-thumb" src="${s.img}" alt="${s.t}" />
-        <div class="song-info">
-          <div class="song-title-line">
-            <span>${s.t}</span>
-            ${s.e ? '<span class="explicit-badge" aria-label="Explicit">E</span>' : ""}
-          </div>
-          <div class="song-artist">${s.a}</div>
-        </div>
-      </div>
-    `).join("");
-
-    function renderAlbums(targetId, list) {
-      document.getElementById(targetId).innerHTML = list.map((item) => `
-        <div class="album-card">
-          <img class="album-art" src="${item.img}" alt="${item.t}" />
-          <div class="album-title">
-            <span>${item.t}</span>
-            ${item.e ? '<span class="explicit-badge" aria-label="Explicit">E</span>' : ""}
-          </div>
-          <div class="album-artist">${item.a}</div>
-        </div>
-      `).join("");
-    }
-
-    renderAlbums("telugu-scroller", popularTelugu);
-    renderAlbums("tamil-scroller", popularTamil);
-
-    // 4. Scroller Arrows
-    const replayTrack = document.getElementById("replay-track");
-    document.getElementById("replay-prev").addEventListener("click", () => replayTrack.scrollBy({ left: -270, behavior: "smooth" }));
-    document.getElementById("replay-next").addEventListener("click", () => replayTrack.scrollBy({ left: 270, behavior: "smooth" }));
-
-    document.querySelectorAll("[data-scroll]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = document.getElementById(btn.dataset.scroll);
-        const dir = Number(btn.dataset.dir || 1);
-        if (target) target.scrollBy({ left: dir * 560, behavior: "smooth" });
-      });
-    });
-
-    // 5. Sideload Install Guide Modal + Method Tabs
-    const installData = {
-      altstore: [
-        ["Download the latest IPA", "Grab <code>BitChord-v1.1.0.ipa</code> directly from GitHub Releases in Safari."],
-        ["Import into AltStore", "Open AltStore &rarr; My Apps, tap + and select the downloaded IPA."],
-        ["Trust Developer Profile", "Open Settings &rarr; General &rarr; VPN &amp; Device Management and tap Trust."]
-      ],
-      esign: [
-        ["Import Certificate", "Open ESign on your iPhone and load your <code>.p12</code> + <code>.mobileprovision</code> cert."],
-        ["Sign BitChord IPA", "Import <code>BitChord-v1.1.0.ipa</code> under Apps and tap Signature."],
-        ["Install On-Device", "Tap Install directly on your iPhone &mdash; no PC or Mac required."]
-      ],
-      sidestore: [
-        ["Enable SideStore VPN", "Turn on WireGuard/StosVPN with your one-time pairing file ready."],
-        ["Add BitChord IPA", "Open SideStore &rarr; My Apps &rarr; + and pick the downloaded IPA."],
-        ["Wireless Auto-Refresh", "Refresh BitChord anytime over Wi-Fi right from your iPhone."]
-      ]
     };
-
-    const modal = document.getElementById("install-modal");
-    const stepsBody = document.getElementById("install-steps-body");
-    const openModal = () => modal.classList.add("open");
-    const closeModal = () => modal.classList.remove("open");
-
-    ["open-install-nav", "open-install-hero", "open-install-phone", "open-install-footer"].forEach((id) => {
-      document.getElementById(id)?.addEventListener("click", openModal);
-    });
-    document.getElementById("modal-close").addEventListener("click", closeModal);
-    modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
-
-    document.querySelectorAll(".install-tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        document.querySelectorAll(".install-tab").forEach((t) => {
-          const active = t === tab;
-          t.classList.toggle("active", active);
-          t.setAttribute("aria-selected", String(active));
-        });
-        const steps = installData[tab.dataset.install] || installData.altstore;
-        stepsBody.innerHTML = steps.map(([head, body], i) => `
-          <div class="install-step">
-            <span class="step-num">${i + 1}</span>
-            <div><strong>${head}</strong><span>${body}</span></div>
-          </div>
-        `).join("");
-      });
-    });
-
-    // 6. Live GitHub Release & Stars Hydration
-    (async function hydrateGitHub() {
-      try {
-        const [repoRes, relRes] = await Promise.all([
-          fetch("https://api.github.com/repos/K007-K/BitChord"),
-          fetch("https://api.github.com/repos/K007-K/BitChord/releases/latest")
-        ]);
-        if (repoRes.ok) {
-          const repo = await repoRes.json();
-          if (typeof repo.stargazers_count === "number") {
-            const s = repo.stargazers_count.toLocaleString();
-            document.getElementById("footer-star-label").textContent = `Star this repo (${s})`;
-            document.getElementById("hero-star-label").textContent = `Star on GitHub`;
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
           }
-        }
-        if (relRes.ok) {
-          const rel = await relRes.json();
-          const tag = rel.tag_name || "v1.1.0";
-          const ipa = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith(".ipa"));
-          const dlUrl = ipa ? ipa.browser_download_url : rel.html_url;
-          const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MB unsigned IPA` : "unsigned IPA";
+        },
+        { threshold: 0.01, rootMargin: '80px 0px 80px 0px' }
+      );
+      revealTargets.forEach((el) => observer.observe(el));
+      window.addEventListener('scroll', revealScrolledTargets, { passive: true });
+      window.addEventListener('hashchange', () => setTimeout(revealScrolledTargets, 60));
+      revealScrolledTargets();
+    } else {
+      revealTargets.forEach((el) => el.classList.add('is-visible'));
+    }
+  </script>
+  <script>
+    // 5. Interactive 2D Synced Lyrics Player
+    (() => {
+      const lyricsTrack = document.getElementById('lyrics-track');
+      const heroPhone = document.getElementById('hero-phone-toggle');
+      const stateLabel = document.getElementById('lyrics-state-label');
+      const heartBtn = document.getElementById('hero-heart-btn');
+      if (!lyricsTrack || !heroPhone) return;
 
-          document.getElementById("hero-download-label").textContent = `Download ${tag}`;
-          document.getElementById("stage-download-label").textContent = `Download iOS ${tag}`;
-          document.getElementById("closing-download-label").textContent = `Download ${tag}`;
-          document.getElementById("modal-download-btn").textContent = `Download IPA (${tag})`;
+      const lines = Array.from(lyricsTrack.querySelectorAll('.lyric-line'));
+      let currentIdx = 1;
+      let paused = false;
 
-          ["hero-download-btn", "stage-download-btn", "closing-download-btn", "modal-download-btn"].forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) el.href = dlUrl;
-          });
-
-          document.getElementById("hero-release-meta").innerHTML = `<strong>${tag}</strong> &middot; ${sizeMB} &middot; In-app updater included`;
-          document.getElementById("stage-release-meta").innerHTML = `Signed-ready IPA for iPhone &amp; iPad &middot; ${sizeMB}`;
-        }
-      } catch (err) {
-        console.error("GitHub metadata hydration failed:", err);
+      function renderLyrics() {
+        lines.forEach((el, idx) => {
+          el.classList.remove('active', 'past');
+          if (idx < currentIdx) el.classList.add('past');
+          if (idx === currentIdx) el.classList.add('active');
+        });
+        const target = lines[currentIdx];
+        if (!target) return;
+        const offset = Math.max(0, target.offsetTop - 52);
+        lyricsTrack.style.transform = `translateY(-${offset}px)`;
       }
+
+      lines.forEach((el, idx) => {
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          currentIdx = idx;
+          renderLyrics();
+        });
+      });
+
+      heroPhone.addEventListener('click', (e) => {
+        if (e.target.closest('button, a, .lyric-line')) return;
+        paused = !paused;
+        if (stateLabel) stateLabel.textContent = paused ? 'PAUSED' : 'PLAYING';
+      });
+
+      heartBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        heartBtn.classList.toggle('liked');
+      });
+
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setInterval(() => {
+          if (paused) return;
+          currentIdx = (currentIdx + 1) % lines.length;
+          if (currentIdx === 0) currentIdx = 1;
+          renderLyrics();
+        }, 2500);
+      }
+
+      renderLyrics();
+
+      // Hydrate latest K007-K/BitChord IPA release label dynamically
+      (async () => {
+        try {
+          const res = await fetch('https://api.github.com/repos/K007-K/BitChord/releases/latest');
+          if (!res.ok) return;
+          const rel = await res.json();
+          const tag = rel.tag_name || 'v1.1.0';
+          const ipa = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith('.ipa'));
+          const dlUrl = ipa ? ipa.browser_download_url : rel.html_url;
+          const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MB unsigned IPA` : 'unsigned IPA';
+          const btn = document.getElementById('hero-download-btn');
+          const lbl = document.getElementById('hero-download-label');
+          const meta = document.getElementById('hero-release-meta');
+          if (btn) btn.href = dlUrl;
+          if (lbl) lbl.textContent = `Download ${tag}`;
+          if (meta) meta.innerHTML = `<strong>${tag}</strong> &middot; ${sizeMB} &middot; In-app updater included`;
+        } catch (err) {
+          console.error('GitHub release hydration failed:', err);
+        }
+      })();
     })();
   </script>
 </body>
