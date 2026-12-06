@@ -32,6 +32,10 @@ final class CollectionsStore {
     @ObservationIgnored var enqueueDownloads: ([Song], DownloadTarget?) -> Void = { _, _ in }
     /// Takes a deleted playlist's page off every tab's stack.
     @ObservationIgnored var closePages: (String) -> Void = { _ in }
+    /// Notifies offline sync when Liked Music or a playlist updates.
+    @ObservationIgnored var onLikedSongsLoaded: @MainActor ([Song]) -> Void = { _ in }
+    @ObservationIgnored var onPlaylistChanged: @MainActor (String, String?, String?) -> Void = { _, _, _ in }
+    @ObservationIgnored var onPlaylistLoaded: @MainActor (String, DetailPage, [Song]) -> Void = { _, _, _ in }
 
     init(service: CollectionsService, likeState: LikeState) {
         self.service = service
@@ -89,6 +93,23 @@ final class CollectionsStore {
                 let kept = path.filter { $0.browseId != browseId }
                 if kept.count != path.count { router.setPath(kept, for: tab) }
             }
+        }
+        store.onLikedSongsLoaded = { [weak model] songs in
+            model?.offlineSync.enqueueLikedSongsIfEnabled(songs)
+        }
+        store.onPlaylistChanged = { [weak model] browseId, title, artwork in
+            Task { [weak model] in
+                await model?.offlineSync.syncPlaylistIfEnabled(browseId: browseId, knownTitle: title, knownArtwork: artwork)
+            }
+        }
+        store.onPlaylistLoaded = { [weak model] browseId, page, songs in
+            model?.offlineSync.enqueuePlaylistSongsIfEnabled(
+                browseId: browseId,
+                title: page.title,
+                subtitle: page.subtitle,
+                artwork: page.thumbnailUrl,
+                songs: songs
+            )
         }
         stores[key] = Entry(model: model, store: store)
         return store
@@ -219,7 +240,10 @@ final class CollectionsStore {
         }
         guard mine == libraryGeneration, listener == service.listenerKey else { return }
         if preserveExisting, next.value == nil, library.value != nil { return }
-        if next.value != nil { libraryStale = false }
+        if let pageValue = next.value {
+            libraryStale = false
+            onLikedSongsLoaded(pageValue.likedSongs)
+        }
         library = next
         libraryListener = listener
         libraryFetched = true
@@ -368,6 +392,7 @@ final class CollectionsStore {
             let added = try await service.addToPlaylist(playlistId: playlist.playlistId, videoIds: fresh.map(\.videoId))
             libraryStale = true
             for song in fresh { appendToOpenPlaylist(playlist.browseId, song: song, setVideoId: added[song.videoId]) }
+            onPlaylistChanged(playlist.browseId, playlist.title, playlist.thumbnailUrl)
             return false
         } catch {
             return nil
@@ -446,6 +471,7 @@ final class CollectionsStore {
             page.suggestedSongs.removeAll { $0.videoId == song.videoId }
         }
         appendToOpenPlaylist(browseId, song: song, setVideoId: added[song.videoId])
+        onPlaylistChanged(browseId, page(browseId)?.title, page(browseId)?.thumbnailUrl)
     }
 
     /// Puts `song` at the end of the open playlist page — where YouTube puts it. An empty playlist
@@ -589,6 +615,9 @@ final class CollectionsStore {
         guard pageGeneration[browseId] == generation else { return }
         pages[browseId] = loaded
         if let more { await fillIn(browseId, token: more, generation: generation) }
+        if type == .playlist, let finalSongs = pages[browseId]?.songs.value, let finalPage = pages[browseId] {
+            onPlaylistLoaded(browseId, finalPage, finalSongs)
+        }
     }
 
     /// Follows a page's continuations, appending each to what is already on screen; stops when the

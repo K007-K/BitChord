@@ -97,6 +97,16 @@ public final class AppSettings {
         didSet { write(.wifiOnlyDownloads, wifiOnlyDownloads) }
     }
 
+    /// Automatically download tracks when liked and keep the Liked Music feed downloaded offline.
+    public var keepLikedDownloaded: Bool = false {
+        didSet { write(.keepLikedDownloaded, keepLikedDownloaded) }
+    }
+
+    /// Automatically keep selected playlists downloaded offline when tracks are added or synced.
+    public var autoSyncPlaylists: Bool = false {
+        didSet { write(.autoSyncPlaylists, autoSyncPlaylists) }
+    }
+
     // MARK: Playback
 
     /// Crossfade length in seconds; 0 is off. Clamped to ``crossfadeRange``.
@@ -476,6 +486,11 @@ public final class AppSettings {
         didSet { write(.pinnedPlaylists, pinnedPlaylists.joined(separator: ",")) }
     }
 
+    /// Normalized browse ids of playlists opted into automatic offline syncing.
+    public private(set) var syncedPlaylistIds: [String] = [] {
+        didSet { write(.syncedPlaylistIds, syncedPlaylistIds.joined(separator: ",")) }
+    }
+
     // MARK: WebDAV and SMB
 
     /// WebDAV server root, trimmed and without a trailing slash. Empty means unconfigured.
@@ -778,6 +793,41 @@ public final class AppSettings {
         return true
     }
 
+    /// Normalizes a playlist identifier (`PL...`, `VLPL...`, or `local:playlist:...`) to `VL...`.
+    public static func normalizedSyncedPlaylistId(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("local:playlist:") {
+            return normalizedSyncedPlaylistId(String(trimmed.dropFirst("local:playlist:".count)))
+        }
+        guard !trimmed.isEmpty else { return "" }
+        return trimmed.hasPrefix("VL") ? trimmed : "VL\(trimmed)"
+    }
+
+    public func isPlaylistSynced(_ browseId: String) -> Bool {
+        let normalized = Self.normalizedSyncedPlaylistId(browseId)
+        guard !normalized.isEmpty else { return false }
+        return syncedPlaylistIds.contains(normalized)
+    }
+
+    public func setPlaylistSynced(_ browseId: String, synced: Bool) {
+        let normalized = Self.normalizedSyncedPlaylistId(browseId)
+        guard !normalized.isEmpty else { return }
+        if synced {
+            if !syncedPlaylistIds.contains(normalized) {
+                syncedPlaylistIds.append(normalized)
+            }
+        } else {
+            syncedPlaylistIds.removeAll { $0 == normalized }
+        }
+    }
+
+    @discardableResult
+    public func togglePlaylistSynced(_ browseId: String) -> Bool {
+        let next = !isPlaylistSynced(browseId)
+        setPlaylistSynced(browseId, synced: next)
+        return next
+    }
+
     /// Saves the WebDAV connection. The URL is trimmed with trailing slashes removed, the username
     /// trimmed; the password goes to the Keychain as given ("" forgets it).
     public func configureWebDAV(url: String, username: String, password: String) {
@@ -906,6 +956,8 @@ public final class AppSettings {
         migrateDownloadQuality()
         downloadQuality = readEnum(.downloadQuality, default: .lossless)
         wifiOnlyDownloads = readBool(.wifiOnlyDownloads, default: true)
+        keepLikedDownloaded = readBool(.keepLikedDownloaded, default: false)
+        autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)
 
         crossfadeSeconds = readInt(.crossfadeSeconds, default: 0)
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
@@ -977,6 +1029,10 @@ public final class AppSettings {
         detailSongSorts = readDetailSongSorts()
         pinnedPlaylists = (readString(.pinnedPlaylists) ?? "")
             .split(separator: ",").map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        syncedPlaylistIds = (readString(.syncedPlaylistIds) ?? "")
+            .split(separator: ",")
+            .map { Self.normalizedSyncedPlaylistId(String($0)) }
+            .filter { !$0.isEmpty }
 
         webdavUrl = readString(.webdavUrl) ?? ""
         webdavUsername = readString(.webdavUsername) ?? ""

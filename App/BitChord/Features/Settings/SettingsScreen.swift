@@ -26,6 +26,7 @@ struct SettingsScreen: View {
     @State private var metered: Bool?
     @State private var picking: QualityTarget?
     @State private var pickingDownloadQuality = false
+    @State private var pickingSyncedPlaylists = false
     @State private var pickingAutomixPerformance = false
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
@@ -111,6 +112,7 @@ struct SettingsScreen: View {
         }
         .sheet(item: $picking) { target in qualitySheet(target) }
         .sheet(isPresented: $pickingDownloadQuality) { downloadQualitySheet }
+        .sheet(isPresented: $pickingSyncedPlaylists) { SyncedPlaylistsSheet() }
         .sheet(isPresented: $pickingAutomixPerformance) { automixPerformanceSheet }
         .sheet(isPresented: $pickingDirectSourceStream) { directSourceStreamSheet }
         .sheet(isPresented: $pickingLanguage) {
@@ -151,7 +153,8 @@ struct SettingsScreen: View {
                            animatedCanvas: settings.animatedCanvas,
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
-                           diagnosticLog: settings.keepDiagnosticLog)
+                           diagnosticLog: settings.keepDiagnosticLog,
+                           offlineSyncEnabled: settings.keepLikedDownloaded || (settings.autoSyncPlaylists && !settings.syncedPlaylistIds.isEmpty))
     }
 
     private var backup: SettingsBackup {
@@ -218,6 +221,38 @@ struct SettingsScreen: View {
             SettingsSubToggleRow(title: L10n.downloadWifiOnly,
                                  badge: settings.wifiOnlyDownloads && metered == true ? L10n.blocking : nil,
                                  isOn: $settings.wifiOnlyDownloads)
+        case .keepLikedDownloaded:
+            SettingsToggleRow(symbol: "heart.fill",
+                              title: "Keep liked songs downloaded",
+                              subtitle: app.accounts.isSignedIn ? "Automatically download songs you like for offline listening" : "Sign in to sync Liked Music offline",
+                              enabled: app.accounts.isSignedIn,
+                              isOn: $settings.keepLikedDownloaded)
+        case .autoSyncPlaylists:
+            SettingsToggleRow(symbol: "arrow.triangle.2.circlepath",
+                              title: "Auto-sync playlists",
+                              subtitle: settings.syncedPlaylistIds.isEmpty
+                                  ? "Automatically download new tracks added to selected playlists"
+                                  : "\(settings.syncedPlaylistIds.count) playlist\(settings.syncedPlaylistIds.count == 1 ? "" : "s") selected",
+                              enabled: app.accounts.isSignedIn,
+                              isOn: $settings.autoSyncPlaylists)
+        case .syncedPlaylists:
+            SettingsRow(title: "Synced playlists",
+                        subtitle: settings.syncedPlaylistIds.isEmpty ? "Choose which playlists stay downloaded automatically" : nil,
+                        value: settings.syncedPlaylistIds.isEmpty ? "None" : "\(settings.syncedPlaylistIds.count)",
+                        enabled: app.accounts.isSignedIn) {
+                pickingSyncedPlaylists = true
+            }
+            .padding(.leading, SettingsMetrics.textInset)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
+        case .syncNow:
+            SettingsRow(title: "Sync downloads now",
+                        subtitle: app.offlineSync.isSyncing ? "Checking liked songs and synced playlists..." : "Check for missing tracks now",
+                        value: app.offlineSync.isSyncing ? "Syncing" : nil,
+                        enabled: app.accounts.isSignedIn && !app.offlineSync.isSyncing) {
+                Task { await app.offlineSync.syncNow() }
+            }
+            .padding(.leading, SettingsMetrics.textInset)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
 
         case .preferMusicOnly:
             SettingsToggleRow(symbol: "play.rectangle", title: L10n.preferMusicOnly,

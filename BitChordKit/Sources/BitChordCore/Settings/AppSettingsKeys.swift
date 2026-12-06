@@ -13,6 +13,9 @@ extension AppSettings {
         case upgradeLengthSlackSeconds = "upgrade_length_slack_seconds"
         case downloadQuality = "audio_quality_download"
         case wifiOnlyDownloads = "wifi_only_downloads"
+        case keepLikedDownloaded = "keep_liked_downloaded"
+        case autoSyncPlaylists = "auto_sync_playlists"
+        case syncedPlaylistIds = "synced_playlist_ids"
 
         // Playback
         case crossfadeSeconds = "crossfade_seconds"
@@ -149,7 +152,7 @@ extension AppSettings {
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
-                 .homeRecentsViewType, .pinnedPlaylists, .searchHistory, .webdavUrl,
+                 .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory, .webdavUrl,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,

@@ -105,6 +105,9 @@ struct BrowseActionsSheet: View {
         if remote {
             downloadAllRow
         }
+        if remote, item.type == .playlist {
+            autoSyncRow
+        }
         if fromCard {
             SheetActionRow(symbol: AppSymbol.chevronRight, label: DetailText.openLabel(of: item.type), identifier: "browseActions.open") {
                 close()
@@ -209,6 +212,26 @@ struct BrowseActionsSheet: View {
             identifier: "browseActions.downloadAll"
         ) {
             act { store.downloadAll($0, item: item) }
+        }
+    }
+
+    private var autoSyncRow: some View {
+        let synced = settings.autoSyncPlaylists && settings.isPlaylistSynced(item.browseId)
+        return SheetActionRow(
+            symbol: "arrow.triangle.2.circlepath",
+            label: "Auto-sync playlist",
+            value: synced ? "On" : L10n.off,
+            tint: synced ? Color.accentColor : nil,
+            identifier: "browseActions.autoSync"
+        ) {
+            Haptics.shared.play(synced ? .toggleOff : .toggleOn)
+            if synced {
+                settings.setPlaylistSynced(item.browseId, synced: false)
+            } else {
+                settings.autoSyncPlaylists = true
+                settings.setPlaylistSynced(item.browseId, synced: true)
+            }
+            close()
         }
     }
 

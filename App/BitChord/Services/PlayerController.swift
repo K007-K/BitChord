@@ -95,6 +95,8 @@ final class PlayerController {
     @ObservationIgnored var partyTransport: (@MainActor (_ playing: Bool) async -> Bool)?
     /// Tells Listen Together the listener moved the playhead, so the party follows.
     @ObservationIgnored var partySeekIntent: (@MainActor () -> Void)?
+    /// Notifies listeners (offline sync) immediately when the user likes a track.
+    @ObservationIgnored var onSongLiked: (@MainActor (Song) -> Void)?
     @ObservationIgnored private var observers: [ObjectIdentifier: PlaybackEventObserver] = [:]
     @ObservationIgnored private var trackers: [ChangeTracker] = []
 
@@ -508,6 +510,9 @@ final class PlayerController {
 
     private func setLike(_ status: LikeStatus, for song: Song) {
         likeState.set(status, for: song.videoId)
+        if status == .like {
+            onSongLiked?(song)
+        }
         if song.videoId == currentSong?.videoId {
             engine.setFeedback(status)
             observers.values.forEach { $0.playback(didChangeLike: status, song: song) }

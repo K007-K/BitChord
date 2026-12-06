@@ -99,6 +99,8 @@ final class AppModel {
     @ObservationIgnored let palettes: ArtworkPaletteCache
     @ObservationIgnored let launch: AppLaunchOptions
 
+    /// Coordinates automatic offline downloads for liked songs and selected auto-synced playlists.
+    @ObservationIgnored let offlineSync = OfflineSyncController()
     /// Lyrics from the sixteen providers, with InnerTube's signed-in client behind the two YouTube ones.
     @ObservationIgnored private(set) lazy var lyrics = LyricsRepository(
         session: BitChordHTTP.session,
@@ -386,6 +388,7 @@ final class AppModel {
         let alignment = versionAlignment
         player.versionAligner = { source, target in await alignment.offset(from: source, to: target) }
         alignment.publishStatus(to: player)
+        player.onSongLiked = { [weak self] song in self?.offlineSync.handleSongLiked(song) }
     }
 
     /// The live app: shared settings, the Keychain, the shared InnerTube client, the disk cache.
@@ -462,6 +465,7 @@ final class AppModel {
             automixBudget.value = AutomixAnalysisBudget(mode)
         })
         listenTogether.start()
+        offlineSync.start(in: self)
         // Keep the audio output route snapshot fresh even while Now Playing is closed (e.g. Discord status).
         outputRouteTask?.cancel()
         outputRouteTask = AudioOutputStatus.shared.followAudioSession()
@@ -517,6 +521,7 @@ final class AppModel {
             // Downloads re-attach to their background session soon after launch, off the first frame.
             try? await Task.sleep(for: .seconds(2))
             _ = self.downloads
+            self.offlineSync.scheduleInitialSync()
         }
         Task.detached(priority: .utility) { [streamResolver] in
             await streamResolver.prewarm()

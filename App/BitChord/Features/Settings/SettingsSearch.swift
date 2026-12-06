@@ -46,7 +46,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Audio quality
     case source, onWifi, onMobileData, dolbyAtmos, directSourceStream
     // Downloads
-    case downloadQuality, downloadWifiOnly
+    case downloadQuality, downloadWifiOnly, keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
     case preferMusicOnly, loudnessNormalization, crossfade, automix, automixPerformance, skipSilence,
          spatialAudio, equalizer
@@ -100,6 +100,8 @@ struct SettingsVisibility: Hashable {
     var alternateIcons = true
     /// Sharing the log file only means something while it is being kept.
     var diagnosticLog = true
+    /// Shows manual offline sync when liked-song or playlist auto-sync is enabled.
+    var offlineSyncEnabled = false
 }
 
 /// The Settings screen's rows, grouped and filtered.
@@ -177,7 +179,10 @@ enum SettingsCatalog {
             SettingsGroupSpec(id: "downloads", header: L10n.downloads, rows: [
                 row(.downloadQuality, L10n.downloadQuality, "offline", "lossless"),
                 row(.downloadWifiOnly, L10n.downloadWifiOnly, "wi-fi", "cellular", sub: true),
-            ]),
+                row(.keepLikedDownloaded, "Keep liked songs downloaded", "liked", "hearts", "offline", "auto download"),
+                row(.autoSyncPlaylists, "Auto-sync playlists", "playlists", "sync", "offline", "auto download"),
+                row(.syncedPlaylists, "Synced playlists", "playlists", "auto sync", "offline", sub: true),
+            ] + (v.offlineSyncEnabled ? [row(.syncNow, "Sync downloads now", "sync", "liked", "playlists", sub: true)] : [])),
             SettingsGroupSpec(id: "playback", header: L10n.playback, rows: playback),
             SettingsGroupSpec(id: "appearance", header: L10n.appearance, rows: appearance),
             SettingsGroupSpec(id: "storage", header: L10n.storage, rows: [
