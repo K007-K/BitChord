@@ -201,6 +201,12 @@
       }
     }
 
+    @media (max-width: 920px) {
+      .nav-links {
+        display: none;
+      }
+    }
+
     .hero-ref-card {
       position: relative;
       isolation: isolate;
@@ -230,67 +236,95 @@
       background: radial-gradient(120% 90% at 50% 40%, transparent 30%, rgba(0, 0, 0, 0.58) 100%);
     }
 
-    .hero-ref-header {
+    .hero-ref-grid {
       position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 46px 24px 36px;
-      text-align: center;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      align-items: end;
+      gap: 28px;
+      padding: 0 44px;
     }
 
-    @media (min-width: 640px) {
-      .hero-ref-header {
-        padding-top: 56px;
-        padding-bottom: 40px;
-      }
+    .hero-ref-copy {
+      align-self: center;
+      min-width: 0;
+      padding: 46px 0 50px;
+      text-align: left;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      flex-shrink: 0;
     }
 
     .hero-brand-wordmark {
-      height: 44px;
-      width: auto;
+      width: clamp(220px, 26vw, 316px);
+      height: auto;
       display: block;
-      margin-bottom: 18px;
+      margin: 0 0 14px;
     }
 
-    @media (min-width: 640px) {
-      .hero-brand-wordmark {
-        height: 52px;
-      }
-    }
-
-    .hero-ref-title {
+    .hero-tagline {
       font-family: var(--font-display);
-      font-size: clamp(32px, 4.4vw, 48px);
-      font-weight: 800;
-      line-height: 1.05;
-      letter-spacing: -0.035em;
-      text-wrap: balance;
+      font-size: clamp(1.3rem, 1.05rem + 1.25vw, 1.9rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: rgba(255, 255, 255, 0.74);
+      margin-bottom: 14px;
+      line-height: 1.15;
     }
 
-    .hero-ref-title .white { color: #ffffff; }
-    .hero-ref-title .muted { color: rgba(255, 255, 255, 0.45); }
+    .hero-subtitle {
+      font-size: clamp(0.94rem, 0.89rem + 0.2vw, 1.04rem);
+      color: rgba(255, 255, 255, 0.66);
+      max-width: 530px;
+      margin-bottom: 26px;
+      line-height: 1.62;
+    }
 
     .hero-ref-actions {
-      margin-top: 26px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 12px;
+      justify-content: flex-start;
+      gap: 10px;
+      margin-bottom: 18px;
     }
 
     .btn-ref-white {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      height: 44px;
-      padding: 0 20px;
+      height: 42px;
+      padding: 0 18px;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       color: #000000;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
+      white-space: nowrap;
       transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-spring);
     }
 
@@ -304,38 +338,40 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      height: 44px;
-      padding: 0 20px;
+      height: 42px;
+      padding: 0 17px;
       border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.04);
       color: #ffffff;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
+      white-space: nowrap;
       box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.22);
       transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-spring);
     }
 
     .btn-ref-glass:hover {
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.09);
       box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.45);
       transform: translateY(-1px);
     }
 
     .hero-ref-meta-1 {
-      margin-top: 20px;
-      font-size: 13px;
-      color: rgba(255, 255, 255, 0.5);
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.54);
     }
 
     .hero-ref-meta-2 {
-      margin-top: 4px;
+      margin-top: 6px;
       font-size: 13px;
-      color: rgba(255, 255, 255, 0.5);
+      color: rgba(255, 255, 255, 0.52);
     }
 
     .hero-ref-meta-1 strong,
+    .hero-ref-meta-2 strong,
     .hero-ref-meta-2 a {
-      color: rgba(255, 255, 255, 0.82);
-      font-weight: 500;
+      color: rgba(255, 255, 255, 0.86);
+      font-weight: 600;
     }
 
     .hero-ref-meta-2 a:hover {
@@ -344,16 +380,13 @@
       text-underline-offset: 4px;
     }
 
-    /* Cropped Centered 2D iPhone */
+    /* Cropped Flat Bottom-Edge 2D iPhone */
     .hero-phone-clip {
       position: relative;
-      height: 440px;
-    }
-
-    @media (min-width: 640px) {
-      .hero-phone-clip {
-        height: 520px;
-      }
+      align-self: end;
+      width: 100%;
+      height: 540px;
+      margin-top: 28px;
     }
 
     .hero-phone-scaler {
@@ -361,15 +394,50 @@
       left: 50%;
       top: 0;
       transform-origin: top center;
-      transform: translateX(-50%) scale(0.78);
+      transform: translateX(-50%) scale(0.96);
     }
 
-    @media (min-width: 460px) {
-      .hero-phone-scaler { transform: translateX(-50%) scale(0.9); }
+    @media (min-width: 1120px) {
+      .hero-phone-scaler {
+        transform: translateX(-50%) scale(1);
+      }
     }
 
-    @media (min-width: 640px) {
-      .hero-phone-scaler { transform: translateX(-50%) scale(1); }
+    @media (max-width: 920px) {
+      .hero-ref-grid {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0 22px;
+        gap: 22px;
+      }
+      .hero-ref-copy {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 36px 0 8px;
+      }
+      .hero-brand-wordmark {
+        margin: 0 auto 14px;
+      }
+      .hero-ref-actions {
+        justify-content: center;
+      }
+      .hero-phone-clip {
+        height: 410px;
+        margin-top: 6px;
+      }
+      .hero-phone-scaler {
+        transform: translateX(-50%) scale(0.86);
+      }
+    }
+
+    @media (max-width: 460px) {
+      .hero-phone-clip {
+        height: 360px;
+      }
+      .hero-phone-scaler {
+        transform: translateX(-50%) scale(0.75);
+      }
     }
 
     .iphone-chassis {
@@ -634,149 +702,347 @@
       line-height: 1.6;
     }
 
-    /* Highlight Gradient Cards Carousel (matching reference box showcase) */
-    .showcase-track {
+    /* Integrations Strip + Reference Replay Showcase Box */
+    .integrations-section {
+      max-width: var(--max-width);
+      margin: 56px auto 0;
+      padding: 0 24px;
+      text-align: center;
+    }
+
+    .ref-section-heading {
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: #ffffff;
+    }
+
+    .ref-section-sub {
+      margin: 5px auto 0;
+      max-width: 580px;
+      font-size: 13px;
+      line-height: 18px;
+      color: rgba(255, 255, 255, 0.5);
+      text-wrap: balance;
+    }
+
+    .integrations-list {
+      margin-top: 30px;
       display: flex;
-      gap: 14px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scroll-behavior: smooth;
-      padding: 4px 2px 10px;
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 22px 36px;
+      list-style: none;
     }
 
-    .showcase-track::-webkit-scrollbar {
-      display: none;
+    .integrations-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: rgba(255, 255, 255, 0.8);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
-    @media (min-width: 1080px) {
-      .showcase-track {
-        justify-content: safe center;
+    .integrations-item svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      fill: currentColor;
+    }
+
+    .replay-section {
+      max-width: var(--max-width);
+      margin: 60px auto 0;
+      padding: 0 24px 20px;
+      scroll-margin-top: 72px;
+    }
+
+    .replay-box {
+      overflow: hidden;
+      border-radius: 24px;
+      background: #0a0a0a;
+      padding: 48px 0 30px;
+      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1);
+    }
+
+    @media (min-width: 640px) {
+      .replay-box {
+        padding-top: 54px;
       }
     }
 
-    .showcase-card {
+    .replay-header {
+      padding: 0 24px;
+      text-align: center;
+    }
+
+    .replay-track {
+      margin-top: 34px;
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      padding: 8px 40px 14px;
+      scrollbar-width: none;
+      list-style: none;
+    }
+
+    .replay-track::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (max-width: 680px) {
+      .integrations-section {
+        margin-top: 42px;
+        padding: 0 16px;
+      }
+      .replay-section {
+        margin-top: 46px;
+        padding: 0 16px 14px;
+      }
+      .replay-track {
+        padding: 8px 20px 14px;
+      }
+    }
+
+    .replay-card {
       position: relative;
+      display: block;
+      flex: 0 0 300px;
+      width: 300px;
+      aspect-ratio: 1.586;
+      overflow: hidden;
+      border-radius: 20px;
       scroll-snap-align: center;
-      flex: 0 0 248px;
-      height: 168px;
-      border-radius: 18px;
-      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.35s var(--ease-spring);
+    }
+
+    .replay-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .rc-mesh-bg {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+
+    .rc-mesh-canvas {
+      position: absolute;
+      inset: 0;
+      transform: scale(1.3);
+      filter: blur(20px);
+    }
+
+    .rc-blob {
+      position: absolute;
+      aspect-ratio: 1 / 1;
+      width: 124%;
+      border-radius: 9999px;
+      transform: translate(-50%, -50%);
+    }
+
+    .rc-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.3) 55%, rgba(0, 0, 0, 0.55) 100%);
+    }
+
+    .rc-spot {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255, 255, 255, 0.22), transparent 70%);
+      transition: opacity 0.45s ease;
+    }
+
+    .replay-card:hover .rc-spot,
+    .replay-card:hover .rc-border-glow {
+      opacity: 1;
+    }
+
+    .rc-ring {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
+
+    .rc-border-glow {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      opacity: 0;
+      background: radial-gradient(180px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255, 255, 255, 0.9), transparent 70%);
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      transition: opacity 0.45s ease;
+    }
+
+    .rc-inner {
+      position: relative;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      overflow: hidden;
-      background: var(--box-grad-slate);
-      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
-      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), background 0.35s var(--ease-smooth);
+      height: 100%;
+      padding: 16px 18px;
+      color: #ffffff;
     }
 
-    .showcase-card--slate { background: var(--box-grad-slate); }
-    .showcase-card--teal { background: var(--box-grad-teal); }
-    .showcase-card--indigo { background: var(--box-grad-indigo); }
-    .showcase-card--moss { background: var(--box-grad-moss); }
-    .showcase-card--taupe { background: var(--box-grad-taupe); }
-
-    .showcase-card:hover {
-      transform: translateY(-4px) scale(1.008);
-      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.45);
-    }
-
-    .sc-top {
+    .rc-top {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-family: var(--font-mono);
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      color: var(--text-secondary);
-      text-transform: uppercase;
+      align-items: flex-start;
     }
 
-    .sc-main-stat {
-      font-family: var(--font-display);
-      font-size: 1.45rem;
+    .rc-eyebrow {
+      flex: 1;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 13px;
+      letter-spacing: 1.4px;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .rc-wave {
+      margin-left: 10px;
+      width: 34px;
+      height: 22px;
+      flex-shrink: 0;
+      fill: #ffffff;
+    }
+
+    .rc-spacer-top { flex: 1; }
+    .rc-spacer-mid { flex: 0.85; }
+
+    .rc-stat {
+      font-size: 27px;
       font-weight: 800;
-      letter-spacing: -0.035em;
-      line-height: 1.1;
-      color: var(--text-primary);
+      line-height: 30px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      background-image: linear-gradient(to bottom, #ffffff, #f3f4f8, #c9ccd6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, 0.6));
     }
 
-    .sc-main-label {
-      margin-top: 4px;
-      font-family: var(--font-mono);
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
+    .rc-label {
+      font-size: 11px;
+      font-weight: 700;
       text-transform: uppercase;
-      color: var(--text-muted);
+      letter-spacing: 1.8px;
+      color: rgba(255, 255, 255, 0.65);
     }
 
-    .sc-bottom {
+    .rc-bottom {
       display: flex;
       align-items: flex-end;
-      justify-content: space-between;
-      gap: 8px;
     }
 
-    .sc-owner {
+    .rc-meta-left {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .rc-owner {
       font-family: var(--font-mono);
-      font-size: 9px;
+      font-size: 13px;
       font-weight: 600;
-      letter-spacing: 0.08em;
-      color: var(--text-primary);
-      opacity: 0.85;
+      text-transform: uppercase;
+      letter-spacing: 1.6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background-image: linear-gradient(to bottom, #ffffff, #f3f4f8, #c9ccd6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, 0.6));
     }
 
-    .sc-sub {
-      margin-top: 2px;
-      font-size: 10.5px;
-      color: var(--text-secondary);
+    .rc-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.6);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .sc-meta {
-      text-align: right;
-      font-family: var(--font-mono);
+    .rc-meta-right {
+      margin-left: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
       flex-shrink: 0;
     }
 
-    .sc-meta span {
-      display: block;
-      font-size: 7.5px;
-      letter-spacing: 0.1em;
-      color: var(--text-muted);
+    .rc-member-kicker {
+      text-align: right;
+      font-size: 7px;
+      font-weight: 500;
+      text-transform: uppercase;
+      line-height: 8px;
+      letter-spacing: 0.8px;
+      color: rgba(255, 255, 255, 0.55);
     }
 
-    .sc-meta strong {
-      font-size: 10px;
-      color: var(--text-primary);
+    .rc-member-date {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1.6px;
+      background-image: linear-gradient(to bottom, #ffffff, #f3f4f8, #c9ccd6);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2.5px 2px rgba(0, 0, 0, 0.6));
     }
 
-    .showcase-arrows {
+    .replay-arrows {
+      margin-top: 8px;
       display: flex;
       justify-content: center;
-      gap: 10px;
-      margin-top: 10px;
+      gap: 4px;
     }
 
-    .arrow-circle {
-      width: 30px;
-      height: 30px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+    .replay-arrow-btn {
+      width: 28px;
+      height: 28px;
       display: grid;
       place-items: center;
-      color: var(--text-secondary);
-      transition: color 0.25s ease, background-color 0.25s ease, transform 0.28s var(--ease-spring), border-color 0.25s ease;
+      background: transparent;
+      border: 0;
+      color: rgba(255, 255, 255, 0.7);
+      transition: color 0.3s ease, opacity 0.3s ease;
     }
 
-    .arrow-circle:hover {
-      color: var(--text-primary);
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-      transform: scale(1.08);
+    .replay-arrow-btn:hover:not(:disabled) {
+      color: #ffffff;
+    }
+
+    .replay-arrow-btn:disabled {
+      cursor: default;
+      opacity: 0.3;
+    }
+
+    .replay-arrow-btn svg {
+      width: 20px;
+      height: 20px;
     }
 
     /* Bento Grid */
@@ -1258,7 +1524,7 @@
   <header class="nav">
     <div class="nav-inner">
       <nav class="nav-links" aria-label="Primary">
-        <a href="#highlights">Highlights</a>
+        <a href="#highlights">Replay</a>
         <a href="#features">Features</a>
         <a href="#install">Install on iOS</a>
         <a href="#credits">Developers</a>
@@ -1272,7 +1538,7 @@
   </header>
 
   <main>
-    <!-- Hero (#top) -->
+    <!-- Hero (#top): Left details from original page + Right cut-off 2D synced-lyrics iPhone inside the warm mesh box -->
     <section class="hero-top-section" aria-label="BitChord">
       <div class="hero-ref-card">
         <div aria-hidden="true" class="hero-mesh-wrap">
@@ -1283,37 +1549,43 @@
           <div class="hero-vignette"></div>
         </div>
 
-        <div class="hero-ref-header">
-          <img src="assets/bitchord-wordmark.png" alt="BitChord" class="hero-brand-wordmark" />
+        <div class="hero-ref-grid">
+          <div class="hero-ref-copy">
+            <div class="eyebrow">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>Open Source iOS Client &middot; iOS 17+</span>
+            </div>
 
-          <h1 class="hero-ref-title">
-            <span class="white">Instant Stream.</span> <span class="muted">No Compromise.</span>
-          </h1>
+            <h1>
+              <img src="assets/bitchord-wordmark.png" alt="BitChord" class="hero-brand-wordmark" />
+              <span class="sr-only">BitChord</span>
+            </h1>
 
-          <div class="hero-ref-actions">
-            <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener" class="btn-ref-white">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
-              </svg>
-              <span id="hero-download-label">Download v1.1.0</span>
-            </a>
-            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="btn-ref-glass">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
-              <span>Star on GitHub</span>
-            </a>
+            <p class="hero-tagline">Your music. Your way.</p>
+            <p class="hero-subtitle">
+              A native YouTube Music experience for iOS featuring Hi-Res Lossless FLAC streaming via addons in our official Discord, Listen Together parties, intelligent AutoMix, synced lyrics, iOS Widgets, and Google Drive backup.
+            </p>
+
+            <div class="hero-ref-actions">
+              <a id="hero-download-btn" href="https://github.com/K007-K/BitChord/releases/download/v1.1.0/BitChord-v1.1.0.ipa" target="_blank" rel="noopener" class="btn-ref-white">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+                <span id="hero-download-label">Download iOS Release</span>
+              </a>
+              <a href="#install" class="btn-ref-glass">Install via AltStore / ESign</a>
+              <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="btn-ref-glass">Join Discord</a>
+            </div>
+
+            <p class="hero-ref-meta-1" id="hero-release-meta">
+              <strong>v1.1.0</strong> &middot; unsigned IPA &middot; In-app updater included
+            </p>
+            <p class="hero-ref-meta-2">
+              Maintained by <strong style="white-space:nowrap">Karthik (K007&#8209;K)</strong> &middot; Original by <strong>kushagrasinghx</strong>
+            </p>
           </div>
 
-          <p class="hero-ref-meta-1" id="hero-release-meta">
-            <strong>v1.1.0</strong> &middot; unsigned IPA &middot; In-app updater included
-          </p>
-          <p class="hero-ref-meta-2">
-            Available on <a href="#install">iPhone &amp; iPad</a> (iOS 17+) via <a href="#install">AltStore, ESign &amp; SideStore</a> &middot; Maintained by <strong style="white-space:nowrap">Karthik (K007&#8209;K)</strong>
-          </p>
-        </div>
-
-        <div class="hero-phone-clip">
+          <div class="hero-phone-clip">
           <div class="hero-phone-scaler">
             <div class="iphone-chassis" id="hero-phone-toggle" title="Click a lyric line to jump · Click anywhere else to pause or resume">
               <div class="iphone-bezel">
@@ -1363,117 +1635,213 @@
               </div>
             </div>
           </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Highlights Showcase Box -->
-    <section id="highlights" aria-labelledby="highlights-title" class="section">
-      <div class="section-box">
-        <div class="section-header centered reveal">
-          <p class="section-kicker">At a Glance</p>
-          <h2 id="highlights-title" class="section-title">Everything BitChord, in your pocket.</h2>
-          <p class="section-desc">Native SwiftUI speed, lossless FLAC add-ons, real-time Listen Together rooms, and widgets designed for iOS 17+.</p>
+    <!-- Integrations Strip (from bitchord.kushagrasingh.in) -->
+    <section aria-labelledby="integrations-title" class="integrations-section reveal">
+      <div class="text-center">
+        <h2 id="integrations-title" class="ref-section-heading">Plays nicely with everything you already use.</h2>
+        <p class="ref-section-sub">Scrobbling, Discord presence, Spotify Canvas, word-synced lyrics and translation, all built in.</p>
+      </div>
+      <ul class="integrations-list">
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"></path></svg>
+          <span>YouTube Music</span>
+        </li>
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"></path></svg>
+          <span>Spotify</span>
+        </li>
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg>
+          <span>Discord</span>
+        </li>
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.584 17.21l-.88-2.392s-1.43 1.594-3.573 1.594c-1.897 0-3.244-1.649-3.244-4.288 0-3.382 1.704-4.591 3.381-4.591 2.42 0 3.189 1.567 3.849 3.574l.88 2.749c.88 2.666 2.529 4.81 7.285 4.81 3.409 0 5.718-1.044 5.718-3.793 0-2.227-1.265-3.381-3.63-3.931l-1.758-.385c-1.21-.275-1.567-.77-1.567-1.595 0-.934.742-1.484 1.952-1.484 1.32 0 2.034.495 2.144 1.677l2.749-.33c-.22-2.474-1.924-3.492-4.729-3.492-2.474 0-4.893.935-4.893 3.932 0 1.87.907 3.051 3.189 3.601l1.87.44c1.402.33 1.869.907 1.869 1.704 0 1.017-.99 1.43-2.86 1.43-2.776 0-3.93-1.457-4.59-3.464l-.907-2.75c-1.155-3.573-2.997-4.893-6.653-4.893C2.144 5.333 0 7.89 0 12.233c0 4.18 2.144 6.434 5.993 6.434 3.106 0 4.591-1.457 4.591-1.457z"></path></svg>
+          <span>Last.fm</span>
+        </li>
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.4 1.35 2.5 6.5v11l8.9 5.15V1.35zm1.2 0v21.3l8.9-5.15v-11L12.6 1.35z"></path></svg>
+          <span>ListenBrainz</span>
+        </li>
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M0 18.5455v3.2727h3.2727c0-1.811-1.4618-3.2727-3.2727-3.2727zm0-4.3637v2.1818c3.011 0 5.4545 2.4437 5.4545 5.4546h2.1819c0-4.2218-3.4146-7.6364-7.6364-7.6364zm0-4.3636V12c5.4218 0 9.8182 4.3964 9.8182 9.8182H12c0-6.6327-5.3782-12-12-12zm21.8182-7.6364H2.1818C.9818 2.1818 0 3.1636 0 4.3636v3.2728h2.1818V4.3636h19.6364v15.2728h-7.6364v2.1818h7.6364c1.2 0 2.1818-.9818 2.1818-2.1818V4.3636c0-1.2-.9818-2.1818-2.1818-2.1818Z"></path></svg>
+          <span>Google Cast</span>
+        </li>
+        <li class="integrations-item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c-.6 0-1.11.32-1.39.8L.48 18.4a1.6 1.6 0 0 0 1.39 2.4h2l7.7-13.58.43-.77 8.13 14.35h2a1.6 1.6 0 0 0 1.39-2.4L13.39.8A1.6 1.6 0 0 0 12 0zm0 7.47l-9.07 16 .54.53L12 20.8l8.53 3.2.54-.53z"></path></svg>
+          <span>Android Auto</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Replay Showcase Box (matching reference website) -->
+    <section id="highlights" aria-labelledby="highlights-title" class="replay-section reveal">
+      <div class="replay-box">
+        <div class="replay-header">
+          <h2 id="highlights-title" class="ref-section-heading">Your year in music, in your pocket.</h2>
+          <p class="ref-section-sub">Replay counts every minute, song, artist and album you play, and deals it out as cards that are yours to keep and share.</p>
         </div>
 
-        <ul class="showcase-track reveal" id="showcase-track">
-          <li class="showcase-card showcase-card--slate" style="--stagger: 0;">
-            <div class="sc-top">
-              <span>AUDIO ENGINE</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="sc-main-stat">24-bit / 48 kHz+</div>
-              <div class="sc-main-label">HI-RES LOSSLESS FLAC</div>
-            </div>
-            <div class="sc-bottom">
-              <div>
-                <div class="sc-owner">BITCHORD AUDIO</div>
-                <div class="sc-sub">Parametric EQ &amp; Addons</div>
+        <ul class="replay-track" id="showcase-track">
+          <li style="scroll-snap-align:center;">
+            <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener noreferrer" aria-label="Minutes listened: 48,326, 3,912 Plays · 2026" class="replay-card">
+              <div aria-hidden="true" class="rc-mesh-bg">
+                <div class="rc-mesh-canvas" style="background-color:rgb(31, 31, 31);">
+                  <div class="rc-blob" style="left:36%;top:25%;background:radial-gradient(closest-side, rgba(148, 148, 148, 0.85), rgba(148, 148, 148, 0));"></div>
+                  <div class="rc-blob" style="left:77.9385%;top:31.9313%;background:radial-gradient(closest-side, rgba(148, 148, 148, 0.85), rgba(148, 148, 148, 0));"></div>
+                  <div class="rc-blob" style="left:59.5312%;top:64.1009%;background:radial-gradient(closest-side, rgba(71, 71, 71, 0.85), rgba(71, 71, 71, 0));"></div>
+                  <div class="rc-blob" style="left:31.0476%;top:84.255%;background:radial-gradient(closest-side, rgba(132, 132, 132, 0.85), rgba(132, 132, 132, 0));"></div>
+                </div>
               </div>
-              <div class="sc-meta"><span>CODEC</span><strong>FLAC</strong></div>
-            </div>
+              <div aria-hidden="true" class="rc-vignette"></div>
+              <div aria-hidden="true" class="rc-spot"></div>
+              <span aria-hidden="true" class="rc-ring"></span>
+              <span aria-hidden="true" class="rc-border-glow"></span>
+              <div class="rc-inner">
+                <div class="rc-top">
+                  <p class="rc-eyebrow">Your listening experience</p>
+                  <svg viewBox="0 0 730 484" class="rc-wave" aria-hidden="true"><path d="M6.73729,316.937C20.201,294.159 49.6986,286.649 72.4033,300.174H72.4277C237.603,398.282 510.121,407.302 667.823,359.439C693.147,351.759 719.927,366.055 727.602,391.378C735.276,416.715 720.992,443.477 695.649,451.176C514.618,506.132 213.674,495.514 23.5058,382.622C0.678772,369.103 -6.78757,339.685 6.73729,316.937ZM77.8135,154.865C89.38,136.046 113.982,130.11 132.77,141.676C270.528,226.369 480.519,250.891 643.46,201.43C664.592,195.047 686.911,206.957 693.324,228.052C699.689,249.184 687.774,271.46 666.679,277.886C480.555,334.36 249.169,307.004 90.9707,209.79C72.1827,198.224 66.247,173.628 77.8135,154.865ZM140.542,15.3012C149.722,0.246392 169.428,-4.52761 184.482,4.71335C304.811,78.2128 456.29,94.8593 634.684,54.101C651.874,50.1843 669.01,60.9551 672.927,78.1518C676.862,95.3486 666.134,112.484 648.9,116.401C453.677,161.021 286.219,141.799 151.129,59.2417C136.074,50.0006 131.301,30.3561 140.542,15.3012Z"></path></svg>
+                </div>
+                <div class="rc-spacer-top"></div>
+                <p class="rc-stat">48,326</p>
+                <p class="rc-label">Minutes listened</p>
+                <div class="rc-spacer-mid"></div>
+                <div class="rc-bottom">
+                  <div class="rc-meta-left">
+                    <p class="rc-owner">BitChord listener</p>
+                    <p class="rc-sub">3,912 Plays &middot; 2026</p>
+                  </div>
+                  <div class="rc-meta-right">
+                    <p class="rc-member-kicker">Member<br />since</p>
+                    <p class="rc-member-date">04/25</p>
+                  </div>
+                </div>
+              </div>
+            </a>
           </li>
 
-          <li class="showcase-card showcase-card--indigo" style="--stagger: 1;">
-            <div class="sc-top">
-              <span>REAL-TIME ROOMS</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="sc-main-stat">Listen Together</div>
-              <div class="sc-main-label">IOS &harr; ANDROID SYNC</div>
-            </div>
-            <div class="sc-bottom">
-              <div>
-                <div class="sc-owner">SHARED QUEUE</div>
-                <div class="sc-sub">WebSocket clock &amp; QR invites</div>
+          <li style="scroll-snap-align:center;">
+            <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener noreferrer" aria-label="Top song: CENTERSTAGE, Don Toliver · 214 Plays" class="replay-card">
+              <div aria-hidden="true" class="rc-mesh-bg">
+                <div class="rc-mesh-canvas" style="background-color:rgb(31, 31, 31);">
+                  <div class="rc-blob" style="left:36%;top:25%;background:radial-gradient(closest-side, rgba(148, 148, 148, 0.85), rgba(148, 148, 148, 0));"></div>
+                  <div class="rc-blob" style="left:77.9385%;top:31.9313%;background:radial-gradient(closest-side, rgba(148, 148, 148, 0.85), rgba(148, 148, 148, 0));"></div>
+                  <div class="rc-blob" style="left:59.5312%;top:64.1009%;background:radial-gradient(closest-side, rgba(71, 71, 71, 0.85), rgba(71, 71, 71, 0));"></div>
+                  <div class="rc-blob" style="left:31.0476%;top:84.255%;background:radial-gradient(closest-side, rgba(132, 132, 132, 0.85), rgba(132, 132, 132, 0));"></div>
+                </div>
               </div>
-              <div class="sc-meta"><span>SYNC</span><strong>LIVE</strong></div>
-            </div>
+              <div aria-hidden="true" class="rc-vignette"></div>
+              <div aria-hidden="true" class="rc-spot"></div>
+              <span aria-hidden="true" class="rc-ring"></span>
+              <span aria-hidden="true" class="rc-border-glow"></span>
+              <div class="rc-inner">
+                <div class="rc-top">
+                  <p class="rc-eyebrow">Your listening experience</p>
+                  <svg viewBox="0 0 730 484" class="rc-wave" aria-hidden="true"><path d="M6.73729,316.937C20.201,294.159 49.6986,286.649 72.4033,300.174H72.4277C237.603,398.282 510.121,407.302 667.823,359.439C693.147,351.759 719.927,366.055 727.602,391.378C735.276,416.715 720.992,443.477 695.649,451.176C514.618,506.132 213.674,495.514 23.5058,382.622C0.678772,369.103 -6.78757,339.685 6.73729,316.937ZM77.8135,154.865C89.38,136.046 113.982,130.11 132.77,141.676C270.528,226.369 480.519,250.891 643.46,201.43C664.592,195.047 686.911,206.957 693.324,228.052C699.689,249.184 687.774,271.46 666.679,277.886C480.555,334.36 249.169,307.004 90.9707,209.79C72.1827,198.224 66.247,173.628 77.8135,154.865ZM140.542,15.3012C149.722,0.246392 169.428,-4.52761 184.482,4.71335C304.811,78.2128 456.29,94.8593 634.684,54.101C651.874,50.1843 669.01,60.9551 672.927,78.1518C676.862,95.3486 666.134,112.484 648.9,116.401C453.677,161.021 286.219,141.799 151.129,59.2417C136.074,50.0006 131.301,30.3561 140.542,15.3012Z"></path></svg>
+                </div>
+                <div class="rc-spacer-top"></div>
+                <p class="rc-stat">CENTERSTAGE</p>
+                <p class="rc-label">Top song</p>
+                <div class="rc-spacer-mid"></div>
+                <div class="rc-bottom">
+                  <div class="rc-meta-left">
+                    <p class="rc-owner">BitChord listener</p>
+                    <p class="rc-sub">Don Toliver &middot; 214 Plays</p>
+                  </div>
+                  <div class="rc-meta-right">
+                    <p class="rc-member-kicker">Member<br />since</p>
+                    <p class="rc-member-date">04/25</p>
+                  </div>
+                </div>
+              </div>
+            </a>
           </li>
 
-          <li class="showcase-card showcase-card--teal" style="--stagger: 2;">
-            <div class="sc-top">
-              <span>NOW PLAYING STAGE</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="sc-main-stat">Synced Lyrics</div>
-              <div class="sc-main-label">AUTOMIX &amp; CARDS</div>
-            </div>
-            <div class="sc-bottom">
-              <div>
-                <div class="sc-owner">LIQUID GLASS</div>
-                <div class="sc-sub">Word glow &amp; translation</div>
+          <li style="scroll-snap-align:center;">
+            <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener noreferrer" aria-label="Top artist: Slayyyter, 3,672 min · 1,284 Plays" class="replay-card">
+              <div aria-hidden="true" class="rc-mesh-bg">
+                <div class="rc-mesh-canvas" style="background-color:rgb(10, 10, 52);">
+                  <div class="rc-blob" style="left:36%;top:25%;background:radial-gradient(closest-side, rgba(74, 74, 221, 0.85), rgba(74, 74, 221, 0));"></div>
+                  <div class="rc-blob" style="left:77.9385%;top:31.9313%;background:radial-gradient(closest-side, rgba(29, 87, 114, 0.85), rgba(29, 87, 114, 0));"></div>
+                  <div class="rc-blob" style="left:59.5312%;top:64.1009%;background:radial-gradient(closest-side, rgba(139, 83, 95, 0.85), rgba(139, 83, 95, 0));"></div>
+                  <div class="rc-blob" style="left:31.0476%;top:84.255%;background:radial-gradient(closest-side, rgba(51, 85, 96, 0.85), rgba(51, 85, 96, 0));"></div>
+                </div>
               </div>
-              <div class="sc-meta"><span>STAGE</span><strong>SWIFTUI</strong></div>
-            </div>
+              <div aria-hidden="true" class="rc-vignette"></div>
+              <div aria-hidden="true" class="rc-spot"></div>
+              <span aria-hidden="true" class="rc-ring"></span>
+              <span aria-hidden="true" class="rc-border-glow"></span>
+              <div class="rc-inner">
+                <div class="rc-top">
+                  <p class="rc-eyebrow">Your listening experience</p>
+                  <svg viewBox="0 0 730 484" class="rc-wave" aria-hidden="true"><path d="M6.73729,316.937C20.201,294.159 49.6986,286.649 72.4033,300.174H72.4277C237.603,398.282 510.121,407.302 667.823,359.439C693.147,351.759 719.927,366.055 727.602,391.378C735.276,416.715 720.992,443.477 695.649,451.176C514.618,506.132 213.674,495.514 23.5058,382.622C0.678772,369.103 -6.78757,339.685 6.73729,316.937ZM77.8135,154.865C89.38,136.046 113.982,130.11 132.77,141.676C270.528,226.369 480.519,250.891 643.46,201.43C664.592,195.047 686.911,206.957 693.324,228.052C699.689,249.184 687.774,271.46 666.679,277.886C480.555,334.36 249.169,307.004 90.9707,209.79C72.1827,198.224 66.247,173.628 77.8135,154.865ZM140.542,15.3012C149.722,0.246392 169.428,-4.52761 184.482,4.71335C304.811,78.2128 456.29,94.8593 634.684,54.101C651.874,50.1843 669.01,60.9551 672.927,78.1518C676.862,95.3486 666.134,112.484 648.9,116.401C453.677,161.021 286.219,141.799 151.129,59.2417C136.074,50.0006 131.301,30.3561 140.542,15.3012Z"></path></svg>
+                </div>
+                <div class="rc-spacer-top"></div>
+                <p class="rc-stat">Slayyyter</p>
+                <p class="rc-label">Top artist</p>
+                <div class="rc-spacer-mid"></div>
+                <div class="rc-bottom">
+                  <div class="rc-meta-left">
+                    <p class="rc-owner">BitChord listener</p>
+                    <p class="rc-sub">3,672 min &middot; 1,284 Plays</p>
+                  </div>
+                  <div class="rc-meta-right">
+                    <p class="rc-member-kicker">Member<br />since</p>
+                    <p class="rc-member-date">04/25</p>
+                  </div>
+                </div>
+              </div>
+            </a>
           </li>
 
-          <li class="showcase-card showcase-card--moss" style="--stagger: 3;">
-            <div class="sc-top">
-              <span>WIDGETKIT · ISLAND</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="sc-main-stat">Home &amp; Island</div>
-              <div class="sc-main-label">LIVE ACTIVITIES</div>
-            </div>
-            <div class="sc-bottom">
-              <div>
-                <div class="sc-owner">IOS INTEGRATIONS</div>
-                <div class="sc-sub">Home, Lock Screen &amp; CarPlay</div>
+          <li style="scroll-snap-align:center;">
+            <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener noreferrer" aria-label="Top album: Foreign Tongues, Loose Lips, The Rolling Stones · 1,904 min" class="replay-card">
+              <div aria-hidden="true" class="rc-mesh-bg">
+                <div class="rc-mesh-canvas" style="background-color:rgb(39, 39, 22);">
+                  <div class="rc-blob" style="left:36%;top:25%;background:radial-gradient(closest-side, rgba(91, 91, 52, 0.85), rgba(91, 91, 52, 0));"></div>
+                  <div class="rc-blob" style="left:77.9385%;top:31.9313%;background:radial-gradient(closest-side, rgba(77, 189, 66, 0.85), rgba(77, 189, 66, 0));"></div>
+                  <div class="rc-blob" style="left:59.5312%;top:64.1009%;background:radial-gradient(closest-side, rgba(57, 99, 44, 0.85), rgba(57, 99, 44, 0));"></div>
+                  <div class="rc-blob" style="left:31.0476%;top:84.255%;background:radial-gradient(closest-side, rgba(185, 140, 95, 0.85), rgba(185, 140, 95, 0));"></div>
+                </div>
               </div>
-              <div class="sc-meta"><span>TARGET</span><strong>iOS 17+</strong></div>
-            </div>
-          </li>
-
-          <li class="showcase-card showcase-card--taupe" style="--stagger: 4;">
-            <div class="sc-top">
-              <span>CLOUD &amp; UPDATES</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-            </div>
-            <div>
-              <div class="sc-main-stat">Drive Backup</div>
-              <div class="sc-main-label">IN-APP IPA UPDATER</div>
-            </div>
-            <div class="sc-bottom">
-              <div>
-                <div class="sc-owner">PRIVATE LIBRARY</div>
-                <div class="sc-sub">AppData restore &amp; releases</div>
+              <div aria-hidden="true" class="rc-vignette"></div>
+              <div aria-hidden="true" class="rc-spot"></div>
+              <span aria-hidden="true" class="rc-ring"></span>
+              <span aria-hidden="true" class="rc-border-glow"></span>
+              <div class="rc-inner">
+                <div class="rc-top">
+                  <p class="rc-eyebrow">Your listening experience</p>
+                  <svg viewBox="0 0 730 484" class="rc-wave" aria-hidden="true"><path d="M6.73729,316.937C20.201,294.159 49.6986,286.649 72.4033,300.174H72.4277C237.603,398.282 510.121,407.302 667.823,359.439C693.147,351.759 719.927,366.055 727.602,391.378C735.276,416.715 720.992,443.477 695.649,451.176C514.618,506.132 213.674,495.514 23.5058,382.622C0.678772,369.103 -6.78757,339.685 6.73729,316.937ZM77.8135,154.865C89.38,136.046 113.982,130.11 132.77,141.676C270.528,226.369 480.519,250.891 643.46,201.43C664.592,195.047 686.911,206.957 693.324,228.052C699.689,249.184 687.774,271.46 666.679,277.886C480.555,334.36 249.169,307.004 90.9707,209.79C72.1827,198.224 66.247,173.628 77.8135,154.865ZM140.542,15.3012C149.722,0.246392 169.428,-4.52761 184.482,4.71335C304.811,78.2128 456.29,94.8593 634.684,54.101C651.874,50.1843 669.01,60.9551 672.927,78.1518C676.862,95.3486 666.134,112.484 648.9,116.401C453.677,161.021 286.219,141.799 151.129,59.2417C136.074,50.0006 131.301,30.3561 140.542,15.3012Z"></path></svg>
+                </div>
+                <div class="rc-spacer-top"></div>
+                <p class="rc-stat">Foreign Tongues, Loose Lips</p>
+                <p class="rc-label">Top album</p>
+                <div class="rc-spacer-mid"></div>
+                <div class="rc-bottom">
+                  <div class="rc-meta-left">
+                    <p class="rc-owner">BitChord listener</p>
+                    <p class="rc-sub">The Rolling Stones &middot; 1,904 min</p>
+                  </div>
+                  <div class="rc-meta-right">
+                    <p class="rc-member-kicker">Member<br />since</p>
+                    <p class="rc-member-date">04/25</p>
+                  </div>
+                </div>
               </div>
-              <div class="sc-meta"><span>BACKUP</span><strong>E2E</strong></div>
-            </div>
+            </a>
           </li>
         </ul>
 
-        <div class="showcase-arrows">
-          <button type="button" class="arrow-circle" id="highlights-prev" aria-label="Scroll highlights left">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <div class="replay-arrows">
+          <button type="button" class="replay-arrow-btn" id="highlights-prev" aria-label="Previous Replay card">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button type="button" class="arrow-circle" id="highlights-next" aria-label="Scroll highlights right">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <button type="button" class="replay-arrow-btn" id="highlights-next" aria-label="Next Replay card">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
       </div>
@@ -1835,13 +2203,34 @@
       });
     });
 
-    // 3. Highlight Showcase Carousel Arrows
+    // 3. Replay Carousel Arrows & Card Spotlight Hover
     const showcaseTrack = document.getElementById('showcase-track');
-    document.getElementById('highlights-prev')?.addEventListener('click', () => {
-      showcaseTrack?.scrollBy({ left: -270, behavior: 'smooth' });
+    const prevBtn = document.getElementById('highlights-prev');
+    const nextBtn = document.getElementById('highlights-next');
+
+    function syncReplayArrows() {
+      if (!showcaseTrack || !prevBtn || !nextBtn) return;
+      const maxScroll = Math.max(0, showcaseTrack.scrollWidth - showcaseTrack.clientWidth - 2);
+      prevBtn.disabled = showcaseTrack.scrollLeft <= 2;
+      nextBtn.disabled = showcaseTrack.scrollLeft >= maxScroll;
+    }
+
+    prevBtn?.addEventListener('click', () => {
+      showcaseTrack?.scrollBy({ left: -312, behavior: 'smooth' });
     });
-    document.getElementById('highlights-next')?.addEventListener('click', () => {
-      showcaseTrack?.scrollBy({ left: 270, behavior: 'smooth' });
+    nextBtn?.addEventListener('click', () => {
+      showcaseTrack?.scrollBy({ left: 312, behavior: 'smooth' });
+    });
+    showcaseTrack?.addEventListener('scroll', syncReplayArrows, { passive: true });
+    window.addEventListener('resize', syncReplayArrows, { passive: true });
+    syncReplayArrows();
+
+    document.querySelectorAll('.replay-card').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
+      });
     });
 
     // 4. Staggered Spring Scroll Reveal
@@ -1943,7 +2332,7 @@
           const lbl = document.getElementById('hero-download-label');
           const meta = document.getElementById('hero-release-meta');
           if (btn) btn.href = dlUrl;
-          if (lbl) lbl.textContent = `Download ${tag}`;
+          if (lbl) lbl.textContent = `Download iOS (${tag})`;
           if (meta) meta.innerHTML = `<strong>${tag}</strong> &middot; ${sizeMB} &middot; In-app updater included`;
         } catch (err) {
           console.error('GitHub release hydration failed:', err);
