@@ -273,6 +273,64 @@ public struct SongMenu: Codable, Hashable, Sendable {
     }
 }
 
+/// One credit entry extracted from track metadata (e.g. Composer, Lyricist, Producer).
+public struct MediaCredit: Codable, Hashable, Sendable {
+    public var role: String
+    public var value: String
+
+    public init(role: String, value: String) {
+        self.role = role
+        self.value = value
+    }
+}
+
+/// Extended track metadata, engagement stats, and music credits displayed in Song Info.
+public struct MediaDetails: Codable, Hashable, Sendable {
+    public var videoId: String
+    public var title: String?
+    public var artist: String?
+    public var album: String?
+    public var year: String?
+    public var publishDate: String?
+    public var viewCount: String?
+    public var likeCount: String?
+    public var subscriberCount: String?
+    public var provider: String?
+    public var copyright: String?
+    public var credits: [MediaCredit]
+    public var description: String?
+
+    public init(
+        videoId: String,
+        title: String? = nil,
+        artist: String? = nil,
+        album: String? = nil,
+        year: String? = nil,
+        publishDate: String? = nil,
+        viewCount: String? = nil,
+        likeCount: String? = nil,
+        subscriberCount: String? = nil,
+        provider: String? = nil,
+        copyright: String? = nil,
+        credits: [MediaCredit] = [],
+        description: String? = nil
+    ) {
+        self.videoId = videoId
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.year = year
+        self.publishDate = publishDate
+        self.viewCount = viewCount
+        self.likeCount = likeCount
+        self.subscriberCount = subscriberCount
+        self.provider = provider
+        self.copyright = copyright
+        self.credits = credits
+        self.description = description
+    }
+}
+
 /// Loading / loaded / failed, for any asynchronously fetched value (Android's `UiState`).
 public enum LoadState<Value> {
     case loading

@@ -747,7 +747,7 @@ public enum InnerTubeParser {
         var albumName: String?
     }
 
-    private static func creditsOf(_ runs: [InnerTubeJSON]) -> Credits {
+    static func creditsOf(_ runs: [InnerTubeJSON]) -> Credits {
         var credits = Credits()
         for run in runs {
             let browse = run.o("navigationEndpoint").o("browseEndpoint")

@@ -686,6 +686,44 @@ public final class YTMusicRepository: Sendable {
         }
     }
 
+    /// Extended metadata, engagement counts, and structured credits (fetched anonymously via `webNext`
+    /// plus `next` fallback so signed-in watch history is untouched).
+    public func mediaInfo(videoId: String) async -> MediaDetails? {
+        guard Self.youtubeVideoId.matches(videoId) else { return nil }
+        if let cached = await caches.mediaDetails(videoId) {
+            return cached
+        }
+        async let webTask = fetchWebNextLogged(videoId: videoId)
+        async let musicTask = fetchMusicNextLogged(videoId: videoId)
+        let (webJson, musicJson) = await (webTask, musicTask)
+        guard webJson != nil || musicJson != nil else { return nil }
+        let details = InnerTubeParser.parseMediaDetails(videoId: videoId, webNext: webJson, musicNext: musicJson)
+        await caches.storeMediaDetails(details, for: videoId)
+        return details
+    }
+
+    private func fetchWebNextLogged(videoId: String) async -> InnerTubeJSON? {
+        do {
+            return try await client.webNext(videoId: videoId)
+        } catch {
+            if !(error is CancellationError) {
+                DebugLog.w(Self.log, "mediaInfo webNext failed for \(videoId)", error: error)
+            }
+            return nil
+        }
+    }
+
+    private func fetchMusicNextLogged(videoId: String) async -> InnerTubeJSON? {
+        do {
+            return try await client.next(videoId: videoId)
+        } catch {
+            if !(error is CancellationError) {
+                DebugLog.w(Self.log, "mediaInfo next failed for \(videoId)", error: error)
+            }
+            return nil
+        }
+    }
+
     /// The lyrics YouTube Music's Lyrics tab shows for exactly this video: `next` → the Lyrics tab's
     /// browse id → `browse`. Plain lines (the tab is untimed); nil when the track has no lyrics, the
     /// id isn't a YouTube video id, or any step fails — a lyrics source answers "none", it doesn't
@@ -820,6 +858,7 @@ private actor RepositoryCaches {
     private var audioVersions: [String: Song] = [:]
     /// Video lookups from audio tracks; a stored nil means "no video found".
     private var videoVersions: [String: VideoLookup] = [:]
+    private var mediaDetailsCache: [String: MediaDetails] = [:]
 
     struct VideoLookup { let song: Song? }
 
@@ -831,4 +870,6 @@ private actor RepositoryCaches {
     func storeAudioVersion(_ song: Song, for id: String) { audioVersions[id] = song }
     func videoVersion(_ id: String) -> VideoLookup? { videoVersions[id] }
     func storeVideoVersion(_ song: Song?, for id: String) { videoVersions[id] = VideoLookup(song: song) }
+    func mediaDetails(_ id: String) -> MediaDetails? { mediaDetailsCache[id] }
+    func storeMediaDetails(_ details: MediaDetails, for id: String) { mediaDetailsCache[id] = details }
 }

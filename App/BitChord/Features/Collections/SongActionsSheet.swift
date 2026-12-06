@@ -27,7 +27,10 @@ struct SongActionsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pickingSleepTimer = false
     @State private var viewingAudioQuality = false
+    @State private var viewingSongInfo = false
     @State private var audioSpecs: DownloadedAudioSpecs?
+    @State private var mediaDetails: MediaDetails?
+    @State private var loadingMediaDetails = false
     @State private var links: Song?
     @State private var resolvingLinks = false
 
@@ -111,6 +114,23 @@ struct SongActionsSheet: View {
                                 viewingAudioQuality = false
                             }
                         }
+                    } else if viewingSongInfo {
+                        SongInfoPanel(
+                            song: song,
+                            details: mediaDetails,
+                            isLoading: loadingMediaDetails,
+                            isOffline: isOffline,
+                            audioSpecs: resolvedAudioSpecs,
+                            sourceLabel: audioSourceLabel,
+                            accent: palette.accentColor,
+                            labelColor: palette.onBackgroundVariantColor,
+                            valueColor: palette.onBackgroundColor,
+                            dividerColor: palette.dividerColor
+                        ) {
+                            withAnimation(.snappy(duration: 0.25)) {
+                                viewingSongInfo = false
+                            }
+                        }
                     } else {
                         rows(palette: palette)
                     }
@@ -128,6 +148,7 @@ struct SongActionsSheet: View {
             await store.loadSongMenu(song.videoId)
         }
         .task(id: song.videoId) { await resolveLinksIfNeeded() }
+        .task(id: song.videoId) { await loadMediaDetailsIfNeeded() }
         .task(id: "\(song.videoId)|\(song.localPath ?? "")|\(song.downloadFormat ?? "")") {
             await loadAudioQualityIfAvailable()
         }
@@ -193,6 +214,17 @@ struct SongActionsSheet: View {
                 withAnimation(.snappy(duration: 0.25)) {
                     viewingAudioQuality = true
                 }
+            }
+        }
+        SheetActionRow(
+            symbol: "info.circle",
+            label: "Song Info & Credits",
+            value: mediaDetails?.year,
+            accent: palette.accentColor,
+            identifier: "songActions.songInfo"
+        ) {
+            withAnimation(.snappy(duration: 0.25)) {
+                viewingSongInfo = true
             }
         }
         SheetActionRow(symbol: AppSymbol.radio, label: L10n.startRadio, accent: palette.accentColor, identifier: "songActions.radio") {
@@ -319,6 +351,23 @@ struct SongActionsSheet: View {
         resolvingLinks = true
         links = try? await model.repository.trackLinks(videoId: song.videoId)
         resolvingLinks = false
+    }
+
+    @MainActor
+    private func loadMediaDetailsIfNeeded() async {
+        guard !isOffline, !song.videoId.isEmpty else { return }
+        loadingMediaDetails = true
+        defer { loadingMediaDetails = false }
+        do {
+            try Task.checkCancellation()
+            let fetched = await model.repository.mediaInfo(videoId: song.videoId)
+            guard !Task.isCancelled else { return }
+            mediaDetails = fetched
+        } catch is CancellationError {
+            return
+        } catch {
+            songMenuQualityLog.error("Failed loading song info for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     private func close() {
