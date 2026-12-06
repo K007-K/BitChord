@@ -441,6 +441,29 @@ public final class PlaybackQueueController {
         return .done
     }
 
+    /// Removes every entry at `indices` in one timeline update. Removing the playing row advances
+    /// to the next surviving entry cleanly.
+    @discardableResult
+    public func removeFromQueue(at indices: IndexSet) -> QueueEditResult {
+        guard !controlsLocked else { return .refusedByHost }
+        let valid = IndexSet(indices.filter { state.songs.indices.contains($0) })
+        guard !valid.isEmpty else { return .ignored }
+        onLocalIntent?()
+        removeItems(at: valid)
+        return .done
+    }
+
+    /// Restores a previously captured timeline snapshot (used to undo queue removals or Clear).
+    @discardableResult
+    public func restoreTimeline(_ songs: [Song], currentIndex: Int) -> QueueEditResult {
+        guard !controlsLocked else { return .refusedByHost }
+        guard !songs.isEmpty else { return .ignored }
+        onLocalIntent?()
+        let clamped = min(max(currentIndex, 0), songs.count - 1)
+        commit(songs, currentIndex: clamped)
+        return .done
+    }
+
     /// Drags queue row `from` to where row `to` is. Only within its own section: the user queue,
     /// the album or AutoPlay; the playing row doesn't move. Call once per neighbour crossed, as the
     /// row crosses it.
@@ -713,6 +736,20 @@ public final class PlaybackQueueController {
             commit(timeline, currentIndex: current - bounds.count)
         } else {
             replacePlayingEntry(timeline, from: bounds.lowerBound)
+        }
+    }
+
+    private func removeItems(at indices: IndexSet) {
+        var timeline = state.songs
+        for index in indices.reversed() {
+            timeline.remove(at: index)
+        }
+        let current = state.currentIndex
+        let removedBefore = indices.count { $0 < current }
+        if indices.contains(current) {
+            replacePlayingEntry(timeline, from: current - removedBefore)
+        } else {
+            commit(timeline, currentIndex: max(0, current - removedBefore))
         }
     }
 
