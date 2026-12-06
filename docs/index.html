@@ -113,7 +113,7 @@
       outline-offset: 3px;
     }
 
-    /* Navigation */
+    /* Navigation (slim Apple translucent bar; top-left stays clean) */
     .nav {
       position: fixed;
       top: 0;
@@ -122,21 +122,21 @@
       z-index: 100;
       background: transparent;
       border-bottom: none;
-      transition: background-color 0.25s ease, box-shadow 0.25s ease, backdrop-filter 0.25s ease;
+      transition: background-color 0.28s ease, box-shadow 0.28s ease, backdrop-filter 0.28s ease;
     }
 
     .nav.scrolled {
-      background: var(--nav-bg);
+      background: rgba(0, 0, 0, 0.72);
       backdrop-filter: blur(22px) saturate(180%);
       -webkit-backdrop-filter: blur(22px) saturate(180%);
-      box-shadow: 0 1px 0 var(--border);
+      box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
     }
 
     .nav-inner {
       max-width: var(--max-width);
       margin: 0 auto;
       padding: 0 24px;
-      height: 60px;
+      height: 54px;
       display: flex;
       align-items: center;
       justify-content: flex-end;
@@ -147,13 +147,18 @@
       display: flex;
       align-items: center;
       gap: 24px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       font-weight: 500;
-      color: var(--text-secondary);
+      letter-spacing: -0.005em;
+      color: #a1a1a6;
+    }
+
+    .nav-links a {
+      transition: color 0.2s ease;
     }
 
     .nav-links a:hover {
-      color: var(--text-primary);
+      color: #f5f5f7;
     }
 
     .nav-actions {
@@ -163,17 +168,21 @@
     }
 
     .nav-cta {
-      padding: 7px 15px;
-      border-radius: var(--radius-pill);
-      background: var(--btn-primary-bg);
-      color: var(--btn-primary-fg);
+      display: inline-flex;
+      align-items: center;
+      height: 30px;
+      padding: 0 14px;
+      border-radius: 9999px;
+      background: #f5f5f7;
+      color: #000000;
       font-weight: 600;
-      font-size: 0.82rem;
-      transition: transform 0.2s ease, opacity 0.2s ease;
+      font-size: 0.78rem;
+      letter-spacing: -0.01em;
+      transition: background-color 0.2s ease, transform 0.22s var(--ease-spring);
     }
 
     .nav-cta:hover {
-      opacity: 0.9;
+      background: #ffffff;
       transform: translateY(-1px);
     }
 
@@ -1621,105 +1630,121 @@
       }
     }
 
-    /* Credits & Contributions */
-    .credits-grid {
+    /* Apple-Style Credits & Contributions */
+    .apple-credits {
+      max-width: var(--max-width);
+      margin: 56px auto 0;
+      padding: 36px 24px 64px;
+      scroll-margin-top: 72px;
+    }
+
+    .apple-credits-head {
+      text-align: center;
+      max-width: 640px;
+      margin: 0 auto 38px;
+    }
+
+    .apple-credits-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 16px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
       align-items: stretch;
     }
 
-    @media (max-width: 940px) {
-      .credits-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .credit-card {
-      background: var(--box-grad-slate);
-      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
-      border-radius: var(--radius-lg);
-      padding: 26px;
+    .apple-credit-card {
+      border-radius: 28px;
+      background:
+        radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.045), transparent 60%),
+        #111113;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      padding: 32px 30px 28px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring);
+      gap: 14px;
+      transition: background-color 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-spring), transform 0.4s var(--ease-spring);
     }
 
-    .credit-card:hover {
-      transform: translateY(-4px);
-      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.4);
+    .apple-credit-card:hover {
+      background:
+        radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 60%),
+        #161618;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 24px 48px rgba(0, 0, 0, 0.45);
+      transform: translateY(-2px);
     }
 
-    .credit-card.highlight {
-      background: var(--box-grad-indigo);
-      box-shadow: inset 0 0 0 1px rgba(94, 92, 230, 0.55), var(--shadow-card);
+    .apple-credit-role {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #8e8e93;
+      margin-bottom: 4px;
     }
 
-    .credit-card.highlight:hover {
-      box-shadow: inset 0 0 0 1.2px rgba(94, 92, 230, 0.85), 0 24px 48px rgba(0, 0, 0, 0.45);
-    }
-
-    .credit-header {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
-    .credit-role {
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 4px 10px;
-      border-radius: var(--radius-pill);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      white-space: nowrap;
-    }
-
-    .credit-card.highlight .credit-role {
-      color: var(--accent-indigo);
-      border-color: var(--accent-indigo);
-    }
-
-    .credit-card h3 {
+    .apple-credit-card h3 {
       font-family: var(--font-display);
-      font-size: 1.18rem;
-      font-weight: 700;
+      font-size: 1.32rem;
+      font-weight: 600;
       letter-spacing: -0.025em;
+      color: #f5f5f7;
+      line-height: 1.2;
     }
 
-    .credit-card p, .credit-list {
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      line-height: 1.58;
+    .apple-credit-card p,
+    .apple-credit-list {
+      font-size: 0.94rem;
+      color: #a1a1a6;
+      line-height: 1.56;
     }
 
-    .credit-list {
+    .apple-credit-list {
       padding-left: 18px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
     }
 
-    .credit-link {
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: var(--accent-blue);
+    .apple-credit-list strong {
+      color: #f5f5f7;
+      font-weight: 600;
+    }
+
+    .apple-credit-link {
       margin-top: auto;
+      padding-top: 8px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: transform 0.28s var(--ease-spring), opacity 0.2s ease;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: #f5f5f7;
+      text-decoration: underline;
+      text-decoration-color: rgba(255, 255, 255, 0.28);
+      text-underline-offset: 4px;
+      transition: text-decoration-color 0.2s ease, transform 0.28s var(--ease-spring);
     }
 
-    .credit-link:hover {
-      transform: translateX(3px);
+    .apple-credit-link:hover {
+      text-decoration-color: #ffffff;
+      transform: translateX(2px);
+    }
+
+    @media (max-width: 860px) {
+      .apple-credits-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 680px) {
+      .apple-credits {
+        margin-top: 38px;
+        padding: 20px 16px 46px;
+      }
+      .apple-credits-head {
+        margin-bottom: 26px;
+      }
+      .apple-credit-card {
+        border-radius: 22px;
+        padding: 24px 20px 22px;
+      }
     }
 
     /* Smooth Staggered Scroll Reveals */
@@ -1762,8 +1787,8 @@
 
     /* Footer */
     .footer {
-      border-top: 1px solid var(--border);
-      padding: 44px 24px 60px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 36px 24px 52px;
     }
 
     .footer-inner {
@@ -1773,23 +1798,24 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
-      font-size: 0.86rem;
-      color: var(--text-muted);
+      gap: 16px 24px;
+      font-size: 0.82rem;
+      color: #8e8e93;
     }
 
     .footer-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 22px;
+      gap: 14px 22px;
     }
 
     .footer-links a {
-      color: var(--text-secondary);
+      color: #a1a1a6;
+      transition: color 0.2s ease;
     }
 
     .footer-links a:hover {
-      color: var(--text-primary);
+      color: #f5f5f7;
     }
 
     .sr-only {
@@ -1811,7 +1837,7 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#highlights">Replay</a>
         <a href="#features">Features</a>
-        <a href="#install">Install on iOS</a>
+        <a href="#install">Install</a>
         <a href="#credits">Developers</a>
         <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener">Discord</a>
       </nav>
@@ -2408,49 +2434,46 @@
     </section>
 
     <!-- Original Developers & Karthik's Contributions -->
-    <section id="credits" class="section">
-      <div class="section-box">
-        <div class="section-header reveal">
-          <p class="section-kicker">Open Source Lineage</p>
-          <h2 class="section-title">Original creators &amp; contributions.</h2>
-          <p class="section-desc">
-            BitChord stands on the shoulders of open-source contributors. Here is who built the foundation and what we added for this iOS edition.
+    <section id="credits" aria-labelledby="credits-title" class="apple-credits">
+      <div class="apple-credits-head reveal">
+        <h2 id="credits-title" class="apple-features-title">Open source at heart.</h2>
+        <p class="apple-features-sub">
+          Built on open-source foundations by dedicated music app creators.
+        </p>
+      </div>
+
+      <div class="apple-credits-grid">
+        <article class="apple-credit-card reveal" style="--stagger: 0;">
+          <div>
+            <p class="apple-credit-role">Maintainer &middot; iOS Edition</p>
+            <h3>Karthik (K007-K)</h3>
+          </div>
+          <ul class="apple-credit-list">
+            <li>Synced <strong>Listen Together</strong> rooms across iOS and the latest Android builds</li>
+            <li>Built the in-app <strong>Settings release updater</strong> for Mac-free IPA updates</li>
+            <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
+            <li>Maintains iOS releases, integrations, and the BitChord iOS website</li>
+          </ul>
+          <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="apple-credit-link">View K007-K/BitChord &rarr;</a>
+        </article>
+
+        <article class="apple-credit-card reveal" style="--stagger: 1;">
+          <div>
+            <p class="apple-credit-role">Original Creator &middot; Android</p>
+            <h3>Kushagra Singh (kushagrasinghx)</h3>
+          </div>
+          <p>
+            Created BitChord for Android, designed the Listen Together party protocol and backend server, and established the core music streaming architecture.
           </p>
-        </div>
-
-        <div class="credits-grid">
-          <article class="credit-card highlight reveal" style="--stagger: 0;">
-            <div class="credit-header">
-              <h3>Karthik (K007-K)</h3>
-              <span class="credit-role">Maintainer &amp; iOS Releases</span>
-            </div>
-            <ul class="credit-list">
-              <li>Updated <strong>Listen Together</strong> to <code>api.bitchord.kushagrasingh.in</code> for full Android APK compatibility</li>
-              <li>Built &amp; wired the <strong>in-app GitHub Release Updater</strong> for future IPA updates</li>
-              <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
-              <li>Updated developer credits, release packaging, and built this BitChord website</li>
-            </ul>
-            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/K007-K/BitChord &rarr;</a>
-          </article>
-
-          <article class="credit-card reveal" style="--stagger: 1;">
-            <div class="credit-header">
-              <h3>Kushagra Singh (kushagrasinghx)</h3>
-              <span class="credit-role">Original Creator &amp; Android</span>
-            </div>
-            <p>
-              Created BitChord for Android, designed the Listen Together party protocol and backend server, and established the core music streaming architecture.
-            </p>
-            <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/kushagrasinghx/BitChord &rarr;</a>
-          </article>
-        </div>
+          <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener" class="apple-credit-link">View kushagrasinghx/BitChord &rarr;</a>
+        </article>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="footer-inner">
-      <div>Maintained by Karthik (K007-K) &middot; &copy; 2026 BitChord</div>
+      <div>Maintained by Karthik (K007-K) &middot; Copyright &copy; 2026 BitChord</div>
       <div class="footer-links">
         <a href="privacy.html">Privacy Policy</a>
         <a href="terms.html">Terms of Service</a>
@@ -2458,7 +2481,6 @@
         <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener">iOS Releases</a>
         <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener">Discord</a>
         <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">Upstream Android</a>
-        <a href="https://github.com/K007-K" target="_blank" rel="noopener">K007-K</a>
       </div>
     </div>
   </footer>
