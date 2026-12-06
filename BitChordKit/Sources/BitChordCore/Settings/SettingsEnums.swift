@@ -36,7 +36,7 @@ public enum AudioQuality: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .low: return "~64 kbps · smallest download"
         case .medium: return "Best available from YouTube"
         case .high: return "JioSaavn up to 320kbps, YouTube fallback"
-        case .lossless: return "Your addons + JioSaavn, bit-exact where available"
+        case .lossless: return "Your addons + JioSaavn, Hi-Res & lossless where available"
         }
     }
 
@@ -100,7 +100,7 @@ public enum DownloadQuality: String, Codable, Hashable, Sendable, CaseIterable, 
         switch self {
         case .standard: return "~128 kbps AAC · fits more on the device"
         case .high: return "Best audio on offer; source quality first"
-        case .lossless: return "Bit-exact if a source has it, best AAC if not"
+        case .lossless: return "Hi-Res & lossless if a source has it, best AAC if not"
         }
     }
 

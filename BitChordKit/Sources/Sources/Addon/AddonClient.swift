@@ -187,25 +187,64 @@ final class AddonClient: @unchecked Sendable {
             set(key, value)
         }
         if tier.nonBlank != nil {
-            let options = declared.first { $0.key == Self.qualityKey }?.options ?? []
+            let options = declared.first { $0.key == Self.qualityKey }?.optionChoices ?? []
             set(Self.qualityKey, Self.matchTier(tier, options: options) ?? tier)
         }
         quietLock.withLock { settingsMemo[tier] = (Date(), params) }
         return params
     }
 
-    /// The option that best answers a request for `tier`, matched on what an option says rather
-    /// than its position; failing a word match, the first listed.
+    /// The option that best answers a request for `tier`, ranking Hi-Res Lossless above plain CD
+    /// lossless regardless of option ordering; failing a match, falls back to high/first option.
     static func matchTier(_ tier: String, options: [String]) -> String? {
+        matchTier(tier, options: options.map { AddonSetting.Option(value: $0) })
+    }
+
+    static func matchTier(_ tier: String, options: [AddonSetting.Option]) -> String? {
         guard !options.isEmpty else { return nil }
-        if let exact = options.first(where: { $0.caseInsensitiveCompare(tier) == .orderedSame }) { return exact }
-        let wanted: [String]
-        switch tier.uppercased() {
-        case tierLossless: wanted = losslessWords
-        case tierLow: wanted = lowWords
-        default: wanted = highWords
+        let upperTier = tier.uppercased()
+        if upperTier == tierLossless {
+            return bestLosslessOption(in: options)
+                ?? matchWords(highWords, in: options)
+                ?? options.first?.value
         }
-        return options.first { option in wanted.contains { option.lowercased().contains($0) } } ?? options.first
+        if let exact = options.first(where: { $0.value.caseInsensitiveCompare(tier) == .orderedSame }) {
+            return exact.value
+        }
+        let wanted = upperTier == tierLow ? lowWords : highWords
+        return matchWords(wanted, in: options) ?? options.first?.value
+    }
+
+    private static func bestLosslessOption(in options: [AddonSetting.Option]) -> String? {
+        var best: (score: Int, value: String)?
+        for option in options {
+            let score = losslessOptionScore(option)
+            guard score > 0 else { continue }
+            if best == nil || score > best!.score {
+                best = (score, option.value)
+            }
+        }
+        return best?.value
+    }
+
+    private static func losslessOptionScore(_ option: AddonSetting.Option) -> Int {
+        let text = option.searchText.lowercased()
+        let hiResScore = ModuleSource.hiResRank(text)
+        if hiResScore > 0 { return hiResScore }
+        if addonMaxWords.contains(where: { text.contains($0) }),
+           !lossyOrLowHints.contains(where: { text.contains($0) }) {
+            return 90
+        }
+        if option.value.caseInsensitiveCompare(tierLossless) == .orderedSame { return 20 }
+        if losslessWords.contains(where: { text.contains($0) }) { return 10 }
+        return 0
+    }
+
+    private static func matchWords(_ words: [String], in options: [AddonSetting.Option]) -> String? {
+        options.first { option in
+            let text = option.searchText.lowercased()
+            return words.contains { text.contains($0) }
+        }?.value
     }
 
     // MARK: Transport
@@ -330,7 +369,9 @@ final class AddonClient: @unchecked Sendable {
     private static let qualityKey = "quality"
     private static let atmosKey = "atmos"
     private static let atmosAuto = "auto"
-    private static let losslessWords = ["lossless", "flac", "hifi", "hi-res", "hires", "max", "best"]
+    private static let addonMaxWords = ["master", "studio", "max", "ultra"]
+    private static let lossyOrLowHints = ["mp3", "aac", "opus", "ogg", "320", "256", "128", "96", "64", "low", "normal", "standard"]
+    private static let losslessWords = ["lossless", "flac", "alac", "hifi", "wav", "16-bit", "16bit", "best"]
     private static let highWords = ["high", "320", "normal", "standard"]
     private static let lowWords = ["low", "96", "128", "min"]
 

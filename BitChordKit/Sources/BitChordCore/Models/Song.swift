@@ -33,6 +33,7 @@ public enum PlaybackSourceType: String, Codable, Hashable, Sendable, CaseIterabl
 /// *before* either is asked for a URL. Without it a Deezer row and a 16-bit FLAC row look identical,
 /// the FLAC loses a tie-break on artist spelling, and the track plays as a 128 kbps MP3.
 public enum SourceQuality: String, Codable, Hashable, Sendable, CaseIterable {
+    case hiRes = "HI_RES"
     case lossless = "LOSSLESS"
     case high = "HIGH"
     case low = "LOW"

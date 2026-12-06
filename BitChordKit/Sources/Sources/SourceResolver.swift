@@ -276,11 +276,21 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let pinned = active.first { $0.configId == configId }
 
         if tier == .lossless, pinned?.kind.canServeLossless != true {
+            var bestUpgrade: (source: MusicSource, stream: ResolvedStream)?
             for source in Self.rankedAbove(configId, active) where source.kind.canServeLossless {
                 guard let upgraded = try await matchAndStream(source, target, tier) else { continue }
                 // Only a genuinely lossless answer beats the pin: a lossless-capable source that
                 // settled for a transcode of this track has not beaten the listener's own source.
                 guard upgraded.format.isLossless == true else { continue }
+                if upgraded.format.isHiRes || upgraded.format.isDolbyAtmos {
+                    SourcesLog.d("lossless upgrade: '\(target.title)' served by \(source.displayName)")
+                    return upgraded
+                }
+                if bestUpgrade == nil || Self.isBetter(upgraded.format, than: bestUpgrade?.stream.format) {
+                    bestUpgrade = (source, upgraded)
+                }
+            }
+            if let (source, upgraded) = bestUpgrade {
                 SourcesLog.d("lossless upgrade: '\(target.title)' served by \(source.displayName)")
                 return upgraded
             }
@@ -428,13 +438,22 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             guard let stream = try await matchAndStream(source, target, request.tier, waitForAll: true, strictLength: strictLength) else {
                 continue
             }
-            // Atmos is not bit-exact PCM but it is the premium rendition playback prefers.
-            if stream.format.isLossless == true || stream.format.isDolbyAtmos {
+            // Hi-Res and Dolby Atmos sit at the top of the ladder; if a higher-ranked source
+            // returns plain CD lossless, keep checking remaining bit-exact sources for Hi-Res.
+            if stream.format.isHiRes || stream.format.isDolbyAtmos {
                 SourcesLog.d("download: '\(target.title)' from \(source.displayName) at \(stream.format.summary)")
                 return stream
             }
-            SourcesLog.d("\(source.displayName) offered \(stream.format.summary) to download; not lossless or Dolby")
+            if stream.format.isLossless == true {
+                SourcesLog.d("\(source.displayName) offered \(stream.format.summary) to download; checking remaining lossless sources for Hi-Res")
+            } else {
+                SourcesLog.d("\(source.displayName) offered \(stream.format.summary) to download; not lossless or Dolby")
+            }
             if Self.isBetter(stream.format, than: best?.1.format) { best = (source, stream) }
+        }
+        if let (source, stream) = best, stream.format.isLossless == true || stream.format.isDolbyAtmos {
+            SourcesLog.d("download: '\(target.title)' from \(source.displayName) at \(stream.format.summary)")
+            return stream
         }
         if let (source, stream) = try await elsewhereBest, Self.isBetter(stream.format, than: best?.1.format) {
             best = (source, stream)
@@ -712,16 +731,28 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             if immersiveFirst.first?.sourceQuality == immersive { return immersiveFirst }
         }
         guard wantsLossless else { return eligible }
-        return eligible.filter { $0.sourceQuality == .lossless } + eligible.filter { $0.sourceQuality != .lossless }
+        return eligible.filter { $0.sourceQuality == SourceQuality.hiResTag }
+            + eligible.filter { $0.sourceQuality == .lossless }
+            + eligible.filter { $0.sourceQuality != SourceQuality.hiResTag && $0.sourceQuality != .lossless }
     }
 
     /// Whether `candidate` is a better rendition than `current`: immersive first (an Atmos stream
     /// is E-AC-3 and answers `isLossless == false`, so testing lossless first made the Atmos rule
-    /// unreachable), then lossless, then bitrate. Nil `current` is beaten by anything.
+    /// unreachable), then lossless (ranking Hi-Res, higher bit depth, and higher sample rate before
+    /// bitrate), then bitrate. Nil `current` is beaten by anything.
     public static func isBetter(_ candidate: StreamFormat, than current: StreamFormat?) -> Bool {
         guard let current else { return true }
         if candidate.isDolbyAtmos != current.isDolbyAtmos { return candidate.isDolbyAtmos }
         if candidate.isLossless != current.isLossless { return candidate.isLossless == true }
+        if candidate.isLossless == true {
+            if candidate.isHiRes != current.isHiRes { return candidate.isHiRes }
+            let candidateDepth = candidate.bitDepth ?? 0
+            let currentDepth = current.bitDepth ?? 0
+            if candidateDepth != currentDepth { return candidateDepth > currentDepth }
+            let candidateRate = candidate.sampleRateHz ?? 0
+            let currentRate = current.sampleRateHz ?? 0
+            if candidateRate != currentRate { return candidateRate > currentRate }
+        }
         return (candidate.kbps ?? 0) > (current.kbps ?? 0)
     }
 
