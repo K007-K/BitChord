@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- BitChord for iPhone landing page styled after bitchord.kushagrasingh.in with dark luxury aesthetics, interactive synced-lyrics phone hero, Replay cards, feature showcase stage, and discovery shelves. -->
+<!-- BitChord for iPhone landing page: original Liquid Glass design with interactive Telugu/Tamil Now Playing hero, iOS feature highlights, SwiftUI stage showcase, and Telugu & Tamil chart shelves. -->
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark" />
-  <title>BitChord for iPhone — Aesthetic Music Streaming</title>
+  <title>BitChord for iPhone — Lossless Music Streaming on iOS</title>
   <link rel="icon" type="image/png" href="assets/bitchord-icon.png" />
   <link rel="apple-touch-icon" href="assets/bitchord-icon.png" />
   <meta name="description" content="An open-source YouTube Music client for iPhone with Hi-Res Lossless FLAC, AutoMix, Beat-matched lyrics, Lock Screen Widgets, Listen Together parties, and in-app updates. Free, GPLv3, no ads." />
@@ -87,6 +87,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 16px;
     }
 
     .brand-link {
@@ -96,6 +97,7 @@
       font-weight: 700;
       font-size: 16px;
       letter-spacing: -0.02em;
+      flex-shrink: 0;
     }
 
     .header-links {
@@ -105,6 +107,15 @@
       font-size: 13px;
       font-weight: 500;
       color: rgba(255, 255, 255, 0.58);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 560px) {
+      .header-links {
+        gap: 12px;
+        font-size: 12px;
+      }
     }
 
     .header-links a:hover,
@@ -198,7 +209,7 @@
       left: -8%;
       top: 20%;
       border-radius: 999px;
-      background: radial-gradient(circle, rgba(194, 118, 22, 0.34) 0%, rgba(180, 83, 9, 0.12) 45%, transparent 72%);
+      background: radial-gradient(circle, rgba(20, 184, 166, 0.28) 0%, rgba(15, 118, 110, 0.12) 45%, transparent 72%);
       filter: blur(44px);
       animation: mesh-drift-a 26s ease-in-out infinite alternate;
     }
@@ -210,7 +221,7 @@
       right: -10%;
       top: 15%;
       border-radius: 999px;
-      background: radial-gradient(circle, rgba(161, 98, 7, 0.30) 0%, rgba(120, 53, 15, 0.10) 48%, transparent 72%);
+      background: radial-gradient(circle, rgba(79, 70, 229, 0.26) 0%, rgba(49, 46, 129, 0.10) 48%, transparent 72%);
       filter: blur(48px);
       animation: mesh-drift-b 31s ease-in-out infinite alternate;
     }
@@ -301,11 +312,14 @@
     .phone-blur-bg {
       position: absolute;
       inset: -24px;
-      background:
-        radial-gradient(circle at 52% 44%, #f59e0b 0%, #b45309 36%, #451a03 75%, #0c0803 100%);
-      filter: blur(42px);
-      transform: scale(1.25);
-      opacity: 0.72;
+      background-color: #091318;
+      background-image: url("https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/500x500bb.jpg");
+      background-size: cover;
+      background-position: center;
+      filter: blur(42px) saturate(1.35);
+      transform: scale(1.28);
+      opacity: 0.68;
+      transition: background-image 0.45s ease;
     }
 
     .phone-scrim {
@@ -357,19 +371,60 @@
       height: 44px;
       border-radius: 9px;
       flex-shrink: 0;
-      background: radial-gradient(circle at 50% 45%, #fde047 0%, #f59e0b 45%, #78350f 85%, #1c1104 100%);
+      background: #10161d;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
       position: relative;
       overflow: hidden;
     }
 
-    .phone-cover-orb::after {
-      content: "";
-      position: absolute;
-      inset: 8px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 38% 36%, #fef08a 0%, #f59e0b 55%, #92400e 100%);
-      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    .phone-cover-orb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hero-lang-bar {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 0 22px 6px;
+    }
+
+    .hero-lang-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .hero-lang-pill {
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s ease;
+    }
+
+    .hero-lang-pill.active {
+      background: rgba(255, 255, 255, 0.92);
+      color: #000000;
+      border-color: transparent;
+    }
+
+    .hero-flac-tag {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: rgba(255, 255, 255, 0.58);
     }
 
     .phone-track-title {
@@ -377,12 +432,18 @@
       font-weight: 600;
       color: #ffffff;
       line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .phone-track-artist {
-      font-size: 12.5px;
-      color: rgba(255, 255, 255, 0.62);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.64);
       line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .phone-track-actions {
@@ -578,6 +639,9 @@
     }
     .replay-card--moss {
       background: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.34), transparent 60%), linear-gradient(145deg, #262e19 0%, #10120c 100%);
+    }
+    .replay-card--teal {
+      background: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.36), transparent 60%), linear-gradient(145deg, #102a29 0%, #091212 100%);
     }
 
     .replay-top {
@@ -881,6 +945,7 @@
       align-items: center;
       gap: 12px;
       padding: 4px 0;
+      min-width: 0;
       border-radius: 8px;
       transition: opacity 0.2s ease;
     }
@@ -950,22 +1015,35 @@
 
     .album-card {
       flex: 0 0 184px;
+      width: 184px;
+      min-width: 0;
       transition: opacity 0.2s ease;
     }
 
     @media (min-width: 640px) {
-      .album-card { flex: 0 0 206px; }
+      .album-card {
+        flex: 0 0 206px;
+        width: 206px;
+      }
     }
 
     .album-card:hover { opacity: 0.84; }
 
     .album-art {
+      display: block;
       width: 100%;
+      height: 184px;
       aspect-ratio: 1 / 1;
       border-radius: 10px;
       object-fit: cover;
       background: #141418;
       box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1), 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (min-width: 640px) {
+      .album-art {
+        height: 206px;
+      }
     }
 
     .album-title {
@@ -1212,8 +1290,9 @@
     </a>
 
     <nav class="header-links" aria-label="Primary Navigation">
-      <button type="button" id="open-install-nav">Install Guide</button>
+      <a href="#charts">Charts</a>
       <a href="#features-stage">Features</a>
+      <button type="button" id="open-install-nav">Install</button>
       <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
   </header>
@@ -1230,8 +1309,8 @@
 
         <div class="hero-content">
           <h1 class="hero-title">
-            <span>Instant Stream.</span>
-            <span class="muted">No Compromise.</span>
+            <span>Pure Sound.</span>
+            <span class="muted">Crafted for iOS.</span>
           </h1>
 
           <div class="hero-cta-wrap btn-row">
@@ -1268,10 +1347,12 @@
 
               <div class="phone-track-bar">
                 <div class="phone-track-left">
-                  <div class="phone-cover-orb" aria-hidden="true"></div>
-                  <div>
-                    <div class="phone-track-title">Yellow</div>
-                    <div class="phone-track-artist">Coldplay</div>
+                  <div class="phone-cover-orb" aria-hidden="true">
+                    <img id="hero-cover-img" src="https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/120x120bb.jpg" alt="" />
+                  </div>
+                  <div style="min-width: 0;">
+                    <div class="phone-track-title" id="hero-track-title">Chuttamalle</div>
+                    <div class="phone-track-artist" id="hero-track-artist">Anirudh Ravichander, Shilpa Rao · Devara Part 1</div>
                   </div>
                 </div>
                 <div class="phone-track-actions">
@@ -1288,16 +1369,24 @@
                 </div>
               </div>
 
+              <div class="hero-lang-bar">
+                <div class="hero-lang-pills" role="group" aria-label="Switch preview track">
+                  <button type="button" class="hero-lang-pill active" id="hero-switch-te">Telugu</button>
+                  <button type="button" class="hero-lang-pill" id="hero-switch-ta">Tamil</button>
+                </div>
+                <span class="hero-flac-tag">24-BIT FLAC · BEST PART</span>
+              </div>
+
               <div class="lyrics-viewport">
                 <div class="lyrics-track" id="lyrics-track">
-                  <div class="lyric-line past">Turn the lights down low</div>
+                  <div class="lyric-line past">Turn up the midnight tide</div>
                   <div class="lyric-line active">
-                    <span class="lit-word">let the chorus carry you</span> <span class="dim-word">home</span>
+                    <span class="lit-word">Feel every beat</span> <span class="dim-word">lock into place</span>
                   </div>
-                  <div class="lyric-line">every word lit up the moment it's sung</div>
-                  <div class="lyric-line">right on time</div>
-                  <div class="lyric-line">Hold the note a little longer</div>
-                  <div class="lyric-line">and watch it glow</div>
+                  <div class="lyric-line">Studio-grade 24-bit FLAC</div>
+                  <div class="lyric-line">Straight from Liquid Glass</div>
+                  <div class="lyric-line">Tap any line to jump ahead</div>
+                  <div class="lyric-line">Right into the Best Part</div>
                 </div>
               </div>
             </div>
@@ -1309,8 +1398,8 @@
     <!-- Integrations Row -->
     <section aria-labelledby="integrations-title" class="page-container integrations-section">
       <div class="sec-head">
-        <h2 id="integrations-title">Plays nicely with everything you already use.</h2>
-        <p>Hi-Res FLAC addons, Listen Together parties, Google Drive backup, word-synced lyrics and Apple CarPlay, all built in.</p>
+        <h2 id="integrations-title">Everything your iOS listening setup needs.</h2>
+        <p>YouTube Music sync, 24-bit FLAC addons, Best Part chorus jump, Listen Together rooms, Google Drive backup, and Apple CarPlay.</p>
       </div>
 
       <ul class="integrations-list">
@@ -1349,84 +1438,102 @@
       </ul>
     </section>
 
-    <!-- Replay Cards Carousel -->
+    <!-- iOS Feature & Regional Highlight Cards -->
     <section aria-labelledby="replay-title" class="page-container replay-section">
       <div class="section-box replay-box">
         <div class="sec-head">
-          <h2 id="replay-title">Your year in music, in your pocket.</h2>
-          <p>Replay counts every minute, song, artist and album you play, and deals it out as cards that are yours to keep and share.</p>
+          <h2 id="replay-title">iOS features &amp; chart highlights.</h2>
+          <p>Replay cards, Home Screen widgets, and 24-bit FLAC playback tuned for Telugu, Tamil, and global catalogs.</p>
         </div>
 
         <ul class="replay-track no-scrollbar" id="replay-track">
           <li class="replay-card replay-card--slate">
             <div class="replay-top">
-              <span>YOUR LISTENING EXPERIENCE</span>
+              <span>HI-RES ENGINE</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat">48,326</div>
-              <div class="replay-label">MINUTES LISTENED</div>
+              <div class="replay-stat">24-bit / 96 kHz</div>
+              <div class="replay-label">LOSSLESS FLAC ADDONS</div>
             </div>
             <div class="replay-bottom">
               <div>
-                <div class="replay-user">BITCHORD LISTENER</div>
-                <div class="replay-sub">3,912 Plays · 2026</div>
+                <div class="replay-user">BITCHORD FOR IPHONE</div>
+                <div class="replay-sub">Source priority &amp; AutoMix</div>
               </div>
-              <div class="replay-since"><span>MEMBER SINCE</span><strong>04/25</strong></div>
+              <div class="replay-since"><span>RELEASE</span><strong>v1.1.0</strong></div>
             </div>
           </li>
 
-          <li class="replay-card replay-card--taupe">
+          <li class="replay-card replay-card--teal">
             <div class="replay-top">
-              <span>YOUR LISTENING EXPERIENCE</span>
+              <span>TOP TELUGU HIT</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat">CENTERSTAGE</div>
-              <div class="replay-label">TOP SONG</div>
+              <div class="replay-stat">Chuttamalle</div>
+              <div class="replay-label">DEVARA PART 1</div>
             </div>
             <div class="replay-bottom">
               <div>
-                <div class="replay-user">BITCHORD LISTENER</div>
-                <div class="replay-sub">Don Toliver · 214 Plays</div>
+                <div class="replay-user">ANIRUDH · SHILPA RAO</div>
+                <div class="replay-sub">Most Played Telugu</div>
               </div>
-              <div class="replay-since"><span>MEMBER SINCE</span><strong>04/25</strong></div>
+              <div class="replay-since"><span>CHART</span><strong>#1 TE</strong></div>
             </div>
           </li>
 
           <li class="replay-card replay-card--indigo">
             <div class="replay-top">
-              <span>YOUR LISTENING EXPERIENCE</span>
+              <span>TOP TAMIL ANTHEM</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat">Slayyyter</div>
-              <div class="replay-label">TOP ARTIST</div>
+              <div class="replay-stat">Powerhouse</div>
+              <div class="replay-label">COOLIE SOUNDTRACK</div>
             </div>
             <div class="replay-bottom">
               <div>
-                <div class="replay-user">BITCHORD LISTENER</div>
-                <div class="replay-sub">3,672 min · 1,284 Plays</div>
+                <div class="replay-user">ANIRUDH &amp; ARIVU</div>
+                <div class="replay-sub">Most Played Tamil</div>
               </div>
-              <div class="replay-since"><span>MEMBER SINCE</span><strong>04/25</strong></div>
+              <div class="replay-since"><span>CHART</span><strong>#1 TA</strong></div>
             </div>
           </li>
 
           <li class="replay-card replay-card--moss">
             <div class="replay-top">
-              <span>YOUR LISTENING EXPERIENCE</span>
+              <span>HOME &amp; LOCK SCREEN</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
             </div>
             <div>
-              <div class="replay-stat replay-stat--md">Foreign Tongues,<br/>Loose Lips</div>
-              <div class="replay-label">TOP ALBUM</div>
+              <div class="replay-stat replay-stat--md">4&times;2, 4&times;1 &amp;<br/>StandBy Widgets</div>
+              <div class="replay-label">LIQUID GLASS UI</div>
             </div>
             <div class="replay-bottom">
               <div>
-                <div class="replay-user">BITCHORD LISTENER</div>
-                <div class="replay-sub">The Rolling Stones · 1,904 min</div>
+                <div class="replay-user">IOS WIDGETKIT</div>
+                <div class="replay-sub">Live cover art &amp; quick controls</div>
               </div>
-              <div class="replay-since"><span>MEMBER SINCE</span><strong>04/25</strong></div>
+              <div class="replay-since"><span>TARGET</span><strong>iOS 17+</strong></div>
+            </div>
+          </li>
+
+          <li class="replay-card replay-card--taupe">
+            <div class="replay-top">
+              <span>SYNC &amp; COLLABORATION</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="replay-stat replay-stat--md">Listen Together<br/>&amp; Drive Backup</div>
+              <div class="replay-label">SHARED ROOMS · APP DATA</div>
+            </div>
+            <div class="replay-bottom">
+              <div>
+                <div class="replay-user">PRIVATE CLOUD</div>
+                <div class="replay-sub">Playlists, queue &amp; history</div>
+              </div>
+              <div class="replay-since"><span>BACKUP</span><strong>E2E</strong></div>
             </div>
           </li>
         </ul>
@@ -1483,15 +1590,15 @@
       </div>
     </section>
 
-    <!-- Best New Songs Shelf -->
-    <section class="shelf-section">
+    <!-- Telugu & Tamil Top Songs 4x4 Grid -->
+    <section class="shelf-section" id="charts">
       <div class="page-container shelf-header">
-        <h2>Best New Songs</h2>
+        <h2>Telugu &amp; Tamil Top Songs</h2>
         <div class="shelf-arrows">
-          <button type="button" class="arrow-btn" data-scroll="songs-scroller" data-dir="-1" aria-label="Scroll Best New Songs left">
+          <button type="button" class="arrow-btn" data-scroll="songs-scroller" data-dir="-1" aria-label="Scroll Telugu and Tamil Top Songs left">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button type="button" class="arrow-btn" data-scroll="songs-scroller" data-dir="1" aria-label="Scroll Best New Songs right">
+          <button type="button" class="arrow-btn" data-scroll="songs-scroller" data-dir="1" aria-label="Scroll Telugu and Tamil Top Songs right">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
@@ -1499,44 +1606,44 @@
       <div class="songs-scroller no-scrollbar" id="songs-scroller"></div>
     </section>
 
-    <!-- New This Week Shelf -->
+    <!-- Popular Telugu Hits Shelf -->
     <section class="shelf-section">
       <div class="page-container shelf-header">
-        <h2>New This Week</h2>
+        <h2>Popular Telugu Hits</h2>
         <div class="shelf-arrows">
-          <button type="button" class="arrow-btn" data-scroll="new-week-scroller" data-dir="-1" aria-label="Scroll New This Week left">
+          <button type="button" class="arrow-btn" data-scroll="telugu-scroller" data-dir="-1" aria-label="Scroll Popular Telugu Hits left">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button type="button" class="arrow-btn" data-scroll="new-week-scroller" data-dir="1" aria-label="Scroll New This Week right">
+          <button type="button" class="arrow-btn" data-scroll="telugu-scroller" data-dir="1" aria-label="Scroll Popular Telugu Hits right">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
       </div>
-      <div class="albums-scroller no-scrollbar" id="new-week-scroller"></div>
+      <div class="albums-scroller no-scrollbar" id="telugu-scroller"></div>
     </section>
 
-    <!-- Recent Releases Shelf -->
+    <!-- Popular Tamil Hits Shelf -->
     <section class="shelf-section">
       <div class="page-container shelf-header">
-        <h2>Recent Releases</h2>
+        <h2>Popular Tamil Hits</h2>
         <div class="shelf-arrows">
-          <button type="button" class="arrow-btn" data-scroll="recent-scroller" data-dir="-1" aria-label="Scroll Recent Releases left">
+          <button type="button" class="arrow-btn" data-scroll="tamil-scroller" data-dir="-1" aria-label="Scroll Popular Tamil Hits left">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
-          <button type="button" class="arrow-btn" data-scroll="recent-scroller" data-dir="1" aria-label="Scroll Recent Releases right">
+          <button type="button" class="arrow-btn" data-scroll="tamil-scroller" data-dir="1" aria-label="Scroll Popular Tamil Hits right">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
           </button>
         </div>
       </div>
-      <div class="albums-scroller no-scrollbar" id="recent-scroller"></div>
+      <div class="albums-scroller no-scrollbar" id="tamil-scroller"></div>
     </section>
 
     <!-- Bottom CTA Card -->
     <section class="page-container closing-section">
       <div class="section-box closing-box">
         <h2 class="closing-title">
-          <span>A modern YouTube Music client</span>
-          <span class="muted">with clean aesthetics inspired from Apple Music</span>
+          <span>Open-source YouTube Music,</span>
+          <span class="muted">reimagined in Liquid Glass for iOS</span>
         </h2>
 
         <div class="closing-cta-wrap btn-row">
@@ -1642,14 +1749,75 @@
   </div>
 
   <script>
-    // 1. Live Synced Lyrics Animation inside Hero Phone
-    const lyricLines = Array.from(document.querySelectorAll("#lyrics-track .lyric-line"));
+    // 1. Live Synced Highlight Preview & Telugu/Tamil Hero Switcher
+    const heroPreviewTracks = {
+  "te": {
+    "title": "Chuttamalle",
+    "artist": "Anirudh Ravichander, Shilpa Rao · Devara Part 1",
+    "art120": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/120x120bb.jpg",
+    "art500": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/500x500bb.jpg",
+    "lines": [
+      "Turn up the midnight tide",
+      [
+        "Feel every beat",
+        "lock into place"
+      ],
+      "Studio-grade 24-bit FLAC",
+      "Straight from Liquid Glass",
+      "Tap any line to jump ahead",
+      "Right into the Best Part"
+    ]
+  },
+  "ta": {
+    "title": "Powerhouse",
+    "artist": "Anirudh Ravichander & Arivu · Coolie",
+    "art120": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/120x120bb.jpg",
+    "art500": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/500x500bb.jpg",
+    "lines": [
+      "Cue the brass, drop the bass",
+      [
+        "Pure 96 kHz headroom",
+        "without a hint of ads"
+      ],
+      "AutoMix glides track to track",
+      "Synced live in Listen Together",
+      "Widgets pinned to your Lock Screen",
+      "Built natively for iPhone"
+    ]
+  }
+};
     const lyricsTrack = document.getElementById("lyrics-track");
     const heroPhone = document.getElementById("hero-phone-toggle");
+    const heroCoverImg = document.getElementById("hero-cover-img");
+    const heroBlurBg = document.querySelector(".phone-blur-bg");
+    const heroTrackTitle = document.getElementById("hero-track-title");
+    const heroTrackArtist = document.getElementById("hero-track-artist");
+    const switchTeBtn = document.getElementById("hero-switch-te");
+    const switchTaBtn = document.getElementById("hero-switch-ta");
     let currentLineIdx = 1;
     let lyricsPaused = false;
 
+    function renderHeroTrack(langKey) {
+      const cfg = heroPreviewTracks[langKey];
+      if (!cfg) return;
+      heroCoverImg.src = cfg.art120;
+      heroBlurBg.style.backgroundImage = `url("${cfg.art500}")`;
+      heroTrackTitle.textContent = cfg.title;
+      heroTrackArtist.textContent = cfg.artist;
+      switchTeBtn.classList.toggle("active", langKey === "te");
+      switchTaBtn.classList.toggle("active", langKey === "ta");
+      lyricsTrack.innerHTML = cfg.lines.map((line) => {
+        if (Array.isArray(line)) {
+          return `<div class="lyric-line"><span class="lit-word">${line[0]}</span> <span class="dim-word">${line[1]}</span></div>`;
+        }
+        return `<div class="lyric-line">${line}</div>`;
+      }).join("");
+      currentLineIdx = 1;
+      updateLyricsFrame();
+    }
+
     function updateLyricsFrame() {
+      const lyricLines = Array.from(document.querySelectorAll("#lyrics-track .lyric-line"));
       lyricLines.forEach((el, idx) => {
         el.classList.remove("active", "past");
         if (idx < currentLineIdx) el.classList.add("past");
@@ -1661,10 +1829,14 @@
 
     setInterval(() => {
       if (lyricsPaused) return;
-      currentLineIdx = (currentLineIdx + 1) % lyricLines.length;
+      const total = document.querySelectorAll("#lyrics-track .lyric-line").length || 6;
+      currentLineIdx = (currentLineIdx + 1) % total;
       if (currentLineIdx === 0) currentLineIdx = 1;
       updateLyricsFrame();
     }, 2600);
+
+    switchTeBtn.addEventListener("click", () => renderHeroTrack("te"));
+    switchTaBtn.addEventListener("click", () => renderHeroTrack("ta"));
 
     heroPhone.addEventListener("click", (e) => {
       if (e.target.closest("button")) return;
@@ -1739,55 +1911,301 @@
       });
     });
 
-    // 3. Apple Music Aesthetic Discovery Shelves Data
-    const bestNewSongs = [
-      { t: "CENTERSTAGE", a: "Don Toliver", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a3/87/aa/a387aaf2-367f-5445-1196-5ae316b7eba4/075679547279.jpg/120x120bb.jpg" },
-      { t: "The End Of The World", a: "SIENNA SPIRO", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/72/03/d1/7203d10d-8688-fa29-2b5b-7eab7b028f47/26UM1IM47481.rgb.jpg/120x120bb.jpg" },
-      { t: "Mirror", a: "2 Chainz, Leon Thomas", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b8/b0/56/b8b0569c-3853-3750-e9d3-45bb5b8ad4ac/199316834338_cover.jpg/120x120bb.jpg" },
-      { t: "nekromantik!", a: "Slayyyter", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/31/c0/3631c09b-428c-59d9-f2a0-7b93ff0d24a2/196874787007.jpg/120x120bb.jpg" },
-      { t: "Tom Foolery", a: "Roc Marciano", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fe/0d/14/fe0d14f3-0bda-7fc9-79f8-91ff40e80780/8721741111030.png/120x120bb.jpg" },
-      { t: "Most Highest", a: "Lil Baby", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/84/81/69/8481694b-8c73-9dbc-ef7c-1cdce3105259/26UM1IM52376.rgb.jpg/120x120bb.jpg" },
-      { t: "hate that i made you love me", a: "Ariana Grande", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/72/9f/ba/729fba0d-61b4-5582-85bc-548fa1644887/26UM1IM51134.rgb.jpg/120x120bb.jpg" },
-      { t: "Speedboat Sunset", a: "Justice", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a0/6d/08/a06d082b-9322-3ede-f6aa-fe3e7b9b386f/5056556188568_cover.jpg/120x120bb.jpg" },
-      { t: "crushed", a: "Freya Skye", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b0/f8/2c/b0f82c6a-d28f-e56b-7643-2119960ad624/26UM1IM46445.rgb.jpg/120x120bb.jpg" },
-      { t: "Calico Christmas", a: "Lana Del Rey", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/91/47/20/91472036-e6b2-eca3-d14d-3b7e9144e4e8/26UM1IM53521.rgb.jpg/120x120bb.jpg" },
-      { t: "Through The White", a: "Breaking Benjamin", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a2/da/b2/a2dab213-1f23-fa6c-3efb-cbdf1d2a30a0/4099964274172.jpg/120x120bb.jpg" },
-      { t: "Sore Eyes", a: "Hudson Westbrook", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/02/43/44/02434422-5133-ff7e-f1e2-ca4287959b4f/054391210128.jpg/120x120bb.jpg" },
-      { t: "Love is Blind (feat. Jung Kook)", a: "CODE KUNST", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/5b/7d/f8/5b7df8d8-091e-748c-f992-5994f9650738/FrontCoverImage_1.jpg/120x120bb.jpg" },
-      { t: "Doomsday", a: "ATEEZ", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/13/a1/2d/13a12d21-37e8-fdac-a1e6-9dc77cf061d4/26UM1IM46446.rgb.jpg/120x120bb.jpg" },
-      { t: "lucky2 (feat. Cassius & Uffie)", a: "Fcukers", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/65/64/11/6564112e-2193-6e0e-c010-bb39185c35bd/ticket.hfcdlcrh.png/120x120bb.jpg" },
-      { t: "Odin", a: "Bladee", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/5b/dd/25/5bdd25c2-3ce4-e0b7-fd31-b01ec476faf0/711641295495.jpg/120x120bb.jpg" },
-      { t: "YTLS", a: "Luis R Conriquez, Oswaldo_NR", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/06/a7/c7/06a7c7f4-9b2f-4981-d071-0b8f1028a0b8/196875014355.jpg/120x120bb.jpg" },
-      { t: "Christmas (Baby Please Come Home)", a: "Jennifer Hudson", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/17/db/38/17db38cc-630e-626c-80ac-08ed53b90bc4/26UM1IM47965.rgb.jpg/120x120bb.jpg" },
-      { t: "South On 35", a: "Waxahatchee, Kevin Morby", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/40/7c/d7/407cd77c-f847-aac1-ff2a-4cd664878072/0045778812769.png/120x120bb.jpg" },
-      { t: "Christmas Came Early", a: "LISA", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/2c/48/05/2c480553-1818-8fab-5d04-d35a13b8f653/196874980606.jpg/120x120bb.jpg" }
-    ];
+    // 3. Popular Telugu & Tamil Songs Shelves (verified Apple Music chart artwork)
+    const teluguTamilTopSongs = [
+  {
+    "t": "Chuttamalle",
+    "a": "Anirudh Ravichander, Shilpa Rao · Devara Part 1",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Powerhouse",
+    "a": "Anirudh Ravichander & Arivu · Coolie",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Sooseki",
+    "a": "Shreya Ghoshal · Pushpa 2 the Rule",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/45/b6/2d/45b62dd5-8ae8-05ce-d145-2ec3b87510b9/8903431001597_cover.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Manasilaayo",
+    "a": "Anirudh Ravichander, Malaysia Vasudevan, Deepthi Suresh & Yugendran Vasudevan · Vettaiyan",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b5/fa/46/b5fa4632-dd53-32fc-25fc-e390940f7a43/196872454130.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Kurchi Madathapetti",
+    "a": "S.S. Thaman, Sri Krishna, Sahithi Chaganti · Guntur Kaaram",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ff/e9/12/ffe9126b-d040-f90c-2df7-6baf1d00d1e6/cover.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Naa Ready",
+    "a": "Anirudh Ravichander, Vijay & Asal Kolaar · Leo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/b0/bf/d4/b0bfd46c-da95-2f95-1f7d-a75aa51c2465/196871252386.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Naatu Naatu",
+    "a": "Rahul Sipligunj, Kaala Bhairava & M.M. Keeravani · RRR",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/39/14/dd3914e5-a2f3-b355-51f3-9a1f0e3ca246/8903431853592_cover.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Hukum - Thalaivar Alappara",
+    "a": "Anirudh Ravichander & Super Subu · Jailer",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/29/10/dc/2910dce9-8973-7957-6a39-e8afc074aa55/197189422959.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Fear Song",
+    "a": "Anirudh Ravichander · Devara Part 1",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1d/c6/af/1dc6af82-69e9-5341-5010-a9223fc25709/8903431001368_cover.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Kaavaalaa",
+    "a": "Shilpa Rao, Anirudh Ravichander & Arunraja Kamaraj · Jailer",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/87/97/75/879775f4-51f6-dda5-9e13-f762d8f9a1fd/197189290183.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Sooreede",
+    "a": "Ravi Basrur, Krishna Kanth & Harini Ivaturi · Salaar Cease Fire - Telugu",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/20/f0/5d/20f05d1b-38f8-4eba-a650-c08b0c3c745c/197338120330.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Badass",
+    "a": "Anirudh Ravichander · Leo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/13/a8/70/13a87001-28ba-1bc7-0ca6-52cf10dd6f52/196871556415.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Bhairava Anthem",
+    "a": "Diljit Dosanjh, Deepak Blue, Santhosh Narayanan, Ramajogayya Sastry & Kumaar · Kalki 2898 Ad",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e7/8e/31/e78e31e9-b22a-f3bc-d4a2-32eebd1b9878/198588442685.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Pathala Pathala",
+    "a": "Anirudh Ravichander & Kamal Haasan · Vikram",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/41/41/01/41410135-baa0-1aab-7417-f6746b0f3c25/196589186973.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Butta Bomma",
+    "a": "S.S. Thaman, Armaan Malik · Ala Vaikunthapurramuloo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/46/aa/48/46aa4863-c1ec-4574-e98e-80b8c1f3ef69/cover.jpg/120x120bb.jpg"
+  },
+  {
+    "t": "Hey Minnale",
+    "a": "Haricharan, Shweta Mohan, G.V. Prakash Kumar & Karthik Netha · Amaran",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/14/42/d0/1442d02e-1d78-b997-d6fa-3be56a4a9fac/198846526584.jpg/120x120bb.jpg"
+  }
+];
 
-    const newThisWeek = [
-      { t: "NITROUS", a: "Don Toliver", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/a3/87/aa/a387aaf2-367f-5445-1196-5ae316b7eba4/075679547279.jpg/500x500bb.jpg" },
-      { t: "WOR$T GIRL IN AMERICA", a: "Slayyyter", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/31/c0/3631c09b-428c-59d9-f2a0-7b93ff0d24a2/196874787007.jpg/500x500bb.jpg" },
-      { t: "Playaz Only Live Once", a: "2 Chainz", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b8/b0/56/b8b0569c-3853-3750-e9d3-45bb5b8ad4ac/199316834338_cover.jpg/500x500bb.jpg" },
-      { t: "Mount Marci II", a: "Roc Marciano", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fe/0d/14/fe0d14f3-0bda-7fc9-79f8-91ff40e80780/8721741111030.png/500x500bb.jpg" },
-      { t: "FRESH (Deluxe)", a: "Lil Baby", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/84/81/69/8481694b-8c73-9dbc-ef7c-1cdce3105259/26UM1IM52376.rgb.jpg/500x500bb.jpg" },
-      { t: "LIVE FROM RED ROCKS", a: "Grupo Frontera", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/50/b8/3650b8f0-73ea-70a1-7d2c-a6f8226870d5/711641405917.jpg/500x500bb.jpg" },
-      { t: "Entropy", a: "King Gizzard & The Lizard Wizard", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a9/49/85/a94985f3-3662-25ed-870b-6b501c8c238c/823375558125_Cover.jpg/500x500bb.jpg" },
-      { t: "Sessions", a: "DJ_Dave", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/bd/26/50/bd2650ed-e671-942c-7c6e-19d6d0dcf6bc/5233.jpg/500x500bb.jpg" }
-    ];
+    const popularTeluguHits = [
+  {
+    "t": "Chuttamalle",
+    "a": "Anirudh Ravichander, Shilpa Rao · Devara Part 1",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/86/7c/53/867c53cc-4efe-faef-a20e-8d9c896053db/8903431011411_cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Sooseki",
+    "a": "Shreya Ghoshal · Pushpa 2 the Rule",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/45/b6/2d/45b62dd5-8ae8-05ce-d145-2ec3b87510b9/8903431001597_cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Kurchi Madathapetti",
+    "a": "S.S. Thaman, Sri Krishna, Sahithi Chaganti · Guntur Kaaram",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ff/e9/12/ffe9126b-d040-f90c-2df7-6baf1d00d1e6/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Naatu Naatu",
+    "a": "Rahul Sipligunj, Kaala Bhairava & M.M. Keeravani · RRR",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/39/14/dd3914e5-a2f3-b355-51f3-9a1f0e3ca246/8903431853592_cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Fear Song",
+    "a": "Anirudh Ravichander · Devara Part 1",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1d/c6/af/1dc6af82-69e9-5341-5010-a9223fc25709/8903431001368_cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Sooreede",
+    "a": "Ravi Basrur, Krishna Kanth & Harini Ivaturi · Salaar Cease Fire - Telugu",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/20/f0/5d/20f05d1b-38f8-4eba-a650-c08b0c3c745c/197338120330.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Bhairava Anthem",
+    "a": "Diljit Dosanjh, Deepak Blue, Santhosh Narayanan, Ramajogayya Sastry & Kumaar · Kalki 2898 Ad",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e7/8e/31/e78e31e9-b22a-f3bc-d4a2-32eebd1b9878/198588442685.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Butta Bomma",
+    "a": "S.S. Thaman, Armaan Malik · Ala Vaikunthapurramuloo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/46/aa/48/46aa4863-c1ec-4574-e98e-80b8c1f3ef69/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Inkem Inkem Inkem Kaavaale",
+    "a": "Sid Sriram · Geetha Govindam",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/68/f1/52/68f1523b-3c40-f2cc-7d4a-376642897adb/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Samajavaragamana",
+    "a": "S.S. Thaman & Sid Sriram · Ala Vaikunthapurramuloo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/53/98/c1/5398c1cf-7c16-24a6-bfa3-391dc6015376/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Srivalli",
+    "a": "Javed Ali & Devi Sri Prasad · Pushpa the Rise Part - 01",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/88/6f/bd/886fbdc1-7ad7-7e3d-538e-da19319e05e0/8903431858658_cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Daavudi",
+    "a": "Nakash Aziz, Akasa · Devara Part 1 - TELUGU",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ce/84/04/ce8404fd-0fb3-b42a-7497-642e68feb574/8903431001313_cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Garam Garam",
+    "a": "Jakes Bejoy & Vishal Dadlani · Saripodhaa Sanivaaram",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/85/cf/c3/85cfc31c-c1c3-1583-3c5a-ec70f0218cc6/196872425536.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Oy Oy",
+    "a": "Siddharth & Prashanthi · Oy",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/60/23/8b/60238b0a-47d8-3c62-a227-2a18104dbc8f/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Kumkumala",
+    "a": "Pritam & Sid Sriram · Brahmastra",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/0d/bd/a7/0dbda72a-7294-9a39-b075-7a40a59811de/196589323606.jpg/500x500bb.jpg"
+  }
+];
 
-    const recentReleases = [
-      { t: "Foreign Tongues, Loose Lips", a: "The Rolling Stones", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/1c/cd/86/1ccd867e-7def-1fbe-e4d0-90b1cad7936f/26UM1IM29303.rgb.jpg/500x500bb.jpg" },
-      { t: "Real Hasta La Muerte II", a: "Anuel AA", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/05/b9/53/05b9530f-a9b2-37a4-3f91-fdbbac74f231/711641426653.jpg/500x500bb.jpg" },
-      { t: "I Love My Computer", a: "Ninajirachi", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/71/e1/de/71e1de47-f3db-1d0c-ed44-03997ba16ee6/885288075922.jpg/500x500bb.jpg" },
-      { t: "SUIATSU", a: "Stray Kids", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e9/ea/13/e9ea1310-a7c2-cc23-aa8a-7a9bfce24ee0/4547366864731.jpg/500x500bb.jpg" },
-      { t: "Anemoia", a: "Northlane", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/65/4e/af/654eaf41-7681-f03a-0748-9e68d4348b/cover.jpg/500x500bb.jpg" },
-      { t: "o\\i", a: "Peter Gabriel", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/58/df/92/58df923b-ea4e-b9d6-65d4-fcaa57013812/PG24_PeterGabriel_OI_3000pxls.jpg/500x500bb.jpg" },
-      { t: "Vault 6 - EP", a: "6LACK", e: true, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/50/f5/5d/50f55dcf-8741-5345-b52e-54aef9f20daf/26UM1IM46954.rgb.jpg/500x500bb.jpg" },
-      { t: "Björk Orkestral (Live)", a: "Björk", e: false, img: "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/d2/1b/ff/d21bff05-a37a-96fb-3f4d-13de086c4683/5016958110734.png/500x500bb.jpg" }
-    ];
+    const popularTamilHits = [
+  {
+    "t": "Powerhouse",
+    "a": "Anirudh Ravichander & Arivu · Coolie",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f0/7c/ec/f07cec97-4d1a-da91-02a1-d1a0421ac840/199538343670.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Manasilaayo",
+    "a": "Anirudh Ravichander, Malaysia Vasudevan, Deepthi Suresh & Yugendran Vasudevan · Vettaiyan",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b5/fa/46/b5fa4632-dd53-32fc-25fc-e390940f7a43/196872454130.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Naa Ready",
+    "a": "Anirudh Ravichander, Vijay & Asal Kolaar · Leo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/b0/bf/d4/b0bfd46c-da95-2f95-1f7d-a75aa51c2465/196871252386.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Hukum - Thalaivar Alappara",
+    "a": "Anirudh Ravichander & Super Subu · Jailer",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/29/10/dc/2910dce9-8973-7957-6a39-e8afc074aa55/197189422959.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Kaavaalaa",
+    "a": "Shilpa Rao, Anirudh Ravichander & Arunraja Kamaraj · Jailer",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/87/97/75/879775f4-51f6-dda5-9e13-f762d8f9a1fd/197189290183.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Badass",
+    "a": "Anirudh Ravichander · Leo",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/13/a8/70/13a87001-28ba-1bc7-0ca6-52cf10dd6f52/196871556415.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Pathala Pathala",
+    "a": "Anirudh Ravichander & Kamal Haasan · Vikram",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/41/41/01/41410135-baa0-1aab-7417-f6746b0f3c25/196589186973.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Hey Minnale",
+    "a": "Haricharan, Shweta Mohan, G.V. Prakash Kumar & Karthik Netha · Amaran",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/14/42/d0/1442d02e-1d78-b997-d6fa-3be56a4a9fac/198846526584.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Oorum Blood",
+    "a": "Sai Abhyankkar, Paal Dabba, bebhumika & Deepthi Suresh · Dude",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b4/62/92/b462925b-979e-4cd1-f162-4d62090d6588/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Katchi Sera",
+    "a": "Sai Abhyankkar · Think Indie",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/80/df/08/80df0808-17e7-ab41-5972-fec5f83e3819/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Aasa Kooda",
+    "a": "Sai Abhyankkar & Sai Smriti · Think Indie",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/39/42/ba/3942ba45-40bd-5d0a-d7ad-0595f1336f3f/cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Rowdy Baby",
+    "a": "Dhanush & Dhee · Maari 2",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/09/0b/4f/090b4ffb-f4eb-f975-ae79-ce5446eeabc8/718598836276.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Arabic Kuthu",
+    "a": "Anirudh Ravichander & Jonita Gandhi · Beast",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/e9/19/b9/e919b921-d5a8-9e9a-8508-3551da375aee/196626458629.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Munbe Vaa",
+    "a": "Naresh Iyer & Shreya Ghoshal · A. R. Rahman Vibration",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/18/22/45/18224513-8229-7496-7947-74b154f01686/Cover.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Kannazhaga [The Kiss of Love]",
+    "a": "Anirudh Ravichander, Dhanush & Shruti Haasan · 3",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/14/68/0b/14680b61-b04d-f50e-dd26-35725cfb8e6a/886444343015.jpg/500x500bb.jpg"
+  },
+  {
+    "t": "Vaseegara",
+    "a": "Bombay Jayashri, Harris Jayaraj & Thamarai · Minnalae",
+    "e": false,
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/2a/08/79/2a087906-6b83-f9f1-f369-2b3d5dc6d917/197189259401.jpg/500x500bb.jpg"
+  }
+];
 
-    document.getElementById("songs-scroller").innerHTML = bestNewSongs.map((s) => `
+    document.getElementById("songs-scroller").innerHTML = teluguTamilTopSongs.map((s) => `
       <div class="song-row">
-        <img class="song-thumb" src="${s.img}" alt="" />
+        <img class="song-thumb" src="${s.img}" alt="${s.t}" />
         <div class="song-info">
           <div class="song-title-line">
             <span>${s.t}</span>
@@ -1801,7 +2219,7 @@
     function renderAlbums(targetId, list) {
       document.getElementById(targetId).innerHTML = list.map((item) => `
         <div class="album-card">
-          <img class="album-art" src="${item.img}" alt="" />
+          <img class="album-art" src="${item.img}" alt="${item.t}" />
           <div class="album-title">
             <span>${item.t}</span>
             ${item.e ? '<span class="explicit-badge" aria-label="Explicit">E</span>' : ""}
@@ -1811,8 +2229,8 @@
       `).join("");
     }
 
-    renderAlbums("new-week-scroller", newThisWeek);
-    renderAlbums("recent-scroller", recentReleases);
+    renderAlbums("telugu-scroller", popularTeluguHits);
+    renderAlbums("tamil-scroller", popularTamilHits);
 
     // 4. Horizontal Scroller Controls
     const replayTrack = document.getElementById("replay-track");
