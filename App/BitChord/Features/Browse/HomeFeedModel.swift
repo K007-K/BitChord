@@ -191,13 +191,13 @@ final class HomeFeedModel {
                         seenTitles.insert(recents.feedKey)
                         rebuilt.append(recents)
                     }
-                    for shelf in feed.shelves where seenTitles.insert(shelf.feedKey).inserted {
-                        rebuilt.append(shelf)
+                    for shelf in feed.shelves {
+                        appendUniqueShelf(shelf, to: &rebuilt)
                     }
                     for browseId in supplementIds {
                         if let extra = landedSupplements[browseId] {
-                            for shelf in extra where seenTitles.insert(shelf.feedKey).inserted {
-                                rebuilt.append(shelf)
+                            for shelf in extra {
+                                appendUniqueShelf(shelf, to: &rebuilt)
                             }
                         }
                     }
@@ -245,7 +245,14 @@ final class HomeFeedModel {
         pagingMore = true
         defer { if generation == mine { pagingMore = false } }
         guard let feed = try? await catalog.moreHome(token: token), generation == mine else { return }
-        let added = feed.shelves.filter { seenTitles.insert($0.title.lowercased()).inserted }
+        let existing = (state.value ?? []).filter { seenTitles.contains($0.feedKey) }
+        var published = existing
+        var added: [HomeShelf] = []
+        for shelf in feed.shelves {
+            guard let accepted = acceptShelf(shelf, against: published) else { continue }
+            published.append(accepted)
+            added.append(accepted)
+        }
         // A page with nothing new means the feed has looped back on itself rather than run dry
         // with a token still attached: treat it as exhausted so scrolling can't spin here.
         continuation = added.isEmpty ? nil : feed.continuation
@@ -265,12 +272,19 @@ final class HomeFeedModel {
     private func publish(_ shelves: [HomeShelf], prepend: Bool = false) {
         var page = state.value ?? []
         if prepend {
-            let replacing = Set(shelves.map(\.feedKey))
+            let clean = shelves.map(Self.dedupedItems)
+            let replacing = Set(clean.map(\.feedKey))
             seenTitles.formUnion(replacing)
-            state = .success(shelves + page.filter { !replacing.contains($0.feedKey) })
+            state = .success(clean + page.filter { !replacing.contains($0.feedKey) })
             return
         }
-        let added = shelves.filter { seenTitles.insert($0.feedKey).inserted }
+        var published = page.filter { seenTitles.contains($0.feedKey) }
+        var added: [HomeShelf] = []
+        for shelf in shelves {
+            guard let accepted = acceptShelf(shelf, against: published) else { continue }
+            published.append(accepted)
+            added.append(accepted)
+        }
         guard !added.isEmpty else { return }
         for shelf in added {
             if let index = page.firstIndex(where: { $0.feedKey == shelf.feedKey }) {
@@ -280,5 +294,60 @@ final class HomeFeedModel {
             }
         }
         state = .success(page)
+    }
+
+    private func appendUniqueShelf(_ shelf: HomeShelf, to target: inout [HomeShelf]) {
+        guard let accepted = acceptShelf(shelf, against: target) else { return }
+        target.append(accepted)
+    }
+
+    /// Drops duplicate items inside a shelf and skips shelves whose title or item set substantially
+    /// overlaps one already accepted (e.g. `Albums & singles` vs `New albums & singles`), while
+    /// never letting `Recents` suppress regular shelves.
+    private func acceptShelf(_ shelf: HomeShelf, against existing: [HomeShelf]) -> HomeShelf? {
+        let cleaned = Self.dedupedItems(shelf)
+        guard !cleaned.items.isEmpty else { return nil }
+        guard !seenTitles.contains(cleaned.feedKey) else { return nil }
+        if cleaned.feedKey != Self.recentsFeedKey {
+            let candidateKeys = Set(cleaned.items.map(Self.itemKey))
+            let candidateTopic = Self.canonicalShelfTopic(cleaned.title)
+            let overlapsExisting = existing.contains { prior in
+                guard prior.feedKey != Self.recentsFeedKey else { return false }
+                let priorKeys = Set(prior.items.map(Self.itemKey))
+                let overlap = candidateKeys.intersection(priorKeys).count
+                guard overlap > 0 else { return false }
+                let smaller = min(candidateKeys.count, priorKeys.count)
+                if candidateTopic == Self.canonicalShelfTopic(prior.title), candidateTopic == "albums & singles" {
+                    return true
+                }
+                return overlap * 2 >= smaller
+            }
+            if overlapsExisting {
+                seenTitles.insert(cleaned.feedKey)
+                return nil
+            }
+        }
+        seenTitles.insert(cleaned.feedKey)
+        return cleaned
+    }
+
+    private static func canonicalShelfTopic(_ title: String) -> String {
+        let lower = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: " and ", with: " & ")
+        return lower.hasPrefix("new ") ? String(lower.dropFirst(4)) : lower
+    }
+
+    private static func dedupedItems(_ shelf: HomeShelf) -> HomeShelf {
+        var seen = Set<String>()
+        var updated = shelf
+        updated.items = shelf.items.filter { seen.insert(itemKey($0)).inserted }
+        return updated
+    }
+
+    private static func itemKey(_ item: ShelfItem) -> String {
+        if let videoId = item.videoId, !videoId.isEmpty { return "v:\(videoId)" }
+        if let browseId = item.browseId, !browseId.isEmpty { return "b:\(browseId)" }
+        return "t:\(item.title.lowercased())|\(item.subtitle.lowercased())"
     }
 }
