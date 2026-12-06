@@ -1646,7 +1646,7 @@
 
     .apple-credits-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
       align-items: stretch;
     }
@@ -1727,7 +1727,7 @@
       transform: translateX(2px);
     }
 
-    @media (max-width: 860px) {
+    @media (max-width: 960px) {
       .apple-credits-grid {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -1892,7 +1892,7 @@
               <strong>v1.1.0</strong> &middot; unsigned IPA &middot; In-app updater included
             </p>
             <p class="hero-ref-meta-2">
-              Maintained by <strong style="white-space:nowrap">Karthik (K007&#8209;K)</strong> &middot; Original by <strong>kushagrasinghx</strong>
+              Maintained by <span style="white-space:nowrap"><strong>Karthik (K007&#8209;K)</strong></span> &middot; <span style="white-space:nowrap">Base iOS port by <strong>maanya145</strong></span> &middot; <span style="white-space:nowrap">Original by <strong>kushagrasinghx</strong></span>
             </p>
           </div>
 
@@ -2452,12 +2452,23 @@
             <li>Synced <strong>Listen Together</strong> rooms across iOS and the latest Android builds</li>
             <li>Built the in-app <strong>Settings release updater</strong> for Mac-free IPA updates</li>
             <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
-            <li>Maintains iOS releases, integrations, and the BitChord iOS website</li>
+            <li>Maintains iOS releases, integrations, and this BitChord website</li>
           </ul>
           <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="apple-credit-link">View K007-K/BitChord &rarr;</a>
         </article>
 
         <article class="apple-credit-card reveal" style="--stagger: 1;">
+          <div>
+            <p class="apple-credit-role">Base iOS Port &middot; SwiftUI Foundation</p>
+            <h3>maanya145</h3>
+          </div>
+          <p>
+            Created the foundational native iPhone port of BitChord, including the <code>BitChordKit</code> architecture, Core Audio engine, synced lyrics stage, and native SwiftUI interface that this release builds on.
+          </p>
+          <a href="https://github.com/maanya145/BitChord-iOS" target="_blank" rel="noopener" class="apple-credit-link">View maanya145/BitChord-iOS &rarr;</a>
+        </article>
+
+        <article class="apple-credit-card reveal" style="--stagger: 2;">
           <div>
             <p class="apple-credit-role">Original Creator &middot; Android</p>
             <h3>Kushagra Singh (kushagrasinghx)</h3>
@@ -2480,6 +2491,7 @@
         <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener">GitHub</a>
         <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener">iOS Releases</a>
         <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener">Discord</a>
+        <a href="https://github.com/maanya145/BitChord-iOS" target="_blank" rel="noopener">Base iOS Port</a>
         <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">Upstream Android</a>
       </div>
     </div>
