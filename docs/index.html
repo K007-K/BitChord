@@ -4,10 +4,67 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
-  <title>BitChord for iOS — Your music. Your way.</title>
+  <meta name="theme-color" content="#000000">
+  <title>BitChord for iOS — Open-Source YouTube Music Client | Lossless FLAC, Lyrics &amp; IPA</title>
+  <meta name="description" content="BitChord for iOS is an open-source native Swift YouTube Music client with Hi-Res Lossless FLAC audio, word-synced lyrics, AutoMix, Listen Together rooms, iOS Widgets, CarPlay, and Google Drive backup.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://bitchord-jade.vercel.app/">
   <link rel="icon" type="image/png" href="assets/bitchord-icon.png">
   <link rel="apple-touch-icon" href="assets/bitchord-icon.png">
-  <meta name="description" content="BitChord is an open-source iOS YouTube Music client with Hi-Res FLAC audio, cross-platform Listen Together parties, AutoMix, synced lyrics, iOS Widgets, Google Drive backup, and Discord Rich Presence.">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BitChord for iOS">
+  <meta property="og:title" content="BitChord for iOS — Your music. Your way.">
+  <meta property="og:description" content="Native open-source YouTube Music client for iOS 17+ featuring Lossless FLAC audio, AutoMix, synced lyrics, Listen Together, iOS Widgets, and CarPlay.">
+  <meta property="og:url" content="https://bitchord-jade.vercel.app/">
+  <meta property="og:image" content="https://bitchord-jade.vercel.app/assets/og-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="BitChord for iOS — Your music. Your way.">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="BitChord for iOS — Your music. Your way.">
+  <meta name="twitter:description" content="Open-source YouTube Music client for iOS 17+ with Lossless FLAC, AutoMix, synced lyrics, Widgets &amp; Listen Together.">
+  <meta name="twitter:image" content="https://bitchord-jade.vercel.app/assets/og-card.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "BitChord for iOS",
+    "alternateName": "BitChord",
+    "operatingSystem": "iOS 17.0 or later",
+    "applicationCategory": "MusicApplication",
+    "url": "https://bitchord-jade.vercel.app/",
+    "downloadUrl": "https://github.com/K007-K/BitChord/releases/latest",
+    "softwareVersion": "1.1.0",
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "image": "https://bitchord-jade.vercel.app/assets/og-card.png",
+    "description": "Open-source native SwiftUI YouTube Music client for iOS with Hi-Res Lossless FLAC streaming, synced lyrics, AutoMix, cross-platform Listen Together rooms, iOS Widgets, CarPlay, and Google Drive backup.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Karthik (K007-K)",
+      "url": "https://github.com/K007-K"
+    },
+    "contributor": [
+      {
+        "@type": "Person",
+        "name": "maanya145",
+        "url": "https://github.com/maanya145/BitChord-iOS"
+      },
+      {
+        "@type": "Person",
+        "name": "Kushagra Singh",
+        "url": "https://github.com/kushagrasinghx/BitChord"
+      }
+    ]
+  }
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -154,6 +211,9 @@
     }
 
     .nav-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
       transition: color 0.2s ease;
     }
 
@@ -168,9 +228,10 @@
     }
 
     .nav-cta {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      height: 30px;
+      height: 32px;
       padding: 0 14px;
       border-radius: 9999px;
       background: #f5f5f7;
@@ -179,6 +240,12 @@
       font-size: 0.78rem;
       letter-spacing: -0.01em;
       transition: background-color 0.2s ease, transform 0.22s var(--ease-spring);
+    }
+
+    .nav-cta::before {
+      content: "";
+      position: absolute;
+      inset: -6px -4px;
     }
 
     .nav-cta:hover {
@@ -206,16 +273,26 @@
       padding: 66px 24px 20px;
     }
 
-    @media (max-width: 680px) {
-      .hero-top-section {
-        padding: 64px 16px 14px;
-      }
-      .nav-links {
+    @media (max-width: 720px) {
+      .nav-links .nav-secondary {
         display: none;
       }
     }
 
-    @media (max-width: 920px) {
+    @media (max-width: 680px) {
+      .hero-top-section {
+        padding: 64px 16px 14px;
+      }
+      .nav-inner {
+        padding: 0 16px;
+        gap: 16px;
+      }
+      .nav-links {
+        gap: 16px;
+      }
+    }
+
+    @media (max-width: 380px) {
       .nav-links {
         display: none;
       }
@@ -454,6 +531,15 @@
       }
     }
 
+    @media (max-width: 360px) {
+      .hero-phone-clip {
+        height: 315px;
+      }
+      .hero-phone-scaler {
+        transform: translateX(-50%) scale(0.65);
+      }
+    }
+
     .iphone-chassis {
       width: 416px;
       border-radius: 58px;
@@ -647,74 +733,6 @@
 
     .lyric-line .lit-word { color: #ffffff; }
     .lyric-line .dim-word { color: rgba(255, 255, 255, 0.45); }
-
-    /* Sections & Framed Showcase Containers */
-    .section {
-      max-width: var(--max-width);
-      margin: 0 auto;
-      padding: 20px 24px;
-      scroll-margin-top: 72px;
-    }
-
-    .section-box {
-      border-radius: var(--radius-box);
-      background: var(--box-surface);
-      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
-      padding: 52px 36px 46px;
-      transition: background-color 0.35s var(--ease-smooth), box-shadow 0.35s var(--ease-smooth);
-    }
-
-    @media (max-width: 680px) {
-      .section {
-        padding: 14px 16px;
-      }
-      .section-box {
-        border-radius: 22px;
-        padding: 32px 18px 28px;
-      }
-    }
-
-    .section-header {
-      max-width: 680px;
-      margin-bottom: 36px;
-    }
-
-    .section-header.centered {
-      max-width: 620px;
-      margin: 0 auto 36px;
-      text-align: center;
-    }
-
-    .section-kicker {
-      font-family: var(--font-mono);
-      font-size: 0.73rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: var(--accent-purple);
-      margin-bottom: 10px;
-    }
-
-    .section-title {
-      font-family: var(--font-display);
-      font-size: clamp(1.85rem, 1.35rem + 1.8vw, 2.75rem);
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      line-height: 1.08;
-      margin-bottom: 12px;
-    }
-
-    .section-header.centered .section-title {
-      font-size: clamp(1.55rem, 1.25rem + 1.1vw, 2.1rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-
-    .section-desc {
-      font-size: 0.98rem;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
 
     /* Integrations Strip + Reference Replay Showcase Box */
     .integrations-section {
@@ -1031,22 +1049,24 @@
       margin-top: 8px;
       display: flex;
       justify-content: center;
-      gap: 4px;
+      gap: 8px;
     }
 
     .replay-arrow-btn {
-      width: 28px;
-      height: 28px;
+      width: 44px;
+      height: 44px;
       display: grid;
       place-items: center;
+      border-radius: 9999px;
       background: transparent;
       border: 0;
-      color: rgba(255, 255, 255, 0.7);
-      transition: color 0.3s ease, opacity 0.3s ease;
+      color: rgba(255, 255, 255, 0.72);
+      transition: color 0.3s ease, background-color 0.25s ease, opacity 0.3s ease;
     }
 
     .replay-arrow-btn:hover:not(:disabled) {
       color: #ffffff;
+      background: rgba(255, 255, 255, 0.06);
     }
 
     .replay-arrow-btn:disabled {
@@ -1549,7 +1569,7 @@
       margin-bottom: 14px;
     }
 
-    .apple-step h4 {
+    .apple-step h3 {
       font-family: var(--font-display);
       font-size: 1rem;
       font-weight: 600;
@@ -1613,6 +1633,13 @@
       }
       .apple-install-bar {
         padding: 18px 20px;
+      }
+      .apple-segmented [role="tab"] {
+        min-height: 44px;
+        padding: 10px 16px;
+      }
+      .apple-install-cta {
+        min-height: 44px;
       }
       .apple-steps-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -1763,26 +1790,6 @@
         transform: translateY(0) scale(1);
         will-change: auto;
       }
-
-      .showcase-track .showcase-card {
-        opacity: 0;
-        transform: translateY(18px) scale(0.985);
-        transition:
-          opacity 0.6s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
-          transform 0.42s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
-          box-shadow 0.42s var(--ease-spring),
-          background 0.35s var(--ease-smooth);
-      }
-
-      .showcase-track.is-visible .showcase-card {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-
-      .showcase-track.is-visible .showcase-card:hover {
-        transition-delay: 0ms;
-        transform: translateY(-4px) scale(1.008);
-      }
     }
 
     /* Footer */
@@ -1835,11 +1842,11 @@
   <header class="nav">
     <div class="nav-inner">
       <nav class="nav-links" aria-label="Primary">
-        <a href="#highlights">Replay</a>
+        <a href="#highlights" class="nav-secondary">Replay</a>
         <a href="#features">Features</a>
         <a href="#install">Install</a>
-        <a href="#credits">Developers</a>
-        <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener">Discord</a>
+        <a href="#credits" class="nav-secondary">Developers</a>
+        <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="nav-secondary">Discord</a>
       </nav>
 
       <div class="nav-actions">
@@ -1868,8 +1875,8 @@
             </div>
 
             <h1>
-              <img src="assets/bitchord-wordmark.png" alt="BitChord" class="hero-brand-wordmark" />
-              <span class="sr-only">BitChord</span>
+              <img src="assets/bitchord-wordmark.png" alt="BitChord for iOS" width="1024" height="317" decoding="async" class="hero-brand-wordmark" />
+              <span class="sr-only">BitChord — Open-Source YouTube Music Client for iOS</span>
             </h1>
 
             <p class="hero-tagline">Your music. Your way.</p>
@@ -1909,7 +1916,7 @@
 
                   <div class="iphone-track-bar">
                     <div class="iphone-track-left">
-                      <img class="iphone-cover" src="https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/120x120bb.jpg" alt="Raga of Madness artwork" />
+                      <img class="iphone-cover" src="https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/55/25/b4/5525b4ec-5854-7526-a2c9-df9d78fc89ec/885288108606.jpg/120x120bb.jpg" alt="Raga of Madness cover artwork" width="120" height="120" decoding="async" />
                       <div class="iphone-track-meta">
                         <div class="iphone-track-title">Raga of Madness</div>
                         <div class="iphone-track-artist">Anirudh Ravichander &amp; Vishal Mishra</div>
@@ -2355,22 +2362,22 @@
           <div class="apple-steps-grid">
             <div class="apple-step">
               <span class="apple-step-num">1</span>
-              <h4>Set up AltStore</h4>
+              <h3>Set up AltStore</h3>
               <p>Install AltServer on your Mac or PC, connect your iPhone over USB, and add <strong>AltStore</strong>.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">2</span>
-              <h4>Download the IPA</h4>
+              <h3>Download the IPA</h3>
               <p>Grab the latest <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> in Safari.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">3</span>
-              <h4>Import the file</h4>
+              <h3>Import the file</h3>
               <p>Open <strong>AltStore &rarr; My Apps</strong>, tap <strong>+</strong>, and select your downloaded IPA file.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">4</span>
-              <h4>Keep refreshed</h4>
+              <h3>Keep refreshed</h3>
               <p>Wait for signing to finish. Preserves live Home Screen widgets; refresh every 7 days on Wi-Fi.</p>
             </div>
           </div>
@@ -2380,22 +2387,22 @@
           <div class="apple-steps-grid">
             <div class="apple-step">
               <span class="apple-step-num">1</span>
-              <h4>Prepare ESign</h4>
+              <h3>Prepare ESign</h3>
               <p>Install <strong>ESign</strong> on your iPhone and import your signing certificate files.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">2</span>
-              <h4>Download the IPA</h4>
+              <h3>Download the IPA</h3>
               <p>Save <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> directly to Files.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">3</span>
-              <h4>Sign in app</h4>
+              <h3>Sign in app</h3>
               <p>Import the IPA into ESign, choose it under Apps, tap <strong>Signature</strong>, and sign with your certificate.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">4</span>
-              <h4>Update without a Mac</h4>
+              <h3>Update without a Mac</h3>
               <p>Tap <strong>Install</strong> on-device. Future builds update right from Settings &rarr; Updates.</p>
             </div>
           </div>
@@ -2405,22 +2412,22 @@
           <div class="apple-steps-grid">
             <div class="apple-step">
               <span class="apple-step-num">1</span>
-              <h4>Install SideStore</h4>
+              <h3>Install SideStore</h3>
               <p>Finish the one-time SideStore setup with your pairing file and VPN active on iPhone.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">2</span>
-              <h4>Download the IPA</h4>
+              <h3>Download the IPA</h3>
               <p>Download <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> in Safari.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">3</span>
-              <h4>Sideload wirelessly</h4>
+              <h3>Sideload wirelessly</h3>
               <p>Switch on your SideStore VPN, open <strong>My Apps &rarr; +</strong>, and select <code>BitChord.ipa</code>.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">4</span>
-              <h4>Refresh on-device</h4>
+              <h3>Refresh on-device</h3>
               <p>Preserves live widgets and refreshes over Wi-Fi anytime without connecting to a computer.</p>
             </div>
           </div>
