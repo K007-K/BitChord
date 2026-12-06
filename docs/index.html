@@ -64,6 +64,11 @@
       --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.30), transparent 62%), linear-gradient(145deg, #0d2322 0%, #080d0d 100%);
     }
 
+    ::selection {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -1045,146 +1050,358 @@
       height: 20px;
     }
 
-    /* Bento Grid */
-    .bento-grid {
+    /* Apple-Style Dark Features Bento */
+    .apple-features {
+      max-width: var(--max-width);
+      margin: 56px auto 0;
+      padding: 32px 24px 28px;
+      scroll-margin-top: 72px;
+    }
+
+    .apple-features-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 40px;
+    }
+
+    .apple-features-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.95rem, 1.35rem + 2.1vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.08;
+      color: #f5f5f7;
+      text-wrap: balance;
+    }
+
+    .apple-features-sub {
+      margin: 14px auto 0;
+      max-width: 540px;
+      font-size: 1.02rem;
+      line-height: 1.5;
+      color: #a1a1a6;
+      text-wrap: balance;
+    }
+
+    .apple-bento {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 16px;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 18px;
       align-items: stretch;
     }
 
-    .bento-card {
-      grid-column: span 2;
-      background: var(--box-grad-slate);
-      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
-      border-radius: var(--radius-lg);
-      padding: 24px;
-      display: grid;
-      grid-template-rows: 1fr auto;
-      gap: 18px;
-      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), background 0.35s var(--ease-smooth);
-    }
-
-    .bento-indigo { background: var(--box-grad-indigo); }
-    .bento-teal { background: var(--box-grad-teal); }
-    .bento-moss { background: var(--box-grad-moss); }
-    .bento-taupe { background: var(--box-grad-taupe); }
-
-    .bento-card:hover {
-      transform: translateY(-4px) scale(1.005);
-      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.4);
-    }
-
-    .bento-wide {
-      grid-column: span 3;
-    }
-
-    @media (max-width: 960px) {
-      .bento-card,
-      .bento-wide {
-        grid-column: span 3;
-      }
-    }
-
-    @media (max-width: 680px) {
-      .bento-card,
-      .bento-wide {
-        grid-column: span 6;
-      }
-    }
-
-    .bento-top {
+    .apple-tile {
+      position: relative;
       display: flex;
-      align-items: center;
+      flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      overflow: hidden;
+      border-radius: 28px;
+      background:
+        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.045), transparent 62%),
+        #111113;
+      padding: 32px 30px 28px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      transition:
+        background-color 0.35s var(--ease-spring),
+        box-shadow 0.35s var(--ease-spring),
+        transform 0.4s var(--ease-spring);
     }
 
-    .bento-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      color: var(--accent-blue);
-      flex-shrink: 0;
-      transition: transform 0.35s var(--ease-spring), border-color 0.25s ease;
+    .apple-tile:hover {
+      background:
+        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 62%),
+        #161618;
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+        0 24px 48px rgba(0, 0, 0, 0.45);
+      transform: translateY(-2px);
     }
 
-    .bento-card:hover .bento-icon {
-      transform: scale(1.06);
-      border-color: var(--border-strong);
-    }
+    .tile-span-7 { grid-column: span 7; }
+    .tile-span-5 { grid-column: span 5; }
+    .tile-span-4 { grid-column: span 4; }
+    .tile-span-6 { grid-column: span 6; }
 
-    .bento-tag {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .bento-card h3 {
+    .apple-tile h3 {
       font-family: var(--font-display);
-      font-size: 1.2rem;
-      font-weight: 700;
-      letter-spacing: -0.025em;
+      font-size: 1.24rem;
+      font-weight: 600;
+      letter-spacing: -0.022em;
+      line-height: 1.22;
+      color: #f5f5f7;
       margin-bottom: 8px;
     }
 
-    .bento-card p {
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      line-height: 1.58;
+    .apple-tile p {
+      font-size: 0.94rem;
+      line-height: 1.54;
+      color: #a1a1a6;
+      max-width: 48ch;
     }
 
-    .bento-visual {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--text-secondary);
+    .apple-inline-link {
+      color: #f5f5f7;
+      text-decoration: underline;
+      text-decoration-color: rgba(255, 255, 255, 0.35);
+      text-underline-offset: 4px;
+      transition: text-decoration-color 0.2s ease;
     }
 
-    .pill-list {
+    .apple-inline-link:hover {
+      text-decoration-color: #ffffff;
+    }
+
+    .apple-stage {
+      margin-top: 26px;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, 0.42);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      padding: 18px 20px;
+      min-height: 88px;
       display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      font-family: var(--font-body);
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
     }
 
-    .mini-pill {
-      padding: 4px 10px;
-      border-radius: var(--radius-pill);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 500;
-      color: var(--text-primary);
-      transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.28s var(--ease-spring);
+    /* Lossless EQ vignette */
+    .stage-eq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 5px;
+      height: 44px;
     }
 
-    a.mini-pill:hover {
-      transform: translateY(-1px);
+    .stage-eq-bars span {
+      width: 4px;
+      border-radius: 999px;
+      background: linear-gradient(to top, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.88));
     }
 
-    .mini-pill.hires-pill {
-      border-color: rgba(255, 200, 90, 0.55);
-      box-shadow: 0 0 18px rgba(255, 198, 88, 0.22);
-      background: rgba(255, 200, 90, 0.12);
-      color: #ffe08a;
+    .stage-lossless-badge {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      text-align: right;
+    }
+
+    .stage-lossless-badge strong {
+      font-size: 0.82rem;
       font-weight: 600;
+      color: #f5f5f7;
+      letter-spacing: -0.01em;
     }
 
-    a.mini-pill.hires-pill:hover {
-      box-shadow: 0 0 24px rgba(255, 198, 88, 0.42);
+    .stage-lossless-badge span {
+      font-size: 0.76rem;
+      color: #8e8e93;
+    }
+
+    /* Listen Together vignette */
+    .stage-sync {
+      width: 100%;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 14px;
+    }
+
+    .stage-device-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #f5f5f7;
+    }
+
+    .stage-live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px rgba(48, 209, 88, 0.55);
+      flex-shrink: 0;
+    }
+
+    .stage-connector {
+      width: 34px;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(255,255,255,0.18), rgba(255,255,255,0.6), rgba(255,255,255,0.18));
+    }
+
+    .stage-caption {
+      font-size: 0.78rem;
+      color: #8e8e93;
+    }
+
+    /* AutoMix vignette */
+    .stage-automix {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .stage-automix svg {
+      width: 100%;
+      height: 36px;
+      display: block;
+    }
+
+    .stage-automix-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: #8e8e93;
+    }
+
+    /* Lyrics vignette */
+    .stage-lyrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .sl-dim {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.34);
+    }
+
+    .sl-now {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #f5f5f7;
+      letter-spacing: -0.01em;
+    }
+
+    .sl-tr {
+      font-size: 0.76rem;
+      color: #8e8e93;
+    }
+
+    /* Widgets + Dynamic Island vignette */
+    .stage-widgets {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .mini-island-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #000000;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      font-size: 0.72rem;
+      color: #f5f5f7;
+    }
+
+    .mini-widget-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 0.76rem;
+      color: #a1a1a6;
+    }
+
+    /* Clean divided spec rows for storage & cloud */
+    .stage-specs {
+      padding: 14px 18px;
+      min-height: 64px;
+    }
+
+    .stage-spec-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .stage-spec-item strong {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #f5f5f7;
+    }
+
+    .stage-spec-item span {
+      font-size: 0.75rem;
+      color: #8e8e93;
+    }
+
+    .stage-spec-divider {
+      width: 1px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .apple-extras-note {
+      margin-top: 26px;
+      text-align: center;
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: #8e8e93;
+    }
+
+    @media (max-width: 960px) {
+      .apple-bento {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .tile-span-7 { grid-column: span 2; }
+      .tile-span-5,
+      .tile-span-4,
+      .tile-span-6 { grid-column: span 1; }
+    }
+
+    @media (max-width: 680px) {
+      .apple-features {
+        margin-top: 38px;
+        padding: 20px 16px 14px;
+      }
+      .apple-features-head {
+        margin-bottom: 28px;
+      }
+      .apple-bento {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+      }
+      .tile-span-7,
+      .tile-span-5,
+      .tile-span-4,
+      .tile-span-6 { grid-column: span 1; }
+      .apple-tile {
+        border-radius: 22px;
+        padding: 24px 20px 22px;
+      }
+      .stage-specs {
+        flex-wrap: wrap;
+      }
+      .stage-spec-divider {
+        display: none;
+      }
+      .apple-stage {
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .stage-lossless-badge {
+        align-items: flex-start;
+        text-align: left;
+      }
     }
 
     /* Install Guide Tabs */
@@ -1847,151 +2064,172 @@
       </div>
     </section>
 
-    <!-- Features Bento Grid -->
-    <section id="features" class="section">
-      <div class="section-box">
-        <div class="section-header reveal">
-          <p class="section-kicker">Everything inside BitChord</p>
-          <h2 class="section-title">Built for audiophiles. Crafted for iOS.</h2>
-          <p class="section-desc">
-            Every feature from lossless streaming and cross-platform jam sessions to Apple-native widgets and cloud backups, unified in one fast app.
-          </p>
-        </div>
-
-        <div class="bento-grid">
-          <article class="bento-card bento-wide bento-slate reveal" style="--stagger: 0;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                </div>
-                <span class="bento-tag">01 · AUDIO ENGINE</span>
-              </div>
-              <h3>Hi-Res Lossless &amp; Audio Engine</h3>
-              <p>Stream FLAC up to 24-bit / 48 kHz+ using Hi-Res Lossless addons available in our <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">official Discord group</a>, paired with automatic quality upgrades, parametric Equalizer, Spatial Audio routing, and live codec telemetry.</p>
-            </div>
-            <div class="bento-visual">
-              <div class="pill-list">
-                <span class="mini-pill hires-pill">Hi-Res Lossless · FLAC 24-bit / 48 kHz</span>
-                <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="mini-pill hires-pill">Addons in Official Discord &rarr;</a>
-                <span class="mini-pill">Parametric EQ</span>
-                <span class="mini-pill">Spatial Audio</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="bento-card bento-wide bento-indigo reveal" style="--stagger: 1;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                </div>
-                <span class="bento-tag">02 · LIVE SYNC</span>
-              </div>
-              <h3>Listen Together (iOS &harr; Android)</h3>
-              <p>Host synchronized jam rooms with QR invites, shared queues, and host controls. Updated to <code>api.bitchord.kushagrasingh.in</code> for seamless compatibility with the latest Android APK.</p>
-            </div>
-            <div class="bento-visual">
-              <div class="pill-list">
-                <span class="mini-pill">WebSocket Clock Sync</span>
-                <span class="mini-pill">QR Code Invites</span>
-                <span class="mini-pill">Custom Server Support</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="bento-card bento-teal reveal" style="--stagger: 2;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
-                </div>
-                <span class="bento-tag">03 · TRANSITIONS</span>
-              </div>
-              <h3>AutoMix</h3>
-              <p>Beat-matched and vocal-aware transitions keep your queue flowing smoothly without abrupt endings.</p>
-            </div>
-            <div class="bento-visual">Smart beat &amp; vocal transition planner</div>
-          </article>
-
-          <article class="bento-card bento-taupe reveal" style="--stagger: 3;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                </div>
-                <span class="bento-tag">04 · LYRICS</span>
-              </div>
-              <h3>Synced Lyrics &amp; Cards</h3>
-              <p>Word and line-synced lyrics with instant translation, offset tuning, and Apple Music-style shareable lyric cards.</p>
-            </div>
-            <div class="bento-visual">Multi-provider lyrics + live translation</div>
-          </article>
-
-          <article class="bento-card bento-moss reveal" style="--stagger: 4;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-                </div>
-                <span class="bento-tag">05 · WIDGETS</span>
-              </div>
-              <h3>iOS Widgets &amp; Dynamic Island</h3>
-              <p>Interactive Home Screen widgets, Lock Screen controls, and Live Activities in the Dynamic Island.</p>
-            </div>
-            <div class="bento-visual">Home Screen &middot; Lock Screen &middot; Live Activity</div>
-          </article>
-
-          <article class="bento-card bento-teal reveal" style="--stagger: 5;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 19h20L12 2z"/></svg>
-                </div>
-                <span class="bento-tag">06 · BACKUP</span>
-              </div>
-              <h3>Google Drive Backup</h3>
-              <p>Back up and restore your playlists, library, and preferences securely to your own Google Drive account.</p>
-            </div>
-            <div class="bento-visual">One-tap cloud backup &amp; restore</div>
-          </article>
-
-          <article class="bento-card bento-indigo reveal" style="--stagger: 6;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-                </div>
-                <span class="bento-tag">07 · RELEASES</span>
-              </div>
-              <h3>In-App Release Updater</h3>
-              <p>Check for new <code>K007-K/BitChord</code> IPA releases directly inside Settings with release notes and install links.</p>
-            </div>
-            <div class="bento-visual">Tracks GitHub Releases automatically</div>
-          </article>
-
-          <article class="bento-card bento-slate reveal" style="--stagger: 7;">
-            <div>
-              <div class="bento-top">
-                <div class="bento-icon" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-                </div>
-                <span class="bento-tag">08 · ECOSYSTEM</span>
-              </div>
-              <h3>Integrations &amp; Extras</h3>
-              <p>Discord Rich Presence, Last.fm &amp; ListenBrainz scrobbling, Spotify Canvas, CarPlay, Siri App Intents, SMB/WebDAV, and 4 Alternate App Icons.</p>
-            </div>
-            <div class="bento-visual">
-              <div class="pill-list">
-                <span class="mini-pill">Discord RPC</span>
-                <span class="mini-pill">CarPlay</span>
-                <span class="mini-pill">SMB / WebDAV</span>
-                <span class="mini-pill">Offline Downloads</span>
-              </div>
-            </div>
-          </article>
-        </div>
+    <!-- Features Section (Apple-style dark bento directly on pitch black) -->
+    <section id="features" aria-labelledby="features-title" class="apple-features">
+      <div class="apple-features-head reveal">
+        <h2 id="features-title" class="apple-features-title">Audio, reimagined for iPhone.</h2>
+        <p class="apple-features-sub">
+          Lossless streaming, smart transitions, synced lyrics, and listening rooms — built natively in Swift.
+        </p>
       </div>
+
+      <div class="apple-bento">
+        <article class="apple-tile tile-span-7 reveal" style="--stagger: 0;">
+          <div>
+            <h3>Hi-Res Lossless &amp; Spatial Audio</h3>
+            <p>
+              Stream uncompressed FLAC and Dolby Atmos using add-ons from <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="apple-inline-link">our official Discord</a>, tuned with separate Wi-Fi and cellular quality, crossfade, and a built-in parametric EQ.
+            </p>
+          </div>
+          <div class="apple-stage" aria-hidden="true">
+            <div class="stage-eq-bars">
+              <span style="height:35%"></span>
+              <span style="height:64%"></span>
+              <span style="height:48%"></span>
+              <span style="height:88%"></span>
+              <span style="height:72%"></span>
+              <span style="height:100%"></span>
+              <span style="height:56%"></span>
+              <span style="height:82%"></span>
+              <span style="height:44%"></span>
+              <span style="height:68%"></span>
+              <span style="height:92%"></span>
+              <span style="height:54%"></span>
+              <span style="height:76%"></span>
+              <span style="height:40%"></span>
+              <span style="height:60%"></span>
+            </div>
+            <div class="stage-lossless-badge">
+              <strong>Lossless &middot; FLAC <span style="white-space:nowrap;">24-bit / 48 kHz+</span></strong>
+              <span>Dolby Atmos &middot; Parametric EQ &middot; Discord Add-ons</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="apple-tile tile-span-5 reveal" style="--stagger: 1;">
+          <div>
+            <h3>Listen Together</h3>
+            <p>
+              Start a live listening room and invite friends on iPhone or Android using a shareable link, code, or QR.
+            </p>
+          </div>
+          <div class="apple-stage stage-sync" aria-hidden="true">
+            <div class="stage-device-pair">
+              <span class="stage-live-dot"></span>
+              <span>iPhone</span>
+              <span class="stage-connector"></span>
+              <span>Android</span>
+            </div>
+            <span class="stage-caption">Shared queue &middot; Live clock</span>
+          </div>
+        </article>
+
+        <article class="apple-tile tile-span-4 reveal" style="--stagger: 2;">
+          <div>
+            <h3>AutoMix</h3>
+            <p>
+              Beat-matched DJ transitions align tempo seamlessly so tracks never end abruptly.
+            </p>
+          </div>
+          <div class="apple-stage stage-automix" aria-hidden="true">
+            <svg viewBox="0 0 240 40" fill="none">
+              <path d="M4 28 C48 28, 86 10, 128 20 C168 29, 200 12, 236 12" stroke="rgba(255,255,255,0.3)" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M4 14 C46 14, 82 32, 126 20 C166 9, 198 28, 236 28" stroke="#f5f5f7" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="stage-automix-meta">
+              <span>Track A fade</span>
+              <span>Beat synced</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="apple-tile tile-span-4 reveal" style="--stagger: 3;">
+          <div>
+            <h3>Synced Lyrics</h3>
+            <p>
+              Follow word-by-word lyrics across seven sources with inline translation, timing offset, and shareable cards.
+            </p>
+          </div>
+          <div class="apple-stage stage-lyrics" aria-hidden="true">
+            <span class="sl-dim">Hold the note a little longer</span>
+            <span class="sl-now">And watch the words glow</span>
+            <span class="sl-tr">Inline translation &middot; Export lyric card</span>
+          </div>
+        </article>
+
+        <article class="apple-tile tile-span-4 reveal" style="--stagger: 4;">
+          <div>
+            <h3>Widgets &amp; CarPlay</h3>
+            <p>
+              Control playback from four Home Screen widget sizes in three styles, Lock Screen, Dynamic Island, CarPlay, and Siri.
+            </p>
+          </div>
+          <div class="apple-stage stage-widgets" aria-hidden="true">
+            <div class="mini-island-pill">
+              <span class="stage-live-dot"></span>
+              <span>Dynamic Island &middot; Live Activity</span>
+            </div>
+            <div class="mini-widget-bar">
+              <span>Artwork &middot; Glass &middot; Minimal</span>
+              <span>CarPlay &middot; Siri</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="apple-tile tile-span-6 reveal" style="--stagger: 5;">
+          <div>
+            <h3>Offline &amp; Local Library</h3>
+            <p>
+              Download songs offline with cover art and lyrics embedded, import audio from Files, or stream from SMB and WebDAV network shares.
+            </p>
+          </div>
+          <div class="apple-stage stage-specs" aria-hidden="true">
+            <div class="stage-spec-item">
+              <strong>Offline Downloads</strong>
+              <span>Embedded lyrics &amp; art</span>
+            </div>
+            <span class="stage-spec-divider"></span>
+            <div class="stage-spec-item">
+              <strong>Files Import</strong>
+              <span>FLAC, ALAC, MP3, M4A</span>
+            </div>
+            <span class="stage-spec-divider"></span>
+            <div class="stage-spec-item">
+              <strong>Network Shares</strong>
+              <span>SMB &amp; WebDAV</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="apple-tile tile-span-6 reveal" style="--stagger: 6;">
+          <div>
+            <h3>Google Drive Backup &amp; Updates</h3>
+            <p>
+              Back up your playlists, library, and preferences privately to Google Drive, and install new IPA releases right inside Settings.
+            </p>
+          </div>
+          <div class="apple-stage stage-specs" aria-hidden="true">
+            <div class="stage-spec-item">
+              <strong>Google Drive</strong>
+              <span>Private AppData restore</span>
+            </div>
+            <span class="stage-spec-divider"></span>
+            <div class="stage-spec-item">
+              <strong>In-App Updater</strong>
+              <span>Settings &rarr; Updates</span>
+            </div>
+            <span class="stage-spec-divider"></span>
+            <div class="stage-spec-item">
+              <strong>No Mac Needed</strong>
+              <span>Direct eSign handoff</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <p class="apple-extras-note reveal" style="--stagger: 7;">
+        Also built in: Discord Rich Presence &middot; Last.fm &amp; ListenBrainz scrobbling &middot; Spotify Canvas &middot; Share Extension &middot; 4 Alternate App Icons
+      </p>
     </section>
 
     <!-- How to Download & Install on iOS -->
