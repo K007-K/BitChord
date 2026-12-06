@@ -79,7 +79,6 @@ struct SongSortButton: View {
                 },
                 onReorder: canReorder ? {
                     settings.setDetailSongSort(.default, for: browseId)
-                    open = false
                     let page = store.page(browseId)
                     let item = BrowseItem(
                         browseId: browseId,
@@ -88,7 +87,8 @@ struct SongSortButton: View {
                         thumbnailUrl: page?.thumbnailUrl,
                         type: .playlist
                     )
-                    model.router.present(.reorderPlaylist(item))
+                    open = false
+                    model.router.presentAfterTransition(.reorderPlaylist(item))
                 } : nil
             )
             .presentationCompactAdaptation(.popover)
