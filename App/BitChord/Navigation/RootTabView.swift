@@ -26,7 +26,7 @@ struct RootTabView: View {
                     .tag(tab)
             }
         }
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: router.nowPlaying.isPresented ? .constant(nil) : $router.sheet) { sheet in
             presented(SheetDestination(sheet: sheet))
         }
         .fullScreenCover(isPresented: router.nowPlaying.presentation) {

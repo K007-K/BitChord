@@ -234,6 +234,7 @@ final class AppModel {
     @ObservationIgnored private var observers: [PlaybackEventObserver] = []
     @ObservationIgnored private var widgetObserver: WidgetSnapshotObserver?
     @ObservationIgnored private var trackers: [ChangeTracker] = []
+    @ObservationIgnored private var outputRouteTask: Task<Void, Never>?
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
 
     init(
@@ -461,6 +462,9 @@ final class AppModel {
             automixBudget.value = AutomixAnalysisBudget(mode)
         })
         listenTogether.start()
+        // Keep the audio output route snapshot fresh even while Now Playing is closed (e.g. Discord status).
+        outputRouteTask?.cancel()
+        outputRouteTask = AudioOutputStatus.shared.followAudioSession()
         // What Replay already knows about each artist, and whether it may ask Last.fm for genres.
         let facts = replayFacts
         Task.detached { facts.load() }

@@ -52,6 +52,7 @@ struct BestPartPill: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isAhead = false
 
     private static let aheadSlackMs: Int64 = 400
     private static let heardWindowMs: Int64 = 20_000
@@ -60,18 +61,8 @@ struct BestPartPill: View {
         model.bestPartStartMs(for: song)
     }
 
-    private var positionMs: Int64 {
-        Int64(player.position * 1_000)
-    }
-
-    private var isAhead: Bool {
-        guard let targetMs = currentBestPartMs else { return false }
-        return positionMs < targetMs - Self.aheadSlackMs
-    }
-
-    private var isReaching: Bool {
-        guard let targetMs = currentBestPartMs else { return false }
-        return positionMs >= targetMs - Self.aheadSlackMs && positionMs <= targetMs + Self.heardWindowMs
+    private var songKey: String {
+        "\(song.id)|\(song.videoId)"
     }
 
     private var isVisible: Bool {
@@ -88,6 +79,7 @@ struct BestPartPill: View {
     }
 
     var body: some View {
+        let targetMs = currentBestPartMs
         ZStack {
             if isVisible {
                 Button(action: jumpToBestPart) {
@@ -109,12 +101,19 @@ struct BestPartPill: View {
                     .allowsHitTesting(false)
             }
         }
-        .animation(reduceAnimation ? nil : .easeInOut(duration: 0.25), value: isVisible)
-        .onChange(of: isReaching) { _, reaching in
-            if reaching {
-                model.markBestPartHeard(for: song)
-            }
+        .background {
+            // Isolate the 4 Hz position reads here so Liquid Glass only re-evaluates on threshold crossings.
+            BestPartPositionProbe(
+                player: player,
+                targetMs: targetMs,
+                aheadSlackMs: Self.aheadSlackMs,
+                heardWindowMs: Self.heardWindowMs,
+                isAhead: $isAhead,
+                onReach: { model.markBestPartHeard(for: song) }
+            )
+            .id(songKey)
         }
+        .animation(reduceAnimation ? nil : .easeInOut(duration: 0.25), value: isVisible)
     }
 
     private var formattedTimestamp: String? {
@@ -150,6 +149,29 @@ struct BestPartPill: View {
         Haptics.shared.play(.tap)
         model.markBestPartHeard(for: song)
         player.seek(to: TimeInterval(targetMs) / 1_000)
+    }
+}
+
+private struct BestPartPositionProbe: View {
+    let player: PlayerController
+    let targetMs: Int64?
+    let aheadSlackMs: Int64
+    let heardWindowMs: Int64
+    @Binding var isAhead: Bool
+    let onReach: () -> Void
+
+    var body: some View {
+        let positionMs = Int64(player.position * 1_000)
+        let ahead = targetMs.map { positionMs < $0 - aheadSlackMs } ?? false
+        let reaching = targetMs.map { positionMs >= $0 - aheadSlackMs && positionMs <= $0 + heardWindowMs } ?? false
+        Color.clear
+            .onChange(of: ahead, initial: true) { _, value in
+                if isAhead != value { isAhead = value }
+            }
+            .onChange(of: reaching, initial: true) { _, value in
+                if value { onReach() }
+            }
+            .accessibilityHidden(true)
     }
 }
 
