@@ -1028,9 +1028,9 @@ struct LockCircularWidgetView: View {
 
             case .minimal:
                 lockCircularSurface
-                lockRingTrack(progress: ringProgress, lineWidth: 2.5, padding: 3)
+                lockRingTrack(progress: ringProgress, lineWidth: 4.0, padding: 2)
                 Image(systemName: glyph)
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: 19, weight: .bold))
                     .foregroundStyle(.white)
                     .widgetAccentable()
             }
@@ -1296,39 +1296,40 @@ struct LockRectangularWidgetView: View {
     }
 
     private func minimalLayout(face: WidgetFace) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 1.5) {
-                    Text(face.title)
-                        .font(.system(size: 13.5, weight: .bold))
-                        .lineLimit(1)
-                        .allowsTightening(true)
-                        .minimumScaleFactor(0.85)
-                    if face.hasTrack, let artist = face.artist {
-                        Text(artist)
-                            .font(.system(size: 11, weight: .medium))
-                            .opacity(0.82)
-                            .lineLimit(1)
-                            .allowsTightening(true)
-                            .minimumScaleFactor(0.86)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(face.title)
+                    .font(.system(size: 17.5, weight: .bold))
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.80)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 LockTransportButton(
                     intent: TogglePlaybackIntent(),
                     symbol: face.toggleSymbol,
                     label: face.toggleLabel,
-                    glyph: 13,
+                    glyph: 16,
                     frame: 22,
                     enabled: face.hasTrack,
                     opacity: face.opacity(.togglePlayPause)
                 )
             }
 
-            LockProgressTrack(face: face, height: 2.5, canvas: canvas)
-                .padding(.top, 1)
+            if face.hasTrack, let artist = face.artist {
+                Text(artist)
+                    .font(.system(size: 14.5, weight: .medium))
+                    .opacity(0.84)
+                    .lineLimit(1)
+                    .allowsTightening(true)
+                    .minimumScaleFactor(0.84)
+            }
+
+            Spacer(minLength: 2)
+
+            LockProgressTrack(face: face, height: 7.5, canvas: canvas)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -1394,7 +1395,7 @@ private struct LockProgressTrack: View {
             .widgetAccentable()
             .accessibilityHidden(true)
         } else {
-            WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.95), height: height)
+            WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.96), height: height, trackOpacity: 0.28)
                 .widgetAccentable()
         }
     }
@@ -1454,7 +1455,7 @@ private extension View {
             } else {
                 self
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 7)
                     .background(
                         Color.white.opacity(0.14),
                         in: RoundedRectangle(cornerRadius: 16, style: .continuous)

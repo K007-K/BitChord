@@ -182,14 +182,14 @@ struct WidgetsScreen: View {
                     HStack(spacing: 18) {
                         VStack(spacing: 6) {
                             LockCircularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
-                                .frame(width: 56, height: 56)
+                                .frame(width: 58, height: 58)
                             Text("Circular")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.85))
                         }
                         VStack(spacing: 6) {
                             LockRectangularWidgetView(snapshot: previewSnapshot, art: previewArt, lockStyle: selectedLockStyle, canvas: .inline)
-                                .frame(width: 214, height: 58)
+                                .frame(width: 214, height: 64)
                             Text("Bar")
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.85))

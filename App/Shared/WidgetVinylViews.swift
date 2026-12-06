@@ -10,6 +10,7 @@ struct WidgetProgressBar: View {
     var progress: Double
     var tint: Color = .white
     var height: CGFloat = 3
+    var trackOpacity: Double = 0.20
 
     var body: some View {
         let clamped = min(1, max(0, progress))
@@ -17,7 +18,7 @@ struct WidgetProgressBar: View {
             let fillWidth = max(height, proxy.size.width * clamped)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(.white.opacity(0.20))
+                    .fill(.white.opacity(trackOpacity))
                 if clamped > 0 {
                     Capsule()
                         .fill(tint)

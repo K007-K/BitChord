@@ -135,6 +135,7 @@ struct NowPlayingLockCircularWidget: Widget {
         .configurationDisplayName(SharedStrings.widgetLockCircularLabel)
         .description(SharedStrings.widgetLockCircularDescription)
         .supportedFamilies([.accessoryCircular])
+        .contentMarginsDisabled()
     }
 }
 
@@ -149,6 +150,7 @@ struct NowPlayingLockRectangularWidget: Widget {
         .configurationDisplayName(SharedStrings.widgetLockRectangularLabel)
         .description(SharedStrings.widgetLockRectangularDescription)
         .supportedFamilies([.accessoryRectangular])
+        .contentMarginsDisabled()
     }
 }
 

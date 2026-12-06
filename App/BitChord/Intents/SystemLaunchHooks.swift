@@ -141,7 +141,7 @@ struct SystemWidgetGallery: View {
                 }
                 HStack(spacing: 16) {
                     LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .deck, canvas: .inline).frame(width: 162, height: 58)
-                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .minimal, canvas: .inline).frame(width: 162, height: 58)
+                    LockRectangularWidgetView(snapshot: snapshot, art: art, lockStyle: .minimal, canvas: .inline).frame(width: 170, height: 60)
                 }
                 HStack(spacing: 16) {
                     CompactWidgetView(snapshot: snapshot, art: art, style: .glass, canvas: .inline).frame(width: 158, height: 158)
