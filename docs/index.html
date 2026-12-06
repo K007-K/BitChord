@@ -19,7 +19,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <style>
     :root {
@@ -28,11 +28,12 @@
       --bg: light-dark(#f5f5f7, #000000);
       --bg-elevated: light-dark(#ffffff, #000000);
       --bg-subtle: light-dark(#ebebf0, #080808);
-      --surface: light-dark(rgba(255, 255, 255, 0.78), #000000);
-      --surface-hover: light-dark(rgba(255, 255, 255, 0.96), #0a0a0a);
+      --box-surface: light-dark(#ffffff, #070709);
+      --surface: light-dark(rgba(255, 255, 255, 0.78), #08080a);
+      --surface-hover: light-dark(rgba(255, 255, 255, 0.96), #101014);
       --nav-bg: light-dark(rgba(245, 245, 247, 0.78), rgba(0, 0, 0, 0.88));
       --border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
-      --border-strong: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.2));
+      --border-strong: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.22));
 
       --text-primary: light-dark(#1d1d1f, #f5f5f7);
       --text-secondary: light-dark(#515154, #a1a1a6);
@@ -48,16 +49,45 @@
       --accent-green: light-dark(#16a34a, #30d158);
       --accent-blue: light-dark(#0071e3, #0a84ff);
 
-      --shadow-card: light-dark(0 12px 34px rgba(0, 0, 0, 0.06), 0 18px 40px rgba(0, 0, 0, 0.45));
+      --shadow-card: light-dark(0 12px 34px rgba(0, 0, 0, 0.06), 0 18px 42px rgba(0, 0, 0, 0.55));
       --shadow-phone: light-dark(0 32px 80px rgba(0, 0, 0, 0.18), 0 36px 90px rgba(0, 0, 0, 0.75));
 
-      --font-display: -apple-system, "SF Pro Display", BlinkMacSystemFont, "Inter", sans-serif;
-      --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-      --radius-xl: 28px;
-      --radius-lg: 22px;
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+      --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+      --radius-box: 28px;
+      --radius-xl: 22px;
+      --radius-lg: 18px;
       --radius-md: 14px;
       --radius-pill: 999px;
       --max-width: 1140px;
+
+      /* Gradient Box Surfaces (Dark Theme default, tuned for Light Theme below) */
+      --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(161, 161, 170, 0.24), transparent 62%), linear-gradient(145deg, #202024 0%, #0b0b0d 100%);
+      --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.22), transparent 62%), linear-gradient(145deg, #252221 0%, #0c0b0b 100%);
+      --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.40), transparent 62%), linear-gradient(145deg, #19163a 0%, #090912 100%);
+      --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.30), transparent 62%), linear-gradient(145deg, #1f2614 0%, #0a0c08 100%);
+      --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.30), transparent 62%), linear-gradient(145deg, #0d2322 0%, #080d0d 100%);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) {
+        --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(113, 113, 122, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f4f4f6 100%);
+        --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.12), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f6f4f3 100%);
+        --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f1f0fa 100%);
+        --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f3f7ee 100%);
+        --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #eef7f6 100%);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      --box-grad-slate: radial-gradient(circle at 18% 18%, rgba(113, 113, 122, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f4f4f6 100%);
+      --box-grad-taupe: radial-gradient(circle at 20% 22%, rgba(168, 162, 158, 0.12), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f6f4f3 100%);
+      --box-grad-indigo: radial-gradient(circle at 18% 20%, rgba(79, 70, 229, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f1f0fa 100%);
+      --box-grad-moss: radial-gradient(circle at 20% 20%, rgba(101, 163, 13, 0.10), transparent 62%), linear-gradient(145deg, #ffffff 0%, #f3f7ee 100%);
+      --box-grad-teal: radial-gradient(circle at 18% 22%, rgba(20, 184, 166, 0.11), transparent 62%), linear-gradient(145deg, #ffffff 0%, #eef7f6 100%);
     }
 
     :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -88,6 +118,12 @@
       color: var(--text-primary);
       line-height: 1.55;
       overflow-x: hidden;
+      transition: background-color 0.35s var(--ease-smooth), color 0.25s ease;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
     }
 
     a {
@@ -347,8 +383,10 @@
       border: 1px solid var(--border);
       background: var(--surface);
       backdrop-filter: blur(12px);
-      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
       font-weight: 500;
+      letter-spacing: 0.03em;
       color: var(--text-secondary);
       margin-bottom: 24px;
     }
@@ -410,11 +448,15 @@
       font-weight: 600;
       letter-spacing: -0.01em;
       white-space: nowrap;
-      transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.32s var(--ease-spring), background-color 0.25s ease, box-shadow 0.32s var(--ease-spring), border-color 0.25s ease;
     }
 
     .btn:hover {
       transform: translateY(-2px);
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.985);
     }
 
     .btn-primary {
@@ -565,17 +607,23 @@
       white-space: nowrap;
       border: none;
       background: transparent;
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: var(--radius-pill);
-      font-size: 0.75rem;
-      font-weight: 500;
+      font-size: 0.76rem;
+      font-weight: 600;
       color: var(--text-secondary);
       position: relative;
+      transition: color 0.25s ease, background-color 0.32s var(--ease-spring), transform 0.25s var(--ease-spring);
+    }
+
+    .phone-tab:hover {
+      color: var(--text-primary);
     }
 
     .phone-tab[aria-selected="true"] {
       background: var(--btn-primary-bg);
       color: var(--btn-primary-fg);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
     }
 
     @media (max-width: 920px) {
@@ -604,67 +652,247 @@
       }
     }
 
-    /* Sections */
+    /* Sections & Framed Showcase Containers */
     .section {
       max-width: var(--max-width);
       margin: 0 auto;
-      padding: 88px 24px;
+      padding: 20px 24px;
       scroll-margin-top: 72px;
+    }
+
+    .section-box {
+      border-radius: var(--radius-box);
+      background: var(--box-surface);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      padding: 52px 36px 46px;
+      transition: background-color 0.35s var(--ease-smooth), box-shadow 0.35s var(--ease-smooth);
+    }
+
+    @media (max-width: 680px) {
+      .section {
+        padding: 14px 16px;
+      }
+      .section-box {
+        border-radius: 22px;
+        padding: 32px 18px 28px;
+      }
     }
 
     .section-header {
       max-width: 680px;
-      margin-bottom: 48px;
+      margin-bottom: 36px;
+    }
+
+    .section-header.centered {
+      max-width: 620px;
+      margin: 0 auto 36px;
+      text-align: center;
     }
 
     .section-kicker {
-      font-size: 0.8rem;
-      font-weight: 700;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.12em;
       color: var(--accent-purple);
       margin-bottom: 10px;
     }
 
     .section-title {
       font-family: var(--font-display);
-      font-size: clamp(2rem, 1.4rem + 2.3vw, 3.2rem);
-      font-weight: 700;
-      letter-spacing: -0.035em;
+      font-size: clamp(1.85rem, 1.35rem + 1.8vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
       line-height: 1.08;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+    }
+
+    .section-header.centered .section-title {
+      font-size: clamp(1.55rem, 1.25rem + 1.1vw, 2.1rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
     }
 
     .section-desc {
-      font-size: 1.03rem;
+      font-size: 0.98rem;
       color: var(--text-secondary);
       line-height: 1.6;
+    }
+
+    /* Highlight Gradient Cards Carousel (matching reference box showcase) */
+    .showcase-track {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      padding: 4px 2px 10px;
+      scrollbar-width: none;
+    }
+
+    .showcase-track::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 1080px) {
+      .showcase-track {
+        justify-content: safe center;
+      }
+    }
+
+    .showcase-card {
+      position: relative;
+      scroll-snap-align: center;
+      flex: 0 0 248px;
+      height: 168px;
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), background 0.35s var(--ease-smooth);
+    }
+
+    .showcase-card--slate { background: var(--box-grad-slate); }
+    .showcase-card--teal { background: var(--box-grad-teal); }
+    .showcase-card--indigo { background: var(--box-grad-indigo); }
+    .showcase-card--moss { background: var(--box-grad-moss); }
+    .showcase-card--taupe { background: var(--box-grad-taupe); }
+
+    .showcase-card:hover {
+      transform: translateY(-4px) scale(1.008);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .sc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .sc-main-stat {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .sc-main-label {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .sc-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sc-owner {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      opacity: 0.85;
+    }
+
+    .sc-sub {
+      margin-top: 2px;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .sc-meta {
+      text-align: right;
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+
+    .sc-meta span {
+      display: block;
+      font-size: 7.5px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .sc-meta strong {
+      font-size: 10px;
+      color: var(--text-primary);
+    }
+
+    .showcase-arrows {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .arrow-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      transition: color 0.25s ease, background-color 0.25s ease, transform 0.28s var(--ease-spring), border-color 0.25s ease;
+    }
+
+    .arrow-circle:hover {
+      color: var(--text-primary);
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: scale(1.08);
     }
 
     /* Bento Grid */
     .bento-grid {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
-      gap: 18px;
+      gap: 16px;
+      align-items: stretch;
     }
 
     .bento-card {
       grid-column: span 2;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-xl);
-      padding: 28px;
-      box-shadow: var(--shadow-card);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      display: grid;
+      grid-template-rows: 1fr auto;
       gap: 18px;
-      transition: transform 0.25s ease, border-color 0.25s ease;
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring), background 0.35s var(--ease-smooth);
     }
 
+    .bento-indigo { background: var(--box-grad-indigo); }
+    .bento-teal { background: var(--box-grad-teal); }
+    .bento-moss { background: var(--box-grad-moss); }
+    .bento-taupe { background: var(--box-grad-taupe); }
+
     .bento-card:hover {
-      transform: translateY(-3px);
-      border-color: var(--border-strong);
+      transform: translateY(-4px) scale(1.005);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.4);
     }
 
     .bento-wide {
@@ -685,28 +913,51 @@
       }
     }
 
+    .bento-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
     .bento-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: var(--bg-subtle);
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface);
       border: 1px solid var(--border);
       display: grid;
       place-items: center;
       color: var(--accent-blue);
-      margin-bottom: 12px;
+      flex-shrink: 0;
+      transition: transform 0.35s var(--ease-spring), border-color 0.25s ease;
+    }
+
+    .bento-card:hover .bento-icon {
+      transform: scale(1.06);
+      border-color: var(--border-strong);
+    }
+
+    .bento-tag {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
     }
 
     .bento-card h3 {
       font-family: var(--font-display);
-      font-size: 1.25rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
       margin-bottom: 8px;
     }
 
     .bento-card p {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       color: var(--text-secondary);
       line-height: 1.58;
     }
@@ -715,51 +966,58 @@
       background: var(--bg-subtle);
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 14px 16px;
-      font-size: 0.8rem;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
       color: var(--text-secondary);
     }
 
     .pill-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
+      font-family: var(--font-body);
     }
 
     .mini-pill {
-      padding: 5px 11px;
+      padding: 4px 10px;
       border-radius: var(--radius-pill);
-      background: var(--bg-elevated);
+      background: var(--surface);
       border: 1px solid var(--border);
-      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
       font-weight: 500;
       color: var(--text-primary);
+      transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.28s var(--ease-spring);
+    }
+
+    a.mini-pill:hover {
+      transform: translateY(-1px);
     }
 
     .mini-pill.hires-pill {
       border-color: rgba(255, 200, 90, 0.55);
-      box-shadow: 0 0 18px rgba(255, 198, 88, 0.28);
+      box-shadow: 0 0 18px rgba(255, 198, 88, 0.22);
       background: light-dark(rgba(255, 248, 232, 0.9), rgba(255, 200, 90, 0.12));
       color: light-dark(#9a6700, #ffe08a);
       font-weight: 600;
     }
 
     a.mini-pill.hires-pill:hover {
-      box-shadow: 0 0 24px rgba(255, 198, 88, 0.44);
+      box-shadow: 0 0 24px rgba(255, 198, 88, 0.42);
     }
 
-    /* Install Guide Tabs (following modern-web-guidance tabs pattern) */
+    /* Install Guide Tabs */
     .install-shell {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
       border-radius: var(--radius-xl);
-      padding: 36px;
-      box-shadow: var(--shadow-card);
+      padding: 32px;
     }
 
     @media (max-width: 640px) {
       .install-shell {
-        padding: 24px 20px;
+        padding: 22px 16px;
       }
     }
 
@@ -769,9 +1027,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 20px;
-      padding-bottom: 24px;
+      padding-bottom: 22px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
     .tablist {
@@ -779,7 +1037,7 @@
       overflow-x: auto;
       gap: 8px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
+      margin-bottom: 22px;
     }
 
     .tablist [role="tab"] {
@@ -789,8 +1047,13 @@
       border: none;
       padding: 12px 18px;
       font-weight: 600;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       color: var(--text-secondary);
+      transition: color 0.25s ease;
+    }
+
+    .tablist [role="tab"]:hover {
+      color: var(--text-primary);
     }
 
     .tablist [role="tab"][aria-selected="true"] {
@@ -801,13 +1064,28 @@
       content: "";
       position: absolute;
       inset: auto 0 0;
-      border-block-end: 3px solid var(--accent-blue);
+      border-block-end: 2.5px solid var(--accent-blue);
+    }
+
+    @keyframes tab-panel-enter {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    [role="tabpanel"]:not([hidden]) {
+      animation: tab-panel-enter 0.36s var(--ease-spring);
     }
 
     .panel-inner {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
+      gap: 14px;
     }
 
     @media (max-width: 900px) {
@@ -823,10 +1101,17 @@
     }
 
     .step-card {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: inset 0 0 0 0.8px var(--border);
       border-radius: var(--radius-md);
-      padding: 20px;
+      padding: 18px;
+      transition: transform 0.36s var(--ease-spring), box-shadow 0.36s var(--ease-spring), background-color 0.25s ease;
+    }
+
+    .step-card:hover {
+      transform: translateY(-3px);
+      background: var(--surface-hover);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
     }
 
     .step-num {
@@ -837,31 +1122,33 @@
       border-radius: 50%;
       background: var(--accent-blue);
       color: #ffffff;
-      font-size: 0.78rem;
-      font-weight: 700;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
       margin-bottom: 12px;
     }
 
     .step-card h4 {
       font-family: var(--font-display);
-      font-size: 0.98rem;
-      font-weight: 600;
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       margin-bottom: 6px;
     }
 
     .step-card p {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-secondary);
       line-height: 1.55;
     }
 
     .trust-note {
-      margin-top: 20px;
+      margin-top: 18px;
       padding: 14px 18px;
       border-radius: var(--radius-md);
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       color: var(--text-secondary);
     }
 
@@ -873,7 +1160,8 @@
     .credits-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 18px;
+      gap: 16px;
+      align-items: stretch;
     }
 
     @media (max-width: 940px) {
@@ -883,18 +1171,28 @@
     }
 
     .credit-card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
+      background: var(--box-grad-slate);
+      box-shadow: inset 0 0 0 0.8px var(--border), var(--shadow-card);
       border-radius: var(--radius-lg);
       padding: 26px;
-      box-shadow: var(--shadow-card);
       display: flex;
       flex-direction: column;
       gap: 12px;
+      transition: transform 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring);
+    }
+
+    .credit-card:hover {
+      transform: translateY(-4px);
+      box-shadow: inset 0 0 0 1px var(--border-strong), 0 24px 48px rgba(0, 0, 0, 0.4);
     }
 
     .credit-card.highlight {
-      border-color: var(--accent-indigo);
+      background: var(--box-grad-indigo);
+      box-shadow: inset 0 0 0 1px rgba(94, 92, 230, 0.55), var(--shadow-card);
+    }
+
+    .credit-card.highlight:hover {
+      box-shadow: inset 0 0 0 1.2px rgba(94, 92, 230, 0.85), 0 24px 48px rgba(0, 0, 0, 0.45);
     }
 
     .credit-header {
@@ -905,11 +1203,14 @@
     }
 
     .credit-role {
-      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
       font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       padding: 4px 10px;
       border-radius: var(--radius-pill);
-      background: var(--bg-subtle);
+      background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text-secondary);
       white-space: nowrap;
@@ -922,63 +1223,75 @@
 
     .credit-card h3 {
       font-family: var(--font-display);
-      font-size: 1.15rem;
-      font-weight: 600;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
     }
 
     .credit-card p, .credit-list {
       font-size: 0.9rem;
       color: var(--text-secondary);
-      line-height: 1.55;
+      line-height: 1.58;
     }
 
     .credit-list {
       padding-left: 18px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .credit-link {
-      font-size: 0.84rem;
-      font-weight: 600;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 500;
       color: var(--accent-blue);
       margin-top: auto;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      transition: transform 0.28s var(--ease-spring), opacity 0.2s ease;
     }
 
-    /* Scroll Reveal Animations */
+    .credit-link:hover {
+      transform: translateX(3px);
+    }
+
+    /* Smooth Staggered Scroll Reveals */
     @media (prefers-reduced-motion: no-preference) {
-      @supports ((animation-timeline: view()) and (animation-range: entry)) {
-        @keyframes card-reveal {
-          from {
-            opacity: 0;
-            transform: translateY(20px) scale(0.985);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
-        .reveal {
-          animation: card-reveal auto ease-out backwards;
-          animation-timeline: view();
-          animation-range: entry 0% entry 30%;
-        }
-      }
-
-      .reveal-fallback {
+      .reveal {
         opacity: 0;
-        transform: translateY(20px);
-        transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        transform: translateY(20px) scale(0.985);
+        transition:
+          opacity 0.65s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
+          transform 0.65s var(--ease-spring) calc(var(--stagger, 0) * 55ms);
+        will-change: opacity, transform;
       }
 
-      .reveal-fallback.is-visible {
+      .reveal.is-visible {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
+        will-change: auto;
+      }
+
+      .showcase-track .showcase-card {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+        transition:
+          opacity 0.6s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
+          transform 0.42s var(--ease-spring) calc(var(--stagger, 0) * 55ms),
+          box-shadow 0.42s var(--ease-spring),
+          background 0.35s var(--ease-smooth);
+      }
+
+      .showcase-track.is-visible .showcase-card {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+
+      .showcase-track.is-visible .showcase-card:hover {
+        transition-delay: 0ms;
+        transform: translateY(-4px) scale(1.008);
       }
     }
 
@@ -1118,138 +1431,277 @@
       </div>
     </section>
 
+    <!-- Highlights Showcase Box -->
+    <section id="highlights" aria-labelledby="highlights-title" class="section">
+      <div class="section-box">
+        <div class="section-header centered reveal">
+          <p class="section-kicker">At a Glance</p>
+          <h2 id="highlights-title" class="section-title">Everything BitChord, in your pocket.</h2>
+          <p class="section-desc">Native SwiftUI speed, lossless FLAC add-ons, real-time Listen Together rooms, and widgets designed for iOS 17+.</p>
+        </div>
+
+        <ul class="showcase-track reveal" id="showcase-track">
+          <li class="showcase-card showcase-card--slate" style="--stagger: 0;">
+            <div class="sc-top">
+              <span>AUDIO ENGINE</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="sc-main-stat">24-bit / 48 kHz+</div>
+              <div class="sc-main-label">HI-RES LOSSLESS FLAC</div>
+            </div>
+            <div class="sc-bottom">
+              <div>
+                <div class="sc-owner">BITCHORD AUDIO</div>
+                <div class="sc-sub">Parametric EQ &amp; Addons</div>
+              </div>
+              <div class="sc-meta"><span>CODEC</span><strong>FLAC</strong></div>
+            </div>
+          </li>
+
+          <li class="showcase-card showcase-card--indigo" style="--stagger: 1;">
+            <div class="sc-top">
+              <span>REAL-TIME ROOMS</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="sc-main-stat">Listen Together</div>
+              <div class="sc-main-label">IOS &harr; ANDROID SYNC</div>
+            </div>
+            <div class="sc-bottom">
+              <div>
+                <div class="sc-owner">SHARED QUEUE</div>
+                <div class="sc-sub">WebSocket clock &amp; QR invites</div>
+              </div>
+              <div class="sc-meta"><span>SYNC</span><strong>LIVE</strong></div>
+            </div>
+          </li>
+
+          <li class="showcase-card showcase-card--teal" style="--stagger: 2;">
+            <div class="sc-top">
+              <span>NOW PLAYING STAGE</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="sc-main-stat">Synced Lyrics</div>
+              <div class="sc-main-label">AUTOMIX &amp; CARDS</div>
+            </div>
+            <div class="sc-bottom">
+              <div>
+                <div class="sc-owner">LIQUID GLASS</div>
+                <div class="sc-sub">Word glow &amp; translation</div>
+              </div>
+              <div class="sc-meta"><span>STAGE</span><strong>SWIFTUI</strong></div>
+            </div>
+          </li>
+
+          <li class="showcase-card showcase-card--moss" style="--stagger: 3;">
+            <div class="sc-top">
+              <span>WIDGETKIT · ISLAND</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="sc-main-stat">Home &amp; Island</div>
+              <div class="sc-main-label">LIVE ACTIVITIES</div>
+            </div>
+            <div class="sc-bottom">
+              <div>
+                <div class="sc-owner">IOS INTEGRATIONS</div>
+                <div class="sc-sub">Home, Lock Screen &amp; CarPlay</div>
+              </div>
+              <div class="sc-meta"><span>TARGET</span><strong>iOS 17+</strong></div>
+            </div>
+          </li>
+
+          <li class="showcase-card showcase-card--taupe" style="--stagger: 4;">
+            <div class="sc-top">
+              <span>CLOUD &amp; UPDATES</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4.5 7.5C8.5 5 15.5 5 19.5 7.5M5.5 12C9 10 15 10 18.5 12M6.8 16.5C9.8 15 14.2 15 17.2 16.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </div>
+            <div>
+              <div class="sc-main-stat">Drive Backup</div>
+              <div class="sc-main-label">IN-APP IPA UPDATER</div>
+            </div>
+            <div class="sc-bottom">
+              <div>
+                <div class="sc-owner">PRIVATE LIBRARY</div>
+                <div class="sc-sub">AppData restore &amp; releases</div>
+              </div>
+              <div class="sc-meta"><span>BACKUP</span><strong>E2E</strong></div>
+            </div>
+          </li>
+        </ul>
+
+        <div class="showcase-arrows">
+          <button type="button" class="arrow-circle" id="highlights-prev" aria-label="Scroll highlights left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="arrow-circle" id="highlights-next" aria-label="Scroll highlights right">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- Features Bento Grid -->
     <section id="features" class="section">
-      <div class="section-header reveal">
-        <p class="section-kicker">Everything inside BitChord</p>
-        <h2 class="section-title">Built for audiophiles. Crafted for iOS.</h2>
-        <p class="section-desc">
-          Every feature from lossless streaming and cross-platform jam sessions to Apple-native widgets and cloud backups, unified in one fast app.
-        </p>
-      </div>
+      <div class="section-box">
+        <div class="section-header reveal">
+          <p class="section-kicker">Everything inside BitChord</p>
+          <h2 class="section-title">Built for audiophiles. Crafted for iOS.</h2>
+          <p class="section-desc">
+            Every feature from lossless streaming and cross-platform jam sessions to Apple-native widgets and cloud backups, unified in one fast app.
+          </p>
+        </div>
 
-      <div class="bento-grid">
-        <article class="bento-card bento-wide reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+        <div class="bento-grid">
+          <article class="bento-card bento-wide bento-slate reveal" style="--stagger: 0;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                </div>
+                <span class="bento-tag">01 · AUDIO ENGINE</span>
+              </div>
+              <h3>Hi-Res Lossless &amp; Audio Engine</h3>
+              <p>Stream FLAC up to 24-bit / 48 kHz+ using Hi-Res Lossless addons available in our <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">official Discord group</a>, paired with automatic quality upgrades, parametric Equalizer, Spatial Audio routing, and live codec telemetry.</p>
             </div>
-            <h3>Hi-Res Lossless &amp; Audio Engine</h3>
-            <p>Stream FLAC up to 24-bit / 48 kHz+ using Hi-Res Lossless addons available in our <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" style="color: var(--accent-blue); text-decoration: underline;">official Discord group</a>, paired with automatic quality upgrades, parametric Equalizer, Spatial Audio routing, and live codec telemetry.</p>
-          </div>
-          <div class="bento-visual">
-            <div class="pill-list">
-              <span class="mini-pill hires-pill">Hi-Res Lossless · FLAC 24-bit / 48 kHz</span>
-              <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="mini-pill hires-pill">Addons in Official Discord &rarr;</a>
-              <span class="mini-pill">Parametric EQ</span>
-              <span class="mini-pill">Spatial Audio</span>
+            <div class="bento-visual">
+              <div class="pill-list">
+                <span class="mini-pill hires-pill">Hi-Res Lossless · FLAC 24-bit / 48 kHz</span>
+                <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="mini-pill hires-pill">Addons in Official Discord &rarr;</a>
+                <span class="mini-pill">Parametric EQ</span>
+                <span class="mini-pill">Spatial Audio</span>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <article class="bento-card bento-wide reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <article class="bento-card bento-wide bento-indigo reveal" style="--stagger: 1;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </div>
+                <span class="bento-tag">02 · LIVE SYNC</span>
+              </div>
+              <h3>Listen Together (iOS &harr; Android)</h3>
+              <p>Host synchronized jam rooms with QR invites, shared queues, and host controls. Updated to <code>api.bitchord.kushagrasingh.in</code> for seamless compatibility with the latest Android APK.</p>
             </div>
-            <h3>Listen Together (iOS &harr; Android)</h3>
-            <p>Host synchronized jam rooms with QR invites, shared queues, and host controls. Updated to <code>api.bitchord.kushagrasingh.in</code> for seamless compatibility with the latest Android APK.</p>
-          </div>
-          <div class="bento-visual">
-            <div class="pill-list">
-              <span class="mini-pill">WebSocket Clock Sync</span>
-              <span class="mini-pill">QR Code Invites</span>
-              <span class="mini-pill">Custom Server Support</span>
+            <div class="bento-visual">
+              <div class="pill-list">
+                <span class="mini-pill">WebSocket Clock Sync</span>
+                <span class="mini-pill">QR Code Invites</span>
+                <span class="mini-pill">Custom Server Support</span>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <article class="bento-card reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+          <article class="bento-card bento-teal reveal" style="--stagger: 2;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+                </div>
+                <span class="bento-tag">03 · TRANSITIONS</span>
+              </div>
+              <h3>AutoMix</h3>
+              <p>Beat-matched and vocal-aware transitions keep your queue flowing smoothly without abrupt endings.</p>
             </div>
-            <h3>AutoMix</h3>
-            <p>Beat-matched and vocal-aware transitions keep your queue flowing smoothly without abrupt endings.</p>
-          </div>
-          <div class="bento-visual">Smart beat &amp; vocal transition planner</div>
-        </article>
+            <div class="bento-visual">Smart beat &amp; vocal transition planner</div>
+          </article>
 
-        <article class="bento-card reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <article class="bento-card bento-taupe reveal" style="--stagger: 3;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <span class="bento-tag">04 · LYRICS</span>
+              </div>
+              <h3>Synced Lyrics &amp; Cards</h3>
+              <p>Word and line-synced lyrics with instant translation, offset tuning, and Apple Music-style shareable lyric cards.</p>
             </div>
-            <h3>Synced Lyrics &amp; Cards</h3>
-            <p>Word and line-synced lyrics with instant translation, offset tuning, and Apple Music-style shareable lyric cards.</p>
-          </div>
-          <div class="bento-visual">Multi-provider lyrics + live translation</div>
-        </article>
+            <div class="bento-visual">Multi-provider lyrics + live translation</div>
+          </article>
 
-        <article class="bento-card reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <article class="bento-card bento-moss reveal" style="--stagger: 4;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                </div>
+                <span class="bento-tag">05 · WIDGETS</span>
+              </div>
+              <h3>iOS Widgets &amp; Dynamic Island</h3>
+              <p>Interactive Home Screen widgets, Lock Screen controls, and Live Activities in the Dynamic Island.</p>
             </div>
-            <h3>iOS Widgets &amp; Dynamic Island</h3>
-            <p>Interactive Home Screen widgets, Lock Screen controls, and Live Activities in the Dynamic Island.</p>
-          </div>
-          <div class="bento-visual">Home Screen &middot; Lock Screen &middot; Live Activity</div>
-        </article>
+            <div class="bento-visual">Home Screen &middot; Lock Screen &middot; Live Activity</div>
+          </article>
 
-        <article class="bento-card reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 19h20L12 2z"/></svg>
+          <article class="bento-card bento-teal reveal" style="--stagger: 5;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 19h20L12 2z"/></svg>
+                </div>
+                <span class="bento-tag">06 · BACKUP</span>
+              </div>
+              <h3>Google Drive Backup</h3>
+              <p>Back up and restore your playlists, library, and preferences securely to your own Google Drive account.</p>
             </div>
-            <h3>Google Drive Backup</h3>
-            <p>Back up and restore your playlists, library, and preferences securely to your own Google Drive account.</p>
-          </div>
-          <div class="bento-visual">One-tap cloud backup &amp; restore</div>
-        </article>
+            <div class="bento-visual">One-tap cloud backup &amp; restore</div>
+          </article>
 
-        <article class="bento-card reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          <article class="bento-card bento-indigo reveal" style="--stagger: 6;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                </div>
+                <span class="bento-tag">07 · RELEASES</span>
+              </div>
+              <h3>In-App Release Updater</h3>
+              <p>Check for new <code>K007-K/BitChord</code> IPA releases directly inside Settings with release notes and install links.</p>
             </div>
-            <h3>In-App Release Updater</h3>
-            <p>Check for new <code>K007-K/BitChord</code> IPA releases directly inside Settings with release notes and install links.</p>
-          </div>
-          <div class="bento-visual">Tracks GitHub Releases automatically</div>
-        </article>
+            <div class="bento-visual">Tracks GitHub Releases automatically</div>
+          </article>
 
-        <article class="bento-card reveal">
-          <div>
-            <div class="bento-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          <article class="bento-card bento-slate reveal" style="--stagger: 7;">
+            <div>
+              <div class="bento-top">
+                <div class="bento-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                </div>
+                <span class="bento-tag">08 · ECOSYSTEM</span>
+              </div>
+              <h3>Integrations &amp; Extras</h3>
+              <p>Discord Rich Presence, Last.fm &amp; ListenBrainz scrobbling, Spotify Canvas, CarPlay, Siri App Intents, SMB/WebDAV, and 4 Alternate App Icons.</p>
             </div>
-            <h3>Integrations &amp; Extras</h3>
-            <p>Discord Rich Presence, Last.fm &amp; ListenBrainz scrobbling, Spotify Canvas, CarPlay, Siri App Intents, SMB/WebDAV, and 4 Alternate App Icons.</p>
-          </div>
-          <div class="bento-visual">
-            <div class="pill-list">
-              <span class="mini-pill">Discord RPC</span>
-              <span class="mini-pill">CarPlay</span>
-              <span class="mini-pill">SMB / WebDAV</span>
-              <span class="mini-pill">Offline Downloads</span>
+            <div class="bento-visual">
+              <div class="pill-list">
+                <span class="mini-pill">Discord RPC</span>
+                <span class="mini-pill">CarPlay</span>
+                <span class="mini-pill">SMB / WebDAV</span>
+                <span class="mini-pill">Offline Downloads</span>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
+        </div>
       </div>
     </section>
 
     <!-- How to Download & Install on iOS -->
     <section id="install" class="section">
-      <div class="section-header reveal">
-        <p class="section-kicker">Sideloading Guide</p>
-        <h2 class="section-title">How to install BitChord on iOS.</h2>
-        <p class="section-desc">
-          Download the latest signed-ready <code>.ipa</code> from GitHub Releases and install it on your iPhone or iPad using AltStore, ESign, or SideStore.
-        </p>
-      </div>
+      <div class="section-box">
+        <div class="section-header reveal">
+          <p class="section-kicker">Sideloading Guide</p>
+          <h2 class="section-title">How to install BitChord on iOS.</h2>
+          <p class="section-desc">
+            Download the latest signed-ready <code>.ipa</code> from GitHub Releases and install it on your iPhone or iPad using AltStore, ESign, or SideStore.
+          </p>
+        </div>
 
-      <div class="install-shell reveal">
+        <div class="install-shell reveal">
         <div class="install-top">
           <div>
             <h3 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 4px;">Latest iOS IPA Release</h3>
@@ -1345,43 +1797,46 @@
           <strong>First launch tip:</strong> If iOS asks to trust the app, open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong>, tap your Apple ID / certificate under Developer App, and tap <strong>Trust</strong>.
         </div>
       </div>
+      </div>
     </section>
 
     <!-- Original Developers & Karthik's Contributions -->
     <section id="credits" class="section">
-      <div class="section-header reveal">
-        <p class="section-kicker">Open Source Lineage</p>
-        <h2 class="section-title">Original creators &amp; contributions.</h2>
-        <p class="section-desc">
-          BitChord stands on the shoulders of open-source contributors. Here is who built the foundation and what we added for this iOS edition.
-        </p>
-      </div>
-
-      <div class="credits-grid">
-        <article class="credit-card highlight reveal">
-          <div class="credit-header">
-            <h3>Karthik (K007-K)</h3>
-            <span class="credit-role">Maintainer &amp; iOS Releases</span>
-          </div>
-          <ul class="credit-list">
-            <li>Updated <strong>Listen Together</strong> to <code>api.bitchord.kushagrasingh.in</code> for full Android APK compatibility</li>
-            <li>Built &amp; wired the <strong>in-app GitHub Release Updater</strong> for future IPA updates</li>
-            <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
-            <li>Updated developer credits, release packaging, and built this BitChord website</li>
-          </ul>
-          <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/K007-K/BitChord &rarr;</a>
-        </article>
-
-        <article class="credit-card reveal">
-          <div class="credit-header">
-            <h3>Kushagra Singh (kushagrasinghx)</h3>
-            <span class="credit-role">Original Creator &amp; Android</span>
-          </div>
-          <p>
-            Created BitChord for Android, designed the Listen Together party protocol and backend server, and established the core music streaming architecture.
+      <div class="section-box">
+        <div class="section-header reveal">
+          <p class="section-kicker">Open Source Lineage</p>
+          <h2 class="section-title">Original creators &amp; contributions.</h2>
+          <p class="section-desc">
+            BitChord stands on the shoulders of open-source contributors. Here is who built the foundation and what we added for this iOS edition.
           </p>
-          <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/kushagrasinghx/BitChord &rarr;</a>
-        </article>
+        </div>
+
+        <div class="credits-grid">
+          <article class="credit-card highlight reveal" style="--stagger: 0;">
+            <div class="credit-header">
+              <h3>Karthik (K007-K)</h3>
+              <span class="credit-role">Maintainer &amp; iOS Releases</span>
+            </div>
+            <ul class="credit-list">
+              <li>Updated <strong>Listen Together</strong> to <code>api.bitchord.kushagrasingh.in</code> for full Android APK compatibility</li>
+              <li>Built &amp; wired the <strong>in-app GitHub Release Updater</strong> for future IPA updates</li>
+              <li>Integrated <strong>Google Drive Backup</strong>, <strong>iOS Widgets</strong>, and <strong>Live Activities</strong></li>
+              <li>Updated developer credits, release packaging, and built this BitChord website</li>
+            </ul>
+            <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/K007-K/BitChord &rarr;</a>
+          </article>
+
+          <article class="credit-card reveal" style="--stagger: 1;">
+            <div class="credit-header">
+              <h3>Kushagra Singh (kushagrasinghx)</h3>
+              <span class="credit-role">Original Creator &amp; Android</span>
+            </div>
+            <p>
+              Created BitChord for Android, designed the Listen Together party protocol and backend server, and established the core music streaming architecture.
+            </p>
+            <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener" class="credit-link">github.com/kushagrasinghx/BitChord &rarr;</a>
+          </article>
+        </div>
       </div>
     </section>
   </main>
@@ -1482,12 +1937,26 @@
       });
     });
 
-    // 4. Scroll Reveal Fallback (only if CSS Scroll-Driven Animations unsupported)
-    if (!CSS.supports('(animation-timeline: view()) and (animation-range: entry)') &&
-        matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-      const targets = document.querySelectorAll('.reveal');
-      targets.forEach((el) => el.classList.add('reveal-fallback'));
+    // 3. Highlight Showcase Carousel Arrows
+    const showcaseTrack = document.getElementById('showcase-track');
+    document.getElementById('highlights-prev')?.addEventListener('click', () => {
+      showcaseTrack?.scrollBy({ left: -270, behavior: 'smooth' });
+    });
+    document.getElementById('highlights-next')?.addEventListener('click', () => {
+      showcaseTrack?.scrollBy({ left: 270, behavior: 'smooth' });
+    });
 
+    // 4. Staggered Spring Scroll Reveal
+    const revealTargets = Array.from(document.querySelectorAll('.reveal'));
+    const revealScrolledTargets = () => {
+      const limit = window.innerHeight + 80;
+      for (const el of revealTargets) {
+        if (!el.classList.contains('is-visible') && el.getBoundingClientRect().top <= limit) {
+          el.classList.add('is-visible');
+        }
+      }
+    };
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches && 'IntersectionObserver' in window) {
       const observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
@@ -1497,10 +1966,14 @@
             }
           }
         },
-        { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
+        { threshold: 0.01, rootMargin: '80px 0px 80px 0px' }
       );
-
-      targets.forEach((el) => observer.observe(el));
+      revealTargets.forEach((el) => observer.observe(el));
+      window.addEventListener('scroll', revealScrolledTargets, { passive: true });
+      window.addEventListener('hashchange', () => setTimeout(revealScrolledTargets, 60));
+      revealScrolledTargets();
+    } else {
+      revealTargets.forEach((el) => el.classList.add('is-visible'));
     }
   </script>
 

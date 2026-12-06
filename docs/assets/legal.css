@@ -19,8 +19,9 @@
   --accent-pink: light-dark(#e11d48, #ff375f);
 
   --shadow-card: light-dark(0 12px 34px rgba(0, 0, 0, 0.06), 0 18px 40px rgba(0, 0, 0, 0.45));
-  --font-display: -apple-system, "SF Pro Display", BlinkMacSystemFont, "Inter", sans-serif;
-  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
   --radius-lg: 22px;
   --radius-md: 14px;
   --radius-pill: 999px;
