@@ -114,6 +114,18 @@ public struct LastFMError: Error, Hashable, Sendable {
     public static var missingSession: LastFMError {
         LastFMError(code: 9, message: "Session key missing")
     }
+
+    /// Transient service/rate-limit/server errors that can succeed on retry later.
+    public var isRetryable: Bool {
+        switch code {
+        case 8, 11, 16, 29, 429:
+            return true
+        case 500 ... 599:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 private struct LastFMErrorBody: Decodable {
@@ -248,6 +260,33 @@ public actor LastFMClient {
         if let trackNumber { extra["trackNumber[0]"] = String(trackNumber) }
         if let durationSeconds { extra["duration[0]"] = String(durationSeconds) }
         _ = try await postRaw(method: "track.scrobble", extra: extra)
+    }
+
+    /// Attempts a scrobble and classifies offline/transient errors separately from permanent
+    /// credential or parameter rejections so failed scrobbles can be safely queued offline.
+    public func scrobbleOutcome(
+        artist: String,
+        track: String,
+        timestamp: Int64,
+        album: String? = nil,
+        trackNumber: Int? = nil,
+        durationSeconds: Int? = nil
+    ) async -> ScrobbleSubmissionOutcome {
+        do {
+            try await scrobble(
+                artist: artist,
+                track: track,
+                timestamp: timestamp,
+                album: album,
+                trackNumber: trackNumber,
+                durationSeconds: durationSeconds
+            )
+            return .sent
+        } catch let error as LastFMError {
+            return error.isRetryable ? .retryLater : .rejectedPermanent
+        } catch {
+            return .retryLater
+        }
     }
 
     // MARK: - Request building (public for tests)

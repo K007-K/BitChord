@@ -12,40 +12,126 @@ import WidgetKit
 // record, YouTube Music history pings and the widget. Each one listens to PlayerController.
 
 /// Last.fm and ListenBrainz: "now playing", then a scrobble once enough of the track has played
-/// (ScrobbleTracker's timing rules).
+/// (ScrobbleTracker's timing rules), persisting failed scrobbles in ``ScrobbleQueue`` to flush
+/// once connectivity returns.
 @MainActor
 final class ScrobblingObserver: PlaybackEventObserver {
     private let settings: AppSettings
     private let lastFM: LastFMClient
     private let listenBrainz: ListenBrainzClient
     private let tracker: ScrobbleTracker
+    private let queue: ScrobbleQueue
+    private let gate: ScrobbleGate
+    private let network: (any NetworkStatusProviding)?
+    private var networkTask: Task<Void, Never>?
     private var startedAtMs: Int64 = 0
     private var pendingStart: (song: Song, durationMs: Int64)?
 
-    init(settings: AppSettings, session: URLSession = BitChordHTTP.session) {
+    init(
+        settings: AppSettings,
+        session: URLSession = BitChordHTTP.session,
+        network: (any NetworkStatusProviding)? = nil,
+        queue: ScrobbleQueue = ScrobbleQueue()
+    ) {
         self.settings = settings
         let lastFM = LastFMClient(configuration: LastFMConfiguration.resolved(settings: settings), session: session)
         let listenBrainz = ListenBrainzClient(session: session)
         self.lastFM = lastFM
         self.listenBrainz = listenBrainz
+        self.queue = queue
+        self.network = network
         // The submitters read the switches at the moment they fire, so turning scrobbling off takes
         // effect on the track already playing.
         let gate = ScrobbleGate(settings: settings)
+        self.gate = gate
         tracker = ScrobbleTracker(
             configuration: Self.configuration(settings),
             nowPlaying: { event in
                 let state = await gate.snapshot()
-                if state.lastFMNowPlaying {
-                    try? await lastFM.updateNowPlaying(artist: event.artist, track: event.title, album: event.album, durationSeconds: event.durationSeconds)
+                guard state.lastFMNowPlaying else { return }
+                await lastFM.updateConfiguration(state.lastFMConfiguration)
+                do {
+                    try await lastFM.updateNowPlaying(
+                        artist: event.artist,
+                        track: event.title,
+                        album: event.album,
+                        durationSeconds: event.durationSeconds
+                    )
+                } catch {
+                    TrackLog.w("Scrobbling", "Last.fm now-playing failed", error: error)
                 }
             },
             scrobble: { event in
                 let state = await gate.snapshot()
-                if state.lastFMScrobble {
-                    try? await lastFM.scrobble(artist: event.artist, track: event.title, timestamp: event.timestamp,
-                                               album: event.album, durationSeconds: event.durationSeconds)
+                guard state.lastFMScrobble else { return }
+                await lastFM.updateConfiguration(state.lastFMConfiguration)
+                let outcome = await lastFM.scrobbleOutcome(
+                    artist: event.artist,
+                    track: event.title,
+                    timestamp: event.timestamp,
+                    album: event.album,
+                    durationSeconds: event.durationSeconds
+                )
+                switch outcome {
+                case .sent:
+                    await queue.flush(
+                        lastFM: lastFM,
+                        canSendLastFM: state.lastFMScrobble,
+                        listenBrainz: listenBrainz,
+                        listenBrainzToken: state.listenBrainzToken,
+                        canSendListenBrainz: state.listenBrainzScrobble
+                    )
+                case .retryLater:
+                    await queue.enqueue(
+                        PendingScrobble(
+                            service: .lastFM,
+                            artist: event.artist,
+                            title: event.title,
+                            album: event.album,
+                            durationSeconds: event.durationSeconds,
+                            timestamp: event.timestamp
+                        )
+                    )
+                case .rejectedPermanent:
+                    TrackLog.w("Scrobbling", "Last.fm scrobble rejected permanently for '\(event.title)'")
                 }
             }
+        )
+
+        Task {
+            await Self.flushPending(queue: queue, gate: gate, lastFM: lastFM, listenBrainz: listenBrainz)
+        }
+        if let network {
+            networkTask = Task {
+                for await status in network.statusUpdates() where status.isOnline {
+                    await Self.flushPending(queue: queue, gate: gate, lastFM: lastFM, listenBrainz: listenBrainz)
+                }
+            }
+        }
+    }
+
+    deinit {
+        networkTask?.cancel()
+    }
+
+    private static func flushPending(
+        queue: ScrobbleQueue,
+        gate: ScrobbleGate,
+        lastFM: LastFMClient,
+        listenBrainz: ListenBrainzClient
+    ) async {
+        let count = await queue.pendingCount()
+        guard count > 0 else { return }
+        let state = await gate.snapshot()
+        if state.lastFMScrobble {
+            await lastFM.updateConfiguration(state.lastFMConfiguration)
+        }
+        _ = await queue.flush(
+            lastFM: lastFM,
+            canSendLastFM: state.lastFMScrobble,
+            listenBrainz: listenBrainz,
+            listenBrainzToken: state.listenBrainzToken,
+            canSendListenBrainz: state.listenBrainzScrobble
         )
     }
 
@@ -78,6 +164,12 @@ final class ScrobblingObserver: PlaybackEventObserver {
         let lastFM = self.lastFM
         let resolved = LastFMConfiguration.resolved(settings: settings)
         Task { await lastFM.updateConfiguration(resolved) }
+        if network?.status.isOnline != false {
+            let queue = self.queue
+            let gate = self.gate
+            let listenBrainz = self.listenBrainz
+            Task { await Self.flushPending(queue: queue, gate: gate, lastFM: lastFM, listenBrainz: listenBrainz) }
+        }
         if isPlaying {
             Task { await tracker.noteStarted(song: song, durationMs: durationMs > 0 ? durationMs : nil) }
             submitListenBrainzPlayingNow(song)
@@ -115,13 +207,43 @@ final class ScrobblingObserver: PlaybackEventObserver {
     }
 
     private func submitListenBrainzFinished(_ song: Song, endMs: Int64) {
-        guard !settings.listenBrainzToken.isEmpty else { return }
+        guard !settings.listenBrainzToken.isEmpty, !song.title.isEmpty else { return }
         let token = settings.listenBrainzToken
         let primary = settings.listenBrainzPrimaryArtistOnly
         let client = listenBrainz
+        let queue = self.queue
+        let gate = self.gate
+        let lastFM = self.lastFM
         let start = startedAtMs
         let end = start + max(endMs, 0)
-        Task { await client.submitFinished(token: token, song: song, startMs: start, endMs: end, primaryArtistOnly: primary) }
+        let parsedDuration = ScrobbleTiming.parseDurationSeconds(song.durationText)
+        let durationSeconds = parsedDuration > 0 ? parsedDuration : nil
+        let timestamp = max(start / 1_000, Int64(Date().timeIntervalSince1970) - 60)
+        Task {
+            let outcome = await client.submitFinishedOutcome(
+                token: token, song: song, startMs: start, endMs: end, primaryArtistOnly: primary
+            )
+            switch outcome {
+            case .sent:
+                await Self.flushPending(queue: queue, gate: gate, lastFM: lastFM, listenBrainz: client)
+            case .retryLater:
+                await queue.enqueue(
+                    PendingScrobble(
+                        service: .listenBrainz,
+                        artist: song.artist,
+                        title: song.title,
+                        album: song.albumName,
+                        durationSeconds: durationSeconds,
+                        timestamp: timestamp,
+                        startMs: start,
+                        endMs: end,
+                        primaryArtistOnly: primary
+                    )
+                )
+            case .rejectedPermanent:
+                TrackLog.w("Scrobbling", "ListenBrainz rejected scrobble permanently for '\(song.title)'")
+            }
+        }
     }
 }
 
@@ -130,6 +252,9 @@ private final class ScrobbleGate: Sendable {
     struct State: Sendable {
         var lastFMNowPlaying: Bool
         var lastFMScrobble: Bool
+        var lastFMConfiguration: LastFMConfiguration
+        var listenBrainzScrobble: Bool
+        var listenBrainzToken: String
     }
 
     private let settings: AppSettings
@@ -141,8 +266,14 @@ private final class ScrobbleGate: Sendable {
     func snapshot() async -> State {
         await MainActor.run {
             let signedIn = settings.lastfmEnabled && !settings.lastfmSessionKey.isEmpty
-            return State(lastFMNowPlaying: signedIn && settings.lastfmNowPlaying,
-                         lastFMScrobble: signedIn && settings.lastfmScrobbleEnabled)
+            let listenBrainzActive = settings.listenBrainzEnabled && !settings.listenBrainzToken.isEmpty
+            return State(
+                lastFMNowPlaying: signedIn && settings.lastfmNowPlaying,
+                lastFMScrobble: signedIn && settings.lastfmScrobbleEnabled,
+                lastFMConfiguration: LastFMConfiguration.resolved(settings: settings),
+                listenBrainzScrobble: listenBrainzActive,
+                listenBrainzToken: settings.listenBrainzToken
+            )
         }
     }
 }

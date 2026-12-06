@@ -65,8 +65,6 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
     public var translationLanguage: String
     /// Blur on the lines that aren't being sung (`lyricsBlur`).
     public var blurUnfocusedLines: Bool
-    /// User-issued credential for api.paxsenix.org (`paxSenixApiKey`); "Bearer " prefix optional.
-    public var paxSenixAPIKey: String
 
     public init(
         syncedLyricsEnabled: Bool = true,
@@ -75,8 +73,7 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
         prioritizeSyllableSync: Bool = false,
         offsetMs: Int = 0,
         translationLanguage: String = "",
-        blurUnfocusedLines: Bool = true,
-        paxSenixAPIKey: String = ""
+        blurUnfocusedLines: Bool = true
     ) {
         self.syncedLyricsEnabled = syncedLyricsEnabled
         self.enabledSources = enabledSources
@@ -85,7 +82,6 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
         self.offsetMs = LyricsOffset.clamp(offsetMs)
         self.translationLanguage = translationLanguage
         self.blurUnfocusedLines = blurUnfocusedLines
-        self.paxSenixAPIKey = paxSenixAPIKey
     }
 
     /// What a fresh install has.

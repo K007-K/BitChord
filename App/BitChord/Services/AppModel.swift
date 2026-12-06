@@ -480,7 +480,7 @@ final class AppModel {
         let widgetSnapshotObserver = WidgetSnapshotObserver(player: player)
         self.widgetObserver = widgetSnapshotObserver
         let observers: [PlaybackEventObserver] = [
-            ScrobblingObserver(settings: settings),
+            ScrobblingObserver(settings: settings, network: network),
             DiscordPresenceObserver(
                 settings: settings,
                 speed: { [weak self] in self?.player.speed ?? 1 },
@@ -712,8 +712,7 @@ extension LyricsPreferences {
             prioritizeSyllableSync: settings.prioritizeSyllableSync,
             offsetMs: settings.lyricsOffsetMs,
             translationLanguage: settings.translationLanguage,
-            blurUnfocusedLines: settings.lyricsBlur,
-            paxSenixAPIKey: settings.paxSenixApiKey
+            blurUnfocusedLines: settings.lyricsBlur
         )
     }
 }

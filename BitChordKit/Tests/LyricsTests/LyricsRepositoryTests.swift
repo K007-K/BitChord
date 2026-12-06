@@ -78,11 +78,11 @@ final class LyricsProviderPriorityTests: XCTestCase {
         let providers: [LyricsSource: any LyricsProvider] = [
             .lrcLib: FakeLyricsProvider(lines: nil, delay: 0.4),
             .kuGou: FakeLyricsProvider(lines: nil, delay: 0.4),
-            .musixmatch: FakeLyricsProvider(lines: lineSynced("third"), delay: 0.4),
+            .megalobiz: FakeLyricsProvider(lines: lineSynced("third"), delay: 0.4),
         ]
         let start = Date()
-        let result = await repository(providers).lyrics(for: track, sources: [.lrcLib, .kuGou, .musixmatch], order: [.lrcLib, .kuGou, .musixmatch])
-        XCTAssertEqual(result?.source, .musixmatch)
+        let result = await repository(providers).lyrics(for: track, sources: [.lrcLib, .kuGou, .megalobiz], order: [.lrcLib, .kuGou, .megalobiz])
+        XCTAssertEqual(result?.source, .megalobiz)
         XCTAssertLessThan(Date().timeIntervalSince(start), 1.0)
     }
 
@@ -186,22 +186,22 @@ final class LyricsProviderPriorityTests: XCTestCase {
         let repo = repository([
             .lrcLib: FakeLyricsProvider(lines: lineSynced("winner")),
             .kuGou: FakeLyricsProvider(lines: nil),
-            .musixmatch: FakeLyricsProvider(lines: lineSynced("too slow"), delay: 5),
+            .megalobiz: FakeLyricsProvider(lines: lineSynced("too slow"), delay: 5),
         ])
         let log = LyricsEventLog()
         let start = Date()
-        let result = await repo.lyrics(for: track, sources: [.lrcLib, .kuGou, .musixmatch], order: [.lrcLib, .kuGou, .musixmatch], onEvent: log.handler)
+        let result = await repo.lyrics(for: track, sources: [.lrcLib, .kuGou, .megalobiz], order: [.lrcLib, .kuGou, .megalobiz], onEvent: log.handler)
         XCTAssertEqual(result?.source, .lrcLib)
         XCTAssertLessThan(Date().timeIntervalSince(start), 2, "the loser is cancelled, not waited out")
         let events = log.events
-        for source in [LyricsSource.lrcLib, .kuGou, .musixmatch] {
+        for source in [LyricsSource.lrcLib, .kuGou, .megalobiz] {
             XCTAssertTrue(events.contains(.started(source)), "\(source) started")
         }
         XCTAssertTrue(events.contains { if case .finished(.lrcLib, let found?) = $0 { return found.source == .lrcLib }; return false })
-        XCTAssertTrue(events.contains(.cancelled(.musixmatch)), "a cancelled loser is not reported as a miss")
-        XCTAssertFalse(events.contains(.finished(.musixmatch, nil)))
+        XCTAssertTrue(events.contains(.cancelled(.megalobiz)), "a cancelled loser is not reported as a miss")
+        XCTAssertFalse(events.contains(.finished(.megalobiz, nil)))
         // Each provider reports its start before its outcome.
-        for source in [LyricsSource.lrcLib, .musixmatch] {
+        for source in [LyricsSource.lrcLib, .megalobiz] {
             let started = try XCTUnwrap(events.firstIndex(of: .started(source)))
             let ended = try XCTUnwrap(events.firstIndex { $0.source == source && $0 != .started(source) })
             XCTAssertLessThan(started, ended)

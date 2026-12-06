@@ -86,7 +86,7 @@ enum LyricsDemo {
         overrides[.biniLyrics] = Provider(lines: topAnswers ? wordSynced : nil, delay: .milliseconds(80))
         overrides[.betterLyrics] = Provider(lines: wordSynced, delay: .milliseconds(20))
         overrides[.lrcLib] = Provider(lines: wordSynced.map { LyricLine(timeMs: $0.timeMs, text: $0.text) }, delay: .milliseconds(10))
-        overrides[.paxSenix] = Provider(lines: wordSynced, delay: .seconds(120))
+        overrides[.simpMusic] = Provider(lines: wordSynced, delay: .seconds(120))
         return LyricsRepository(overrides: overrides)
     }
 }

@@ -19,7 +19,7 @@ final class LyricsProviderPickerTests: XCTestCase {
     }
 
     private var preferences: LyricsPreferences {
-        LyricsPreferences(enabledSources: [.lrcLib, .kuGou, .musixmatch], sourceOrder: [.lrcLib, .kuGou, .musixmatch])
+        LyricsPreferences(enabledSources: [.lrcLib, .kuGou, .megalobiz], sourceOrder: [.lrcLib, .kuGou, .megalobiz])
     }
 
     func testLoadsTheWinnerAndMarksEveryProvidersRow() async {
@@ -35,17 +35,17 @@ final class LyricsProviderPickerTests: XCTestCase {
     }
 
     func testChoosingAFoundProviderAppliesItFromMemory() async {
-        let musixmatch = FakeLyricsProvider(lines: lineSynced("musixmatch"))
-        // LRCLIB is first in the order but answers second, so Musixmatch's hit is held.
-        let session = session([.lrcLib: FakeLyricsProvider(lines: lineSynced("lrclib"), delay: 0.2), .musixmatch: musixmatch])
-        session.load(track, preferences: LyricsPreferences(enabledSources: [.lrcLib, .musixmatch], sourceOrder: [.lrcLib, .musixmatch]))
+        let megalobiz = FakeLyricsProvider(lines: lineSynced("megalobiz"))
+        // LRCLIB is first in the order but answers second, so Megalobiz's hit is held.
+        let session = session([.lrcLib: FakeLyricsProvider(lines: lineSynced("lrclib"), delay: 0.2), .megalobiz: megalobiz])
+        session.load(track, preferences: LyricsPreferences(enabledSources: [.lrcLib, .megalobiz], sourceOrder: [.lrcLib, .megalobiz]))
         await settle(session) { session.isChecked }
         XCTAssertEqual(session.source, .lrcLib)
-        XCTAssertEqual(session.providerStates[.musixmatch], .found)
-        session.selectProvider(.musixmatch)
-        XCTAssertEqual(session.source, .musixmatch)
-        XCTAssertEqual(session.lines?.map(\.text), ["musixmatch"])
-        XCTAssertEqual(musixmatch.calls, 1, "a completed hit is applied without going online")
+        XCTAssertEqual(session.providerStates[.megalobiz], .found)
+        session.selectProvider(.megalobiz)
+        XCTAssertEqual(session.source, .megalobiz)
+        XCTAssertEqual(session.lines?.map(\.text), ["megalobiz"])
+        XCTAssertEqual(megalobiz.calls, 1, "a completed hit is applied without going online")
     }
 
     func testChoosingAnUntouchedProviderFetchesItAlone() async {

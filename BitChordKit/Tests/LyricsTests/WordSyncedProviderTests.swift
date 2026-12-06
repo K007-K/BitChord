@@ -4,9 +4,9 @@ import XCTest
 /// The wire formats the smaller providers use (ported from Android's `ProviderLyricsTest`).
 final class ProviderLyricsFormatTests: XCTestCase {
 
-    func testAllSixteenProvidersAreExposed() {
-        XCTAssertEqual(LyricsSource.allCases.count, 16)
-        for source in [LyricsSource.betterLyricsPortato, .megalobiz, .paxSenixSpotify, .paxSenixMusixmatch, .youtubeTranscript, .youtubeMusic] {
+    func testAllTwelveProvidersAreExposed() {
+        XCTAssertEqual(LyricsSource.allCases.count, 12)
+        for source in [LyricsSource.betterLyricsPortato, .megalobiz, .youtubeTranscript, .youtubeMusic] {
             XCTAssertTrue(LyricsSource.allCases.contains(source))
         }
     }
@@ -38,54 +38,6 @@ final class ProviderLyricsFormatTests: XCTestCase {
         let line = try XCTUnwrap(ProviderLyrics.parse(qrc)?.sung.first)
         XCTAssertEqual(line.text, "sing along")
         XCTAssertEqual(line.words.count, 2)
-    }
-
-    func testStructuredPaxSenixAppleResponseKeepsWordTiming() throws {
-        let raw = """
-        {"type":"Word","content":[
-          {"timestamp":1000,"text":[{"text":"sing","timestamp":1000},{"text":"along","timestamp":1400}]},
-          {"timestamp":2200,"text":[{"text":"again","timestamp":2200}]}
-        ]}
-        """
-        let lines = try XCTUnwrap(PaxSenixProvider.parseTimedApple(raw)).sung
-        XCTAssertEqual(lines.first?.text, "sing along")
-        XCTAssertEqual(lines.first?.words[1].startMs, 1_400)
-        XCTAssertEqual(lines.first?.words[1].endMs, 2_200)
-    }
-
-    func testPaxSenixAcceptsBareAndBearerPrefixedAPIKeys() {
-        XCTAssertEqual(PaxSenixProvider.normalizeAPIKey(" secret "), "secret")
-        XCTAssertEqual(PaxSenixProvider.normalizeAPIKey("Bearer secret"), "secret")
-        XCTAssertEqual(PaxSenixProvider.normalizeAPIKey("bearer   secret "), "secret")
-    }
-
-    func testPaxSenixGeneralFallbackSelectsOneCandidateInsteadOfRepeatingAll() throws {
-        let raw = """
-        {"lyrics":[
-          {"id":"wrong","trackName":"Out of Touch","artistName":"Other","duration":201,
-           "syncedLyrics":"[00:01.00]wrong line\\n[00:02.00]wrong again"},
-          {"id":"right","trackName":"Out of Time","artistName":"The Weeknd","duration":201,
-           "syncedLyrics":"[00:01.00]first line\\n[00:02.00]second line"},
-          {"id":"duplicate","trackName":"Out of Time (Remix)","artistName":"The Weeknd","duration":240,
-           "syncedLyrics":"[00:01.00]first line\\n[00:02.00]second line"}
-        ]}
-        """
-        let lines = try XCTUnwrap(PaxSenixProvider.parseLrcGet(raw, title: "Out of Time", artist: "The Weeknd", durationMs: 201_000)).sung
-        XCTAssertEqual(lines.map(\.text), ["first line", "second line"])
-        XCTAssertEqual(lines.map(\.timeMs), [1_000, 2_000])
-    }
-
-    func testPaxSenixGeneralFallbackTreatsStringArrayEntriesAsSeparateLRCDocuments() throws {
-        let raw = """
-        {"lyrics":[
-          "[00:01.00]wrong first\\n[00:40.00]wrong last",
-          "[00:01.00]right first\\n[03:19.00]right last",
-          "[00:01.00]right first\\n[03:19.00]right last"
-        ]}
-        """
-        let lines = try XCTUnwrap(PaxSenixProvider.parseLrcGet(raw, title: "Song", artist: "Artist", durationMs: 200_000)).sung
-        XCTAssertEqual(lines.map(\.text), ["right first", "right last"])
-        XCTAssertEqual(lines.map(\.timeMs), [1_000, 199_000])
     }
 
     func testYouTubeNestedTextObjectsAreTraversedWithoutCrashing() throws {
@@ -176,35 +128,6 @@ final class AppleCatalogueProviderTests: XCTestCase {
         let sent = try XCTUnwrap(StubURLProtocol.requests(id).first)
         XCTAssertEqual(sent.query("isrc"), "AUUM72500001")
         XCTAssertNil(sent.query("track"))
-    }
-
-    func testPaxSenixPicksTheAppleCandidateByTitleArtistAndLength() throws {
-        let root = try XCTUnwrap(LyricsJSON.parse(Fixture.text("paxsenix-apple-search-get-lucky.json")))
-        // Title-exact album cut and length-exact radio edit tie; the first listed wins, as on Android.
-        XCTAssertEqual(PaxSenixProvider.bestCandidate(root, title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000)?.id, "617154366")
-        XCTAssertEqual(PaxSenixProvider.bestCandidate(root, title: "Get Lucky (Radio Edit)", artist: "Daft Punk", durationMs: 248_000)?.id, "1459540658")
-        XCTAssertNil(PaxSenixProvider.bestCandidate(root, title: "Something Else Entirely", artist: "Nobody", durationMs: 1_000))
-    }
-
-    func testPaxSenixAppleLyricsAreWordTimedTTML() throws {
-        let lines = try XCTUnwrap(PaxSenixProvider.parseResponse(Fixture.text("paxsenix-apple-lyrics-1459540658.json")))
-        XCTAssertGreaterThan(lines.sung.count, 40)
-        XCTAssertTrue(lines.sung.allSatisfy(\.isWordSynced))
-    }
-
-    func testPaxSenixAuthenticatedRoutesStayQuietWithoutAKey() async throws {
-        let (session, id) = StubURLProtocol.session { _ in .ok("{}") }
-        let pax = PaxSenixProvider(session: session)
-        let spotify = await pax.spotifyLyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000)
-        XCTAssertNil(spotify)
-        XCTAssertTrue(StubURLProtocol.requests(id).isEmpty, "no key, no request")
-
-        pax.setAPIKey("Bearer abc123")
-        _ = await pax.musixmatchLyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000)
-        let sent = try XCTUnwrap(StubURLProtocol.requests(id).first)
-        XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), "Bearer abc123")
-        XCTAssertEqual(sent.url?.path, "/lyrics/musixmatch")
-        XCTAssertEqual(sent.query("d"), "248")
     }
 
     func testReadsTheRealLyricsPlusAnswer() throws {

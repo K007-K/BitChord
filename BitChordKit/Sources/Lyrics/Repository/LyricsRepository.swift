@@ -4,13 +4,13 @@ import os
 
 /// Where the player gets its lyrics.
 ///
-/// Sixteen sources (`LyricsSource`), tried in the user's priority order:
-///  - BiniLyrics, BetterLyrics and PaxSenix — Apple Music TTML, per-syllable, from
+/// Twelve sources (`LyricsSource`), tried in the user's priority order:
+///  - BiniLyrics and BetterLyrics — Apple Music TTML, per-syllable, from
 ///    independent hosts so one having a bad day doesn't cost the timing.
 ///  - LyricsPlus — the YouLy+ backend; finest timing of the lot, flakiest hosting.
 ///  - SimpMusic — keyed on the video id, so it can't fetch the wrong edit.
 ///  - Unison — contributed rather than licensed; thin, occasionally the only place a track exists.
-///  - LRCLIB, Musixmatch, KuGou, Megalobiz — line-synced, but between them almost always up.
+///  - LRCLIB, KuGou, Megalobiz — line-synced, but between them almost always up.
 ///  - YouTube captions and the YouTube Music Lyrics tab — keyed on the playing video.
 ///  - Genius — plain text, last resort.
 ///
@@ -50,7 +50,6 @@ public final class LyricsRepository: Sendable {
 
     private let providers: [LyricsSource: any LyricsProvider]
     private let identifier: (any LyricsRecordingIdentifier)?
-    private let paxSenix: PaxSenixProvider?
     /// Where found lyrics are kept for a track with no connection; nil keeps nothing.
     private let store: LyricsDiskStore?
     private let recordings = LyricsISRCMemory(capacity: 100)
@@ -71,15 +70,11 @@ public final class LyricsRepository: Sendable {
     ) {
         self.store = store
         let innerTube = innerTube ?? LyricsWebRemixClient(session: session)
-        let paxSenix = PaxSenixProvider(session: session)
         let bini = BiniLyricsProvider(session: session)
         var providers: [LyricsSource: any LyricsProvider] = [
             .biniLyrics: bini,
             .betterLyrics: BetterLyricsProvider(endpoint: .apple, session: session),
             .betterLyricsPortato: BetterLyricsProvider(endpoint: .portato, session: session),
-            .paxSenix: PaxSenixAppleRoute(provider: paxSenix),
-            .paxSenixSpotify: PaxSenixSpotifyRoute(provider: paxSenix),
-            .paxSenixMusixmatch: PaxSenixMusixmatchRoute(provider: paxSenix),
             .lyricsPlus: LyricsPlusProvider(session: session),
             .simpMusic: SimpMusicProvider(session: session),
             .unison: UnisonProvider(session: session),
@@ -88,28 +83,20 @@ public final class LyricsRepository: Sendable {
             .megalobiz: MegalobizProvider(session: session),
             .kuGou: KuGouProvider(session: session),
             .lrcLib: LrcLibProvider(session: session),
-            .musixmatch: MusixmatchProvider(session: session),
             .genius: GeniusProvider(session: session),
         ]
         for (source, provider) in overrides { providers[source] = provider }
         self.providers = providers
         self.identifier = identifier ?? (overrides[.biniLyrics] == nil ? bini : overrides[.biniLyrics] as? any LyricsRecordingIdentifier)
-        self.paxSenix = paxSenix
-    }
-
-    /// The api.paxsenix.org key the two authenticated PaxSenix sources send.
-    public func setPaxSenixAPIKey(_ key: String) {
-        paxSenix?.setAPIKey(key)
     }
 
     /// Lyrics for `track` under the user's settings: nothing is contacted when synced lyrics
-    /// are off or every source is unticked. Also applies the PaxSenix key.
+    /// are off or every source is unticked.
     public func lyrics(
         for track: LyricsTrack,
         preferences: LyricsPreferences,
         onEvent: (@Sendable (LyricsProviderEvent) async -> Void)? = nil
     ) async -> LyricsResult? {
-        setPaxSenixAPIKey(preferences.paxSenixAPIKey)
         let found = await lyrics(
             for: track,
             sources: preferences.activeSources,

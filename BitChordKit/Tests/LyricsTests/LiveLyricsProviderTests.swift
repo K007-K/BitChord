@@ -45,10 +45,6 @@ final class LiveLyricsProviderTests: XCTestCase {
         assertFound(.kuGou, try await KuGouProvider().lyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000), wordSynced: false)
     }
 
-    func testMusixmatch() async throws {
-        assertFound(.musixmatch, try await MusixmatchProvider().lyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000))
-    }
-
     func testGenius() async throws {
         let lines = await GeniusProvider().lyrics(title: "Get Lucky", artist: "Daft Punk")
         assertFound(.genius, lines, wordSynced: false)
@@ -68,10 +64,6 @@ final class LiveLyricsProviderTests: XCTestCase {
         withISRC.isrc = isrc
         let answer = try await bini.lyrics(for: withISRC)
         assertFound(.biniLyrics, answer?.lines, wordSynced: true)
-    }
-
-    func testPaxSenixKeylessAppleRoute() async throws {
-        assertFound(.paxSenix, await PaxSenixProvider().lyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000), wordSynced: true)
     }
 
     func testLyricsPlusMirrors() async throws {
@@ -114,16 +106,6 @@ final class LiveLyricsProviderTests: XCTestCase {
     func testMegalobizMissesCleanlyWhenDown() async throws {
         let lines = await MegalobizProvider().lyrics(title: "Get Lucky", artist: "Daft Punk")
         assertMissOrRealLyrics(.megalobiz, lines)
-    }
-
-    func testPaxSenixAuthenticatedRoutesNeedAKey() async throws {
-        let pax = PaxSenixProvider()
-        let spotify = await pax.spotifyLyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000)
-        let musixmatch = await pax.musixmatchLyrics(title: "Get Lucky", artist: "Daft Punk", durationMs: 248_000)
-        report(.paxSenixSpotify, spotify)
-        report(.paxSenixMusixmatch, musixmatch)
-        XCTAssertNil(spotify, "no key configured, so nothing is sent")
-        XCTAssertNil(musixmatch)
     }
 
     // MARK: The whole lookup

@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import BitChord
 
-/// PORTING.md "Lyrics providers": 16 providers the listener turns on or off and reorders, and a
+/// PORTING.md "Lyrics providers": 12 providers the listener turns on or off and reorders, and a
 /// picker to choose one for the current track.
 @MainActor
 final class LyricsProviderUITests: XCTestCase {
@@ -32,7 +32,7 @@ final class LyricsProviderUITests: XCTestCase {
     }
 
     func testTheLastSourceStandingCantBeUntickedAndOrderIsIndependent() {
-        XCTAssertEqual(LyricsSource.allCases.count, 16)
+        XCTAssertEqual(LyricsSource.allCases.count, 12)
         XCTAssertNil(LyricsSourceSelection.toggling(.genius, in: [.genius]))
         XCTAssertFalse(LyricsSourceSelection.isToggleable(.genius, in: [.genius]))
         XCTAssertTrue(LyricsSourceSelection.isToggleable(.lrcLib, in: [.genius]))
@@ -61,13 +61,13 @@ final class LyricsProviderUITests: XCTestCase {
         XCTAssertFalse(missing.enabled, "a miss can't be asked twice")
         XCTAssertEqual(missing.mark, .cross)
 
-        let running = LyricsProviderRowState(source: .paxSenix, state: .fetching, current: false)
+        let running = LyricsProviderRowState(source: .simpMusic, state: .fetching, current: false)
         XCTAssertTrue(running.enabled, "a running request can still be picked")
         XCTAssertEqual(running.mark, .spinner)
         XCTAssertEqual(LyricsProviderRowState(source: .genius, state: .notFetched, current: false).mark, .search)
 
         XCTAssertEqual(LyricsProviderRowState.orderedSources([.genius, .lrcLib]).prefix(2), [.genius, .lrcLib])
-        XCTAssertEqual(LyricsProviderRowState.orderedSources([.genius]).count, 16)
+        XCTAssertEqual(LyricsProviderRowState.orderedSources([.genius]).count, 12)
     }
 
     func testPickingAFoundProviderSwitchesTheLyrics() async {

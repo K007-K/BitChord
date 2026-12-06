@@ -154,10 +154,8 @@ public final class LyricsSession {
 
     private func fetch(_ source: LyricsSource, for track: LyricsTrack, generation: Int) {
         if let running = manualLookups[source], !running.isCancelled { return }
-        let preferences = currentPreferences
         let onEvent = eventHandler(generation: generation)
         manualLookups[source] = Task { [weak self, repository] in
-            repository.setPaxSenixAPIKey(preferences.paxSenixAPIKey)
             _ = await repository.lyrics(
                 for: track,
                 sources: [source],
