@@ -267,26 +267,32 @@ struct DriveBackupScreen: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Button {
-                    Task { await downloadsBackup.backUpDownloads(library: app.downloadLibrary) }
-                } label: {
-                    let label = pending.pendingTrackCount > 0
-                        ? "Back Up Now (\(pending.pendingTrackCount) Pending)"
-                        : "Back Up Downloaded Songs Now"
-                    Label(label, systemImage: "icloud.and.arrow.up")
-                }
-                .disabled(downloadsBackup.isRunning || manager.isSyncing)
+                let missingCount = downloadsBackup.missingFromDeviceCount(library: app.downloadLibrary)
 
-                Button {
-                    confirmRestoreDownloads = true
-                } label: {
-                    Label("Restore Downloaded Songs", systemImage: "icloud.and.arrow.down")
+                if pending.pendingTrackCount > 0 {
+                    Button {
+                        Task { await downloadsBackup.backUpDownloads(library: app.downloadLibrary) }
+                    } label: {
+                        Label("Back Up Now (\(pending.pendingTrackCount) Pending)", systemImage: "icloud.and.arrow.up")
+                    }
+                    .disabled(downloadsBackup.isRunning || manager.isSyncing)
+                } else if pending.totalLocalTracks == 0 {
+                    Text("No downloaded songs on device")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(
-                    downloadsBackup.isRunning
-                    || manager.isSyncing
-                    || downloadsBackup.remoteSummary?.trackCount == 0
-                )
+
+                if missingCount > 0 {
+                    Button {
+                        confirmRestoreDownloads = true
+                    } label: {
+                        Label(
+                            "Restore Downloaded Songs (\(missingCount) Missing)",
+                            systemImage: "icloud.and.arrow.down"
+                        )
+                    }
+                    .disabled(downloadsBackup.isRunning || manager.isSyncing)
+                }
 
                 if (downloadsBackup.remoteSummary?.trackCount ?? 0) > 0 {
                     Button("Delete Downloads Backup", role: .destructive) {

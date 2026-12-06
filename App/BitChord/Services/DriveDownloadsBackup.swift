@@ -28,9 +28,16 @@ struct DriveDownloadsManifest: Codable, Sendable {
 }
 
 struct DriveDownloadsRemoteSummary: Equatable, Sendable {
+    struct RemoteEntry: Equatable, Sendable {
+        var videoId: String
+        var aliasVideoIds: [String]
+        var path: String
+    }
+
     var trackCount: Int
     var totalBytes: Int64
     var updatedAt: Date?
+    var entries: [RemoteEntry] = []
 }
 
 struct DriveDownloadsPendingSummary: Equatable, Sendable {
@@ -131,6 +138,15 @@ final class DriveDownloadsBackup {
         )
     }
 
+    /// Number of backed-up Google Drive songs not currently present on this device.
+    func missingFromDeviceCount(library: DownloadLibrary) -> Int {
+        guard let summary = remoteSummary else { return 0 }
+        return summary.entries.filter { entry in
+            let knownLocally = ([entry.videoId] + entry.aliasVideoIds).contains { library.isDownloaded($0) }
+            return !knownLocally && !library.store.exists(relativePath: entry.path)
+        }.count
+    }
+
     /// Fetches backed-up song counts and storage size from `My Drive / BitChord Backups / Downloads`.
     func refreshRemoteSummary() async {
         guard DriveBackupManager.shared.isConnected, DriveBackupManager.shared.hasDownloadsFileScope else {
@@ -141,6 +157,7 @@ final class DriveDownloadsBackup {
             let folders = try await resolveFolders(token: token, createIfMissing: false)
             guard let downloadsFolderId = folders?.downloadsId else {
                 remoteSummary = DriveDownloadsRemoteSummary(trackCount: 0, totalBytes: 0, updatedAt: nil)
+                reconcileBackedUpSignatures(validIds: [])
                 return
             }
             let files = try await listChildren(token: token, parentId: downloadsFolderId)
@@ -153,16 +170,31 @@ final class DriveDownloadsBackup {
             if let manifestFile = files.first(where: { $0.name == Self.manifestFileName }) {
                 let data = try await DriveApi.download(token: token, fileId: manifestFile.id)
                 let manifest = try JSONDecoder().decode(DriveDownloadsManifest.self, from: data)
+                let remoteIds = Set(
+                    manifest.entries.flatMap { [$0.record.videoId] + $0.aliasVideoIds }
+                        + audioFiles.compactMap { $0.properties["videoId"] }
+                )
+                reconcileBackedUpSignatures(validIds: remoteIds)
                 remoteSummary = DriveDownloadsRemoteSummary(
                     trackCount: max(manifest.entries.count, audioFiles.count),
                     totalBytes: totalBytes + manifestFile.sizeBytes,
-                    updatedAt: Date(timeIntervalSince1970: TimeInterval(manifest.updatedAtSeconds))
+                    updatedAt: Date(timeIntervalSince1970: TimeInterval(manifest.updatedAtSeconds)),
+                    entries: manifest.entries.map {
+                        .init(videoId: $0.record.videoId, aliasVideoIds: $0.aliasVideoIds, path: $0.record.path)
+                    }
                 )
             } else {
+                let remoteIds = Set(audioFiles.compactMap { $0.properties["videoId"] })
+                reconcileBackedUpSignatures(validIds: remoteIds)
+                let fallbackEntries = audioFiles.compactMap { file -> DriveDownloadsRemoteSummary.RemoteEntry? in
+                    guard let vid = file.properties["videoId"], !vid.isEmpty else { return nil }
+                    return .init(videoId: vid, aliasVideoIds: [vid], path: "Tracks/\(file.name)")
+                }
                 remoteSummary = DriveDownloadsRemoteSummary(
                     trackCount: audioFiles.count,
                     totalBytes: totalBytes,
-                    updatedAt: nil
+                    updatedAt: nil,
+                    entries: fallbackEntries
                 )
             }
         } catch is CancellationError {
@@ -172,6 +204,13 @@ final class DriveDownloadsBackup {
         } catch {
             downloadsDriveLog.error("Failed refreshing remote downloads summary: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    private func reconcileBackedUpSignatures(validIds: Set<String>) {
+        let filtered = backedUpSignatures.filter { validIds.contains($0.key) }
+        guard filtered != backedUpSignatures else { return }
+        backedUpSignatures = filtered
+        defaults.set(filtered, forKey: Keys.backedUpPaths)
     }
 
     func backUpDownloads(library: DownloadLibrary, interactive: Bool = true) async {
