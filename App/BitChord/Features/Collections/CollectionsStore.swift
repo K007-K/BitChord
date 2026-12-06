@@ -3,7 +3,10 @@ import Downloads
 import Foundation
 import InnerTube
 import Observation
+import os
 import Replay
+
+private let collectionsLog = Logger(subsystem: "com.music.bitchord", category: "CollectionsStore")
 
 // Ports the parts of ui/MainViewModel.kt the Collections screens stand on: the library feed and its
 // refresh rules, the account's playlists and who owns them, the album/artist/playlist pages that are
@@ -112,6 +115,9 @@ final class CollectionsStore {
     /// whoever is reading it is worse than showing it a moment out of date.
     var libraryStale = false
     @ObservationIgnored private var likedSync: Task<Void, Never>?
+    @ObservationIgnored private var libraryGeneration = 0
+    @ObservationIgnored private var historyGeneration = 0
+    @ObservationIgnored private var menuGeneration = 0
 
     /// Loads the library if it has never been loaded for the listener signed in now.
     func loadLibraryIfNeeded() async {
@@ -145,6 +151,9 @@ final class CollectionsStore {
     /// Signing out drops every snapshot: nothing that was on screen survives a
     /// sign-out, and whoever signs in next starts from their own fetch.
     private func clearLibrarySnapshots() {
+        likedSync?.cancel()
+        likedSync = nil
+        libraryGeneration += 1
         librarySnapshots.removeAll()
         libraryListener = nil
         libraryFetched = false
@@ -157,15 +166,19 @@ final class CollectionsStore {
     func loadLibrary() async {
         guard service.isSignedIn else { return }
         library = .loading
-        await fetchLibrary()
+        await fetchLibrary(preserveExisting: false)
     }
 
     /// Pull to refresh: the page stays up while the feed is fetched again.
     func refreshLibrary() async {
         guard service.isSignedIn else { return }
-        libraryRefreshing = true
-        defer { libraryRefreshing = false }
-        await fetchLibrary()
+        let hadContent = library.value != nil
+        await Task {
+            guard service.isSignedIn else { return }
+            libraryRefreshing = true
+            defer { libraryRefreshing = false }
+            await fetchLibrary(preserveExisting: hadContent)
+        }.value
     }
 
     /// MainViewModel's `onLibraryShown`: the picker's list is refreshed every visit, and a library a
@@ -173,11 +186,16 @@ final class CollectionsStore {
     func libraryShown() async {
         await loadPlaylists()
         guard libraryStale else { return }
-        libraryStale = false
-        if library.value != nil { await refreshLibrary() }
+        if library.value != nil {
+            await refreshLibrary()
+        } else {
+            await loadLibrary()
+        }
     }
 
-    private func fetchLibrary() async {
+    private func fetchLibrary(preserveExisting: Bool = false) async {
+        libraryGeneration += 1
+        let mine = libraryGeneration
         let listener = service.listenerKey
         let next: LoadState<LibraryPage>
         do {
@@ -195,9 +213,13 @@ final class CollectionsStore {
         } catch is CancellationError {
             return
         } catch {
+            collectionsLog.error("Library fetch failed: \(error.localizedDescription, privacy: .public)")
+            if preserveExisting, library.value != nil { return }
             next = .error(error.localizedDescription)
         }
-        guard listener == service.listenerKey else { return }
+        guard mine == libraryGeneration, listener == service.listenerKey else { return }
+        if preserveExisting, next.value == nil, library.value != nil { return }
+        if next.value != nil { libraryStale = false }
         library = next
         libraryListener = listener
         libraryFetched = true
@@ -305,11 +327,21 @@ final class CollectionsStore {
         guard playlistOwned[browseId] == nil, !ownershipInFlight.contains(browseId) else { return }
         guard playlists.contains(where: { $0.browseId == browseId }) else { return }
         let listener = service.listenerKey
+        let generation = playlistsGeneration
         ownershipInFlight.insert(browseId)
-        defer { if listener == service.listenerKey { ownershipInFlight.remove(browseId) } }
-        // `try?` flattens: nil is a failed lookup or a page that didn't say, both "ask again later".
-        if let owned = try? await service.playlistOwned(browseId), listener == service.listenerKey {
-            playlistOwned[browseId] = owned
+        defer {
+            if listener == service.listenerKey, generation == playlistsGeneration {
+                ownershipInFlight.remove(browseId)
+            }
+        }
+        do {
+            let owned = try await service.playlistOwned(browseId)
+            guard listener == service.listenerKey, generation == playlistsGeneration else { return }
+            if let owned { playlistOwned[browseId] = owned }
+        } catch {
+            if !(error is CancellationError) {
+                collectionsLog.error("Playlist ownership lookup failed for \(browseId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
@@ -475,6 +507,9 @@ final class CollectionsStore {
     /// The album, artist and playlist pages that are open, by browse id.
     private(set) var pages: [String: DetailPage] = [:]
     @ObservationIgnored private var pageGeneration: [String: Int] = [:]
+    private(set) var loadingPages: Set<String> = []
+
+    func isPageLoading(_ browseId: String) -> Bool { loadingPages.contains(browseId) }
 
     func page(_ browseId: String) -> DetailPage? { pages[browseId] }
 
@@ -490,6 +525,12 @@ final class CollectionsStore {
         let type = BrowseType.of(browseId: browseId, fallback: seed?.type ?? fallback)
         let generation = (pageGeneration[browseId] ?? 0) + 1
         pageGeneration[browseId] = generation
+        loadingPages.insert(browseId)
+        defer {
+            if pageGeneration[browseId] == generation {
+                loadingPages.remove(browseId)
+            }
+        }
         let title = seed?.title ?? pages[browseId]?.title ?? ""
         let subtitle = seed?.subtitle ?? pages[browseId]?.subtitle ?? ""
         let thumbnail = seed?.thumbnailUrl ?? pages[browseId]?.thumbnailUrl
@@ -608,10 +649,20 @@ final class CollectionsStore {
     /// Loads the account state behind an opening track menu. A stated LIKE or DISLIKE is taken; the
     /// watch queue's silence is not read as "not liked" (MainViewModel's `loadSongMenu`).
     func loadSongMenu(_ videoId: String) async {
+        menuGeneration += 1
+        let mine = menuGeneration
         songMenu = nil
-        guard service.isSignedIn, let menu = try? await service.songMenu(videoId: videoId) else { return }
-        songMenu = menu
-        likeState.rememberStated(menu.likeStatus, for: videoId)
+        guard service.isSignedIn else { return }
+        do {
+            let menu = try await service.songMenu(videoId: videoId)
+            guard mine == menuGeneration else { return }
+            songMenu = menu
+            likeState.rememberStated(menu.likeStatus, for: videoId)
+        } catch {
+            if !(error is CancellationError) {
+                collectionsLog.error("Failed loading song menu for \(videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     /// What a rating change does beyond the rating (MainViewModel's `setLike`): Liked Music is out of
@@ -664,6 +715,8 @@ final class CollectionsStore {
     /// Loaded on each visit: a page whose subject is what happened most recently must not open on
     /// the state it was in last time.
     func loadHistory() async {
+        historyGeneration += 1
+        let mine = historyGeneration
         guard service.isSignedIn else {
             history = .error(L10n.historySignInRequired)
             return
@@ -677,9 +730,10 @@ final class CollectionsStore {
         } catch is CancellationError {
             return
         } catch {
+            collectionsLog.error("History fetch failed: \(error.localizedDescription, privacy: .public)")
             next = .error(error.localizedDescription)
         }
-        if listener == service.listenerKey { history = next }
+        if mine == historyGeneration, listener == service.listenerKey { history = next }
     }
 
     // MARK: - Whole releases

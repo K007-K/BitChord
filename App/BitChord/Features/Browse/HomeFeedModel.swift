@@ -1,5 +1,8 @@
 import BitChordCore
 import Foundation
+import os
+
+private let homeFeedLog = Logger(subsystem: "com.music.bitchord", category: "HomeFeed")
 
 /// Home's feed (ports the home half of ui/MainViewModel.kt: `loadHome`, `refreshHome`,
 /// `loadMoreHome`, `publishHomeShelves`).
@@ -33,6 +36,7 @@ final class HomeFeedModel {
     private var seenTitles: Set<String> = []
     private var generation = 0
     private let supplementIds: [String]
+    private static let recentsFeedKey = "recents"
 
     init(supplementIds: [String] = BrowseCatalogDefaults.homeSupplementBrowseIds) {
         self.supplementIds = supplementIds
@@ -103,7 +107,7 @@ final class HomeFeedModel {
         }
     }
 
-    /// Pull to refresh: re-fetches the core feed (and Recents) without blanking the page.
+    /// Pull to refresh: re-fetches the core feed, Recents, and supplements without blanking the page.
     ///
     /// The fetch runs in a task of its own, as Android's runs in `viewModelScope`. SwiftUI cancels
     /// the task `refreshable` hands us while the pull is still in flight, so fetching on that one
@@ -112,20 +116,124 @@ final class HomeFeedModel {
         await Task { await fetchRefresh(catalog, listener: listener, signedIn: signedIn) }.value
     }
 
+    private enum RefreshOutcome: Sendable {
+        case core(Result<HomeFeed, Error>)
+        case recents(HomeShelf?)
+        case supplement(String, [HomeShelf])
+    }
+
     private func fetchRefresh(_ catalog: BrowseCatalog, listener: String?, signedIn: Bool) async {
         guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
+        generation += 1
         let mine = generation
-        async let recentFetch: HomeShelf?? = signedIn ? (try? await catalog.homeRecentlyPlayed()) : nil
-        if let feed = try? await catalog.home(), generation == mine, loadedFor == .some(listener) {
-            continuation = feed.continuation
-            seenTitles.removeAll()
-            let shelves = feed.shelves.filter { seenTitles.insert($0.title.lowercased()).inserted }
-            if !shelves.isEmpty { state = .success(shelves) }
+        loadedFor = .some(listener)
+        pagingMore = false
+        pendingShelves = 0
+
+        let preservedRecents = signedIn
+            ? state.value?.first(where: { $0.feedKey == Self.recentsFeedKey })
+            : nil
+
+        var coreLanded = false
+        var coreFailure: Error?
+        var freshRecents: HomeShelf?
+        var recentsFinished = !signedIn
+        var landedSupplements: [String: [HomeShelf]] = [:]
+
+        await withTaskGroup(of: RefreshOutcome.self) { group in
+            group.addTask {
+                do {
+                    return .core(.success(try await catalog.home()))
+                } catch {
+                    if !(error is CancellationError) {
+                        homeFeedLog.error("Home refresh core fetch failed: \(error.localizedDescription, privacy: .public)")
+                    }
+                    return .core(.failure(error))
+                }
+            }
+            if signedIn {
+                group.addTask {
+                    do {
+                        return .recents(try await catalog.homeRecentlyPlayed())
+                    } catch {
+                        if !(error is CancellationError) {
+                            homeFeedLog.error("Home refresh recents fetch failed: \(error.localizedDescription, privacy: .public)")
+                        }
+                        return .recents(nil)
+                    }
+                }
+            }
+            for browseId in supplementIds {
+                group.addTask {
+                    do {
+                        return .supplement(browseId, try await catalog.homeSupplement(browseId: browseId))
+                    } catch {
+                        if !(error is CancellationError) {
+                            homeFeedLog.error("Home refresh supplement \(browseId, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                        }
+                        return .supplement(browseId, [])
+                    }
+                }
+            }
+
+            for await outcome in group {
+                guard generation == mine, loadedFor == .some(listener) else { continue }
+                switch outcome {
+                case .core(.success(let feed)):
+                    coreLanded = true
+                    continuation = feed.continuation
+                    seenTitles.removeAll()
+                    var rebuilt: [HomeShelf] = []
+                    // Keep Recents anchored at index 0 while homeRecentlyPlayed finishes to avoid layout jump.
+                    if signedIn, let recents = freshRecents ?? (recentsFinished ? nil : preservedRecents) {
+                        seenTitles.insert(recents.feedKey)
+                        rebuilt.append(recents)
+                    }
+                    for shelf in feed.shelves where seenTitles.insert(shelf.feedKey).inserted {
+                        rebuilt.append(shelf)
+                    }
+                    for browseId in supplementIds {
+                        if let extra = landedSupplements[browseId] {
+                            for shelf in extra where seenTitles.insert(shelf.feedKey).inserted {
+                                rebuilt.append(shelf)
+                            }
+                        }
+                    }
+                    if !rebuilt.isEmpty {
+                        state = .success(rebuilt)
+                    }
+                case .core(.failure(let error)):
+                    if !(error is CancellationError) {
+                        coreFailure = error
+                    }
+                case .recents(let recent):
+                    recentsFinished = true
+                    if let recent {
+                        freshRecents = recent
+                        if coreLanded {
+                            publish([recent], prepend: true)
+                        } else if var existing = state.value {
+                            existing.removeAll { $0.feedKey == recent.feedKey }
+                            state = .success([recent] + existing)
+                        }
+                    } else if coreLanded, let existing = state.value {
+                        // Drop stale Recents only after a successful empty history fetch if previously preserved.
+                        state = .success(existing.filter { $0.feedKey != Self.recentsFeedKey })
+                    }
+                case .supplement(let browseId, let shelves):
+                    landedSupplements[browseId] = shelves
+                    if coreLanded {
+                        publish(shelves)
+                    }
+                }
+            }
         }
-        if let recentAnswer = await recentFetch, let recent = recentAnswer, generation == mine, loadedFor == .some(listener) {
-            publish([recent], prepend: true)
+
+        guard generation == mine, loadedFor == .some(listener) else { return }
+        if !coreLanded, state.value == nil, let coreFailure {
+            state = .error(BrowseErrorText.friendly(coreFailure))
         }
     }
 
