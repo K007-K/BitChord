@@ -412,8 +412,13 @@ public final class AudioPlayerEngine {
             return
         }
         let seeking = ContinuousClock.now
+        let soughtEntry = active.current
+        let itemID = currentItem?.id
         active.seek(to: target) { [weak self] _ in
-            guard let self else { return }
+            guard let self, let soughtEntry,
+                  self.active.current === soughtEntry,
+                  self.currentItem?.id == itemID,
+                  self.active.player.currentItem === soughtEntry.playerItem else { return }
             self.position = self.active.position
             self.publishNowPlaying()
             self.logClock("a seek to \(String(format: "%.3f", target))s, \(TrackLog.ms(since: seeking))ms after it was asked for", on: self.active)
