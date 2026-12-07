@@ -77,7 +77,8 @@ struct AccountScreen: View {
             switch which {
             case .lastfmLogin:
                 LastfmLoginAlert(onDismiss: closeAlert,
-                                 signIn: AccountScrobbling.liveLastfmSignIn(settings: settings))
+                                 signIn: AccountScrobbling.liveLastfmSignIn(settings: settings),
+                                 browserSignIn: AccountScrobbling.liveLastfmBrowserSignIn(settings: settings))
             default:
                 ListenBrainzTokenAlert(onDismiss: closeAlert)
             }

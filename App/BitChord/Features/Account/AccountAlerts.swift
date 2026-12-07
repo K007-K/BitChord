@@ -274,29 +274,59 @@ struct ListenBrainzTokenAlert: View {
     }
 }
 
-/// Last.fm username and password (Android `LastfmLoginAlert` and its host in MainActivity): the
-/// sign-in runs with the card open, "Signing in…" on the button, and a failure replaces the message
-/// in red.
+/// Last.fm username/password + browser OAuth login with optional per-account API Key, Secret, and
+/// Endpoint overrides when bundled `LASTFM_API_KEY` / `LASTFM_API_SECRET` are absent or custom.
 struct LastfmLoginAlert: View {
     let onDismiss: () -> Void
     /// Exchanges the credentials for a session; injectable so tests don't reach Last.fm.
     var signIn: (String, String) async throws -> LastFMSessionInfo
+    /// Authorizes via Last.fm's web OAuth flow (`ASWebAuthenticationSession`), optional for tests.
+    var browserSignIn: (() async throws -> LastFMSessionInfo)? = nil
 
     @Environment(AppSettings.self) private var settings
     @State private var username = ""
     @State private var password = ""
+    @State private var apiKey = ""
+    @State private var apiSecret = ""
+    @State private var endpoint = ""
+    @State private var showAPIFields = false
+    @State private var loadedConfig = false
     @State private var error: String?
     @State private var loading = false
     @FocusState private var focus: Field?
 
-    private enum Field { case username, password }
+    private enum Field { case apiKey, apiSecret, endpoint, username, password }
+
+    private var hasConfiguredCredentials: Bool {
+        LastFMConfiguration.hasBundledCredentials() || (!apiKey.isBlankText && !apiSecret.isBlankText)
+    }
 
     var body: some View {
-        let canSubmit = !loading && !username.isBlankText && !password.isBlankText
+        let canSubmit = !loading && hasConfiguredCredentials && !username.isBlankText && !password.isBlankText
+        let canBrowserSignIn = !loading && hasConfiguredCredentials
         FrostedAlertCard(dismissible: !loading, onDismiss: onDismiss) {
             AlertBody {
                 AlertHeader(title: L10n.lastfmLogin, message: error ?? L10n.lastfmLoginDescription, isError: error != nil)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 12)
+                if showAPIFields {
+                    VStack(spacing: 8) {
+                        Link("Get API Key & Secret", destination: URL(string: "https://www.last.fm/api/account/create")!)
+                            .font(.caption.weight(.medium))
+                        AlertTextField(placeholder: "API Key", text: $apiKey, enabled: !loading, submitLabel: .next) {
+                            focus = .apiSecret
+                        }
+                        .focused($focus, equals: .apiKey)
+                        AlertTextField(placeholder: "API Secret", text: $apiSecret, isSecure: true, enabled: !loading, submitLabel: .next) {
+                            focus = .username
+                        }
+                        .focused($focus, equals: .apiSecret)
+                        AlertTextField(placeholder: "Endpoint (optional)", text: $endpoint, enabled: !loading, submitLabel: .next) {
+                            focus = .username
+                        }
+                        .focused($focus, equals: .endpoint)
+                    }
+                    .padding(.bottom, 8)
+                }
                 AlertTextField(placeholder: L10n.username, text: $username, enabled: !loading,
                                contentType: .username, submitLabel: .next) { focus = .password }
                     .focused($focus, equals: .username)
@@ -304,17 +334,49 @@ struct LastfmLoginAlert: View {
                                contentType: .password) { if canSubmit { submit() } }
                     .focused($focus, equals: .password)
                     .padding(.top, 8)
+                Button {
+                    showAPIFields.toggle()
+                } label: {
+                    Text(showAPIFields ? "Hide API settings" : "API key & endpoint")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.accentColor)
+                }
+                .disabled(loading)
+                .padding(.top, 10)
             }
             AlertRule()
             AlertAction(label: loading ? L10n.signingIn : L10n.signIn, emphasised: true, enabled: canSubmit, action: submit)
+            if browserSignIn != nil {
+                AlertRule()
+                AlertAction(label: "Sign in in Browser", enabled: canBrowserSignIn, action: submitBrowser)
+            }
             AlertRule()
             AlertAction(label: L10n.cancel, enabled: !loading, action: onDismiss)
+        }
+        .onAppear {
+            guard !loadedConfig else { return }
+            loadedConfig = true
+            apiKey = settings.lastfmApiKey
+            apiSecret = settings.lastfmSecret
+            endpoint = settings.lastfmEndpoint
+            showAPIFields = !LastFMConfiguration.resolved(settings: settings).isConfigured
+        }
+    }
+
+    private func persistConfig() -> Bool {
+        do {
+            try AccountScrobbling.saveLastfmConfig(apiKey: apiKey, secret: apiSecret, endpoint: endpoint, settings: settings)
+            return true
+        } catch {
+            self.error = AccountScrobbling.loginErrorMessage(error)
+            return false
         }
     }
 
     private func submit() {
-        loading = true
         error = nil
+        guard persistConfig() else { return }
+        loading = true
         let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
         let secret = password
         Task {
@@ -323,7 +385,31 @@ struct LastfmLoginAlert: View {
                 AccountScrobbling.didSignInToLastfm(session, settings: settings)
                 loading = false
                 onDismiss()
+            } catch is CancellationError {
+                loading = false
             } catch {
+                TrackLog.w("Scrobbling", "Last.fm password login error", error: error)
+                self.error = AccountScrobbling.loginErrorMessage(error)
+                loading = false
+            }
+        }
+    }
+
+    private func submitBrowser() {
+        guard let browserSignIn else { return }
+        error = nil
+        guard persistConfig() else { return }
+        loading = true
+        Task {
+            do {
+                let session = try await browserSignIn()
+                AccountScrobbling.didSignInToLastfm(session, settings: settings)
+                loading = false
+                onDismiss()
+            } catch is CancellationError {
+                loading = false
+            } catch {
+                TrackLog.w("Scrobbling", "Last.fm browser login error", error: error)
                 self.error = AccountScrobbling.loginErrorMessage(error)
                 loading = false
             }

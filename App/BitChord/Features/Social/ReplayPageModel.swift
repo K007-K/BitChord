@@ -274,8 +274,11 @@ enum ReplayText {
     /// Whether a genre chart can be drawn at all on this build and these settings (Android's
     /// `ArtistFacts.genresAvailable`): the setting is on and there is a Last.fm key to ask with.
     @MainActor static func genresAvailable(settings: AppSettings, bundle: Bundle = .main) -> Bool {
-        let key = (bundle.object(forInfoDictionaryKey: "LASTFM_API_KEY") as? String) ?? ""
-        return settings.replayGenres && !key.trimmingCharacters(in: .whitespaces).isEmpty
+        let bundled = (bundle.object(forInfoDictionaryKey: "LASTFM_API_KEY") as? String ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let overrideKey = settings.lastfmApiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let effectiveKey = overrideKey.isEmpty ? bundled : overrideKey
+        return settings.replayGenres && !effectiveKey.isEmpty
     }
 }
 

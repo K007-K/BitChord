@@ -158,7 +158,7 @@ final class AppModel {
     /// and genres.
     @ObservationIgnored private(set) lazy var replayEnrichment: ReplayEnrichment = {
         let repository = self.repository
-        let lastFMKey = (Bundle.main.object(forInfoDictionaryKey: "LASTFM_API_KEY") as? String) ?? ""
+        let settings = self.settings
         return ReplayEnrichment(
             stats: replayStats,
             facts: replayFacts,
@@ -170,7 +170,10 @@ final class AppModel {
                 }
                 return nil
             },
-            topTags: { await LastFMArtistTags.fetch(artist: $0, apiKey: lastFMKey, session: BitChordHTTP.session) }
+            topTags: { artist in
+                let lastFMKey = await MainActor.run { LastFMConfiguration.resolved(settings: settings).apiKey }
+                return await LastFMArtistTags.fetch(artist: artist, apiKey: lastFMKey, session: BitChordHTTP.session)
+            }
         )
     }()
 
