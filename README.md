@@ -35,7 +35,7 @@ Open-source YouTube Music client · Customizable widgets · In-app updates · Au
 
 <div align="center">
 
-<a href="https://github.com/K007-K/BitChord/releases/latest"><img src="https://img.shields.io/badge/Download_IPA-v1.2.0-2F81F7?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" height="52"></a>
+<a href="https://github.com/K007-K/BitChord/releases/latest"><img src="https://img.shields.io/badge/Download_IPA-v1.2.1-2F81F7?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" height="52"></a>
 
 <sub><b>iPhone &amp; iPad:</b> unsigned IPA for iOS 17 or later &nbsp;·&nbsp; Install via eSign (free) or AltStore / SideStore &nbsp;·&nbsp; In-app updater included</sub>
 
