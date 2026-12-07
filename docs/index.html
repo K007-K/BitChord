@@ -203,28 +203,22 @@
     .nav-brand {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
-      color: #f5f5f7;
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.94rem;
-      letter-spacing: -0.02em;
-      white-space: nowrap;
+      height: 28px;
+      overflow: hidden;
       flex-shrink: 0;
       transition: opacity 0.2s ease;
     }
 
     .nav-brand:hover {
-      opacity: 0.88;
+      opacity: 0.86;
     }
 
-    .nav-logo {
-      width: 26px;
-      height: 26px;
-      border-radius: 7px;
-      object-fit: cover;
+    .nav-wordmark {
+      height: 40px;
+      width: auto;
+      max-width: none;
+      display: block;
       flex-shrink: 0;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 0.7px rgba(255, 255, 255, 0.16);
     }
 
     .nav-right {
@@ -264,50 +258,9 @@
       flex-shrink: 0;
     }
 
-    .nav-star {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      height: 32px;
-      padding: 0 11px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.07);
-      color: #f5f5f7;
-      font-weight: 600;
-      font-size: 0.78rem;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.18);
-      transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.22s var(--ease-spring);
-    }
-
-    .nav-star:hover {
-      background: rgba(255, 255, 255, 0.13);
-      box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.34);
-      transform: translateY(-1px);
-    }
-
     .star-icon {
       color: #fbbf24;
       flex-shrink: 0;
-    }
-
-    .nav-star-count,
-    .star-count {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.12);
-      color: rgba(255, 255, 255, 0.92);
-      font-size: 0.7rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
     }
 
     .nav-cta {
@@ -380,11 +333,14 @@
     }
 
     @media (max-width: 520px) {
+      .nav-brand {
+        height: 26px;
+      }
+      .nav-wordmark {
+        height: 34px;
+      }
       .nav-links {
         display: none;
-      }
-      .nav-star {
-        padding: 0 10px;
       }
       .nav-cta {
         padding: 0 12px;
@@ -1936,8 +1892,7 @@
   <header class="nav">
     <div class="nav-inner">
       <a href="#top" class="nav-brand" aria-label="BitChord Home">
-        <img src="assets/bitchord-logo-120.png" alt="BitChord" width="26" height="26" decoding="async" class="nav-logo" />
-        <span>BitChord</span>
+        <img src="assets/bitchord-wordmark.png" alt="BitChord" width="1024" height="317" decoding="async" class="nav-wordmark" />
       </a>
 
       <div class="nav-right">
@@ -1950,13 +1905,6 @@
         </nav>
 
         <div class="nav-actions">
-          <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="nav-star" id="nav-star-btn" aria-label="Star BitChord on GitHub">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="star-icon">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-            </svg>
-            <span>Star</span>
-            <span class="nav-star-count" id="nav-star-count">5</span>
-          </a>
           <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="nav-cta">iOS Releases</a>
         </div>
       </div>
@@ -2006,7 +1954,6 @@
                   <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
                 </svg>
                 <span>Star on GitHub</span>
-                <span class="star-count" id="hero-star-count">5</span>
               </a>
             </div>
 
@@ -2778,44 +2725,28 @@
 
       renderLyrics();
 
-      // Hydrate latest K007-K/BitChord IPA release label & live GitHub star count
+      // Hydrate latest K007-K/BitChord IPA release label
       (async () => {
         try {
-          const [relRes, repoRes] = await Promise.all([
-            fetch('https://api.github.com/repos/K007-K/BitChord/releases/latest'),
-            fetch('https://api.github.com/repos/K007-K/BitChord')
-          ]);
-          if (relRes.ok) {
-            const rel = await relRes.json();
-            const tag = rel.tag_name || 'v1.2.1';
-            const ipa = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith('.ipa'));
-            const dlUrl = ipa ? ipa.browser_download_url : rel.html_url;
-            const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MB unsigned IPA` : 'unsigned IPA';
-            const btn = document.getElementById('hero-download-btn');
-            const lbl = document.getElementById('hero-download-label');
-            const meta = document.getElementById('hero-release-meta');
-            const installBtn = document.getElementById('install-download-btn');
-            const installLbl = document.getElementById('install-download-label');
-            if (btn) btn.href = dlUrl;
-            if (lbl) lbl.textContent = `Download iOS (${tag})`;
-            if (meta) meta.innerHTML = `<strong>${tag}</strong> &middot; ${sizeMB} &middot; In-app updater included`;
-            if (installBtn) installBtn.href = dlUrl;
-            if (installLbl) installLbl.textContent = `Download ${tag} IPA`;
-          }
-          if (repoRes.ok) {
-            const repo = await repoRes.json();
-            if (typeof repo.stargazers_count === 'number') {
-              const formatted = repo.stargazers_count >= 1000
-                ? `${(repo.stargazers_count / 1000).toFixed(1)}k`
-                : String(repo.stargazers_count);
-              const navCount = document.getElementById('nav-star-count');
-              const heroCount = document.getElementById('hero-star-count');
-              if (navCount) navCount.textContent = formatted;
-              if (heroCount) heroCount.textContent = formatted;
-            }
-          }
+          const relRes = await fetch('https://api.github.com/repos/K007-K/BitChord/releases/latest');
+          if (!relRes.ok) return;
+          const rel = await relRes.json();
+          const tag = rel.tag_name || 'v1.2.1';
+          const ipa = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith('.ipa'));
+          const dlUrl = ipa ? ipa.browser_download_url : rel.html_url;
+          const sizeMB = ipa && ipa.size ? `${(ipa.size / 1048576).toFixed(1)} MB unsigned IPA` : 'unsigned IPA';
+          const btn = document.getElementById('hero-download-btn');
+          const lbl = document.getElementById('hero-download-label');
+          const meta = document.getElementById('hero-release-meta');
+          const installBtn = document.getElementById('install-download-btn');
+          const installLbl = document.getElementById('install-download-label');
+          if (btn) btn.href = dlUrl;
+          if (lbl) lbl.textContent = `Download iOS (${tag})`;
+          if (meta) meta.innerHTML = `<strong>${tag}</strong> &middot; ${sizeMB} &middot; In-app updater included`;
+          if (installBtn) installBtn.href = dlUrl;
+          if (installLbl) installLbl.textContent = `Download ${tag} IPA`;
         } catch (err) {
-          console.error('GitHub release/star hydration failed:', err);
+          console.error('GitHub release hydration failed:', err);
         }
       })();
     })();
