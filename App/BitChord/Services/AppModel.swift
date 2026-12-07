@@ -129,7 +129,9 @@ final class AppModel {
     /// Downloads: a background URLSession plus the library in Application Support. Created on
     /// first use, and at the latest shortly after launch (``start()``), before iOS can ask about
     /// finished background transfers.
+    @ObservationIgnored private var downloadsInitialized = false
     @ObservationIgnored private(set) lazy var downloads: DownloadManager = {
+        downloadsInitialized = true
         let resolver = streamResolver
         let manager = DownloadManager.live(
             settings: settings,
@@ -141,6 +143,28 @@ final class AppModel {
         )
         // An add-on's DASH stream arrives as a converted playlist on this device (`bitchord-hls://`).
         manager.localPlaylist = { SourceManifestFiles.standard.playlistText(for: $0) }
+        manager.isForeground = { [weak self] in self?.isInForeground ?? false }
+        manager.beginBackgroundTask = { name, expirationHandler in
+            let tokenBox = LockedValue<UIBackgroundTaskIdentifier>(.invalid)
+            let raw = UIApplication.shared.beginBackgroundTask(withName: name) {
+                Task { @MainActor in
+                    expirationHandler()
+                    let current = tokenBox.value
+                    if current != .invalid {
+                        tokenBox.value = .invalid
+                        UIApplication.shared.endBackgroundTask(current)
+                    }
+                }
+            }
+            tokenBox.value = raw
+            return raw == .invalid ? nil : UInt64(raw.rawValue)
+        }
+        manager.endBackgroundTask = { rawValue in
+            let identifier = UIBackgroundTaskIdentifier(rawValue: Int(rawValue))
+            if identifier != .invalid {
+                UIApplication.shared.endBackgroundTask(identifier)
+            }
+        }
         return manager
     }()
 
@@ -545,6 +569,9 @@ final class AppModel {
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .active {
+            if downloadsInitialized {
+                downloads.appDidBecomeActive()
+            }
             // Activation diagnostics. One cheap line per activation so a user's pasted log can answer:
             // which build, which kind of in-app page was on top (for example the sign-in web view),
             // whether the app published anything to the system, and where the audio is
@@ -569,6 +596,9 @@ final class AppModel {
             Task {
                 await offlineBackup.flush()
                 UIApplication.shared.endBackgroundTask(token)
+            }
+            if downloadsInitialized {
+                downloads.appDidEnterBackground()
             }
             didEnterBackground()
         }

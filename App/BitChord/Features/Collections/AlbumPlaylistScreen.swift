@@ -341,11 +341,12 @@ struct AlbumPlaylistScreen: View {
     }
 
     private func openSongMenu(_ song: Song, page: DetailPage) {
-        model.router.present(.songActions(withAlbum(song, page: page)))
+        let prepared = withAlbum(song, page: page).withFallbackArtwork(page.thumbnailUrl)
+        model.router.present(.songActions(prepared))
     }
 
     private func openPageMenu(page: DetailPage, songs: [Song]) {
-        store.pageMenuContext = (browseId, songs.map { withAlbum($0, page: page) })
+        store.pageMenuContext = (browseId, songs.map { withAlbum($0, page: page).withFallbackArtwork(page.thumbnailUrl) })
         model.router.present(.browseActions(BrowseItem(browseId: browseId, title: page.title, subtitle: page.subtitle,
                                                        thumbnailUrl: page.thumbnailUrl, type: page.type)))
     }

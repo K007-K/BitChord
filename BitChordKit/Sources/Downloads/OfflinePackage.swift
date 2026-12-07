@@ -73,15 +73,39 @@ enum OfflineDash {
             firstGroup(#"\b"# + name + #"\s*=\s*"([^"]*)""#, in: template, options: .caseInsensitive)
         }
 
-        guard let initialization = attr("initialization").map(unescape) else {
+        let representationAttrs = firstGroup(#"<Representation\b([^>]*)>"#, in: manifest, options: .caseInsensitive) ?? ""
+        let representationID = firstGroup(#"\bid\s*=\s*"([^"]*)""#, in: representationAttrs, options: .caseInsensitive)
+        let bandwidth = firstGroup(#"\bbandwidth\s*=\s*"([^"]*)""#, in: representationAttrs, options: .caseInsensitive)
+
+        func substituteTokens(_ template: String, number: Int?) -> String {
+            var resolved = template
+            if let representationID {
+                resolved = resolved.replacingOccurrences(of: "$RepresentationID$", with: representationID)
+            }
+            if let bandwidth {
+                resolved = resolved.replacingOccurrences(of: "$Bandwidth$", with: bandwidth)
+            }
+            guard let number else { return resolved }
+            resolved = resolved.replacingOccurrences(of: "$Number$", with: String(number))
+            for match in matches(#"\$Number%0(\d+)d\$"#, in: resolved) {
+                if let width = Int(match[1]) {
+                    let formatted = String(format: "%0\(width)d", number)
+                    resolved = resolved.replacingOccurrences(of: match[0], with: formatted)
+                }
+            }
+            return resolved
+        }
+
+        guard let initialization = attr("initialization").map(unescape).map({ substituteTokens($0, number: nil) }) else {
             throw OfflinePackageError("DASH manifest has no initialization segment")
         }
         guard let mediaTemplate = attr("media").map(unescape) else {
             throw OfflinePackageError("DASH manifest has no media template")
         }
-        // Only `$Number$` is supported. `$Time$` would need the timeline's running offsets rather
-        // than its durations, and no module serves it.
-        guard mediaTemplate.contains("$Number$") else {
+        // `$Number$` or `$Number%0Nd$` are supported; `$Time$` would need timeline running offsets.
+        let hasNumberToken = mediaTemplate.contains("$Number$")
+            || !matches(#"\$Number%0\d+d\$"#, in: mediaTemplate).isEmpty
+        guard hasNumberToken else {
             throw OfflinePackageError("Unsupported DASH media template")
         }
         let timescale = attr("timescale").flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil } ?? 1
@@ -115,7 +139,7 @@ enum OfflineDash {
         }
 
         let media = ticks.indices.map { at in
-            mediaTemplate.replacingOccurrences(of: "$Number$", with: String(startNumber + at))
+            substituteTokens(mediaTemplate, number: startNumber + at)
         }
         guard !media.isEmpty else { throw OfflinePackageError("DASH manifest has no segments") }
         return Plan(initialization: initialization, media: media, seconds: ticks.map { Double($0) / timescale })
@@ -163,13 +187,14 @@ enum OfflineHls {
     }
 
     static func parse(_ playlist: String, base: URL) throws -> Parsed {
-        guard playlist.hasPrefix("#EXTM3U") else { throw OfflinePackageError("Invalid HLS playlist") }
-        if playlist.contains("#EXT-X-KEY:") && !playlist.contains("METHOD=NONE") {
+        let cleaned = playlist.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
+        guard cleaned.hasPrefix("#EXTM3U") else { throw OfflinePackageError("Invalid HLS playlist") }
+        if cleaned.contains("#EXT-X-KEY:") && !cleaned.contains("METHOD=NONE") {
             throw OfflinePackageError("Encrypted HLS cannot be saved")
         }
-        let lines = playlist.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        let lines = cleaned.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
 
-        if playlist.contains("#EXT-X-STREAM-INF") {
+        if cleaned.contains("#EXT-X-STREAM-INF") {
             var best: (bandwidth: Int, uri: String)?
             for (index, line) in lines.enumerated() where line.hasPrefix("#EXT-X-STREAM-INF") {
                 let bandwidth = firstGroup(#"[:,]BANDWIDTH=(\d+)"#, in: line).flatMap { Int($0) } ?? 0
@@ -183,7 +208,7 @@ enum OfflineHls {
         }
 
         var references = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }
-        guard let map = firstGroup(#"#EXT-X-MAP:.*URI="([^"]+)""#, in: playlist) else {
+        guard let map = firstGroup(#"#EXT-X-MAP:.*URI="([^"]+)""#, in: cleaned) else {
             if references.isEmpty { throw OfflinePackageError("HLS playlist has no fragments") }
             throw OfflinePackageError("This stream's format can't be saved on this device")
         }

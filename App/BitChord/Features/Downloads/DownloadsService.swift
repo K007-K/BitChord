@@ -77,6 +77,10 @@ protocol DownloadsService: AnyObject {
     func importFiles(at urls: [URL]) async -> LocalImportResult
     func cancelDownload(_ videoId: String)
     func retryDownload(_ videoId: String)
+    /// Re-queues every failed item in the sitting.
+    func retryAllFailedDownloads()
+    /// Clears settled session rows and dismisses stale active failure badges.
+    func clearDownloadSession()
     /// Whether the queue is holding for Wi-Fi (Wi-Fi only on, connection metered) — the held row's
     /// "why it isn't moving" label on the manager sheet.
     var isWaitingForWiFi: Bool { get }
@@ -97,6 +101,19 @@ protocol DownloadsService: AnyObject {
     /// A drawable cover for a track on an SMB share or WebDAV server (sidecar picture behind auth,
     /// or the picture embedded in the file), or nil.
     func remoteArtwork(for song: Song) async -> URL?
+}
+
+extension DownloadsService {
+    func retryAllFailedDownloads() {
+        let failed = session.state.items
+            .filter { if case .failed = $0.progress { return true }; return false }
+            .sorted { $0.sequence < $1.sequence }
+        failed.forEach { retryDownload($0.videoId) }
+    }
+
+    func clearDownloadSession() {
+        session.clear()
+    }
 }
 
 /// Listing helpers shared by the live service and its tests.
@@ -161,6 +178,8 @@ final class LiveDownloadsService: DownloadsService {
 
     func cancelDownload(_ videoId: String) { model.downloads.cancel(videoId) }
     func retryDownload(_ videoId: String) { model.downloads.retry(videoId) }
+    func retryAllFailedDownloads() { model.downloads.retryAllFailed() }
+    func clearDownloadSession() { model.downloads.clearSession() }
     var isWaitingForWiFi: Bool { model.downloads.isWaitingForWiFi }
 
     var canUploadToWebDAV: Bool { WebDavConfig.isConfigured(settings.webdavUrl) }

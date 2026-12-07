@@ -79,14 +79,15 @@ final class OfflineSyncController {
     /// Immediately queues a newly liked song when "Keep liked songs downloaded" is turned on.
     func handleSongLiked(_ song: Song) {
         guard let app, app.settings.keepLikedDownloaded else { return }
-        guard !app.downloadLibrary.isDownloaded(song.videoId) else { return }
+        guard !app.downloadLibrary.satisfiesQuality(song.videoId, target: app.settings.downloadQuality) else { return }
         _ = app.downloads.download([song], as: nil)
     }
 
     /// Queues any missing songs from an already-fetched Liked Music slice (e.g. Library refresh).
     func enqueueLikedSongsIfEnabled(_ songs: [Song]) {
         guard let app, app.settings.keepLikedDownloaded, !songs.isEmpty, app.downloads.downloadsAllowed else { return }
-        let missing = songs.filter { !app.downloadLibrary.isDownloaded($0.videoId) }
+        let quality = app.settings.downloadQuality
+        let missing = songs.filter { !app.downloadLibrary.satisfiesQuality($0.videoId, target: quality) }
         guard !missing.isEmpty else { return }
         _ = app.downloads.download(missing, as: nil)
     }
@@ -178,12 +179,15 @@ final class OfflineSyncController {
             do {
                 let liked = try await fetchPlaylistSongs(browseId: YTMusicRepository.likedMusicBrowseId, in: app)
                 try Task.checkCancellation()
-                let missing = liked.songs.filter { !app.downloadLibrary.isDownloaded($0.videoId) }
+                let quality = settings.downloadQuality
+                let missing = liked.songs.filter { !app.downloadLibrary.satisfiesQuality($0.videoId, target: quality) }
                 if !missing.isEmpty {
                     let outcome = app.downloads.download(missing, as: nil)
                     aggregate.queued += outcome.queued
+                    aggregate.alreadyQueued += outcome.alreadyQueued
+                    aggregate.alreadyDownloaded += outcome.alreadyDownloaded
                     aggregate.waitingForWiFi = aggregate.waitingForWiFi || outcome.waitingForWiFi
-                    totalRequested += missing.count
+                    totalRequested += outcome.queued + outcome.alreadyQueued
                 }
             } catch is CancellationError {
                 return
@@ -197,8 +201,10 @@ final class OfflineSyncController {
             do {
                 let outcome = try await syncSinglePlaylist(browseId: browseId, fallbackTitle: nil, fallbackArtwork: nil, in: app)
                 aggregate.queued += outcome.queued
+                aggregate.alreadyQueued += outcome.alreadyQueued
+                aggregate.alreadyDownloaded += outcome.alreadyDownloaded
                 aggregate.waitingForWiFi = aggregate.waitingForWiFi || outcome.waitingForWiFi
-                totalRequested += outcome.queued
+                totalRequested += outcome.queued + outcome.alreadyQueued
             } catch is CancellationError {
                 return
             } catch {

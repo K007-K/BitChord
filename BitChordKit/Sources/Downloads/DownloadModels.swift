@@ -150,6 +150,9 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
     /// Stable creation time, so "Date added" survives a retag.
     public var dateAddedSeconds: Int64?
     public var origin: LocalTrackOrigin
+    /// Quality rung that produced (or verified) this file, so raising quality to Lossless can
+    /// upgrade older lossy downloads without re-probing tracks that already had no lossless source.
+    public var requestedQuality: DownloadQuality?
 
     public init(
         videoId: String,
@@ -162,7 +165,8 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
         path: String,
         downloadFormat: String? = nil,
         dateAddedSeconds: Int64? = nil,
-        origin: LocalTrackOrigin = .download
+        origin: LocalTrackOrigin = .download,
+        requestedQuality: DownloadQuality? = nil
     ) {
         self.videoId = videoId
         self.title = title
@@ -175,11 +179,12 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
         self.downloadFormat = downloadFormat
         self.dateAddedSeconds = dateAddedSeconds
         self.origin = origin
+        self.requestedQuality = requestedQuality
     }
 
     private enum CodingKeys: String, CodingKey {
         case videoId, title, artist, thumbnailUrl, artworkPath, durationText, albumName, path
-        case downloadFormat, dateAddedSeconds, origin
+        case downloadFormat, dateAddedSeconds, origin, requestedQuality
     }
 
     /// Lenient: fields added after the fact (album, date added, origin) decode as absent, so a
@@ -197,6 +202,7 @@ public struct SavedTrackRecord: Codable, Hashable, Sendable {
         downloadFormat = try c.decodeIfPresent(String.self, forKey: .downloadFormat)
         dateAddedSeconds = try c.decodeIfPresent(Int64.self, forKey: .dateAddedSeconds)
         origin = (try? c.decodeIfPresent(LocalTrackOrigin.self, forKey: .origin)) ?? .download
+        requestedQuality = try? c.decodeIfPresent(DownloadQuality.self, forKey: .requestedQuality)
     }
 }
 

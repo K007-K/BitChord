@@ -19,6 +19,8 @@ struct DownloadManagerSheet: View {
                             waitingForWiFi: context.service.isWaitingForWiFi,
                             onCancel: { context.service.cancelDownload($0) },
                             onRetry: { context.service.retryDownload($0) },
+                            onRetryAll: { context.service.retryAllFailedDownloads() },
+                            onClear: { context.service.clearDownloadSession() },
                             onClose: { dismiss() })
             .onDisappear { context.service.session.markSeen() }
     }
@@ -30,6 +32,8 @@ struct DownloadManagerList: View {
     var waitingForWiFi = false
     let onCancel: (String) -> Void
     let onRetry: (String) -> Void
+    var onRetryAll: (() -> Void)? = nil
+    var onClear: (() -> Void)? = nil
     let onClose: () -> Void
 
     var body: some View {
@@ -87,11 +91,29 @@ struct DownloadManagerList: View {
                 }
                 .accessibilityIdentifier("downloadManager.cancelAll")
             } else {
-                Button(L10n.clear) {
-                    session.clear()
-                    onClose()
+                HStack(spacing: 14) {
+                    if state.failed > 0 {
+                        Button(L10n.retry) {
+                            if let onRetryAll {
+                                onRetryAll()
+                            } else {
+                                items
+                                    .filter { if case .failed = $0.progress { return true }; return false }
+                                    .forEach { onRetry($0.videoId) }
+                            }
+                        }
+                        .accessibilityIdentifier("downloadManager.retryAll")
+                    }
+                    Button(L10n.clear) {
+                        if let onClear {
+                            onClear()
+                        } else {
+                            session.clear()
+                        }
+                        onClose()
+                    }
+                    .accessibilityIdentifier("downloadManager.clear")
                 }
-                .accessibilityIdentifier("downloadManager.clear")
             }
         }
         .font(.body.weight(.semibold))

@@ -216,34 +216,57 @@ public actor StreamResolver {
         _ videoId: String, maxKbps: Int, requireM4a: Bool = true
     ) async throws -> ResolvedYouTubeStream {
         guard YouTubeVideoId.isValid(videoId) else { throw StreamResolutionError.invalidVideoId(videoId) }
+        let started = now()
         let selection = StreamSelection.download(maxKbps: maxKbps, requireM4a: requireM4a)
         var skip: Set<String> = []
         // Whether any client offered the container at all, as distinct from whether one could be
         // turned into a working URL. Only the second is worth "try again".
         var offered = false
+        var warmingUp: ExtractedStream?
         for _ in 0..<max(1, configuration.catalog.count) {
             switch await extractor.extract(videoId: videoId, selection: selection, skip: skip) {
             case .found(let found):
                 offered = true
                 let verdict = await probe.probe(found.url, headers: found.headers)
+                if verdict == .refused, found.profileId == StreamClientProfile.webEmbedded.id, warmingUp == nil {
+                    TrackLog.d(Self.logCategory, "\(found.profileId)'s download URL refused at first; asking other clients while it warms up",
+                               about: videoId)
+                    warmingUp = found
+                    skip.insert(found.profileId)
+                    continue
+                }
                 if verdict == .ok {
                     await extractor.noteProbe(profileId: found.profileId, ok: true)
-                    let stream = found.resolved
-                    let allowed: Set<String> = requireM4a ? ["m4a"] : ["m4a", "webm"]
-                    guard allowed.contains(stream.downloadExtension) else {
-                        throw StreamResolutionError.downloadUnavailable(message: "Can't save \(stream.mimeType) — try again")
-                    }
-                    return stream
+                    let ms = Int(now().timeIntervalSince(started) * 1000)
+                    TrackLog.d(Self.logCategory, "YouTube download: \(found.profileId) itag \(found.itag) @ \(found.kbps) kbps, probed, in \(ms)ms",
+                               about: videoId)
+                    return try Self.validatedDownloadStream(found.resolved, requireM4a: requireM4a)
                 }
+                TrackLog.w(Self.logCategory, "YouTube download: \(found.profileId)'s URL failed its probe (\(verdict)); next client",
+                           about: videoId)
                 if verdict == .refused { await extractor.noteProbe(profileId: found.profileId, ok: false) }
                 skip.insert(found.profileId)
             case .exhausted(_, let anyOffered, let detail):
                 if anyOffered { offered = true }
+                if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) {
+                    return try Self.validatedDownloadStream(stream, requireM4a: requireM4a)
+                }
                 streamLog.warning("no downloadable copy of \(videoId, privacy: .public): \(detail, privacy: .public)")
                 return try downloadFailure(offered: offered)
             }
         }
+        if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) {
+            return try Self.validatedDownloadStream(stream, requireM4a: requireM4a)
+        }
         return try downloadFailure(offered: offered)
+    }
+
+    private static func validatedDownloadStream(_ stream: ResolvedYouTubeStream, requireM4a: Bool) throws -> ResolvedYouTubeStream {
+        let allowed: Set<String> = requireM4a ? ["m4a"] : ["m4a", "webm"]
+        guard allowed.contains(stream.downloadExtension) else {
+            throw StreamResolutionError.downloadUnavailable(message: "Can't save \(stream.mimeType) — try again")
+        }
+        return stream
     }
 
     private func downloadFailure(offered: Bool) throws -> ResolvedYouTubeStream {

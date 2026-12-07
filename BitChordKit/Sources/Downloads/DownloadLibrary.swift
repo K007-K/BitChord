@@ -116,6 +116,41 @@ public final class DownloadLibrary {
     /// rows. Use ``savedFileURL(for:)`` before playing.
     public func isDownloaded(_ videoId: String) -> Bool { saved[videoId] != nil }
 
+    /// Whether `videoId` already has a verified file on disk that satisfies `quality`.
+    /// Returns `false` when the saved download is lossy, `quality == .lossless`, and the record
+    /// has not already been checked at `.lossless`, or when `.standard` is superseded by `.high`.
+    public func satisfiesQuality(_ videoId: String, target quality: DownloadQuality) -> Bool {
+        guard savedFileURL(for: videoId) != nil else { return false }
+        guard let record = records[videoId] else { return false }
+        if record.origin == .imported { return true }
+        let ext = (record.path as NSString).pathExtension.lowercased()
+        let badge = record.downloadFormat?.uppercased() ?? ""
+        let isLosslessOrAtmos = ext == "flac" || ext == "wav"
+            || badge.contains("FLAC") || badge.contains("ALAC")
+            || badge.contains("DOLBY") || badge.contains("HI-RES")
+        if quality.keepsLossless {
+            return isLosslessOrAtmos || record.requestedQuality == .lossless
+        }
+        if quality == .high, record.requestedQuality == .standard {
+            return isLosslessOrAtmos
+        }
+        return true
+    }
+
+    /// Marks an existing saved download as verified against `quality` when no higher rendition was found.
+    public func markCheckedQuality(_ videoId: String, quality: DownloadQuality) {
+        guard let path = saved[videoId] else { return }
+        var changed = false
+        for (id, var record) in records where id == videoId || record.path == path {
+            if record.requestedQuality != quality {
+                record.requestedQuality = quality
+                records[id] = record
+                changed = true
+            }
+        }
+        if changed { persist() }
+    }
+
     /// The file saved for `videoId`, or nil — pruning the record if the file has been deleted from
     /// under it. What Playback should open instead of resolving a stream.
     public func savedFileURL(for videoId: String) -> URL? {
@@ -288,7 +323,8 @@ public final class DownloadLibrary {
     /// those differ for a music video swapped for its catalogue track; on iOS the queue saves the
     /// exact row asked for (as Android now does too), but the two-id shape is kept so a resolver
     /// that does swap still files under both.
-    func remember(asked: Song, fetched: Song, file: URL, downloadFormat: String? = nil, artworkPath: String? = nil) {
+    func remember(asked: Song, fetched: Song, file: URL, downloadFormat: String? = nil, artworkPath: String? = nil,
+                  requestedQuality: DownloadQuality? = nil) {
         guard let path = store.relativePath(of: file) else {
             DebugLog.e("Downloads", "refusing to record \(file.lastPathComponent): outside the download folder")
             return
@@ -313,10 +349,19 @@ public final class DownloadLibrary {
                 path: path,
                 downloadFormat: downloadFormat,
                 dateAddedSeconds: added,
-                origin: .download
+                origin: .download,
+                requestedQuality: requestedQuality ?? records[song.videoId]?.requestedQuality
             )
         }
         persist()
+    }
+
+    /// Removes `relativePath` from disk when no remaining saved record still points to it (e.g.
+    /// after upgrading a `.m4a` download to `.flac`).
+    func removeReplacedFileIfUnused(_ relativePath: String) {
+        guard !records.values.contains(where: { $0.path == relativePath }),
+              !saved.values.contains(relativePath) else { return }
+        store.delete(relativePath: relativePath)
     }
 
     /// Record a file copied in from Files.

@@ -422,7 +422,9 @@ struct SongDownloadRow: View {
         case .failed(let reason):
             SheetActionRow(symbol: "exclamationmark.circle", label: reason, value: L10n.retry, tint: .red, accent: .red,
                            identifier: "songActions.download") {
-                store.download(song)
+                if !service.retryDownload(song.videoId) {
+                    store.download(song)
+                }
             }
         case nil:
             if service.isDownloaded(song.videoId) {

@@ -131,6 +131,12 @@ public final class DownloadManager {
     /// Told about a googlevideo refusal before the track is resolved again; see
     /// ``DownloadStreamRefusalHandler``.
     @ObservationIgnored public var refusalHandler: DownloadStreamRefusalHandler?
+    /// Host hooks for UIKit background-task assertions so resolving, chunk appending, and tagging
+    /// complete cleanly when backgrounded or woken by `handleEventsForBackgroundURLSession`.
+    @ObservationIgnored public var beginBackgroundTask: (@MainActor @Sendable (_ name: String, _ expirationHandler: @escaping @MainActor @Sendable () -> Void) -> UInt64?)?
+    @ObservationIgnored public var endBackgroundTask: (@MainActor @Sendable (UInt64) -> Void)?
+    /// Whether the app is currently active in the foreground.
+    @ObservationIgnored public var isForeground: @MainActor @Sendable () -> Bool = { true }
 
     /// Whether the queue is holding because Wi-Fi only is on and the connection is metered.
     public var isWaitingForWiFi: Bool {
@@ -162,6 +168,12 @@ public final class DownloadManager {
     @ObservationIgnored private var lastProgress: [String: Double] = [:]
     @ObservationIgnored private var monitorTask: Task<Void, Never>?
     @ObservationIgnored private var terminated = false
+    @ObservationIgnored private var backgroundTaskId: UInt64?
+    @ObservationIgnored private var transportWaitingJobs: Set<UUID> = []
+    @ObservationIgnored private var backgroundWakeCompletions: [@Sendable () -> Void] = []
+    @ObservationIgnored private var backgroundTransportEventsSettled = false
+    @ObservationIgnored private var backgroundSettlementTask: Task<Void, Never>?
+    @ObservationIgnored private var backgroundDeadlineTask: Task<Void, Never>?
 
     private static let queueFile = "queue.json"
     /// The extensions a saved file can carry that say, on their own, that a lossless request has
@@ -257,7 +269,7 @@ public final class DownloadManager {
         var toQueue: [Song] = []
         var seen = Set<String>()
         for var song in requested where seen.insert(song.videoId).inserted {
-            if library.savedFileURL(for: song.videoId) != nil {
+            if library.satisfiesQuality(song.videoId, target: settings.downloadQuality) {
                 outcome.alreadyDownloaded += 1
                 continue
             }
@@ -317,9 +329,46 @@ public final class DownloadManager {
         enqueue(item.song, from: item.from)
     }
 
+    /// Re-queues every failed item in the current session in its original order.
+    public func retryAllFailed() {
+        let failedItems = session.state.items
+            .filter { if case .failed = $0.progress { return true }; return false }
+            .sorted { $0.sequence < $1.sequence }
+        for item in failedItems {
+            enqueue(item.song, from: item.from)
+        }
+    }
+
     /// Clear a failure off its row; a failure is worth showing once.
     public func dismissFailure(_ videoId: String) {
         if case .failed = active[videoId] { active.removeValue(forKey: videoId) }
+    }
+
+    /// Drops every settled failure badge from `active` and clears the sitting list.
+    public func clearSession() {
+        session.clear()
+        dismissAllFailures()
+    }
+
+    /// Clears all `.failed` entries from `active`.
+    public func dismissAllFailures() {
+        active = active.filter {
+            if case .failed = $0.value { return false }
+            return true
+        }
+    }
+
+    /// Called by the app when transitioning to the background so in-flight chunk chaining,
+    /// resolution, and file tagging can complete cleanly instead of being immediately suspended.
+    public func appDidEnterBackground() {
+        guard !terminated else { return }
+        guard (!pending.isEmpty || !running.isEmpty) && downloadsAllowed else { return }
+        retainBackgroundTask(forWake: false)
+    }
+
+    /// Called by the app on foreground activation to release any leftover background assertion.
+    public func appDidBecomeActive() {
+        releaseBackgroundTask()
     }
 
     /// Hand over the completion handler iOS passes to
@@ -329,7 +378,15 @@ public final class DownloadManager {
             completion()
             return
         }
-        transport.handleBackgroundEvents(completion: completion)
+        backgroundWakeCompletions.append(completion)
+        backgroundTransportEventsSettled = false
+        retainBackgroundTask(forWake: true)
+        scheduleBackgroundDeadline()
+        transport.handleBackgroundEvents { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.handleTransportEventsDelivered()
+            }
+        }
     }
 
     /// Returns once nothing is queued or running.
@@ -390,18 +447,49 @@ public final class DownloadManager {
             }
         }
         guard !terminated else { return }
-        if isCurrent(job) { running.removeValue(forKey: id) }
+        if isCurrent(job) {
+            running.removeValue(forKey: id)
+            transportWaitingJobs.remove(job.id)
+        }
         lastProgress.removeValue(forKey: id)
         persistQueue()
         startWorkers()
         notifyIfIdle()
+        scheduleSettlementCheckIfNeeded()
     }
 
-    /// One track, start to finish.
+    /// One track, start to finish, falling back to YouTube if a third-party source fails TLS/HTTP.
     private func perform(_ original: DownloadJob) async throws {
+        var resolvedOrigin: StreamOrigin? = original.progress?.transfer.stream.origin
+        do {
+            try await performAttempt(original, permittedSources: nil, resolvedOrigin: &resolvedOrigin)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            guard !Task.isCancelled, !terminated else { throw error }
+            let canFallbackFromSource = resolvedOrigin != nil && resolvedOrigin != .youtube
+            let isYouTubeTLSError = resolvedOrigin == .youtube && (error as? URLError)?.code == .secureConnectionFailed
+            guard canFallbackFromSource || isYouTubeTLSError else {
+                throw error
+            }
+            let reason = Self.friendly(error)
+            TrackLog.w("Downloads", "falling back to YouTube for \(original.song.videoId) after \(resolvedOrigin?.rawValue ?? "stream") failed: \(reason)")
+            var fallbackJob = original
+            fallbackJob.progress = nil
+            var fallbackOrigin: StreamOrigin?
+            try await performAttempt(fallbackJob, permittedSources: [.youtube], resolvedOrigin: &fallbackOrigin)
+        }
+    }
+
+    private func performAttempt(
+        _ original: DownloadJob,
+        permittedSources: Set<SourceKind>?,
+        resolvedOrigin: inout StreamOrigin?
+    ) async throws {
         var job = original
         let song = job.song
         let store = library.store
+        let allowsMetered = !settings.wifiOnlyDownloads
 
         let record: DownloadProgressRecord
         if let saved = job.progress {
@@ -409,39 +497,51 @@ public final class DownloadManager {
         } else {
             try await waitForAllowedNetwork()
             let quality = settings.downloadQuality
-            // A file already saved under a lossless-only extension is the answer to the whole
-            // question; spending a module search to arrive at a name we could have guessed is the
-            // difference between re-running a 300-track queue in seconds and in hours.
             if quality.keepsLossless {
                 for ext in Self.losslessExtensions {
                     if let existing = store.existing(name: fileName(for: song, extension: ext)) {
-                        adopt(job, file: existing)
+                        adopt(job, file: existing, requestedQuality: quality)
                         return
                     }
                 }
             }
-            let stream = try await resolver.resolveStream(for: song, request: .download(quality))
+            var request = StreamRequest.download(quality)
+            if let permittedSources { request.permittedSources = permittedSources }
+            let stream = try await resolver.resolveStream(for: song, request: request)
+            resolvedOrigin = stream.origin
             try Task.checkCancellation()
-            let route = try await route(for: stream)
+
+            if let existingURL = library.savedFileURL(for: song.videoId),
+               library.records[song.videoId]?.origin != .imported,
+               shouldKeepExisting(existingRecord: library.records[song.videoId], targetQuality: quality, candidate: stream) {
+                library.markCheckedQuality(song.videoId, quality: quality)
+                adopt(job, file: existingURL, requestedQuality: quality)
+                return
+            }
+
+            let route = try await route(for: stream, allowsMeteredNetwork: allowsMetered)
             let name = fileName(for: song, extension: route.fileExtension)
             TrackLog.d("Downloads", "downloading \(song.videoId) as .\(route.fileExtension) (\(route.describe), \(quality.label))")
             // Already there from a run the record lost track of: adopt it rather than writing a
-            // second copy beside it. Not for a lossless or Atmos stream: the name carries no
-            // quality, so the file there may be the AAC an earlier download wrote.
-            if stream.format.isLossless != true, !stream.format.isDolbyAtmos, let existing = store.existing(name: name) {
-                adopt(job, file: existing)
+            // second copy beside it. Not for a lossless/Atmos stream or when upgrading an existing entry.
+            if library.saved[song.videoId] == nil,
+               stream.format.isLossless != true,
+               !stream.format.isDolbyAtmos,
+               let existing = store.existing(name: name) {
+                adopt(job, file: existing, requestedQuality: quality)
                 return
             }
             var transfer = TransferCheckpoint(written: 0, stream: stream, reresolved: false)
             var total: Int64?
             switch route.kind {
             case .ranged:
-                guard let length = try await downloader.contentLength(of: stream) else {
+                guard let length = try await downloader.contentLength(of: stream, allowsMeteredNetwork: allowsMetered) else {
                     throw DownloadError("Track unavailable: no length to fetch")
                 }
                 total = length
             case .hls, .dash:
-                transfer.segments = try await downloader.packageSegments(stream, dash: route.kind == .dash)
+                transfer.segments = try await downloader.packageSegments(stream, dash: route.kind == .dash,
+                                                                         allowsMeteredNetwork: allowsMetered)
             case .direct:
                 break
             }
@@ -462,7 +562,6 @@ public final class DownloadManager {
         let provider = wantsLyrics ? lyricsProvider : nil
         let timeout = configuration.lyricsTimeout
         let lyricsTask = Task { await LyricsEmbedding.fetch(provider, track: song, timeout: timeout) }
-        let allowsMetered = !settings.wifiOnlyDownloads
         let artworkTask = Task { [tagger] in await tagger.artwork(for: song, allowsMeteredNetwork: allowsMetered) }
         defer {
             lyricsTask.cancel()
@@ -491,6 +590,9 @@ public final class DownloadManager {
                                                   from: transfer, hooks: hooks)
             }
             try Task.checkCancellation()
+            guard pendingFile.partSize > 0 else {
+                throw DownloadError("Download failed: nothing was saved")
+            }
             // YouTube's AAC (and every flattened package) is fragmented MP4, whose header declares
             // a duration AVFoundation then adds the fragments to: patched before anything reads it.
             if route.fileExtension == "m4a" {
@@ -510,8 +612,13 @@ public final class DownloadManager {
             let artworkPath = tagger.persistArtwork(sourceUrl: song.thumbnailUrl, artwork: artwork)
             try Task.checkCancellation()
             guard isCurrent(original) else { throw CancellationError() }
+            let previousPath = library.saved[song.videoId]
             let file = try pendingFile.commit()
-            library.remember(asked: song, fetched: song, file: file, downloadFormat: route.downloadFormat, artworkPath: artworkPath)
+            library.remember(asked: song, fetched: song, file: file, downloadFormat: route.downloadFormat,
+                             artworkPath: artworkPath, requestedQuality: record.quality)
+            if let previousPath, let newPath = store.relativePath(of: file), previousPath != newPath {
+                library.removeReplacedFileIfUnused(previousPath)
+            }
             session.done(song.videoId)
             active.removeValue(forKey: song.videoId)
             TrackLog.d("Downloads", "saved \(record.fileName)")
@@ -520,6 +627,22 @@ public final class DownloadManager {
             if !terminated { pendingFile.abort() }
             throw error
         }
+    }
+
+    private func shouldKeepExisting(
+        existingRecord: SavedTrackRecord?,
+        targetQuality: DownloadQuality,
+        candidate: ResolvedStream
+    ) -> Bool {
+        if targetQuality.keepsLossless {
+            return candidate.format.isLossless != true && !candidate.format.isDolbyAtmos
+        }
+        if targetQuality == .high, existingRecord?.requestedQuality == .standard {
+            return (candidate.format.kbps ?? Int.max) <= 160
+                && candidate.format.isLossless != true
+                && !candidate.format.isDolbyAtmos
+        }
+        return false
     }
 
     /// `Artist - Title.ext`, with the video id added when another track already holds that name,
@@ -539,15 +662,15 @@ public final class DownloadManager {
         return "\(name.dropLast(ext.count + 1)) [\(DownloadStore.sanitise(song.videoId))].\(ext)"
     }
 
-    private func adopt(_ job: DownloadJob, file: URL) {
+    private func adopt(_ job: DownloadJob, file: URL, requestedQuality: DownloadQuality? = nil) {
         DebugLog.d("Downloads", "\(file.lastPathComponent) is already saved; adopting it")
-        library.remember(asked: job.song, fetched: job.song, file: file)
+        library.remember(asked: job.song, fetched: job.song, file: file, requestedQuality: requestedQuality)
         session.done(job.song.videoId)
         active.removeValue(forKey: job.song.videoId)
     }
 
     /// Where this download's bytes come from and what to call the file.
-    private func route(for stream: ResolvedStream) async throws -> DownloadRoute {
+    private func route(for stream: ResolvedStream, allowsMeteredNetwork: Bool = true) async throws -> DownloadRoute {
         let mime = stream.mimeType?.lowercased() ?? ""
         let badge = stream.format.downloadBadge
         if OfflineDash.handles(stream.url) || mime.contains("dash+xml") {
@@ -571,7 +694,7 @@ public final class DownloadManager {
                                  describe: "\(kbps)kbps \(mime)")
         }
         // A configured source: look at the bytes before trusting the label.
-        let probed = try await downloader.probe(stream)
+        let probed = try await downloader.probe(stream, allowsMeteredNetwork: allowsMeteredNetwork)
         let sniffed: String?
         switch probed {
         case .hlsPlaylist:
@@ -614,8 +737,27 @@ public final class DownloadManager {
             },
             checkpoint: { [weak self] checkpoint in await self?.saveCheckpoint(job, checkpoint) },
             reresolve: { try await resolver.resolveStream(for: song, request: .download(quality)) },
-            refused: { url, status in await refusalHandler?(url, status) }
+            refused: { url, status in await refusalHandler?(url, status) },
+            allowsForegroundFallback: { [weak self] in
+                await self?.canRunForegroundHTTPFallback ?? false
+            },
+            onTransportWait: { [weak self] waiting in
+                await self?.setTransportWaiting(waiting, jobId: job.id)
+            }
         )
+    }
+
+    private var canRunForegroundHTTPFallback: Bool {
+        isForeground() || backgroundTaskId != nil
+    }
+
+    private func setTransportWaiting(_ waiting: Bool, jobId: UUID) {
+        if waiting {
+            transportWaitingJobs.insert(jobId)
+            scheduleSettlementCheckIfNeeded()
+        } else {
+            transportWaitingJobs.remove(jobId)
+        }
     }
 
     private var allowsMeteredRequests: Bool { !settings.wifiOnlyDownloads }
@@ -739,6 +881,15 @@ public final class DownloadManager {
     /// and part files stay, transfers keep running for the next launch. For tests.
     func simulateTermination() {
         terminated = true
+        backgroundDeadlineTask?.cancel()
+        backgroundDeadlineTask = nil
+        backgroundSettlementTask?.cancel()
+        backgroundSettlementTask = nil
+        backgroundWakeCompletions.removeAll()
+        if let id = backgroundTaskId {
+            backgroundTaskId = nil
+            endBackgroundTask?(id)
+        }
         transport.detachAll()
         monitorTask?.cancel()
         for entry in running.values { entry.task.cancel() }
@@ -755,6 +906,88 @@ public final class DownloadManager {
         let waiters = idleWaiters
         idleWaiters.removeAll()
         waiters.forEach { $0.resume() }
+        finishBackgroundWork()
+    }
+
+    // MARK: Background lifecycle
+
+    private func retainBackgroundTask(forWake: Bool) {
+        guard backgroundTaskId == nil, let begin = beginBackgroundTask else { return }
+        let name = forWake ? "com.music.bitchord.downloads.wake" : "com.music.bitchord.downloads.work"
+        backgroundTaskId = begin(name) { [weak self] in
+            self?.finishBackgroundWork()
+        }
+    }
+
+    private func releaseBackgroundTask() {
+        backgroundDeadlineTask?.cancel()
+        backgroundDeadlineTask = nil
+        backgroundSettlementTask?.cancel()
+        backgroundSettlementTask = nil
+        if let id = backgroundTaskId {
+            backgroundTaskId = nil
+            endBackgroundTask?(id)
+        }
+    }
+
+    private func handleTransportEventsDelivered() {
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            self.backgroundTransportEventsSettled = true
+            self.scheduleSettlementCheckIfNeeded()
+        }
+    }
+
+    private func scheduleBackgroundDeadline() {
+        backgroundDeadlineTask?.cancel()
+        backgroundDeadlineTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(20))
+            } catch {
+                return
+            }
+            self?.finishBackgroundWork()
+        }
+    }
+
+    private func scheduleSettlementCheckIfNeeded() {
+        guard !backgroundWakeCompletions.isEmpty, backgroundTransportEventsSettled else { return }
+        backgroundSettlementTask?.cancel()
+        backgroundSettlementTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(150))
+            } catch {
+                return
+            }
+            self?.completeBackgroundWakeIfSettled()
+        }
+    }
+
+    private func completeBackgroundWakeIfSettled() {
+        guard !backgroundWakeCompletions.isEmpty, backgroundTransportEventsSettled else { return }
+        let hasActiveLocalWork = running.values.contains { !transportWaitingJobs.contains($0.job.id) }
+        let canStartMore = downloadsAllowed && !pending.isEmpty && running.count < configuration.workers
+        guard !hasActiveLocalWork && !canStartMore else { return }
+        finishBackgroundWork()
+    }
+
+    private func finishBackgroundWork() {
+        backgroundDeadlineTask?.cancel()
+        backgroundDeadlineTask = nil
+        backgroundSettlementTask?.cancel()
+        backgroundSettlementTask = nil
+        let completions = backgroundWakeCompletions
+        backgroundWakeCompletions.removeAll()
+        backgroundTransportEventsSettled = false
+        if !terminated { persistQueue() }
+        for completion in completions {
+            completion()
+        }
+        if let id = backgroundTaskId {
+            backgroundTaskId = nil
+            endBackgroundTask?(id)
+        }
     }
 
     // MARK: Errors

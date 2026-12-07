@@ -61,6 +61,7 @@ protocol CollectionsService: AnyObject {
     func downloadState(_ videoId: String) -> DownloadState?
     func isDownloaded(_ videoId: String) -> Bool
     func cancelDownload(_ videoId: String)
+    func retryDownload(_ videoId: String) -> Bool
     func deleteDownload(_ videoId: String)
     func dismissDownloadFailure(_ videoId: String)
     /// Whether the queue is holding for Wi-Fi (Wi-Fi only on, connection metered) — the held row's
@@ -73,6 +74,10 @@ protocol CollectionsService: AnyObject {
     func reorderDownloadedCollection(_ browseId: String, videoIds: [String])
     /// Whether any track this release asked the queue for is still queued or running.
     func releaseIsDownloading(_ browseId: String) -> Bool
+}
+
+extension CollectionsService {
+    func retryDownload(_ videoId: String) -> Bool { false }
 }
 
 /// The app's service: the shared repository, the account manager and the download library.
@@ -150,6 +155,12 @@ final class LiveCollectionsService: CollectionsService {
     func downloadState(_ videoId: String) -> DownloadState? { downloads().active[videoId] }
     func isDownloaded(_ videoId: String) -> Bool { downloadLibrary().isDownloaded(videoId) }
     func cancelDownload(_ videoId: String) { downloads().cancel(videoId) }
+    func retryDownload(_ videoId: String) -> Bool {
+        let manager = downloads()
+        guard manager.session.item(videoId) != nil else { return false }
+        manager.retry(videoId)
+        return true
+    }
     func deleteDownload(_ videoId: String) { _ = downloadLibrary().delete(videoId) }
     func dismissDownloadFailure(_ videoId: String) { downloads().dismissFailure(videoId) }
     var isWaitingForWiFi: Bool { downloads().isWaitingForWiFi }

@@ -76,6 +76,10 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     public func resolveStream(for song: Song, request: StreamRequest) async throws -> ResolvedStream {
         let target = TrackMatcher.targetOf(song)
         if let key = SourceRegistry.parseTrackKey(song.videoId) {
+            if request.purpose == .download, request.permittedSources == [.youtube],
+               let stream = try await youtubeFallback(target) {
+                return stream
+            }
             if let stream = try await resolve(configId: key.configId, trackId: key.trackId, target: target, request: request) {
                 return stream
             }
@@ -269,8 +273,10 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     /// upgrade from a higher-ranked source first when lossless is asked for and the pin can't.
     public func resolve(configId: String, trackId: String, target: TrackMatcher.Target, request: StreamRequest) async throws -> ResolvedStream? {
         let tier = request.tier
-        // Downloads aren't budgeted by the connection's ceiling (see forDownload).
-        let active = request.purpose == .download ? registry.active() : registry.activeForPlayback(request)
+        // Downloads aren't budgeted by the connection's ceiling (see forDownload), though a fallback
+        // ask can restrict `permittedSources` to `[.youtube]` to skip a failing source.
+        let isDownload = request.purpose == .download
+        let active = (isDownload ? registry.active().filter { request.permits($0.kind) } : registry.activeForPlayback(request))
         // A pin identifies where the row came from; it does not override the source switch. Looking
         // the instance up directly reopened disabled sources' tracks already in the queue.
         let pinned = active.first { $0.configId == configId }
@@ -282,6 +288,10 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 // Only a genuinely lossless answer beats the pin: a lossless-capable source that
                 // settled for a transcode of this track has not beaten the listener's own source.
                 guard upgraded.format.isLossless == true else { continue }
+                if isDownload, !(await firstBytesArrive(upgraded)) {
+                    SourcesLog.w("\(source.displayName)'s lossless upgrade URL for '\(target.title)' failed reachability check; skipping")
+                    continue
+                }
                 if upgraded.format.isHiRes || upgraded.format.isDolbyAtmos {
                     SourcesLog.d("lossless upgrade: '\(target.title)' served by \(source.displayName)")
                     return upgraded
@@ -298,11 +308,18 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
 
         if let pinned, var stream = try await attempt(pinned, { try await pinned.stream(trackId: trackId, tier: tier) }) {
             stream.sourceConfigId = pinned.configId
-            return stream
+            if !isDownload { return stream }
+            if await firstBytesArrive(stream) { return stream }
+            SourcesLog.w("\(pinned.displayName)'s download URL for '\(target.title)' failed reachability check; falling back")
         }
 
         // Last resort: a track whose own source is down is still a track the user asked for.
-        guard let (source, stream) = try await bestAcross(active.filter { $0.configId != configId }, target, tier) else {
+        guard let (source, stream) = try await bestAcross(
+            active.filter { $0.configId != configId },
+            target,
+            tier,
+            provesFirstBytes: isDownload
+        ) else {
             return nil
         }
         SourcesLog.d("fallback: '\(target.title)' served by \(source.displayName)")
@@ -413,19 +430,21 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         case .best: wantsLossless = false
         case .capped: return nil
         }
-        let active = registry.active()
+        let active = registry.active().filter { request.permits($0.kind) }
         // An absent (disabled) YouTube means everything enabled outranks it.
         let youtubeId = active.first { $0.kind == .youtube }?.configId ?? ""
         let ranked = Self.rankedAbove(youtubeId, active)
+        guard !ranked.isEmpty else { return nil }
         let strictLength = target.durationSec != nil
         let bitExact = wantsLossless ? ranked.filter { $0.kind.canServeLossless } : []
         let elsewhere = ranked.filter { source in !bitExact.contains { $0 === source } }
 
         // Asked now, read at the end, raced: these differ in speed by two orders of magnitude and
-        // the whole lookup is on a clock.
+        // the whole lookup is on a clock. Each candidate must answer first-byte reachability so
+        // TLS-broken or dead mirrors fall through cleanly before a download starts.
         async let elsewhereBest = bestAcross(
             elsewhere, target, .best,
-            waitForAll: true, strictLength: strictLength,
+            waitForAll: true, strictLength: strictLength, provesFirstBytes: true,
             accept: { source, stream in
                 let ok = wantsLossless || stream.format.isLossless != true
                 if !ok { SourcesLog.d("\(source.displayName) offered \(stream.format.summary); more than this download asked for") }
@@ -436,6 +455,10 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         var best: (MusicSource, ResolvedStream)?
         for source in bitExact {
             guard let stream = try await matchAndStream(source, target, request.tier, waitForAll: true, strictLength: strictLength) else {
+                continue
+            }
+            guard await firstBytesArrive(stream) else {
+                SourcesLog.w("\(source.displayName)'s download URL for '\(target.title)' failed reachability check; skipping")
                 continue
             }
             // Hi-Res and Dolby Atmos sit at the top of the ladder; if a higher-ranked source
@@ -679,14 +702,27 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         var request = URLRequest(url: stream.url)
         for (name, value) in stream.headers { request.setValue(value, forHTTPHeaderField: name) }
         request.setValue("bytes=0-\(Self.firstBytesRange - 1)", forHTTPHeaderField: "Range")
+        let probeRequest = request
         let session = environment.session
-        let sounded = try? await withDeadline(Self.firstBytesTimeout) { @Sendable () async throws -> Bool in
-            let (bytes, response) = try await session.bytes(for: request)
-            guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else { return false }
-            for try await _ in bytes { return true }
+        let host = stream.url.host() ?? "unknown"
+        do {
+            return try await withDeadline(Self.firstBytesTimeout) { @Sendable () async throws -> Bool in
+                let (bytes, response) = try await session.bytes(for: probeRequest)
+                defer { bytes.task.cancel() }
+                guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
+                    let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    SourcesLog.w("reachability probe for \(host) returned HTTP \(code)")
+                    return false
+                }
+                for try await _ in bytes { return true }
+                return false
+            }
+        } catch is CancellationError {
+            return false
+        } catch {
+            SourcesLog.w("reachability probe failed for \(host): \(error.localizedDescription)")
             return false
         }
-        return sounded ?? false
     }
 
     /// Runs `block`, turning a failure into nil and a log line: a source that throws costs the
