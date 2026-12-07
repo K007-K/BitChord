@@ -75,10 +75,16 @@ final class DeckEntry {
     /// still arriving shows its playlist's length while AVFoundation, counting only the fragments
     /// it has read, says less; once whole, AVFoundation's own figure stands.
     var duration: TimeInterval? {
+        decodedDuration ?? item.duration
+    }
+
+    /// Length measured by the decoder (or the known playlist length while fragments are still
+    /// arriving), without falling back to the catalogue's estimate.
+    var decodedDuration: TimeInterval? {
         if let knownLength, isStillArriving { return knownLength }
         let decoded = playerItem.duration
         if decoded.isNumeric, decoded.seconds.isFinite, decoded.seconds > 0 { return decoded.seconds }
-        return item.duration
+        return nil
     }
 
     /// Whether a seek here lands where it says. Not one in a raw FLAC or MP3 opened for a play from the

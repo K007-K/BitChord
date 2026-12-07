@@ -742,8 +742,8 @@ final class QualityUpgradeController {
         let deadline = ContinuousClock.now + wait
         while ContinuousClock.now < deadline, !Task.isCancelled, isStillPlaying(song) {
             if let player, player.engine.currentItem?.id == player.sources.engineItemID(for: song),
-               !player.engine.isBuffering, player.engine.duration > 0 {
-                return player.engine.duration
+               !player.engine.isBuffering, let decoded = player.engine.decodedDuration, decoded > 0 {
+                return decoded
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
@@ -950,8 +950,8 @@ final class QualityUpgradeController {
                 landed = true
                 deadline = ContinuousClock.now + Self.watchTimeout
             }
-            if current, !player.engine.isBuffering, player.engine.duration > 0 {
-                return lengthsAgree(player.engine.duration, previousSeconds)
+            if current, !player.engine.isBuffering, let decoded = player.engine.decodedDuration, decoded > 0 {
+                return lengthsAgree(decoded, previousSeconds)
             }
             guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return true }
         }

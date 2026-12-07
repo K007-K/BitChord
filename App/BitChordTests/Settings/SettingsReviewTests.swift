@@ -16,7 +16,7 @@ final class SettingsReviewTests: XCTestCase {
         let app = makeSettingsTestApp(settings: settings)
         // Tall enough that the list draws the Storage rows without scrolling.
         let host = settingsHostAndLayOut(NavigationStack { SettingsScreen() }.settingsTestEnvironment(app),
-                                         size: CGSize(width: 393, height: 3_000))
+                                         size: CGSize(width: 393, height: 5_000))
         let shown = await settledRenderedValues(host, until: "1 GB")
         XCTAssertTrue(shown.contains("1 GB"), "the slider reads the limit it opened with: \(shown)")
 

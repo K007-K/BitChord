@@ -86,6 +86,9 @@ public final class AudioPlayerEngine {
     public internal(set) var position: TimeInterval = 0
     /// Length of ``currentItem``: the decoder's once known, else the catalogue's; 0 when unknown.
     public internal(set) var duration: TimeInterval = 0
+    /// Length of ``currentItem`` reported by the decoder (or known segmented playlist length), nil
+    /// while the item has only the catalogue estimate.
+    public var decodedDuration: TimeInterval? { active.current?.decodedDuration }
     public internal(set) var lastError: PlaybackError?
     public internal(set) var stats: PlaybackStats?
     /// How ``currentItem``'s audio reaches the output: through the DSP tap, bit-transparent
@@ -573,12 +576,13 @@ public final class AudioPlayerEngine {
     }
 
     func updatePlayingState() {
-        let playing = active.isPlaying && active.current?.item.id == currentItem?.id
+        let status = active.current?.playerItem.status
+        let itemReady = status == .readyToPlay
+        let playing = active.isPlaying && active.current?.item.id == currentItem?.id && itemReady
         // Not only on a change: a skip onto a preloaded item can go from playing to playing. And
         // only on a ready item: just after the skip the player still says it is playing, about an
         // item with nothing to play yet.
-        if playing, let item = currentItem, let opened = awaitingFirstAudio, opened.itemID == item.id,
-           active.current?.playerItem.status == .readyToPlay {
+        if playing, let item = currentItem, let opened = awaitingFirstAudio, opened.itemID == item.id {
             PlaybackLog.info("first audio for \(item.id) \(TrackLog.ms(since: opened.since))ms after it was asked for", about: item.trackID)
             awaitingFirstAudio = nil
             logClock("first audio", on: active)
@@ -594,7 +598,8 @@ public final class AudioPlayerEngine {
             publishNowPlaying()
             checkpoint()
         }
-        isBuffering = currentItem != nil && (isLoadingItem || (playWhenReady && !hasEnded && active.isWaiting))
+        let waitingOnItem = active.isWaiting || status == .unknown
+        isBuffering = currentItem != nil && (isLoadingItem || (playWhenReady && !hasEnded && waitingOnItem))
     }
 
     func checkpoint() {

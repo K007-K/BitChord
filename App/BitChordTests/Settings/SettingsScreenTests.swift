@@ -149,7 +149,9 @@ final class SettingsQualityTests: XCTestCase {
         XCTAssertFalse(settings.downloadsAllowed(on: .cellular))
         XCTAssertTrue(settings.downloadsAllowed(on: .wifi))
         let downloads = SettingsCatalog.allGroups(visibility: .init()).first { $0.id == "downloads" }!
-        XCTAssertEqual(downloads.rows.map(\.id), [.downloadQuality, .downloadWifiOnly])
+        XCTAssertEqual(downloads.rows.map(\.id), [
+            .downloadQuality, .downloadWifiOnly, .keepLikedDownloaded, .autoSyncPlaylists, .syncedPlaylists,
+        ])
         XCTAssertTrue(downloads.rows[1].isSubRow)
     }
 
