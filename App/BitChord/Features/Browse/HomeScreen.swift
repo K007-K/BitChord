@@ -26,7 +26,6 @@ struct HomeScreen: View {
     @State private var feed = HomeFeedModel()
     @State private var topPicks = TopPicksModel()
     @State private var replayBadge: ReplayYearBadge?
-    @State private var showingAllMoods = false
     @State private var isScrolling = false
     /// The shelves on screen (by `feedKey`), so paging only runs while the tail is in view.
     @State private var onScreen: Set<String> = []
@@ -73,6 +72,7 @@ struct HomeScreen: View {
                     shelfList(shelves, width: contentWidth)
                 }
             }
+            .frame(width: contentWidth, alignment: .leading)
             .padding(.bottom, 16)
         }
         .collectionsListBottomInset()
@@ -87,11 +87,6 @@ struct HomeScreen: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showingAllMoods) {
-            MoodGridScreen { mood, title in
-                openTopPick(TopPicksModel.moodStation(for: mood), title: title)
-            }
-        }
         .task {
             #if DEBUG
             if BrowseDebugLaunch.take("explore") != nil || BrowseDebugLaunch.target == "moodGenre" {
@@ -119,6 +114,9 @@ struct HomeScreen: View {
         }
         .onChange(of: feed.state.value?.count ?? 0) { _, _ in
             refreshTopPicks()
+        }
+        .onChange(of: showTopPicks) { _, visible in
+            if visible { refreshTopPicks() }
         }
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
@@ -197,7 +195,7 @@ struct HomeScreen: View {
                         onMoodTap: { mood, title in
                             openTopPick(TopPicksModel.moodStation(for: mood), title: title)
                         },
-                        onShowAll: { showingAllMoods = true }
+                        onShowAll: { model.router.open(.moodGrid) }
                     )
                 }
                 shelfView(index: index, shelf: shelf, width: width, topPicksVisible: showTopPicks && !(topPicks.picks?.isEmpty ?? true))
@@ -216,7 +214,7 @@ struct HomeScreen: View {
                     onMoodTap: { mood, title in
                         openTopPick(TopPicksModel.moodStation(for: mood), title: title)
                     },
-                    onShowAll: { showingAllMoods = true }
+                    onShowAll: { model.router.open(.moodGrid) }
                 )
             }
             if feed.loadingMore {

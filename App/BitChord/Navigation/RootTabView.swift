@@ -298,6 +298,8 @@ struct RouteDestination: View {
             ArtistScreen(browseId: browseId, seed: seed)
         case .moodGenre(let moodGenre):
             MoodGenreScreen(moodGenre: moodGenre)
+        case .moodGrid:
+            MoodGridScreen()
         case .history:
             HistoryScreen()
         case .offlineBackup:

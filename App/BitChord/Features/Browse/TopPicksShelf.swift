@@ -3,7 +3,11 @@
 import BitChordCore
 import Canvas
 import InnerTube
+import os
+import PlaybackQueue
 import SwiftUI
+
+private let moodGridLog = Logger(subsystem: "com.music.bitchord", category: "MoodGridScreen")
 
 /// Layout constants aligned with Android's `TopPicksShelf.kt`.
 enum TopPicksMetrics {
@@ -317,7 +321,7 @@ struct FindYourMoodShelf: View {
 
 /// Full grid of all 28 moods and activities opened from `Find Your Mood -> Show all`.
 struct MoodGridScreen: View {
-    let onMoodTap: (TopPickMood, String) -> Void
+    @Environment(AppModel.self) private var model
 
     private static let spacing: CGFloat = 14
     private let columns = [
@@ -330,7 +334,7 @@ struct MoodGridScreen: View {
                 ForEach(TopPickMood.allCases) { mood in
                     MoodTileCard(mood: mood, width: nil) {
                         Haptics.shared.play(.tap)
-                        onMoodTap(mood, BrowseStrings.moodTitle(mood))
+                        startMoodStation(mood)
                     }
                 }
             }
@@ -343,6 +347,23 @@ struct MoodGridScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.moodGrid")
+    }
+
+    private func startMoodStation(_ mood: TopPickMood) {
+        let title = BrowseStrings.moodTitle(mood)
+        let pick = TopPicksModel.moodStation(for: mood)
+        let catalog = model.repository
+        let signedIn = model.accounts.isSignedIn
+        Task {
+            let songs = await TopPicksModel.stationQueue(for: pick, catalog: catalog, signedIn: signedIn)
+            guard !Task.isCancelled else { return }
+            if songs.isEmpty {
+                model.player.notice = QueueNotice(message: L10n.couldntLoadTracks, symbol: AppSymbol.error)
+                moodGridLog.debug("Mood station queue returned empty for \(title, privacy: .public)")
+            } else {
+                model.player.play(songs, source: QueueSource(title: title, type: .home))
+            }
+        }
     }
 }
 

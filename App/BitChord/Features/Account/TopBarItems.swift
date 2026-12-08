@@ -65,8 +65,12 @@ private struct AppTopBarItems: ViewModifier {
     @Environment(AppRouter.self) private var router
 
     func body(content: Content) -> some View {
+        // Keep a tab root's trailing toolbar mounted while Settings/Account are pushed over it:
+        // removing it from a backgrounded root while a setting invalidates that root (e.g. toggling
+        // Top Picks on Home) causes iOS 26/27 to drop the trailing button on pop.
+        let showToolbar = placement.showsItems || placement.route == nil
         content.toolbar {
-            if placement.showsItems {
+            if showToolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if placement.showsHistory {
                         Button {
