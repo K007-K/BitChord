@@ -72,6 +72,22 @@ extension InnerTubeClient {
         ]))
     }
 
+    /// Fetches the watch queue for a playlist, mix, artist radio, or artist shuffle target.
+    public func next(playlistId: String, videoId: String? = nil, params: String? = nil) async throws -> InnerTubeJSON {
+        var body = InnerTubeJSONObject([
+            "playlistId": .string(playlistId),
+            "isAudioOnly": true,
+        ])
+        if let videoId, !videoId.isEmpty { body["videoId"] = .string(videoId) }
+        if let params, !params.isEmpty { body["params"] = .string(params) }
+        return try await postMusic("next", body: body)
+    }
+
+    /// Fetches the watch queue behind a playlist id without a seed video id.
+    public func nextPlaylist(_ playlistId: String) async throws -> InnerTubeJSON {
+        try await next(playlistId: playlistId, videoId: nil, params: nil)
+    }
+
     /// Anonymous plain `youtube.com` `next` request carrying `MARKER_TYPE_HEATMAP` markers without
     /// writing a watch-page visit to any signed-in listener's account history.
     public func webNext(videoId: String) async throws -> InnerTubeJSON {

@@ -1,7 +1,11 @@
 import BitChordCore
 import InnerTube
+import os
 import PlaybackQueue
+import Replay
 import SwiftUI
+
+private let homeScreenLog = Logger(subsystem: "com.music.bitchord", category: "HomeScreen")
 
 /// Home (ports ui/screens/HomeScreen.kt and how MainActivity.kt places it on the Home tab).
 ///
@@ -20,18 +24,26 @@ struct HomeScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
     @State private var feed = HomeFeedModel()
+    @State private var topPicks = TopPicksModel()
+    @State private var replayBadge: ReplayYearBadge?
+    @State private var showingAllMoods = false
+    @State private var isScrolling = false
     /// The shelves on screen (by `feedKey`), so paging only runs while the tail is in view.
     @State private var onScreen: Set<String> = []
     @State private var contentWidth: CGFloat = UIScreen.main.bounds.width
+
+    private var showTopPicks: Bool { !settings.hideTopPicks }
 
     var body: some View {
         let state = feed.state
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                homeHeader
                 if !model.accounts.isSignedIn {
                     SignInBanner { model.router.present(.googleSignIn) }
                         .padding(.bottom, 8)
                 }
+                topPicksSection
                 // Each state gets a container of its own. The shell's version switched states
                 // inside one LazyVStack, skeletons as `ForEach(0..<4, id: \.self)` and shelves as
                 // `ForEach(…, id: \.offset)`: the same ids, so the lazy stack kept the skeleton
@@ -45,7 +57,7 @@ struct HomeScreen: View {
                             // behind it starts with ordinary shelves rather than a hero.
                             FeedSkeleton(firstIsHero: false, width: contentWidth)
                         } else {
-                            FeedSkeleton(width: contentWidth)
+                            FeedSkeleton(firstIsHero: !showTopPicks, width: contentWidth)
                         }
                     }
                     .transition(.opacity)
@@ -64,14 +76,22 @@ struct HomeScreen: View {
             .padding(.bottom, 16)
         }
         .collectionsListBottomInset()
+        .modifier(ScrollPauseTrackingModifier(isScrolling: $isScrolling))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             if width > 0 { contentWidth = width }
         }
         .refreshable {
+            topPicks.resetForRefresh()
             await feed.refresh(model.repository, listener: model.accounts.listenerKey, signedIn: model.accounts.isSignedIn)
+            refreshTopPicks()
         }
-        .navigationTitle(L10n.listenNow)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showingAllMoods) {
+            MoodGridScreen { mood, title in
+                openTopPick(TopPicksModel.moodStation(for: mood), title: title)
+            }
+        }
         .task {
             #if DEBUG
             if BrowseDebugLaunch.take("explore") != nil || BrowseDebugLaunch.target == "moodGenre" {
@@ -91,12 +111,78 @@ struct HomeScreen: View {
         }
         .task(id: model.accounts.listenerKey) {
             // A different listener (sign-in, profile switch, sign-out) gets their own feed.
-            guard !feed.isLoaded(for: model.accounts.listenerKey) else { return }
-            reload()
+            if !feed.isLoaded(for: model.accounts.listenerKey) {
+                reload()
+            }
+            refreshReplayBadge()
+            refreshTopPicks()
+        }
+        .onChange(of: feed.state.value?.count ?? 0) { _, _ in
+            refreshTopPicks()
         }
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.home")
+    }
+
+    private var homeHeader: some View {
+        HStack(alignment: .center, spacing: 14) {
+            WaveMark(height: 31, tint: .primary)
+            if let badge = replayBadge {
+                ReplayYearButton(badge: badge, height: 22) {
+                    model.router.open(.replay)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, BrowseMetrics.gutter)
+        .padding(.top, 2)
+        .padding(.bottom, 14)
+        .accessibilityIdentifier("home.header")
+    }
+
+    @ViewBuilder
+    private var topPicksSection: some View {
+        if showTopPicks {
+            if let picks = topPicks.picks, !picks.isEmpty {
+                TopPicksShelf(
+                    picks: picks,
+                    width: contentWidth,
+                    listenerName: model.accounts.activeProfile?.name,
+                    pausedForScroll: isScrolling,
+                    onTap: openTopPick,
+                    onMenu: openTopPickMenu
+                )
+            } else if topPicks.picks == nil && topPicks.loading {
+                TopPicksSkeletonShelf(width: contentWidth)
+            }
+        }
+    }
+
+    private func refreshReplayBadge() {
+        let summary = model.replayStats.summary(for: .thisYear)
+        guard !summary.isEmpty else {
+            replayBadge = nil
+            return
+        }
+        let year = Calendar.current.component(.year, from: Date())
+        let art = summary.songs.first?.song.thumbnailUrl
+        replayBadge = ReplayYearBadge(
+            year: year,
+            artworkUrl: art,
+            contentDescription: BrowseStrings.replayYearOpen(String(year))
+        )
+    }
+
+    private func refreshTopPicks() {
+        guard showTopPicks else { return }
+        topPicks.loadIfNeeded(
+            catalog: model.repository,
+            homeShelves: feed.state.value ?? [],
+            listener: model.accounts.listenerKey,
+            signedIn: model.accounts.isSignedIn,
+            stats: model.replayStats
+        )
     }
 
     private func shelfList(_ shelves: [HomeShelf], width: CGFloat) -> some View {
@@ -106,7 +192,15 @@ struct HomeScreen: View {
             }
             // Keyed by position and title, like HomeScreen.kt's `shelf.title + index`.
             ForEach(Array(shelves.enumerated()), id: \.element.feedKey) { index, shelf in
-                shelfView(index: index, shelf: shelf, width: width)
+                if index == 1 {
+                    FindYourMoodShelf(
+                        onMoodTap: { mood, title in
+                            openTopPick(TopPicksModel.moodStation(for: mood), title: title)
+                        },
+                        onShowAll: { showingAllMoods = true }
+                    )
+                }
+                shelfView(index: index, shelf: shelf, width: width, topPicksVisible: showTopPicks && !(topPicks.picks?.isEmpty ?? true))
                     .onAppear {
                         onScreen.insert(shelf.feedKey)
                         // Re-checked for every shelf that comes into view rather than on the edge
@@ -116,6 +210,14 @@ struct HomeScreen: View {
                     }
                     .onDisappear { onScreen.remove(shelf.feedKey) }
                     .prefetchingShelfCovers(after: index, in: shelves)
+            }
+            if shelves.count == 1 {
+                FindYourMoodShelf(
+                    onMoodTap: { mood, title in
+                        openTopPick(TopPicksModel.moodStation(for: mood), title: title)
+                    },
+                    onShowAll: { showingAllMoods = true }
+                )
             }
             if feed.loadingMore {
                 ShelfCardsSkeleton()
@@ -136,12 +238,12 @@ struct HomeScreen: View {
     }
 
     @ViewBuilder
-    private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat) -> some View {
+    private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat, topPicksVisible: Bool) -> some View {
         let open: (ShelfItem) -> Void = { item in openItem(item, shelfTitle: shelf.title) }
         if index == 0 && shelf.title.caseInsensitiveCompare(Self.recentsTitle) == .orderedSame {
             RecentShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
-        } else if index == 0 && !feed.recentlyPlayedLoading {
-            // The loading skeleton already owns the hero slot until Recents lands.
+        } else if index == 0 && !feed.recentlyPlayedLoading && !topPicksVisible {
+            // The loading skeleton or Top Picks owns the hero slot when present.
             HeroShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
         } else {
             HomeShelfRow(shelf: shelf, onOpen: open, onMenu: openMenu)
@@ -179,6 +281,62 @@ struct HomeScreen: View {
     /// MainActivity's `onShelfLongPress`.
     private func openMenu(_ item: ShelfItem) {
         BrowseNavigator(app: model).openCardMenu(item)
+    }
+
+    private func openTopPick(_ pick: TopPick, title: String) {
+        if pick.kind == .latestRelease, let browseId = pick.browseId {
+            let item = BrowseItem(
+                browseId: browseId,
+                title: pick.title,
+                subtitle: pick.subtitle,
+                thumbnailUrl: pick.images.first,
+                type: BrowseType.of(browseId: browseId)
+            )
+            model.router.open(AppRoute.item(item))
+            return
+        }
+        let catalog = model.repository
+        let signedIn = model.accounts.isSignedIn
+        Task {
+            let songs = await TopPicksModel.stationQueue(for: pick, catalog: catalog, signedIn: signedIn)
+            guard !Task.isCancelled else { return }
+            if songs.isEmpty {
+                model.player.notice = QueueNotice(message: L10n.couldntLoadTracks, symbol: AppSymbol.error)
+                homeScreenLog.debug("Top Pick station queue returned empty for \(title, privacy: .public)")
+            } else {
+                model.player.play(songs, source: QueueSource(title: title, type: .home))
+            }
+        }
+    }
+
+    private func openTopPickMenu(_ pick: TopPick) {
+        guard pick.kind == .latestRelease, let browseId = pick.browseId else { return }
+        let item = ShelfItem(
+            title: pick.title,
+            subtitle: pick.subtitle,
+            thumbnailUrl: pick.images.first,
+            videoId: nil,
+            browseId: browseId
+        )
+        BrowseNavigator(app: model).openCardMenu(item)
+    }
+}
+
+private struct ScrollPauseTrackingModifier: ViewModifier {
+    @Binding var isScrolling: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                let scrolling = phase.isScrolling
+                if scrolling != isScrolling {
+                    isScrolling = scrolling
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 

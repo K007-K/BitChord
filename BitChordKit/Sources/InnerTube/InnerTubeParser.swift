@@ -207,6 +207,20 @@ public enum InnerTubeParser {
         }
     }
 
+    /// Every `musicTwoRowItemRenderer` inside a flat or multi-shelf container (e.g. `FEmusic_mixed_for_you`).
+    static func parseTwoRowItemsDeep(_ root: InnerTubeJSON) -> [ShelfItem] {
+        var out: [ShelfItem] = []
+        var seen = Set<String>()
+        for renderer in collectRenderers(root, "musicTwoRowItemRenderer") {
+            guard let item = parseTwoRowItem(renderer) else { continue }
+            let key = "\(item.browseId ?? "")|\(item.videoId ?? "")|\(item.title)"
+            if seen.insert(key).inserted {
+                out.append(item)
+            }
+        }
+        return out
+    }
+
     /// `contents.singleColumnBrowseResultsRenderer.tabs[0].tabRenderer.content.sectionListRenderer.contents`.
     private static func sectionListContents(_ response: InnerTubeJSON) -> [InnerTubeJSON] {
         response.o("contents").o("singleColumnBrowseResultsRenderer").a("tabs")?.first
@@ -355,7 +369,27 @@ public enum InnerTubeParser {
             description: parseDescription(response),
             subscriberCountText: subscriberCount(header),
             monthlyListenerCount: monthlyListeners(header),
-            subscription: subscription(header)
+            subscription: subscription(header),
+            radio: headerWatchTarget(header, button: "startRadioButton"),
+            shuffle: headerWatchTarget(header, button: "playButton")
+        )
+    }
+
+    private static func headerWatchTarget(_ header: InnerTubeJSON?, button: String) -> WatchTarget? {
+        guard let endpoint = header.o("musicImmersiveHeaderRenderer")
+            .o(button)
+            .o("buttonRenderer")
+            .o("navigationEndpoint")
+            .o("watchEndpoint"),
+              let playlistId = endpoint.s("playlistId")
+        else {
+            return nil
+        }
+        let decodedParams = endpoint.s("params").map { $0.removingPercentEncoding ?? $0 }
+        return WatchTarget(
+            playlistId: playlistId,
+            videoId: endpoint.s("videoId"),
+            params: decodedParams
         )
     }
 
@@ -960,11 +994,41 @@ public enum InnerTubeParser {
 
     // MARK: - Watch queue
 
-    /// Tracks of a watch queue (`next` response) — the AutoPlay radio mix.
-    static func parseWatchQueue(_ root: InnerTubeJSON) -> [Song] {
+    /// Tracks of a watch queue (`next` response) — the AutoPlay radio mix or station queue.
+    static func parseWatchQueue(_ root: InnerTubeJSON, preferAudio: Bool = false) -> [Song] {
+        var replacements: [String: InnerTubeJSON] = [:]
+        var dropped = Set<String>()
+        if preferAudio {
+            for wrapper in collectRenderers(root, "playlistPanelVideoWrapperRenderer") {
+                var halves: [InnerTubeJSON] = []
+                if let primary = wrapper.o("primaryRenderer").o("playlistPanelVideoRenderer") {
+                    halves.append(primary)
+                }
+                for counter in wrapper.a("counterpart") ?? [] {
+                    if let renderer = counter.o("counterpartRenderer").o("playlistPanelVideoRenderer") {
+                        halves.append(renderer)
+                    }
+                }
+                guard let primary = halves.first,
+                      let primaryId = primary.s("videoId"),
+                      let audio = halves.first(where: { isPanelAudioTrack($0) })
+                else {
+                    continue
+                }
+                replacements[primaryId] = audio
+                for half in halves {
+                    if let halfId = half.s("videoId"), halfId != primaryId {
+                        dropped.insert(halfId)
+                    }
+                }
+            }
+        }
+
         var order: [String] = []
         var byId: [String: Song] = [:]
-        for renderer in collectRenderers(root, "playlistPanelVideoRenderer") {
+        for found in collectRenderers(root, "playlistPanelVideoRenderer") {
+            guard let foundId = found.s("videoId"), !dropped.contains(foundId) else { continue }
+            let renderer = replacements[foundId] ?? found
             guard let videoId = renderer.s("videoId") else { continue }
             let title = renderer.o("title").runs()
             if title.isBlankText { continue }
@@ -994,6 +1058,19 @@ public enum InnerTubeParser {
             if byId.updateValue(song, forKey: videoId) == nil { order.append(videoId) }
         }
         return order.compactMap { byId[$0] }
+    }
+
+    private static func isPanelAudioTrack(_ renderer: InnerTubeJSON) -> Bool {
+        let videoType = renderer.o("navigationEndpoint")
+            .o("watchEndpoint")
+            .o("watchEndpointMusicSupportedConfigs")
+            .o("watchEndpointMusicConfig")
+            .s("musicVideoType")
+        if let videoType {
+            return videoType == "MUSIC_VIDEO_TYPE_ATV"
+        }
+        let byline = (renderer.o("longBylineText").a("runs") ?? []).map { $0.s("text") ?? "" }
+        return !byline.contains { $0.range(of: "views", options: .caseInsensitive) != nil }
     }
 
     /// The account's own state for one track, read off the watch queue's row menu: the thumbs rating,

@@ -339,6 +339,9 @@ struct SettingsScreen: View {
         case .legacyMeshGradient:
             SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
                               subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
+        case .hideTopPicks:
+            SettingsToggleRow(symbol: "sparkles.rectangle.stack", title: BrowseStrings.hideTopPicks,
+                              subtitle: BrowseStrings.hideTopPicksSubtitle, isOn: $settings.hideTopPicks)
         case .animatedCoverArt:
             SettingsToggleRow(symbol: "play.square.stack", title: L10n.animatedCoverArt,
                               subtitle: L10n.animatedCoverArtSubtitle, isOn: $settings.animatedCanvas)

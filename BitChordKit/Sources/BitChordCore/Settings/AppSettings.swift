@@ -333,6 +333,11 @@ public final class AppSettings {
         didSet { write(.hideSongStatus, hideSongStatus) }
     }
 
+    /// Hides the personalized "Top Picks for You" shelf on Home.
+    public var hideTopPicks: Bool = false {
+        didSet { write(.hideTopPicks, hideTopPicks) }
+    }
+
     /// Cover art as a full-bleed banner off the top of the screen rather than a square card.
     public var fullBleedArtwork: Bool = true {
         didSet { write(.fullBleedArtwork, fullBleedArtwork) }
@@ -1001,6 +1006,7 @@ public final class AppSettings {
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
+        hideTopPicks = readBool(.hideTopPicks, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)

@@ -65,7 +65,7 @@ private struct SkeletonLine: View {
 }
 
 /// A section heading: only the title line — most shelves come back without a subtitle.
-private struct SectionHeaderSkeleton: View {
+struct SectionHeaderSkeleton: View {
     var index = 0
 
     var body: some View {

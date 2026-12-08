@@ -26,6 +26,42 @@ protocol BrowseCatalog: Sendable {
     func searchTypeahead(input: String) async throws -> InnerTubeParser.SearchPage
 }
 
+extension BrowseCatalog {
+    func recentHistory() async -> [Song] {
+        guard let repo = self as? YTMusicRepository else { return [] }
+        return await repo.recentHistory()
+    }
+
+    func artistLanding(browseId: String) async throws -> ArtistPage {
+        guard let repo = self as? YTMusicRepository else {
+            return ArtistPage(songs: [], moreSongsBrowseId: nil, sections: [])
+        }
+        return try await repo.artistLanding(browseId: browseId)
+    }
+
+    func watchQueue(_ target: WatchTarget) async throws -> [Song] {
+        guard let repo = self as? YTMusicRepository else { return [] }
+        return try await repo.watchQueue(target)
+    }
+
+    func playlistAsAudio(playlistId: String) async throws -> [Song] {
+        guard let repo = self as? YTMusicRepository else { return [] }
+        return try await repo.playlistAsAudio(playlistId: playlistId)
+    }
+
+    func mixedForYou() async throws -> [ShelfItem] {
+        guard let repo = self as? YTMusicRepository else { return [] }
+        return try await repo.mixedForYou()
+    }
+
+    func browseSongs(browseId: String) async throws -> YTMusicRepository.SongPage {
+        guard let repo = self as? YTMusicRepository else {
+            return YTMusicRepository.SongPage(songs: [], continuation: nil)
+        }
+        return try await repo.browseSongs(browseId: browseId)
+    }
+}
+
 extension YTMusicRepository: BrowseCatalog {}
 
 enum BrowseCatalogDefaults {
@@ -72,6 +108,43 @@ enum BrowseStrings {
     static var topResult: String { tr("search_top_result") }
     static var sectionMore: String { tr("search_section_more") }
     static var filterLibrary: String { tr("search_filter_library") }
+
+    static var topPicksForYou: String { tr("top_picks_for_you") }
+    static var topPickMadeForYou: String { tr("top_pick_made_for_you") }
+    static var topPickMoodForYou: String { tr("top_pick_mood_for_you") }
+    static var topPickYourStation: String { tr("top_pick_your_station") }
+    static var topPickDiscoveryStation: String { tr("top_pick_discovery_station") }
+    static var findYourMood: String { tr("find_your_mood") }
+    static var hideTopPicks: String { tr("hide_top_picks") }
+    static var hideTopPicksSubtitle: String { tr("hide_top_picks_subtitle") }
+
+    static func topPickFeaturing(_ artist: String) -> String {
+        String(format: tr("top_pick_featuring"), locale: LanguageBundle.locale, artist)
+    }
+
+    static func topPickAndSimilar(_ artist: String) -> String {
+        String(format: tr("top_pick_and_similar"), locale: LanguageBundle.locale, artist)
+    }
+
+    static func topPickNamedStation(_ name: String) -> String {
+        String(format: tr("top_pick_named_station"), locale: LanguageBundle.locale, name)
+    }
+
+    static func topPickNewFrom(_ artist: String) -> String {
+        String(format: tr("top_pick_new_from"), locale: LanguageBundle.locale, artist)
+    }
+
+    static func replayYearOpen(_ year: String) -> String {
+        String(format: tr("replay_year_open"), locale: LanguageBundle.locale, year)
+    }
+
+    static func moodTitle(_ mood: TopPickMood) -> String {
+        tr("mood_\(mood.rawValue.lowercased())")
+    }
+
+    static func moodLine(_ mood: TopPickMood) -> String {
+        tr("mood_\(mood.rawValue.lowercased())_line")
+    }
 
     static func filterLabel(_ filter: SearchFilter) -> String {
         switch filter {

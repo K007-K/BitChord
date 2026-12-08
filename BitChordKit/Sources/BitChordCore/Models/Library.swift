@@ -178,6 +178,9 @@ public struct ArtistPage: Codable, Hashable, Sendable {
     public var monthlyListenerCount: String?
     /// The header's subscribe button, when the page carries one.
     public var subscription: SubscriptionState?
+    /// Artist Mix (`RDEM…`) and Shuffle (`RDAO…`) watch endpoints from the artist header.
+    public var radio: WatchTarget?
+    public var shuffle: WatchTarget?
 
     public init(
         songs: [Song],
@@ -188,7 +191,9 @@ public struct ArtistPage: Codable, Hashable, Sendable {
         description: String? = nil,
         subscriberCountText: String? = nil,
         monthlyListenerCount: String? = nil,
-        subscription: SubscriptionState? = nil
+        subscription: SubscriptionState? = nil,
+        radio: WatchTarget? = nil,
+        shuffle: WatchTarget? = nil
     ) {
         self.songs = songs
         self.moreSongsBrowseId = moreSongsBrowseId
@@ -199,6 +204,8 @@ public struct ArtistPage: Codable, Hashable, Sendable {
         self.subscriberCountText = subscriberCountText
         self.monthlyListenerCount = monthlyListenerCount
         self.subscription = subscription
+        self.radio = radio
+        self.shuffle = shuffle
     }
 }
 

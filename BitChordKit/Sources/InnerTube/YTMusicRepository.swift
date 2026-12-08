@@ -81,6 +81,54 @@ public final class YTMusicRepository: Sendable {
         }
     }
 
+    /// Signed-in listening history for Top Picks personalization; returns empty when signed out.
+    public func recentHistory() async -> [Song] {
+        guard await client.isSignedIn else { return [] }
+        do {
+            return try await fetchHistory()
+        } catch {
+            if !(error is CancellationError) {
+                DebugLog.w(Self.log, "recentHistory failed: \(error.localizedDescription)")
+            }
+            return []
+        }
+    }
+
+    /// Mixed for you shelf items (My Supermix, Discover Mix, New Release Mix) when signed in.
+    public func mixedForYou() async throws -> [ShelfItem] {
+        guard await client.isSignedIn else { return [] }
+        return try await call("mixedForYou") {
+            InnerTubeParser.parseTwoRowItemsDeep(try await self.client.browse("FEmusic_mixed_for_you"))
+        }
+    }
+
+    /// Tracks of a playlist, artist radio, or artist shuffle target (`next`).
+    public func watchQueue(_ target: WatchTarget) async throws -> [Song] {
+        try await call("watch:\(target.playlistId)") {
+            let response = try await self.client.next(
+                playlistId: target.playlistId,
+                videoId: target.videoId,
+                params: target.params
+            )
+            return InnerTubeParser.parseWatchQueue(response)
+        }
+    }
+
+    /// Editorial playlist fetched through `next` with paired official videos mapped to audio tracks.
+    public func playlistAsAudio(playlistId: String) async throws -> [Song] {
+        try await call("watchAudio:\(playlistId)") {
+            let response = try await self.client.nextPlaylist(playlistId)
+            return InnerTubeParser.parseWatchQueue(response, preferAudio: true)
+        }
+    }
+
+    /// Artist landing page (shallow fetch for Home Top Picks without expanding every album carousel).
+    public func artistLanding(browseId: String) async throws -> ArtistPage {
+        try await call("artistLanding:\(browseId)") {
+            InnerTubeParser.parseArtistPage(try await self.client.browse(browseId))
+        }
+    }
+
     /// The lead shelf: the account's listening history, newest first.
     ///
     /// YouTube's home already carries a "Listen again", but it ranks by how *often* something has
