@@ -184,7 +184,7 @@ struct SettingsToggleRow: View {
                 SettingsRowText(title: title, subtitle: subtitle, badge: badge)
             }
         }
-        .tint(Color.accentColor)
+        .tint(AppTheme.switchTint)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.45)
         .frame(minHeight: 28)
@@ -204,7 +204,7 @@ struct SettingsSubToggleRow: View {
         Toggle(isOn: $isOn) {
             SettingsRowText(title: title, subtitle: subtitle, badge: badge)
         }
-        .tint(Color.accentColor)
+        .tint(AppTheme.switchTint)
         .padding(.leading, SettingsMetrics.textInset)
         .sensoryFeedback(.selection, trigger: isOn)
         // Pulled up against its parent: no top padding, 10 below (Android SettingsSubRow).

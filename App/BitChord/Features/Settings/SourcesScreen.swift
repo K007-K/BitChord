@@ -177,7 +177,7 @@ private struct SourceRow: View {
             if let isOn {
                 Toggle(config.displayName, isOn: isOn)
                     .labelsHidden()
-                    .tint(Color.accentColor)
+                    .tint(AppTheme.switchTint)
             } else {
                 Text(L10n.alwaysOn)
                     .font(.subheadline)
@@ -430,7 +430,7 @@ private struct EditorStatus: View {
 
     var body: some View {
         Text(status ?? description)
-            .foregroundStyle(status == nil ? Color.secondary : (isGood ? Color.accentColor : Color.red))
+            .foregroundStyle(status == nil ? Color.secondary : (isGood ? Color.green : Color.red))
             .animation(.default, value: status)
     }
 }

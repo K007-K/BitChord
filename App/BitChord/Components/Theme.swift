@@ -9,6 +9,23 @@ enum AppTheme {
     /// Apple Music's red, kept for the spots that want it whatever the theme (Replay's rank badge).
     static let accentRed = Color(red: 0xFA / 255, green: 0x2D / 255, blue: 0x48 / 255)
 
+    /// Inverted monochrome ink for text/icons rendered over filled `Color.accentColor` pills
+    /// (black on white in Dark Mode, white on black in Light Mode, matching Android `onPrimary`).
+    static let onAccent = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
+
+    /// System iOS green kept on switch toggles now that global `AccentColor` is monochrome.
+    static let switchTint = Color.green
+
+    /// Subtle specular hairline around elevated glass / fallback pills.
+    static let glassEdgeColor = Color.primary.opacity(0.10)
+
+    /// Specular rim gradient shared by custom Liquid Glass capsules.
+    static let glassRimGradient = LinearGradient(
+        colors: [Color.white.opacity(0.32), Color.white.opacity(0.06), Color.white.opacity(0.16)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+
     /// The page gutter every shelf and row lines up on (Android's `PAGE_GUTTER`).
     static let gutter: CGFloat = 16
     /// Thumbnail corner shared by rows, the mini player and cards (Android's 8 dp).

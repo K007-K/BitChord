@@ -168,6 +168,7 @@ struct WebDavConflictPrompt: View {
             if showApplyToAll {
                 Divider()
                 Toggle(L10n.webdavApplyToAll, isOn: $applyToAll)
+                    .tint(AppTheme.switchTint)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
                     .accessibilityIdentifier("webdav.applyToAll")

@@ -346,7 +346,7 @@ private struct PrivacyPill: View {
                 // Android labels these with the enum's own English words too (Models.kt).
                 Text(option.label).font(CollectionsType.title)
             }
-            .foregroundStyle(selected ? Color.white : Color.secondary)
+            .foregroundStyle(selected ? AppTheme.onAccent : Color.secondary)
             .padding(.leading, 11)
             .padding(.trailing, 14)
             .padding(.vertical, 7)

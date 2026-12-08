@@ -116,7 +116,7 @@ struct DriveBackupScreen: View {
                 get: { manager.overCellular },
                 set: { manager.setOverCellular($0) }
             ))
-            .tint(Color.accentColor)
+            .tint(AppTheme.switchTint)
             TextField("This Device Name", text: Binding(
                 get: { manager.deviceName },
                 set: { manager.setDeviceName($0) }
@@ -236,7 +236,7 @@ struct DriveBackupScreen: View {
                     get: { downloadsBackup.autoBackupEnabled },
                     set: { downloadsBackup.setAutoBackup($0) }
                 ))
-                .tint(Color.accentColor)
+                .tint(AppTheme.switchTint)
                 .disabled(downloadsBackup.isRunning)
 
                 if downloadsBackup.isRunning {

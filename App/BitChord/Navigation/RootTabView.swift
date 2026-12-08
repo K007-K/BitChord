@@ -19,11 +19,10 @@ struct RootTabView: View {
 
     var body: some View {
         @Bindable var router = router
-        TabView(selection: tabSelection) {
-            ForEach(AppTab.allCases) { tab in
-                TabStack(tab: tab)
-                    .tabItem { Label(tab.title, systemImage: tab.symbol) }
-                    .tag(tab)
+        tabShell
+        .overlay(alignment: .bottom) {
+            if #available(iOS 26.1, *) {
+                QueueNoticeOverlay(bottomPadding: player.currentSong != nil ? 132 : 82)
             }
         }
         .sheet(item: router.nowPlaying.isPresented ? .constant(nil) : $router.sheet) { sheet in
@@ -88,6 +87,48 @@ struct RootTabView: View {
             .preferredColorScheme(themed ? settings.themeMode.colorScheme : nil)
     }
 
+    /// Native Liquid Glass tab shell on iOS 26.1+ (scroll-collapsing pill bar, separated circular
+    /// Search tab, and system-hosted `MiniPlayer` bottom accessory), falling back cleanly on earlier OS.
+    @ViewBuilder
+    private var tabShell: some View {
+        if #available(iOS 26.1, *) {
+            TabView(selection: tabSelection) {
+                Tab(value: AppTab.home) {
+                    TabStack(tab: .home, hostsLegacyAccessory: false)
+                } label: {
+                    Label(AppTab.home.title, systemImage: AppTab.home.symbol)
+                }
+                Tab(value: AppTab.explore) {
+                    TabStack(tab: .explore, hostsLegacyAccessory: false)
+                } label: {
+                    Label(AppTab.explore.title, systemImage: AppTab.explore.symbol)
+                }
+                Tab(value: AppTab.library) {
+                    TabStack(tab: .library, hostsLegacyAccessory: false)
+                } label: {
+                    Label(AppTab.library.title, systemImage: AppTab.library.symbol)
+                }
+                Tab(value: AppTab.search, role: .search) {
+                    TabStack(tab: .search, hostsLegacyAccessory: false)
+                } label: {
+                    Label(AppTab.search.title, systemImage: AppTab.search.symbol)
+                }
+            }
+            .tabBarMinimizeBehavior(.onScrollDown)
+            .tabViewBottomAccessory(isEnabled: player.currentSong != nil) {
+                MiniPlayerAccessoryHost(tab: router.selectedTab)
+            }
+        } else {
+            TabView(selection: tabSelection) {
+                ForEach(AppTab.allCases) { tab in
+                    TabStack(tab: tab, hostsLegacyAccessory: true)
+                        .tabItem { Label(tab.title, systemImage: tab.symbol) }
+                        .tag(tab)
+                }
+            }
+        }
+    }
+
     #if DEBUG
     /// `-accountOpen …` (AccountDebugLaunch): the account pages open on the Home tab, stacked the
     /// way they are reached (Settings → Account & integrations → Discord).
@@ -121,24 +162,36 @@ struct RootTabView: View {
     }
 }
 
-/// One tab: its root screen in a NavigationStack over the router's path for it, with the mini
-/// player and the queue notice inset above the tab bar so every page scrolls clear of them.
+/// One tab: its root screen in a NavigationStack over the router's path for it, with an eased
+/// bottom fade scrim under the floating dock (and legacy inset accessory below iOS 26).
 struct TabStack: View {
     let tab: AppTab
+    var hostsLegacyAccessory: Bool = false
     @Environment(AppRouter.self) private var router
+    @Environment(PlayerController.self) private var player
 
     var body: some View {
+        let path = router.path(for: tab)
+        let usesArtworkWash: Bool = switch path.last {
+        case .album, .playlist, .artist: true
+        default: false
+        }
+
         NavigationStack(path: pathBinding) {
             root
-                .appTopBar(TopBarPlacement(tab: tab, route: nil, path: router.path(for: tab)))
+                .appTopBar(TopBarPlacement(tab: tab, route: nil, path: path))
                 .navigationDestination(for: AppRoute.self) { route in
                     RouteDestination(route: route)
-                        .appTopBar(TopBarPlacement(tab: tab, route: route, path: router.path(for: tab)))
+                        .appTopBar(TopBarPlacement(tab: tab, route: route, path: path))
                 }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomAccessory(tab: tab)
+        .overlay(alignment: .bottom) {
+            if !usesArtworkWash {
+                BottomFadeScrim(withMiniPlayer: player.currentSong != nil)
+                    .ignoresSafeArea(edges: .bottom)
+            }
         }
+        .modifier(LegacyBottomAccessoryModifier(tab: tab, enabled: hostsLegacyAccessory))
     }
 
     private var pathBinding: Binding<[AppRoute]> {
@@ -156,15 +209,60 @@ struct TabStack: View {
     }
 }
 
-/// The queue notice and the mini player, stacked above the tab bar.
+private struct LegacyBottomAccessoryModifier: ViewModifier {
+    let tab: AppTab
+    let enabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                BottomAccessory(tab: tab)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Floating toast above the iOS 26 Liquid Glass dock for queue feedback messages.
+private struct QueueNoticeOverlay: View {
+    let bottomPadding: CGFloat
+    @Environment(PlayerController.self) private var player
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        Group {
+            if let notice = player.notice {
+                QueueNoticeView(notice: notice, reduceBlur: settings.reduceDynamicBlur)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, bottomPadding)
+                    .task(id: notice.id) {
+                        do {
+                            try await Task.sleep(for: .seconds(2.5))
+                        } catch {
+                            return
+                        }
+                        guard !Task.isCancelled, player.notice?.id == notice.id else { return }
+                        withAnimation(.easeOut(duration: 0.25)) { player.notice = nil }
+                    }
+            }
+        }
+        .animation(.spring(duration: 0.3), value: player.notice?.id)
+        .animation(.spring(duration: 0.3), value: bottomPadding)
+    }
+}
+
+/// The queue notice and the mini player, stacked above the tab bar on iOS 17–25.
 private struct BottomAccessory: View {
     let tab: AppTab
     @Environment(PlayerController.self) private var player
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         VStack(spacing: 8) {
             if let notice = player.notice {
-                QueueNoticeView(notice: notice)
+                QueueNoticeView(notice: notice, reduceBlur: settings.reduceDynamicBlur)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: notice.id) {
                         do {

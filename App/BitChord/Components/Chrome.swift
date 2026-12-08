@@ -19,17 +19,31 @@ struct FrostedBackground: View {
 }
 
 /// Fades the page out under the floating bars at the foot of the screen (BottomFadeScrim.kt).
+/// Uses a 16-stop cubic ease-in curve across 176/248 pt anchored to the physical screen bottom
+/// so the lead-in stays invisible while calming busy artwork behind the Liquid Glass chrome.
 struct BottomFadeScrim: View {
-    var height: CGFloat = 120
+    var withMiniPlayer: Bool = false
+    var pageColor: Color = Color(.systemBackground)
+
+    private static let fadeBase: CGFloat = 176
+    private static let fadeWithMiniPlayer: CGFloat = 248
+    private static let stopCount = 16
+
+    private var scrimHeight: CGFloat {
+        withMiniPlayer ? Self.fadeWithMiniPlayer : Self.fadeBase
+    }
 
     var body: some View {
-        LinearGradient(
-            colors: [Color(.systemBackground).opacity(0), Color(.systemBackground).opacity(0.85)],
-            startPoint: .top, endPoint: .bottom
-        )
-        .frame(height: height)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        let stops = (0..<Self.stopCount).map { i in
+            let t = Double(i) / Double(Self.stopCount - 1)
+            return Gradient.Stop(color: pageColor.opacity(t * t * t * 0.96), location: t)
+        }
+        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+            .frame(height: scrimHeight)
+            .frame(maxWidth: .infinity)
+            .animation(.easeInOut(duration: 0.22), value: withMiniPlayer)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -88,8 +102,10 @@ struct SearchField: View {
 /// queue", "Only the host can do that". It clears itself after a moment.
 struct QueueNoticeView: View {
     let notice: QueueNotice
+    var reduceBlur: Bool = false
 
     var body: some View {
+        let pill = Capsule(style: .continuous)
         HStack(spacing: 8) {
             if let symbol = notice.symbol {
                 Image(systemName: symbol)
@@ -100,8 +116,23 @@ struct QueueNoticeView: View {
         .font(AppTheme.Typeface.bodySmall.weight(.semibold))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.thinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+        .background {
+            if reduceBlur {
+                pill.fill(Color(.secondarySystemBackground))
+            } else if #available(iOS 26.0, *) {
+                pill.fill(Color.clear)
+                    .glassEffect(.regular, in: pill)
+            } else {
+                pill.fill(.thinMaterial)
+            }
+        }
+        .overlay {
+            if reduceBlur {
+                pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
+            } else if #unavailable(iOS 26.0) {
+                pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
+            }
+        }
         .accessibilityIdentifier("queueNotice")
     }
 }

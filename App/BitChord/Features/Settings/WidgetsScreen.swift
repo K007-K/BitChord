@@ -163,7 +163,7 @@ struct WidgetsScreen: View {
                                         selected ? Color.accentColor : Color.secondary.opacity(0.14),
                                         in: Capsule()
                                     )
-                                    .foregroundStyle(selected ? .white : .primary)
+                                    .foregroundStyle(selected ? AppTheme.onAccent : .primary)
                             }
                             .buttonStyle(.plain)
                         }
@@ -273,6 +273,7 @@ struct WidgetsScreen: View {
         Section {
             if hasWallpaper {
                 Toggle("Enable when idle", isOn: $wallpaperConfig.isEnabled)
+                    .tint(AppTheme.switchTint)
 
                 if wallpaperConfig.isEnabled {
                     VStack(spacing: 12) {
