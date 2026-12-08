@@ -241,7 +241,8 @@ public enum InnerTubeParser {
                       let browseId = endpoint.s("browseId") else { return nil }
                 let label = button.o("buttonText").runs()
                 if label.isBlankText { return nil }
-                return MoodGenre(title: label, browseId: browseId, params: endpoint.s("params"))
+                let stripeColor = button.o("solid").s("leftStripeColor").flatMap { UInt32($0) }
+                return MoodGenre(title: label, browseId: browseId, params: endpoint.s("params"), stripeColor: stripeColor)
             }
             if title.isBlankText || items.isEmpty { return nil }
             return MoodGenreSection(title: title, items: items)

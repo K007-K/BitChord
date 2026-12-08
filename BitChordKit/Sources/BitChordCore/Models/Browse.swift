@@ -195,14 +195,37 @@ public struct MoodGenre: Codable, Hashable, Sendable, Identifiable {
     public var params: String?
     /// First real cover from the category's playlist shelves, loaded in the background.
     public var thumbnailUrl: String?
+    /// Server-provided stripe ARGB color (`leftStripeColor`) for the Explore duotone sleeve.
+    public var stripeColor: UInt32?
 
-    public init(title: String, browseId: String, params: String?, thumbnailUrl: String? = nil) {
+    public init(
+        title: String,
+        browseId: String,
+        params: String?,
+        thumbnailUrl: String? = nil,
+        stripeColor: UInt32? = nil
+    ) {
         self.title = title
         self.browseId = browseId
         self.params = params
         self.thumbnailUrl = thumbnailUrl
+        self.stripeColor = stripeColor
     }
 
     /// Browse id and params together: every mood shares one browse id and differs by params.
     public var id: String { "\(browseId)|\(params ?? "")" }
+
+    public static func == (lhs: MoodGenre, rhs: MoodGenre) -> Bool {
+        lhs.title == rhs.title
+            && lhs.browseId == rhs.browseId
+            && lhs.params == rhs.params
+            && lhs.thumbnailUrl == rhs.thumbnailUrl
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(title)
+        hasher.combine(browseId)
+        hasher.combine(params)
+        hasher.combine(thumbnailUrl)
+    }
 }
