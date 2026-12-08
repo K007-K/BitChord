@@ -1,6 +1,5 @@
 import BitChordCore
 import Canvas
-import MediaPlayer
 import Observation
 import PlaybackQueue
 import SwiftUI
@@ -229,6 +228,19 @@ struct PlayerHeroBanner: View {
                     .dockClipFade()
                 }
             }
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.18), location: 0.48),
+                        .init(color: .black.opacity(0.46), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 180)
+                .allowsHitTesting(false)
+            }
             .animation(.easeOut(duration: 0.3), value: image == nil)
     }
 }
@@ -240,48 +252,25 @@ struct PlayerHeroBanner: View {
 struct PlayerNerdStatsOverlay: View {
     let statsLine: String?
     let automixLine: String?
-    /// The lock screen's animated-cover chain, when the player passes it.
-    var lockArt: LockArtDiagnostic? = nil
 
     var body: some View {
         VStack(spacing: 1) {
             if let statsLine {
                 Text(statsLine)
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(.white.opacity(0.70))
                     .accessibilityIdentifier("nowPlaying.nerdStats")
             }
             if let automixLine {
-                Text(automixLine).foregroundStyle(.white.opacity(0.5))
-            }
-            if let lockArt {
-                // Re-read every second: what the system lists and what it actually holds now.
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    Text(Self.lockArtLine(lockArt.decision))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(3)
-                }
+                Text(automixLine).foregroundStyle(.white.opacity(0.55))
             }
         }
         .font(.caption2.weight(.semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .multilineTextAlignment(.center)
-        .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
+        .shadow(color: .black.opacity(0.65), radius: 3, y: 1)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .allowsHitTesting(false)
-    }
-
-    /// Lock art: the keys the system lists for this app, our last decision, and whether the live
-    /// Now Playing info holds an animated cover right now.
-    static func lockArtLine(_ decision: String) -> String {
-        guard #available(iOS 26.0, *) else { return "Lock art: iOS below 26 · \(decision)" }
-        let names = [MPNowPlayingInfoProperty1x1AnimatedArtwork: "1x1", MPNowPlayingInfoProperty3x4AnimatedArtwork: "3x4"]
-        let listed = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys.map { names[$0] ?? $0 }
-        let info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-        let held = names.keys.filter { info[$0] != nil }.compactMap { names[$0] }.sorted()
-        let keys = listed.isEmpty ? "none" : listed.joined(separator: ",")
-        let inInfo = held.isEmpty ? "no" : held.joined(separator: ",")
-        return "Lock art: system keys \(keys) · \(decision) · in Now Playing: \(inInfo)"
     }
 }

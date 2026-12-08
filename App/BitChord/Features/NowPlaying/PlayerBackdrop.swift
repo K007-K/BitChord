@@ -43,6 +43,17 @@ struct PlayerMeshBackdrop: View {
             }
             .blur(radius: ArtworkMeshBackdropStyle.blurRadius(reduceDynamicBlur: reduceBlur), opaque: true)
             .overlay(PlayerScrimGradient(stops: ArtworkMeshBackdropStyle.scrimStops))
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.45),
+                        .init(color: .black.opacity(0.24), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .allowsHitTesting(false)
+            }
         }
         .accessibilityHidden(true)
         .onChange(of: mesh, initial: true) { _, next in

@@ -34,6 +34,10 @@ struct QueuePanel: View {
                     // plain List pins its headers to the top while their rows scroll on under
                     // them, and Android's headings are ordinary LazyColumn items that scroll
                     // away with the list.
+                    Color.clear
+                        .frame(height: 0)
+                        .queueHeadingRow()
+                        .id(QueueListAnchor.top)
                     if !sections.history.isEmpty {
                         Section {
                             QueueHeading(title: L10n.previouslyPlayed)
@@ -43,16 +47,6 @@ struct QueuePanel: View {
                             ForEach(sections.history) { row in
                                 queueRowView(row, isCurrent: false, draggable: false, locked: locked)
                             }
-                        }
-                    }
-                    if let now = sections.nowPlaying {
-                        Section {
-                            QueueHeading(title: L10n.nowPlaying)
-                                .padding(.top, 12)
-                                .padding(.bottom, 6)
-                                .queueHeadingRow()
-                                .id(QueueListAnchor.top)
-                            queueRowView(now, isCurrent: true, draggable: false, locked: locked)
                         }
                     }
                     if !sections.user.isEmpty {
@@ -210,7 +204,7 @@ struct QueuePanel: View {
 
     @ViewBuilder
     private func queueRowView(_ row: QueueRow, isCurrent: Bool, draggable: Bool, locked: Bool) -> some View {
-        let canSwipeRemove = !locked && !selecting
+        let canSwipe = !locked && !selecting
         QueueRowView(
             row: row,
             isCurrent: isCurrent,
@@ -218,18 +212,31 @@ struct QueuePanel: View {
             draggable: draggable,
             selecting: selecting,
             selected: selectedEntryIDs.contains(row.id),
+            playNextSwipeLabel: player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue,
             onJump: { jump(row) },
             onToggleSelect: { toggleSelection(row) },
-            onRemove: { remove(row) }
+            onRemove: { remove(row) },
+            onQueueSwipe: {
+                Haptics.shared.play(.select)
+                _ = player.queueFromSwipe(row.song)
+            }
         )
         .moveDisabled(selecting || !draggable)
-        .queueSwipeToRemove(enabled: canSwipeRemove) { remove(row) }
+        .queueSwipeActions(
+            enabled: canSwipe,
+            playNext: player.settings.swipeToPlayNext,
+            onQueue: {
+                Haptics.shared.play(.select)
+                _ = player.queueFromSwipe(row.song)
+            },
+            onRemove: { remove(row) }
+        )
     }
 
     // MARK: Actions
 
     private func selectableRows(in sections: QueueSections) -> [QueueRow] {
-        sections.history + (sections.nowPlaying.map { [$0] } ?? []) + sections.user + sections.context + sections.autoplay
+        sections.history + sections.user + sections.context + sections.autoplay
     }
 
     private func toggleSelection(_ row: QueueRow) {
@@ -307,9 +314,11 @@ private struct QueueRowView: View {
     var draggable: Bool = true
     var selecting: Bool = false
     var selected: Bool = false
+    let playNextSwipeLabel: String
     let onJump: () -> Void
     let onToggleSelect: () -> Void
     let onRemove: () -> Void
+    let onQueueSwipe: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -348,17 +357,6 @@ private struct QueueRowView: View {
                     .foregroundStyle(.white)
                     .accessibilityLabel(L10n.nowPlaying)
             }
-            if !locked && !selecting {
-                Button(action: onRemove) {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .frame(width: 32, height: 32)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(L10n.removeFromQueue)
-            }
         }
         .contentShape(Rectangle())
         // Disabled rather than ignored while the host holds the queue.
@@ -374,6 +372,7 @@ private struct QueueRowView: View {
         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selecting && selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(named: Text(playNextSwipeLabel)) { if !locked && !selecting { onQueueSwipe() } }
         .accessibilityAction(named: Text(L10n.removeFromQueue)) { if !locked && !selecting { onRemove() } }
         .accessibilityHint(selecting ? "" : (isCurrent || locked ? "" : L10n.dragToReorder))
         .accessibilityIdentifier(isCurrent ? "queue.nowPlaying" : "queue.row")
@@ -441,14 +440,16 @@ private struct QueueHeaderButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(title, action: action)
-            .font(.subheadline.weight(weight))
-            .foregroundStyle(.white.opacity(locked ? 0.25 : 0.8))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(.white.opacity(0.12), in: Capsule())
-            .buttonStyle(.plain)
-            .disabled(locked)
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(weight))
+                .foregroundStyle(.white.opacity(locked ? 0.25 : 0.85))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .modifier(QueueGlassCapsule(opacity: 0.10))
+        }
+        .buttonStyle(.plain)
+        .disabled(locked)
     }
 }
 
@@ -525,11 +526,32 @@ private struct QueueUndoBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.white.opacity(0.14), in: Capsule())
+        .modifier(QueueGlassCapsule(opacity: 0.14))
         .padding(.top, 6)
         .padding(.bottom, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("queue.undoBar")
+    }
+}
+
+private struct QueueGlassCapsule: ViewModifier {
+    var opacity: Double = 0.12
+
+    func body(content: Content) -> some View {
+        let shape = Capsule(style: .continuous)
+        content
+            .background {
+                if #available(iOS 26.0, *) {
+                    shape.fill(Color.white.opacity(opacity * 0.5))
+                        .glassEffect(.clear.tint(Color.black.opacity(0.24)).interactive(), in: shape)
+                } else {
+                    shape.fill(Color.white.opacity(opacity))
+                }
+            }
+            .overlay {
+                shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+            }
+            .clipShape(shape)
     }
 }
 
@@ -553,13 +575,28 @@ private struct ClearQueueButton: View {
 
 private extension View {
     @ViewBuilder
-    func queueSwipeToRemove(enabled: Bool, action: @escaping () -> Void) -> some View {
+    func queueSwipeActions(
+        enabled: Bool,
+        playNext: Bool,
+        onQueue: @escaping () -> Void,
+        onRemove: @escaping () -> Void
+    ) -> some View {
         if enabled {
-            swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive, action: action) {
-                    Label(L10n.removeFromQueue, systemImage: "trash")
+            self
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    Button(action: onQueue) {
+                        Label(
+                            playNext ? L10n.playNext : L10n.addToQueue,
+                            systemImage: playNext ? AppSymbol.playNext : AppSymbol.addToQueue
+                        )
+                    }
+                    .tint(.indigo)
                 }
-            }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive, action: onRemove) {
+                        Label(L10n.removeFromQueue, systemImage: "trash")
+                    }
+                }
         } else {
             self
         }

@@ -237,6 +237,7 @@ struct LyricsPanelContent: View {
             }
             LyricsTranslationDiscs(translation: translation, hasLyrics: !lines.isEmpty,
                                    shown: chrome.active && chrome.controlsOpen && !picking)
+                .padding(.bottom, 4)
             // The bar arrives and leaves without a transition of its own: it is an instruction over
             // the words, and one that has to be legible the instant it is on.
             if let share, share.picking {
@@ -546,13 +547,25 @@ private struct LyricsList: View {
     }
 
     private var fadingEdges: some View {
-        VStack(spacing: 0) {
+        let discsVisible = chrome.active && chrome.controlsOpen && !picking && !model.lines.isEmpty
+        let bottomHeight = LyricsPanelMetrics.edgeFade + (discsVisible ? 52 : 0)
+        return VStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                 .frame(height: LyricsPanelMetrics.edgeFade)
             Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: LyricsPanelMetrics.edgeFade)
+            LinearGradient(
+                stops: [
+                    .init(color: .black, location: 0),
+                    .init(color: .black.opacity(0.55), location: 0.42),
+                    .init(color: .black.opacity(0.14), location: 0.78),
+                    .init(color: .clear, location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: bottomHeight)
         }
+        .animation(.easeOut(duration: 0.22), value: discsVisible)
     }
 
     // MARK: Rows
@@ -1124,12 +1137,19 @@ struct LyricsTranslationDisc: View {
     let action: () -> Void
 
     var body: some View {
+        let shape = Circle()
         let loading = state == .loading
         let active = showing || loading
-        let tint: Double = (!enabled || state == .sameLanguage) ? 0.42 : (active ? 1 : 0.78)
+        let tint: Double = (!enabled || state == .sameLanguage) ? 0.42 : (active ? 1 : 0.82)
         Button(action: action) {
             ZStack {
-                Circle().fill(.white.opacity(active ? 0.34 : 0.18))
+                if #available(iOS 26.0, *) {
+                    shape.fill(.white.opacity(active ? 0.16 : 0.04))
+                        .glassEffect(.clear.tint(Color.black.opacity(0.32)).interactive(), in: shape)
+                } else {
+                    shape.fill(.white.opacity(active ? 0.34 : 0.18))
+                }
+                shape.strokeBorder(Color.white.opacity(active ? 0.32 : 0.14), lineWidth: 0.5)
                 if loading {
                     ProgressView()
                         .controlSize(.small)

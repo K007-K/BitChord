@@ -12,7 +12,6 @@ struct ArtworkFootOverlay: View {
     let visible: Bool
 
     @Environment(PlayerController.self) private var player
-    @Environment(AppModel.self) private var app
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
@@ -29,8 +28,7 @@ struct ArtworkFootOverlay: View {
                             smartFadeEnabled: settings.smartFadeEnabled,
                             inParty: model.party.inParty,
                             song: song
-                        ),
-                        lockArt: app.currentCanvas.diagnostic
+                        )
                     )
                 }
             }

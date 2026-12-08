@@ -426,12 +426,23 @@ struct PlayerCircleGlyph: View {
     var active = false
 
     var body: some View {
+        let shape = Circle()
         Image(systemName: symbol)
             .font(.system(size: 16, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
-            .background(Circle().fill(Color.white.opacity(active ? 0.34 : 0.18)))
+            .background {
+                if #available(iOS 26.0, *) {
+                    shape.fill(Color.white.opacity(active ? 0.14 : 0.04))
+                        .glassEffect(.clear.tint(Color.black.opacity(0.18)).interactive(), in: shape)
+                } else {
+                    shape.fill(Color.white.opacity(active ? 0.34 : 0.18))
+                }
+            }
+            .overlay {
+                shape.strokeBorder(Color.white.opacity(active ? 0.30 : 0.14), lineWidth: 0.5)
+            }
             .frame(width: 44, height: 44)
             .contentShape(Circle())
             .animation(.easeOut(duration: 0.18), value: active)
@@ -579,15 +590,38 @@ private struct BottomGlyph: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .medium))
-                .foregroundStyle(.white.opacity(highlighted ? 1 : 0.75))
+                .foregroundStyle(.white.opacity(highlighted ? 1 : 0.78))
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(highlighted ? 0.2 : 0)))
+                .background {
+                    if highlighted {
+                        if #available(iOS 26.0, *) {
+                            Circle()
+                                .fill(Color.white.opacity(0.14))
+                                .glassEffect(.clear.tint(Color.white.opacity(0.08)).interactive(), in: Circle())
+                        } else {
+                            Circle().fill(Color.white.opacity(0.22))
+                        }
+                    }
+                }
+                .overlay {
+                    if highlighted {
+                        Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.5)
+                    }
+                }
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PlayerBottomDiscButtonStyle())
         .accessibilityLabel(label)
         .accessibilityAddTraits(highlighted ? .isSelected : [])
         .animation(.easeOut(duration: 0.2), value: highlighted)
+    }
+}
+
+private struct PlayerBottomDiscButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.90 : 1)
+            .animation(.spring(response: 0.28, dampingFraction: 0.68), value: configuration.isPressed)
     }
 }
 
@@ -597,16 +631,27 @@ private struct Pill<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
+        let shape = Capsule(style: .continuous)
         HStack(spacing: 0) { content }
             .frame(height: 44)
-            .background(Capsule().fill(Color.white.opacity(0.12)))
-            .clipShape(Capsule())
+            .background {
+                if #available(iOS 26.0, *) {
+                    shape.fill(Color.white.opacity(0.06))
+                        .glassEffect(.clear.tint(Color.black.opacity(0.22)).interactive(), in: shape)
+                } else {
+                    shape.fill(Color.white.opacity(0.14))
+                }
+            }
+            .overlay {
+                shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
+            }
+            .clipShape(shape)
     }
 }
 
 private struct PillDivider: View {
     var body: some View {
-        Rectangle().fill(Color.white.opacity(0.2)).frame(width: 1, height: 44)
+        Rectangle().fill(Color.white.opacity(0.16)).frame(width: 0.5, height: 24)
     }
 }
 
@@ -721,6 +766,12 @@ struct PlayerMarqueeText: View {
     private var scrolls: Bool { enabled && !reduceMotion && overflowing }
 
     var body: some View {
+        let travel = textWidth + Self.gap
+        let moved = max(0, -offset)
+        let remaining = max(0, travel - moved)
+        let leadingFade = scrolls ? min(max(min(moved, remaining) / 14, 0), 1) : 0
+        let fadeTrailing = overflowing && (scrolls || enabled == false || reduceMotion)
+
         Text(text)
             .font(font)
             .lineLimit(1)
@@ -734,12 +785,38 @@ struct PlayerMarqueeText: View {
                 .fixedSize()
                 .offset(x: scrolls ? offset : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .clipped()
                 .opacity(scrolls ? 1 : 0)
             }
             .overlay(alignment: .leading) {
                 if !scrolls {
-                    Text(text).font(font).foregroundStyle(color).lineLimit(1).truncationMode(.tail)
+                    Text(text)
+                        .font(font)
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .mask {
+                if fadeTrailing {
+                    HStack(spacing: 0) {
+                        if leadingFade > 0.01 {
+                            LinearGradient(
+                                colors: [.black.opacity(1 - leadingFade), .black],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: 12)
+                        }
+                        Rectangle().fill(.black)
+                        LinearGradient(
+                            colors: [.black, .clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 18)
+                    }
+                } else {
+                    Rectangle().fill(.black)
                 }
             }
             .background {
