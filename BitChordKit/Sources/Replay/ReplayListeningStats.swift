@@ -256,6 +256,12 @@ public final class ReplayListeningStats: ReplayListeningSink, @unchecked Sendabl
             if track.artistId == nil { track.artistId = song.artistId }
             if track.art == nil { track.art = song.thumbnailUrl }
             if countsAsPlay { track.plays += 1 }
+            let dayOfMonth = calendar.component(.day, from: at)
+            let dateKey = String(format: "%@-%02d", month.key, dayOfMonth)
+            var dayStats = track.days[dateKey] ?? ReplayDayStats()
+            dayStats.ms += playedMs
+            if countsAsPlay { dayStats.plays += 1 }
+            track.days[dateKey] = dayStats
             bucket.tracks[song.videoId] = track
 
             // The lead artist, not the credit as a string. A track billed "Cheema Y & Gur Sidhu"
@@ -421,6 +427,95 @@ public final class ReplayListeningStats: ReplayListeningSink, @unchecked Sendabl
         let currentVersion = lock.withLock { version }
         lock.withLock { cached = Cached(period: period, version: currentVersion, facts: factsRevision, day: dayKey, summary: summary) }
         return summary
+    }
+
+    /// Aggregates an entire calendar year for the Replay year story (`ListeningStats.year`).
+    public func yearData(for year: Int) -> ReplayYearData {
+        flush()
+        let yearPrefix = String(format: "%04d-", year)
+        let matchingLocal = months().filter { $0.year == year }
+        var bucketsByMonth: [ReplayMonth: [ReplayStoredBucket]] = [:]
+        for month in matchingLocal {
+            if let bucket = read(month.key) {
+                bucketsByMonth[month, default: []].append(bucket)
+            }
+        }
+        for peer in peerBuckets(matchingYearPrefix: yearPrefix) {
+            if let month = ReplayMonth(key: peer.month), month.year == year {
+                bucketsByMonth[month, default: []].append(peer)
+            }
+        }
+
+        var merged = ReplayBucketMerger()
+        var dayMs: [String: Int64] = [:]
+        var monthTops: [ReplayMonthTop] = []
+        let sortedMonths = bucketsByMonth.keys.sorted()
+
+        for month in sortedMonths {
+            let buckets = bucketsByMonth[month] ?? []
+            var single = ReplayBucketMerger()
+            for bucket in buckets {
+                merged.add(bucket)
+                single.add(bucket)
+                for (day, ms) in bucket.days {
+                    let dateKey = String(format: "%@-%02d", bucket.month, day)
+                    dayMs[dateKey, default: 0] += ms
+                }
+            }
+            let monthSummary = single.toSummary(period: .thisYear, label: month.key, facts: facts)
+            if let topSong = monthSummary.songs.first {
+                monthTops.append(ReplayMonthTop(month: month, song: topSong))
+            }
+        }
+
+        let summary = merged.toSummary(period: .thisYear, label: String(year), facts: facts)
+        var busiestDaySong: Song?
+        if let busiestDay = summary.busiestDay,
+           busiestDay.count >= 7,
+           let targetMonth = ReplayMonth(key: String(busiestDay.prefix(7))) {
+            let monthBuckets = bucketsByMonth[targetMonth] ?? []
+            var perTrackMs: [String: Int64] = [:]
+            for bucket in monthBuckets {
+                for track in bucket.tracks {
+                    let ms = track.days[busiestDay]?.ms ?? 0
+                    if ms > 0 { perTrackMs[track.id, default: 0] += ms }
+                }
+            }
+            if let topId = perTrackMs.max(by: { $0.value < $1.value })?.key {
+                busiestDaySong = summary.songs.first { $0.song.videoId == topId }?.song
+            }
+        }
+
+        return ReplayYearData(
+            year: year,
+            summary: summary,
+            dayMs: dayMs,
+            monthTops: monthTops,
+            busiestDaySong: busiestDaySong
+        )
+    }
+
+    private func peerBuckets(matchingYearPrefix prefix: String) -> [ReplayStoredBucket] {
+        guard let peerDirectory else { return [] }
+        return lock.withLock {
+            let fm = FileManager.default
+            guard let deviceDirs = try? fm.contentsOfDirectory(
+                at: peerDirectory,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ) else { return [] }
+            let decoder = JSONFileStore.makeDecoder()
+            var result: [ReplayStoredBucket] = []
+            for dir in deviceDirs {
+                guard let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { continue }
+                for file in files where file.pathExtension == "json" && file.lastPathComponent.hasPrefix(prefix) {
+                    guard let data = try? Data(contentsOf: file),
+                          let bucket = try? decoder.decode(ReplayStoredBucket.self, from: data) else { continue }
+                    result.append(bucket)
+                }
+            }
+            return result
+        }
     }
 
     /// Every month with a file, oldest first. Unparseable files are ignored, never deleted here.

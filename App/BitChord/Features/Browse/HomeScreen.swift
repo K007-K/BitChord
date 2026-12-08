@@ -23,9 +23,11 @@ private let homeScreenLog = Logger(subsystem: "com.music.bitchord", category: "H
 struct HomeScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
+    @Environment(\.scenePhase) private var scenePhase
     @State private var feed = HomeFeedModel()
     @State private var topPicks = TopPicksModel()
-    @State private var replayBadge: ReplayYearBadge?
+    @State private var replayYear: ReplayYearModel?
+    @State private var presentedReplayYear: PresentedReplayYear?
     @State private var isScrolling = false
     /// The shelves on screen (by `feedKey`), so paging only runs while the tail is in view.
     @State private var onScreen: Set<String> = []
@@ -102,6 +104,9 @@ struct HomeScreen: View {
                     browseId: "UC_kRDKYrUlrbtrSiyu5Tflg", title: "Daft Punk", subtitle: "", thumbnailUrl: nil, type: .artist)))
                 model.router.select(.search)
             }
+            if SocialDebugLaunch.yearSlideIndex != nil && presentedReplayYear == nil {
+                presentedReplayYear = PresentedReplayYear(model: SocialSamples.yearModel())
+            }
             #endif
         }
         .task(id: model.accounts.listenerKey) {
@@ -118,6 +123,14 @@ struct HomeScreen: View {
         .onChange(of: showTopPicks) { _, visible in
             if visible { refreshTopPicks() }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshReplayBadge() }
+        }
+        .fullScreenCover(item: $presentedReplayYear) { presented in
+            ReplayYearStories(year: presented.model) {
+                presentedReplayYear = nil
+            }
+        }
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.home")
@@ -128,7 +141,9 @@ struct HomeScreen: View {
             WaveMark(height: 31, tint: .primary)
             if let badge = replayBadge {
                 ReplayYearButton(badge: badge, height: 22) {
-                    model.router.open(.replay)
+                    guard let replayYear else { return }
+                    model.player.pause()
+                    presentedReplayYear = PresentedReplayYear(model: replayYear)
                 }
             }
             Spacer(minLength: 0)
@@ -157,19 +172,37 @@ struct HomeScreen: View {
         }
     }
 
+    private var replayBadge: ReplayYearBadge? {
+        guard let replayYear else { return nil }
+        return ReplayYearBadge(
+            year: replayYear.year,
+            artworkUrl: replayYear.summary.songs.first?.song.thumbnailUrl,
+            contentDescription: BrowseStrings.replayYearOpen(String(replayYear.year))
+        )
+    }
+
     private func refreshReplayBadge() {
-        let summary = model.replayStats.summary(for: .thisYear)
-        guard !summary.isEmpty else {
-            replayBadge = nil
+        guard let shownYear = ReplayYearModel.yearShown() else {
+            replayYear = nil
             return
         }
-        let year = Calendar.current.component(.year, from: Date())
-        let art = summary.songs.first?.song.thumbnailUrl
-        replayBadge = ReplayYearBadge(
-            year: year,
-            artworkUrl: art,
-            contentDescription: BrowseStrings.replayYearOpen(String(year))
-        )
+        let stats = model.replayStats
+        let facts = model.replayFacts
+        Task {
+            do {
+                try await Task.sleep(for: .milliseconds(replayYear == nil ? 900 : 0))
+                let built = await Task.detached(priority: .userInitiated) {
+                    let data = stats.yearData(for: shownYear)
+                    return data.summary.isEmpty ? nil : ReplayYearModel(data: data, facts: facts)
+                }.value
+                guard !Task.isCancelled else { return }
+                replayYear = built
+            } catch is CancellationError {
+                return
+            } catch {
+                homeScreenLog.debug("Replay year badge refresh failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     private func refreshTopPicks() {
@@ -318,6 +351,11 @@ struct HomeScreen: View {
         )
         BrowseNavigator(app: model).openCardMenu(item)
     }
+}
+
+private struct PresentedReplayYear: Identifiable {
+    let id = UUID()
+    let model: ReplayYearModel
 }
 
 private struct ScrollPauseTrackingModifier: ViewModifier {

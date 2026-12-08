@@ -7,6 +7,23 @@ import Foundation
 // so a backup exported on Android restores on iOS and vice versa. Day maps encode with string
 // keys (`{"14": 90000}`), which both platforms' JSON mappers produce for integer-keyed maps.
 
+/// Daily listening totals for one track inside a monthly bucket (matches Android's `DayStats`).
+public struct ReplayDayStats: Codable, Hashable, Sendable {
+    public var ms: Int64
+    public var plays: Int
+
+    public init(ms: Int64 = 0, plays: Int = 0) {
+        self.ms = ms
+        self.plays = plays
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ms = try c.decodeIfPresent(Int64.self, forKey: .ms) ?? 0
+        plays = try c.decodeIfPresent(Int.self, forKey: .plays) ?? 0
+    }
+}
+
 /// One track's totals inside a monthly bucket.
 public struct ReplayTrackEntry: Codable, Hashable, Sendable {
     public var id: String
@@ -19,11 +36,12 @@ public struct ReplayTrackEntry: Codable, Hashable, Sendable {
     public var ms: Int64
     public var plays: Int
     public var last: Int64
+    public var days: [String: ReplayDayStats]
 
     public init(
         id: String, title: String = "", artist: String = "",
         album: String? = nil, albumId: String? = nil, artistId: String? = nil, art: String? = nil,
-        ms: Int64 = 0, plays: Int = 0, last: Int64 = 0
+        ms: Int64 = 0, plays: Int = 0, last: Int64 = 0, days: [String: ReplayDayStats] = [:]
     ) {
         self.id = id
         self.title = title
@@ -35,6 +53,7 @@ public struct ReplayTrackEntry: Codable, Hashable, Sendable {
         self.ms = ms
         self.plays = plays
         self.last = last
+        self.days = days
     }
 
     public init(from decoder: Decoder) throws {
@@ -49,6 +68,7 @@ public struct ReplayTrackEntry: Codable, Hashable, Sendable {
         ms = try c.decodeIfPresent(Int64.self, forKey: .ms) ?? 0
         plays = try c.decodeIfPresent(Int.self, forKey: .plays) ?? 0
         last = try c.decodeIfPresent(Int64.self, forKey: .last) ?? 0
+        days = try c.decodeIfPresent([String: ReplayDayStats].self, forKey: .days) ?? [:]
     }
 
     /// Folds `other` into this entry. Missing metadata fills in from whoever has it; totals add.
@@ -60,6 +80,12 @@ public struct ReplayTrackEntry: Codable, Hashable, Sendable {
         if albumId == nil { albumId = other.albumId }
         if artistId == nil { artistId = other.artistId }
         if art == nil { art = other.art }
+        for (day, stats) in other.days {
+            var existing = days[day] ?? ReplayDayStats()
+            existing.ms += stats.ms
+            existing.plays += stats.plays
+            days[day] = existing
+        }
     }
 }
 
