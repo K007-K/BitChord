@@ -1,3 +1,4 @@
+import AVFoundation
 import BitChordCore
 import MediaPlayer
 import PlaybackPolicy
@@ -322,62 +323,173 @@ struct PlayerGlyphButtonStyle: ButtonStyle {
 
 // MARK: - Volume
 
-/// The system volume between its two speaker glyphs. iOS lets an app move the volume only through
-/// MPVolumeView, so the bar is the system's slider, drawn thin, with no knob of its own — Android's
-/// ThinSlider (ui/player/ThinSlider.kt) and the song bar above draw the same way.
+/// The system volume between its two speaker glyphs. Draws Android's crisp `ThinSlider` directly
+/// while syncing live with `AVAudioSession.outputVolume` and forwarding drags to `MPVolumeView`'s
+/// internal `UISlider` so hardware volume changes on device and stays visible in all environments.
 struct PlayerVolumeRow: View {
     var onDraggingChange: (Bool) -> Void = { _ in }
+    @State private var volumeLevel: Double = Double(AVAudioSession.sharedInstance().outputVolume)
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "speaker.fill")
-            PlayerSystemVolumeSlider(onDraggingChange: onDraggingChange)
-                .frame(height: 32)
+            Image(systemName: volumeLevel <= 0.005 ? "speaker.slash.fill" : "speaker.fill")
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 16)
+            PlayerSystemVolumeSlider(onDraggingChange: onDraggingChange) { level in
+                volumeLevel = level
+            }
+            .frame(height: 32)
             Image(systemName: "speaker.wave.3.fill")
+                .frame(width: 18)
         }
         .font(.footnote)
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(.white.opacity(0.55))
         .accessibilityElement(children: .contain)
     }
 }
 
-struct PlayerSystemVolumeSlider: UIViewRepresentable {
+struct PlayerSystemVolumeSlider: View {
     /// A finger landed on the bar (true) or let go of it (false).
+    var onDraggingChange: (Bool) -> Void = { _ in }
+    var onLevelChange: (Double) -> Void = { _ in }
+    var idleHeight: CGFloat = 6
+    var activeHeight: CGFloat = 10
+
+    @State private var observer = SystemVolumeObserver()
+    @State private var dragging = false
+    @State private var dragLevel: Double = Double(AVAudioSession.sharedInstance().outputVolume)
+    @State private var requestedVolume: Float?
+
+    private var shownLevel: Double {
+        dragging ? dragLevel : observer.level
+    }
+
+    var body: some View {
+        ZStack {
+            // Keep a minimal non-zero-alpha `CentredVolumeView` mounted in the window hierarchy so
+            // iOS exposes the system `UISlider` handle for hardware volume updates.
+            HiddenSystemVolumeBridge(requestedVolume: $requestedVolume, onDraggingChange: onDraggingChange)
+                .frame(width: 44, height: 28)
+                .opacity(0.011)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            PlayerThinSlider(
+                value: shownLevel,
+                onChange: { next in
+                    if !dragging {
+                        dragging = true
+                        onDraggingChange(true)
+                    }
+                    dragLevel = next
+                    requestedVolume = Float(next)
+                    onLevelChange(next)
+                },
+                onEnd: {
+                    dragging = false
+                    onDraggingChange(false)
+                },
+                onCancel: {
+                    dragging = false
+                    onDraggingChange(false)
+                },
+                idleHeight: idleHeight,
+                activeHeight: activeHeight
+            )
+        }
+        .onAppear {
+            observer.start()
+            onLevelChange(observer.level)
+        }
+        .onChange(of: observer.level) { _, newLevel in
+            guard !dragging else { return }
+            dragLevel = newLevel
+            onLevelChange(newLevel)
+        }
+        .onDisappear {
+            observer.stop()
+            if dragging {
+                dragging = false
+                onDraggingChange(false)
+            }
+        }
+        .accessibilityLabel("Volume")
+        .accessibilityValue("\(Int((shownLevel * 100).rounded()))%")
+    }
+
+    /// No knob at all: a 1×1 clear point. Kept for `CentredVolumeView` / unit tests.
+    static func thumb() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
+    }
+}
+
+@MainActor
+@Observable
+private final class SystemVolumeObserver {
+    private(set) var level: Double = Double(AVAudioSession.sharedInstance().outputVolume)
+    @ObservationIgnored private var volumeObservation: NSKeyValueObservation?
+    @ObservationIgnored private var routeObserver: NSObjectProtocol?
+
+    func start() {
+        guard volumeObservation == nil else { return }
+        let session = AVAudioSession.sharedInstance()
+        level = Double(session.outputVolume)
+        volumeObservation = session.observe(\.outputVolume, options: [.initial, .new]) { [weak self] audioSession, _ in
+            let current = Double(audioSession.outputVolume)
+            DispatchQueue.main.async {
+                self?.level = current
+            }
+        }
+        routeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            let current = Double(AVAudioSession.sharedInstance().outputVolume)
+            MainActor.assumeIsolated {
+                self?.level = current
+            }
+        }
+    }
+
+    func stop() {
+        volumeObservation?.invalidate()
+        volumeObservation = nil
+        if let routeObserver {
+            NotificationCenter.default.removeObserver(routeObserver)
+            self.routeObserver = nil
+        }
+    }
+}
+
+private struct HiddenSystemVolumeBridge: UIViewRepresentable {
+    @Binding var requestedVolume: Float?
     var onDraggingChange: (Bool) -> Void = { _ in }
 
     func makeUIView(context: Context) -> CentredVolumeView {
-        let view = CentredVolumeView(frame: .zero)
+        let view = CentredVolumeView(frame: CGRect(x: 0, y: 0, width: 44, height: 28))
+        view.showsRouteButton = false
         view.onDraggingChange = onDraggingChange
-        view.tintColor = .white
-        view.setMinimumVolumeSliderImage(Self.track(alpha: 0.92), for: .normal)
-        view.setMaximumVolumeSliderImage(Self.track(alpha: 0.26), for: .normal)
-        view.setVolumeThumbImage(Self.thumb(), for: .normal)
         return view
     }
 
     func updateUIView(_ view: CentredVolumeView, context: Context) {
         view.onDraggingChange = onDraggingChange
+        guard let target = requestedVolume else { return }
+        if let slider = view.subviews.compactMap({ $0 as? UISlider }).first,
+           abs(slider.value - target) > 0.002 {
+            slider.setValue(target, animated: false)
+            slider.sendActions(for: .valueChanged)
+        }
+        DispatchQueue.main.async {
+            if requestedVolume == target {
+                requestedVolume = nil
+            }
+        }
     }
 
-    /// Taken off screen mid-touch, the slider never reports the touch ending: let go for it.
     static func dismantleUIView(_ view: CentredVolumeView, coordinator: ()) {
         view.onDraggingChange(false)
-    }
-
-    /// A 6 pt capsule, stretchable across its middle.
-    private static func track(alpha: CGFloat) -> UIImage {
-        let size = CGSize(width: 7, height: 6)
-        let image = UIGraphicsImageRenderer(size: size).image { _ in
-            UIColor.white.withAlphaComponent(alpha).setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 3).fill()
-        }
-        return image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 3, bottom: 0, right: 3))
-    }
-
-    /// No knob at all: a 1×1 clear point. UISlider ends the fill at the thumb's frame, so the old
-    /// dot's transparent inset showed a dark gap between the fill and the dot at full volume.
-    static func thumb() -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
     }
 }
 

@@ -184,17 +184,16 @@ struct QueuePanel: View {
                     }
                     .accessibilityIdentifier("queue.select")
                 }
-                if sections.canClearUserQueue {
-                    ClearQueueButton(locked: locked, font: .headline) { clear() }
-                }
             }
         }
     }
 
     @ViewBuilder
     private func rows(_ rows: [QueueRow], section: QueueSection, locked: Bool) -> some View {
+        let userDestID = player.settings.swipeToPlayNext ? player.sections.user.first?.id : player.sections.user.last?.id
         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-            queueRowView(row, isCurrent: false, draggable: !locked, locked: locked)
+            let canPromote = section != .user || row.id != userDestID
+            queueRowView(row, isCurrent: false, draggable: !locked, locked: locked, canPromote: canPromote)
                 .prefetchingCovers(after: index, in: rows) { [$0.song.thumbnailUrl] }
         }
         .onMove { offsets, destination in
@@ -203,34 +202,33 @@ struct QueuePanel: View {
     }
 
     @ViewBuilder
-    private func queueRowView(_ row: QueueRow, isCurrent: Bool, draggable: Bool, locked: Bool) -> some View {
+    private func queueRowView(_ row: QueueRow, isCurrent: Bool, draggable: Bool, locked: Bool, canPromote: Bool = true) -> some View {
         let canSwipe = !locked && !selecting
-        QueueRowView(
-            row: row,
-            isCurrent: isCurrent,
-            locked: locked,
-            draggable: draggable,
-            selecting: selecting,
-            selected: selectedEntryIDs.contains(row.id),
-            playNextSwipeLabel: player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue,
-            onJump: { jump(row) },
-            onToggleSelect: { toggleSelection(row) },
-            onRemove: { remove(row) },
-            onQueueSwipe: {
-                Haptics.shared.play(.select)
-                _ = player.queueFromSwipe(row.song)
-            }
-        )
-        .moveDisabled(selecting || !draggable)
-        .queueSwipeActions(
+        QueueSwipeRow(
             enabled: canSwipe,
+            canPromote: canPromote,
             playNext: player.settings.swipeToPlayNext,
-            onQueue: {
-                Haptics.shared.play(.select)
-                _ = player.queueFromSwipe(row.song)
-            },
+            onQueue: { promote(row) },
             onRemove: { remove(row) }
-        )
+        ) {
+            QueueRowView(
+                row: row,
+                isCurrent: isCurrent,
+                locked: locked,
+                draggable: draggable,
+                selecting: selecting,
+                selected: selectedEntryIDs.contains(row.id),
+                playNextSwipeLabel: player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue,
+                onJump: { jump(row) },
+                onToggleSelect: { toggleSelection(row) },
+                onRemove: { remove(row) },
+                onQueueSwipe: { promote(row) }
+            )
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+        .moveDisabled(selecting || !draggable)
     }
 
     // MARK: Actions
@@ -267,6 +265,13 @@ struct QueuePanel: View {
     private func jump(_ row: QueueRow) {
         Haptics.shared.play(.tap)
         player.jump(to: row.timelineIndex)
+    }
+
+    private func promote(_ row: QueueRow) {
+        Haptics.shared.play(.select)
+        withAnimation(.easeOut(duration: 0.2)) {
+            _ = player.promoteFromSwipe(at: row.timelineIndex)
+        }
     }
 
     private func remove(_ row: QueueRow) {
@@ -328,18 +333,8 @@ private struct QueueRowView: View {
                     .foregroundStyle(selected ? .white : .white.opacity(0.4))
                     .frame(width: 24)
                     .accessibilityHidden(true)
-            } else if !isCurrent && !locked && draggable {
-                // The handle says the row can be moved; the List's reorder drag starts on a
-                // long press anywhere on the row, the handle included.
-                Image(systemName: "line.3.horizontal")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.4))
-                    .frame(width: 20)
-                    .padding(.leading, -4)
-                    .accessibilityHidden(true)
             }
-            // Clipped to its 44pt square as Android's AsyncImage is: ArtworkImage lays out at the
-            // filled image's own aspect ratio, so wide (video) art otherwise spills over the title.
+            // Clipped to its 44pt square flush-left (aligned with section headers, matching Android).
             ArtworkImage(song: row.song, pixels: ArtworkSize.row, cornerRadius: 6)
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -356,8 +351,15 @@ private struct QueueRowView: View {
                     .font(.subheadline)
                     .foregroundStyle(.white)
                     .accessibilityLabel(L10n.nowPlaying)
+            } else if !selecting && !locked && draggable {
+                Image(systemName: "line.3.horizontal")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.38))
+                    .frame(width: 24, height: 32)
+                    .accessibilityHidden(true)
             }
         }
+        .padding(.vertical, 5)
         .contentShape(Rectangle())
         // Disabled rather than ignored while the host holds the queue.
         .onTapGesture {
@@ -367,9 +369,6 @@ private struct QueueRowView: View {
                 onJump()
             }
         }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selecting && selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(named: Text(playNextSwipeLabel)) { if !locked && !selecting { onQueueSwipe() } }
@@ -573,35 +572,113 @@ private struct ClearQueueButton: View {
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func queueSwipeActions(
-        enabled: Bool,
-        playNext: Bool,
-        onQueue: @escaping () -> Void,
-        onRemove: @escaping () -> Void
-    ) -> some View {
-        if enabled {
-            self
-                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                    Button(action: onQueue) {
-                        Label(
-                            playNext ? L10n.playNext : L10n.addToQueue,
-                            systemImage: playNext ? AppSymbol.playNext : AppSymbol.addToQueue
-                        )
-                    }
-                    .tint(.indigo)
-                }
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive, action: onRemove) {
-                        Label(L10n.removeFromQueue, systemImage: "trash")
-                    }
-                }
-        } else {
-            self
-        }
+/// Ports Android `QueueSwipeRow.kt`: progressive rounded-card reveal behind the sliding row
+/// (frosted white for Queue/Play Next, muted coral crimson for Remove).
+private struct QueueSwipeRow<Content: View>: View {
+    let enabled: Bool
+    let canPromote: Bool
+    let playNext: Bool
+    let onQueue: () -> Void
+    let onRemove: () -> Void
+    @ViewBuilder var content: Content
+
+    @Environment(\.layoutDirection) private var layoutDirection
+    @State private var offset: CGFloat = 0
+    @State private var rowWidth: CGFloat = 0
+    @State private var armed = false
+    @State private var engagedHorizontal = false
+    @GestureState private var dragging = false
+
+    private var removeColor: Color { Color(red: 0xE3 / 255, green: 0x5B / 255, blue: 0x67 / 255) }
+
+    private func isRemoveGesture(for displacement: CGFloat) -> Bool {
+        (layoutDirection == .leftToRight) ? (displacement < 0) : (displacement > 0)
     }
 
+    var body: some View {
+        let isRemoving = isRemoveGesture(for: offset)
+        let isLeadingSwipe = offset > 0
+        let tint: Color = isRemoving ? removeColor : .white
+        let revealedWidth = min(abs(offset), max(rowWidth, 1))
+        let symbol = isRemoving ? "trash.fill" : (playNext ? AppSymbol.playNext : AppSymbol.addToQueue)
+
+        ZStack {
+            if offset != 0 {
+                HStack(spacing: 0) {
+                    if !isLeadingSwipe { Spacer(minLength: 0) }
+                    ZStack(alignment: isLeadingSwipe ? .leading : .trailing) {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(tint.opacity(0.22))
+                        Image(systemName: symbol)
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(tint)
+                            .scaleEffect(armed ? 1.12 : 1.0)
+                            .padding(isLeadingSwipe ? .leading : .trailing, 18)
+                            .opacity(revealedWidth > 18 ? 1 : 0)
+                    }
+                    .frame(width: revealedWidth)
+                    .clipped()
+                    if isLeadingSwipe { Spacer(minLength: 0) }
+                }
+            }
+
+            content
+                .offset(x: offset)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { rowWidth = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 16, coordinateSpace: .local)
+                .updating($dragging) { _, state, _ in state = true }
+                .onChanged { value in
+                    guard enabled else { return }
+                    let dx = value.translation.width
+                    let dy = value.translation.height
+                    if !engagedHorizontal {
+                        guard abs(dx) > abs(dy) * 1.35, abs(dx) > 10 else { return }
+                        engagedHorizontal = true
+                    }
+                    let removing = isRemoveGesture(for: dx)
+                    let maxPull = max(rowWidth * 0.72, 160)
+                    let clamped = !removing && !canPromote
+                        ? (dx >= 0 ? min(dx * 0.25, 24) : max(dx * 0.25, -24))
+                        : min(max(dx, -maxPull), maxPull)
+                    offset = clamped
+                    let threshold = max(rowWidth * 0.45, 110)
+                    let eligible = removing || canPromote
+                    let nowArmed = eligible && abs(clamped) >= threshold
+                    if nowArmed != armed {
+                        armed = nowArmed
+                        if nowArmed { Haptics.shared.play(.tick) }
+                    }
+                }
+                .onEnded { value in
+                    defer { engagedHorizontal = false }
+                    guard enabled else { return }
+                    let threshold = max(rowWidth * 0.45, 110)
+                    let isRemove = isRemoveGesture(for: offset)
+                    let canCommit = abs(offset) >= threshold && (isRemove || canPromote)
+                    armed = false
+                    if canCommit {
+                        withAnimation(.spring(duration: 0.24)) { offset = 0 }
+                        if isRemove { onRemove() } else { onQueue() }
+                    } else {
+                        withAnimation(.spring(duration: 0.28)) { offset = 0 }
+                    }
+                }
+        )
+        .onChange(of: dragging) { _, now in
+            guard !now else { return }
+            engagedHorizontal = false
+            armed = false
+            if offset != 0 {
+                withAnimation(.spring(duration: 0.28)) { offset = 0 }
+            }
+        }
+    }
+}
+
+private extension View {
     /// A section heading as an ordinary list row: full width, no background, no separator,
     /// and not a place a dragged row can be dropped on.
     func queueHeadingRow() -> some View {

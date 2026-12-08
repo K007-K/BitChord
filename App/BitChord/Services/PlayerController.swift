@@ -369,6 +369,15 @@ final class PlayerController {
         return result
     }
 
+    /// A swipe right on a row already inside Queue: promotes Context/AutoPlay rows into `Next in queue`
+    /// without leaving a duplicate row behind, or queues a fresh copy from History.
+    @discardableResult
+    func promoteFromSwipe(at index: Int) -> QueueEditResult {
+        let result = queue.promoteInQueue(at: index)
+        announce(result, next: settings.swipeToPlayNext)
+        return result
+    }
+
     @discardableResult
     func jump(to index: Int) -> QueueEditResult { refusalNotice(queue.jump(to: index)) }
 

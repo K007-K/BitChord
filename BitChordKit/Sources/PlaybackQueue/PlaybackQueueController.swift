@@ -371,6 +371,43 @@ public final class PlaybackQueueController {
         settings.swipeToPlayNext ? playNext(song) : addToQueue(song)
     }
 
+    /// A right-swipe inside the Queue panel (`PlaybackService`'s promote action):
+    /// - Upcoming rows (`index > currentIndex`) are re-tiered to `.userQueue` and moved cleanly
+    ///   out of Context/AutoPlay so no duplicate stays behind below.
+    /// - History rows (`index < currentIndex`) copy a fresh `.userQueue` entry forward while
+    ///   keeping listening history intact.
+    @discardableResult
+    public func promoteInQueue(at index: Int) -> QueueEditResult {
+        guard !controlsLocked else { return .refusedByHost }
+        guard state.songs.indices.contains(index), index != state.currentIndex else { return .ignored }
+        if index < state.currentIndex {
+            return queueFromSwipe(state.songs[index])
+        }
+        let item = state.songs[index]
+        let insertion = QueueCoordinator.findUserQueueInsertionIndex(
+            timeline: state.songs,
+            currentIndex: state.currentIndex,
+            isNext: settings.swipeToPlayNext
+        )
+        let target = index < insertion ? insertion - 1 : insertion
+        if item.queueTier == .userQueue && index == target {
+            return .ignored
+        }
+        let current = state.currentSong
+        var timeline = state.songs
+        var promoted = timeline.remove(at: index).asQueueEntry(.userQueue)
+        if promoted.playbackSource == nil {
+            promoted.radioName = current?.radioName
+            promoted.playbackSource = current?.playbackSource ?? queueLabel
+            promoted.playbackSourceType = current?.playbackSourceType ?? .queue
+            promoted.playbackSourceId = current?.playbackSourceId
+        }
+        timeline.insert(promoted, at: min(max(target, 0), timeline.count))
+        onLocalIntent?()
+        commit(timeline, currentIndex: state.currentIndex)
+        return .added(count: 1)
+    }
+
     private func queue(_ songs: [Song], next: Bool, startIfEmpty: Bool) -> QueueEditResult {
         guard !songs.isEmpty else { return .ignored }
         guard !controlsLocked else { return .refusedByHost }
