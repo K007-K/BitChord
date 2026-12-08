@@ -15,45 +15,45 @@ struct AudioOutputSheet: View {
     /// The pipeline as it stands, built when the row is tapped.
     let makePipeline: () -> AudioPipeline
     var isPlaying = false
+    var tintWash: Color? = nil
 
     @State private var pipeline: PlayerPipelineSnapshot?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.audioOutput)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.leading, 4)
-                    .padding(.bottom, 14)
-                    .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.audioOutput)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.leading, 4)
+                .padding(.bottom, 14)
+                .accessibilityAddTraits(.isHeader)
 
-                VStack(spacing: 6) {
-                    ForEach(shownOutputs) { device in
-                        OutputRow(device: device, label: PlayerOutputLabel.label(for: device, accountName: accountName))
-                    }
-                    AirPlayPickerRow()
+            VStack(spacing: 6) {
+                ForEach(shownOutputs) { device in
+                    OutputRow(device: device, label: PlayerOutputLabel.label(for: device, accountName: accountName))
                 }
-
-                Spacer().frame(height: 10)
-                SystemVolumeRow()
-
-                Spacer().frame(height: 6)
-                PipelineRow(summary: AudioOutputStatus.shared.current.summary) {
-                    pipeline = PlayerPipelineSnapshot(pipeline: makePipeline())
-                }
+                AirPlayPickerRow()
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 22)
-            .padding(.bottom, 20)
+
+            Spacer().frame(height: 10)
+            SystemVolumeRow()
+
+            Spacer().frame(height: 6)
+            PipelineRow(summary: AudioOutputStatus.shared.current.summary) {
+                pipeline = PlayerPipelineSnapshot(pipeline: makePipeline())
+            }
         }
-        .presentationDragIndicator(.visible)
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+        .padding(.bottom, 16)
+        .fittedSheet()
         .presentationCornerRadius(26)
         .sheet(item: $pipeline) { snapshot in
             AudioPipelineSheet(pipeline: snapshot.pipeline, isPlaying: isPlaying)
                 .presentationDetents([.large])
-                .presentationBackground(.ultraThinMaterial)
-                // White-on-material like the sheet it opens from, whatever the system appearance.
+                .presentationBackground { PlayerSheetGlassBackdrop(tintWash: tintWash) }
+                .presentationCornerRadius(26)
+                // White-on-glass like the sheet it opens from, whatever the system appearance.
                 .preferredColorScheme(.dark)
         }
         .accessibilityIdentifier("nowPlaying.outputSheet")
@@ -75,8 +75,8 @@ private struct OutputSheetCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         content
-            .background(shape.fill(Color.white.opacity(active ? 0.11 : 0.06)))
-            .overlay(shape.strokeBorder(Color.white.opacity(active ? 0.12 : 0.06), lineWidth: 0.5))
+            .background(shape.fill(Color.white.opacity(active ? 0.105 : 0.05)))
+            .overlay(shape.strokeBorder(Color.white.opacity(active ? 0.14 : 0.07), lineWidth: 0.5))
     }
 }
 

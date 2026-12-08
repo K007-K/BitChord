@@ -258,39 +258,6 @@ private struct FrostedSheetBackdrop: View {
     }
 }
 
-/// Real UIKit backdrop blur scrubbed to partial intensity so underlying album art shines through
-/// cleanly without inheriting opaque dark-mode grey system material fill.
-private struct ScrubbedBlurView: UIViewRepresentable {
-    let style: UIBlurEffect.Style
-    let intensity: CGFloat
-
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        let view = UIVisualEffectView(effect: nil)
-        let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) {
-            view.effect = UIBlurEffect(style: style)
-        }
-        animator.pausesOnCompletion = true
-        animator.fractionComplete = intensity
-        context.coordinator.animator = animator
-        return view
-    }
-
-    func updateUIView(_ view: UIVisualEffectView, context: Context) {
-        context.coordinator.animator?.fractionComplete = intensity
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    static func dismantleUIView(_ view: UIVisualEffectView, coordinator: Coordinator) {
-        coordinator.animator?.stopAnimation(true)
-        coordinator.animator = nil
-    }
-
-    final class Coordinator {
-        var animator: UIViewPropertyAnimator?
-    }
-}
-
 /// Sheer crystalline glassmorphism surface with top sheen and specular rim border.
 private struct GlassTileSurface: View {
     let cornerRadius: CGFloat

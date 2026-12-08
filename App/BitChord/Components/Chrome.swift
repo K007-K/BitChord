@@ -1,5 +1,6 @@
 import BitChordCore
 import SwiftUI
+import UIKit
 
 // Ports the app's chrome: ui/components/{FrostedTopBar, TopFadeBlur, BottomFadeScrim,
 // SearchField, QueueActionNotice, ArtworkBackdrop}.kt. Android faked Apple's materials with a
@@ -153,6 +154,127 @@ struct ArtworkBackdrop: View {
                 .clipped()
         }
         .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Real UIKit backdrop blur scrubbed to partial intensity so underlying colors shine through
+/// cleanly without inheriting UIKit's opaque dark-mode grey system material tint.
+struct ScrubbedBlurView: UIViewRepresentable {
+    let style: UIBlurEffect.Style
+    let intensity: CGFloat
+
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let view = UIVisualEffectView(effect: nil)
+        let animator = UIViewPropertyAnimator(duration: 1, curve: .linear) {
+            view.effect = UIBlurEffect(style: style)
+        }
+        animator.pausesOnCompletion = true
+        animator.fractionComplete = intensity
+        context.coordinator.animator = animator
+        return view
+    }
+
+    func updateUIView(_ view: UIVisualEffectView, context: Context) {
+        context.coordinator.animator?.fractionComplete = intensity
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    static func dismantleUIView(_ view: UIVisualEffectView, coordinator: Coordinator) {
+        coordinator.animator?.stopAnimation(true)
+        coordinator.animator = nil
+    }
+
+    final class Coordinator {
+        var animator: UIViewPropertyAnimator?
+    }
+}
+
+/// Dark smoked translucent glass backdrop for player sheets (`Audio output`, `Audio Pipeline`,
+/// `Listen together`), letting underlying artwork glow through instead of matte grey material.
+struct PlayerSheetGlassBackdrop: View {
+    var tintWash: Color? = nil
+    var cornerRadius: CGFloat = 26
+
+    @Environment(AppSettings.self) private var settings: AppSettings?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private static let fallbackCharcoal = Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x16 / 255)
+
+    var body: some View {
+        let reduceBlur = (settings?.reduceDynamicBlur ?? false) || reduceTransparency
+        let t = min(max(settings?.glassTransparency ?? 0.65, 0.0), 1.0)
+        let blurIntensity = 0.72 - (0.42 * t)
+        let topSmoke = 0.24 - (0.14 * t)
+        let midSmoke = 0.44 - (0.24 * t)
+        let bottomSmoke = 0.66 - (0.32 * t)
+        let topShape = UnevenRoundedRectangle(
+            topLeadingRadius: cornerRadius,
+            bottomLeadingRadius: 0,
+            bottomTrailingRadius: 0,
+            topTrailingRadius: cornerRadius,
+            style: .continuous
+        )
+
+        ZStack {
+            if reduceBlur {
+                Self.fallbackCharcoal
+                if let tintWash {
+                    LinearGradient(
+                        stops: [
+                            .init(color: tintWash.opacity(0.18), location: 0),
+                            .init(color: .clear, location: 0.72),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+            } else {
+                ScrubbedBlurView(style: .dark, intensity: blurIntensity)
+
+                if let tintWash {
+                    LinearGradient(
+                        stops: [
+                            .init(color: tintWash.opacity(0.28 * (0.4 + 0.6 * t)), location: 0),
+                            .init(color: tintWash.opacity(0.10), location: 0.52),
+                            .init(color: .clear, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(topSmoke), location: 0),
+                        .init(color: Color.black.opacity(midSmoke), location: 0.45),
+                        .init(color: Color.black.opacity(bottomSmoke), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .ignoresSafeArea()
+        .overlay {
+            if !reduceBlur {
+                topShape
+                    .strokeBorder(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.white.opacity(0.22 + (0.06 * t)), location: 0),
+                                .init(color: Color.white.opacity(0.06), location: 0.14),
+                                .init(color: .clear, location: 0.35),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.85
+                    )
+                    .ignoresSafeArea()
+            }
+        }
         .accessibilityHidden(true)
     }
 }

@@ -1,5 +1,6 @@
 import BitChordCore
 import SwiftUI
+import Theming
 
 // Ports the scaffold of MainActivity.kt: four tabs (FloatingBottomBar), each with its own page
 // stack, the mini player riding above the tab bar, the queue-action toast, sheets over everything,
@@ -369,13 +370,18 @@ struct SheetDestination: View {
             GoogleSignInScreen()
                 .presentationDetents([.large])
         case .audioOutput:
+            let washTint = PlayerArtworkLoader.url(for: player.currentSong)
+                .flatMap { ArtworkPaletteCache.shared.cachedSeed(for: $0) }?
+                .palette(dark: true)
+                .wash
+                .color
             AudioOutputSheet(
                 accountName: model.accounts.activeProfile?.name,
                 makePipeline: { AudioPipelineSheet.build(player: player, settings: settings) },
-                isPlaying: player.isPlaying
+                isPlaying: player.isPlaying,
+                tintWash: washTint
             )
-            .presentationDetents([.medium, .large])
-            .presentationBackground(.ultraThinMaterial)
+            .presentationBackground { PlayerSheetGlassBackdrop(tintWash: washTint) }
             .preferredColorScheme(.dark)
         case .partyInvite:
             NavigationStack { ListenTogetherScreen() }

@@ -181,20 +181,26 @@ struct NowPlayingScreen: View {
 
     @ViewBuilder
     private func sheetContent(_ sheet: NowPlayingSheet) -> some View {
+        let washTint = model.tint.currentSeed(for: PlayerArtworkLoader.url(for: player.currentSong))?
+            .palette(dark: true)
+            .wash
+            .color
+
         switch sheet {
         case .output:
             AudioOutputSheet(
                 accountName: app.accounts.activeProfile?.name,
                 makePipeline: { AudioPipelineSheet.build(player: player, settings: settings) },
-                isPlaying: player.isPlaying
+                isPlaying: player.isPlaying,
+                tintWash: washTint
             )
-            .presentationDetents([.medium, .large])
-            .presentationBackground(.ultraThinMaterial)
+            .presentationBackground { PlayerSheetGlassBackdrop(tintWash: washTint) }
             .preferredColorScheme(.dark)
         case .pipeline:
             AudioPipelineSheet(pipeline: AudioPipelineSheet.build(player: player, settings: settings), isPlaying: player.isPlaying)
                 .presentationDetents([.large])
-                .presentationBackground(.ultraThinMaterial)
+                .presentationBackground { PlayerSheetGlassBackdrop(tintWash: washTint) }
+                .presentationCornerRadius(26)
                 .preferredColorScheme(.dark)
         case .songActions:
             if let song = player.currentSong {
