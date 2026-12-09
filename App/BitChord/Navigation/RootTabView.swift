@@ -16,7 +16,14 @@ struct RootTabView: View {
     @Environment(SearchHistory.self) private var searchHistory
     @Environment(\.locale) private var locale
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var downloadsReady = false
+    @State private var activeBrowseItem: BrowseItem?
+    @State private var activeBrowseAnchor: CGRect?
+    @State private var activeBrowseSnapshot: UIImage?
+    @State private var browseOverlayExpanded = false
+    @State private var browseDismissTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var router = router
@@ -27,10 +34,19 @@ struct RootTabView: View {
             }
         }
         .overlay {
-            if case .browseActions(let item) = router.sheet, !router.nowPlaying.isPresented {
-                FrostedBrowseMenuOverlay(item: item)
-                    .transition(.opacity)
+            if let activeBrowseItem {
+                FrostedBrowseMenuOverlay(
+                    item: activeBrowseItem,
+                    sourceFrame: activeBrowseAnchor,
+                    backdropSnapshot: activeBrowseSnapshot,
+                    isExpanded: browseOverlayExpanded,
+                    onDismiss: { router.dismissSheet() }
+                )
+                .allowsHitTesting(browseOverlayExpanded)
             }
+        }
+        .onChange(of: requestedBrowseItem, initial: true) { _, next in
+            syncBrowseOverlay(for: next)
         }
         .sheet(item: modalSheetBinding) { sheet in
             presented(SheetDestination(sheet: sheet))
@@ -74,6 +90,60 @@ struct RootTabView: View {
         .task { openAccountDebugTarget() }
         .dockProbe()
         #endif
+    }
+
+    private var requestedBrowseItem: BrowseItem? {
+        guard !router.nowPlaying.isPresented, case .browseActions(let item) = router.sheet else { return nil }
+        return item
+    }
+
+    private func syncBrowseOverlay(for next: BrowseItem?) {
+        let reduceMotion = settings.reduceAnimation || systemReduceMotion
+        if let next {
+            browseDismissTask?.cancel()
+            browseDismissTask = nil
+            let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
+            if activeBrowseItem == nil && !settings.reduceDynamicBlur {
+                activeBrowseSnapshot = OverlayBackdropRenderer.captureBlurredBackdrop(dark: dark)
+            }
+            activeBrowseAnchor = router.menuSourceFrame
+            activeBrowseItem = next
+            browseOverlayExpanded = false
+            DispatchQueue.main.async {
+                guard activeBrowseItem == next else { return }
+                withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.36, dampingFraction: 0.65)) {
+                    browseOverlayExpanded = true
+                }
+            }
+            return
+        }
+
+        guard activeBrowseItem != nil else { return }
+        if router.sheet != nil || router.nowPlaying.isPresented {
+            browseDismissTask?.cancel()
+            browseDismissTask = nil
+            browseOverlayExpanded = false
+            activeBrowseItem = nil
+            activeBrowseAnchor = nil
+            activeBrowseSnapshot = nil
+            return
+        }
+        withAnimation(.easeOut(duration: reduceMotion ? 0.11 : 0.22)) {
+            browseOverlayExpanded = false
+        }
+        browseDismissTask?.cancel()
+        browseDismissTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(reduceMotion ? 115 : 230))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, requestedBrowseItem == nil else { return }
+            activeBrowseItem = nil
+            activeBrowseAnchor = nil
+            activeBrowseSnapshot = nil
+            browseDismissTask = nil
+        }
     }
 
     private var modalSheetBinding: Binding<AppSheet?> {

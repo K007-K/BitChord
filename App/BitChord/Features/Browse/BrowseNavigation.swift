@@ -33,10 +33,10 @@ struct BrowseNavigator {
     /// nothing for an artist.
     func openCardMenu(_ item: ShelfItem) {
         if let song = item.shelfSong {
-            Haptics.shared.play(.tap)
+            Haptics.shared.play(.select)
             router.present(.songActions(song))
         } else if let page = item.shelfBrowseItem, page.type != .artist {
-            Haptics.shared.play(.tap)
+            Haptics.shared.play(.select)
             router.present(.browseActions(page))
         }
     }

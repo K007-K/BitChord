@@ -64,8 +64,7 @@ struct LibraryShowAllScreen: View {
                         }
                         ForEach(Array(sorted.items.enumerated()), id: \.offset) { index, item in
                             LibraryShelfCard(item: item, width: nil, isPinned: item.browseId.map(settings.pinnedPlaylists.contains) ?? false)
-                                .onTapGesture { open(item) }
-                                .onLongPressGesture(minimumDuration: 0.4) { longPress(item) }
+                                .heldContextTrigger(enabled: item.hasCardMenu, onTap: { open(item) }, onHold: { longPress(item) })
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("libraryCard")
                                 .prefetchingCovers(after: index, in: sorted.items, pixels: ArtworkSize.card) { [$0.thumbnailUrl] }
@@ -117,7 +116,7 @@ struct LibraryShowAllScreen: View {
             return
         }
         guard let browse = item.asBrowseItem(), browse.type != .artist else { return }
-        Haptics.shared.play(.tap)
+        Haptics.shared.play(.select)
         model.router.present(.browseActions(browse))
     }
 }

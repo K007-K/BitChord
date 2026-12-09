@@ -74,15 +74,14 @@ struct TopPicksShelf: View {
             pausedForScroll: pausedForScroll,
             canvas: canvases[pick.id]
         )
-        .onTapGesture {
-            Haptics.shared.play(.tap)
-            onTap(pick, text.title)
-        }
-        .onLongPressGesture(minimumDuration: 0.4) {
-            if pick.kind == .latestRelease {
-                onMenu(pick)
-            }
-        }
+        .heldContextTrigger(
+            enabled: pick.kind == .latestRelease,
+            onTap: {
+                Haptics.shared.play(.tap)
+                onTap(pick, text.title)
+            },
+            onHold: pick.kind == .latestRelease ? { onMenu(pick) } : nil
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityElement(children: .combine)
         .accessibilityAction {

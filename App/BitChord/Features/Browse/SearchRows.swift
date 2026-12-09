@@ -147,13 +147,12 @@ struct BrowseResultRow: View {
         }
         .padding(.horizontal, BrowseMetrics.gutter)
         .padding(.vertical, 8)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .onLongPressGesture(minimumDuration: 0.4) {
-            guard let onMenu else { return }
-            Haptics.shared.play(.tap)
-            onMenu()
-        }
+        .heldContextTrigger(enabled: onMenu != nil, onTap: onTap, onHold: onMenu.map { menu in
+            {
+                Haptics.shared.play(.select)
+                menu()
+            }
+        })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("browseRow")

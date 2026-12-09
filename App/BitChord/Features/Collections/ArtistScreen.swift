@@ -208,8 +208,7 @@ struct ArtistScreen: View {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(IndexedShelfItem.list(items)) { entry in
                         SectionCard(item: entry.item, palette: palette)
-                            .onTapGesture { open(entry.item) }
-                            .onLongPressGesture(minimumDuration: 0.4) { longPress(entry.item) }
+                            .heldContextTrigger(enabled: entry.item.hasCardMenu, onTap: { open(entry.item) }, onHold: { longPress(entry.item) })
                     }
                 }
                 .padding(.horizontal, CollectionsMetrics.gutter)
@@ -239,7 +238,7 @@ struct ArtistScreen: View {
     /// Holding a card: the release's menu, the same one every shelf opens; an artist card gets none.
     private func longPress(_ item: ShelfItem) {
         guard let browse = item.asBrowseItem(), browse.type != .artist else { return }
-        Haptics.shared.play(.tap)
+        Haptics.shared.play(.select)
         model.router.present(.browseActions(browse))
     }
 }

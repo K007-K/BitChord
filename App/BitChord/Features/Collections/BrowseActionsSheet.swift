@@ -1,6 +1,8 @@
 import BitChordCore
+import CoreImage
 import PlaybackQueue
 import SwiftUI
+import UIKit
 
 /// The album or playlist menu (ports ui/components/BrowseActionsSheet.kt, with the callbacks
 /// MainActivity.kt wires into it).
@@ -98,7 +100,7 @@ struct BrowseActionsSheet: View {
                 // Shuffle goes on before the queue is built, so it is built shuffled.
                 act { player.shufflePlay($0, source: source) }
             }
-            if embeddedInOverlay { SheetDivider() }
+            if embeddedInOverlay { overlayDivider }
         }
         SheetActionRow(symbol: AppSymbol.playNext, label: L10n.playNext, identifier: "browseActions.playNext") {
             act { player.playNext($0) }
@@ -106,7 +108,7 @@ struct BrowseActionsSheet: View {
         SheetActionRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "browseActions.addToQueue") {
             act { player.addToQueue($0) }
         }
-        if embeddedInOverlay { SheetDivider() }
+        if embeddedInOverlay { overlayDivider }
         if remote, item.type == .album || item.type == .playlist {
             addToPlaylistRow
         }
@@ -116,7 +118,7 @@ struct BrowseActionsSheet: View {
         if remote, item.type == .playlist {
             autoSyncRow
         }
-        if embeddedInOverlay { SheetDivider() }
+        if embeddedInOverlay { overlayDivider }
         if fromCard {
             SheetActionRow(symbol: AppSymbol.chevronRight, label: DetailText.openLabel(of: item.type), identifier: "browseActions.open") {
                 close()
@@ -177,6 +179,11 @@ struct BrowseActionsSheet: View {
                 }
             }
         }
+    }
+
+    private var overlayDivider: some View {
+        SheetDivider(color: Color.primary.opacity(0.09), vertical: 3)
+            .padding(.horizontal, 18)
     }
 
     private var addToPlaylistRow: some View {
@@ -308,21 +315,128 @@ struct BrowseSheetHeader: View {
     }
 }
 
-/// Full-screen translucent frosted context overlay for holding a card or opening a release menu
-/// (ports `HeldContextMenu` + `IosMenu` on Android without iOS modal sheets snapping to opaque grey).
+/// Captures a single downscaled, dark-toned blur snapshot of the key window so the context
+/// menu animates against true-black smoked backdrop blur with zero per-frame blur overhead or grey wash.
+@MainActor
+enum OverlayBackdropRenderer {
+    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+
+    static func captureBlurredBackdrop(dark: Bool) -> UIImage? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+            ?? scenes.flatMap(\.windows).first else {
+            return nil
+        }
+        let bounds = window.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let scale: CGFloat = 0.35
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        let raw = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+            window.drawHierarchy(in: bounds, afterScreenUpdates: false)
+        }
+        guard let input = CIImage(image: raw) else { return raw }
+
+        var current = input
+        if let controls = CIFilter(name: "CIColorControls") {
+            controls.setValue(current, forKey: kCIInputImageKey)
+            controls.setValue(dark ? 1.35 : 1.15, forKey: kCIInputSaturationKey)
+            controls.setValue(dark ? -0.02 : 0.0, forKey: kCIInputBrightnessKey)
+            controls.setValue(dark ? 1.06 : 1.0, forKey: kCIInputContrastKey)
+            if let out = controls.outputImage { current = out }
+        }
+
+        let clamped = current.clampedToExtent()
+        guard let blur = CIFilter(name: "CIGaussianBlur") else { return raw }
+        blur.setValue(clamped, forKey: kCIInputImageKey)
+        blur.setValue(11.0, forKey: kCIInputRadiusKey)
+        guard let blurred = blur.outputImage?.cropped(to: input.extent),
+              let cgImage = ciContext.createCGImage(blurred, from: input.extent) else {
+            return raw
+        }
+        return UIImage(cgImage: cgImage, scale: scale, orientation: raw.imageOrientation)
+    }
+}
+
+private final class HeldFrameBox {
+    var rect: CGRect = .zero
+}
+
+/// Squeeze-on-hold + anchor frame capture for cards and rows that open `FrostedBrowseMenuOverlay`.
+struct HeldContextTriggerModifier: ViewModifier {
+    var enabled: Bool = true
+    let onTap: () -> Void
+    let onHold: (() -> Void)?
+
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(AppSettings.self) private var settings: AppSettings?
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @State private var pressing = false
+    @State private var frameBox = HeldFrameBox()
+
+    func body(content: Content) -> some View {
+        let reduceMotion = (settings?.reduceAnimation ?? false) || systemReduceMotion
+        let squeezeActive = pressing && enabled && onHold != nil && !reduceMotion
+        content
+            .contentShape(Rectangle())
+            .scaleEffect(squeezeActive ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72), value: pressing)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                frameBox.rect = rect
+            }
+            .onTapGesture(perform: onTap)
+            .onLongPressGesture(minimumDuration: 0.38, perform: {
+                guard enabled, let onHold else { return }
+                pressing = false
+                router?.armMenuSourceFrame(frameBox.rect)
+                onHold()
+            }, onPressingChanged: { isPressing in
+                guard enabled, onHold != nil else {
+                    if pressing { pressing = false }
+                    return
+                }
+                pressing = isPressing
+            })
+    }
+}
+
+extension View {
+    /// Tap opens a card or row; holding squeezes with a soft spring, records its global frame
+    /// for `FrostedBrowseMenuOverlay`'s bounce launch, and invokes `onHold`.
+    func heldContextTrigger(
+        enabled: Bool = true,
+        onTap: @escaping () -> Void,
+        onHold: (() -> Void)?
+    ) -> some View {
+        modifier(HeldContextTriggerModifier(enabled: enabled, onTap: onTap, onHold: onHold))
+    }
+}
+
+/// Full-screen smoked-glass context overlay for holding a card or opening a release menu
+/// (ports `HeldContextMenu` + `IosMenu` on Android with true-dark blur and bounce spring motion).
 struct FrostedBrowseMenuOverlay: View {
     let item: BrowseItem
+    var sourceFrame: CGRect? = nil
+    var backdropSnapshot: UIImage? = nil
+    var isExpanded: Bool = true
+    var onDismiss: (() -> Void)? = nil
 
     @Environment(AppModel.self) private var model
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+
+    @State private var measuredCardSize: CGSize = .zero
+    @State private var measuredMenuSize: CGSize = .zero
 
     private static let signatureStationTitles: Set<String> = [
         "my supermix", "discover mix", "new release mix", "replay mix", "archive mix", "liked music",
     ]
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
+    private var reduceMotion: Bool { settings.reduceAnimation || systemReduceMotion }
     private var isFromCard: Bool {
         guard let pending = store.pageMenuContext else { return true }
         return pending.browseId != item.browseId
@@ -335,23 +449,60 @@ struct FrostedBrowseMenuOverlay: View {
         let dark = colorScheme == .dark
         let reduceBlur = settings.reduceDynamicBlur
         GeometryReader { proxy in
-            let previewHeight: CGFloat = isFromCard ? 132 : 0
-            let verticalChrome: CGFloat = proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom + 48 + previewHeight
-            let maxMenuHeight = max(240, proxy.size.height - verticalChrome)
-            let menuWidth: CGFloat = min(276, max(240, proxy.size.width - 48))
+            let overlayGlobal = proxy.frame(in: .global)
+            let localAnchor = sourceFrame.flatMap { rect -> CGRect? in
+                guard !rect.isEmpty else { return nil }
+                return CGRect(
+                    x: rect.minX - overlayGlobal.minX,
+                    y: rect.minY - overlayGlobal.minY,
+                    width: rect.width,
+                    height: rect.height
+                )
+            }
+            let layout = OverlayPlacement.compute(
+                containerSize: proxy.size,
+                safeInsets: proxy.safeAreaInsets,
+                anchor: localAnchor,
+                hasCard: isFromCard,
+                isStation: isSignatureStation,
+                measuredCard: measuredCardSize,
+                measuredMenu: measuredMenuSize
+            )
 
-            ZStack {
-                backdrop(dark: dark, reduceBlur: reduceBlur)
+            ZStack(alignment: .topLeading) {
+                backdrop(size: proxy.size, dark: dark, reduceBlur: reduceBlur)
                     .contentShape(Rectangle())
                     .onTapGesture { dismissOverlay() }
 
-                VStack(alignment: .leading, spacing: 14) {
-                    if isFromCard {
-                        cardPreview(dark: dark)
-                    }
-                    menuPanel(dark: dark, reduceBlur: reduceBlur, width: menuWidth, maxHeight: maxMenuHeight)
+                if isFromCard {
+                    let initialCardScale: CGFloat = localAnchor != nil ? 0.94 : 0.84
+                    cardPreview(dark: dark, reduceBlur: reduceBlur, stationSide: layout.stationSide, maxWidth: layout.menuWidth)
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                            if size.width > 0, size.height > 0 { measuredCardSize = size }
+                        }
+                        .scaleEffect(isExpanded || reduceMotion ? 1.0 : initialCardScale, anchor: .center)
+                        .opacity(isExpanded ? 1 : 0)
+                        .offset(
+                            x: isExpanded || reduceMotion ? 0 : layout.travelDx,
+                            y: isExpanded || reduceMotion ? 0 : layout.travelDy
+                        )
+                        .position(x: layout.cardCenterX, y: layout.cardCenterY)
                 }
-                .padding(.horizontal, 24)
+
+                menuPanel(dark: dark, reduceBlur: reduceBlur, width: layout.menuWidth, maxHeight: layout.maxMenuHeight)
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                        if size.width > 0, size.height > 0 { measuredMenuSize = size }
+                    }
+                    .scaleEffect(
+                        isExpanded || reduceMotion ? 1.0 : 0.56,
+                        anchor: UnitPoint(x: layout.alignEnd ? 1 : 0, y: layout.menuBelow ? 0 : 1)
+                    )
+                    .opacity(isExpanded ? 1 : 0)
+                    .offset(
+                        x: isExpanded || reduceMotion ? 0 : layout.travelDx,
+                        y: isExpanded || reduceMotion ? 0 : layout.travelDy
+                    )
+                    .position(x: layout.menuCenterX, y: layout.menuCenterY)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
@@ -361,39 +512,53 @@ struct FrostedBrowseMenuOverlay: View {
     }
 
     @ViewBuilder
-    private func backdrop(dark: Bool, reduceBlur: Bool) -> some View {
+    private func backdrop(size: CGSize, dark: Bool, reduceBlur: Bool) -> some View {
         ZStack {
-            if !reduceBlur {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
+            if let backdropSnapshot, !reduceBlur {
+                Color(dark ? .black : .white)
+                Image(uiImage: backdropSnapshot)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
+                    .scaleEffect(isExpanded && !reduceMotion ? 0.985 : 1.0)
+                Color.black.opacity(dark ? 0.42 : 0.14)
+            } else {
+                Color.black.opacity(reduceBlur ? (dark ? 0.72 : 0.42) : (dark ? 0.68 : 0.34))
             }
-            Color.black.opacity(reduceBlur ? (dark ? 0.72 : 0.42) : (dark ? 0.48 : 0.22))
         }
+        .opacity(isExpanded ? 1 : 0)
         .ignoresSafeArea()
     }
 
     @ViewBuilder
-    private func cardPreview(dark: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+    private func cardPreview(dark: Bool, reduceBlur: Bool, stationSide: CGFloat, maxWidth: CGFloat) -> some View {
+        let plateShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let rimColor = dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08)
         Button {
             dismissOverlay()
             router.open(AppRoute.item(item))
         } label: {
             if isSignatureStation {
-                stationPreview(shape: shape)
+                stationPreview(side: stationSide)
+                    .padding(6)
+                    .background { smokedGlassSurface(shape: plateShape, dark: dark, reduceBlur: reduceBlur) }
+                    .clipShape(plateShape)
+                    .overlay(plateShape.strokeBorder(rimColor, lineWidth: 0.65))
             } else {
-                releasePreview(shape: shape, dark: dark)
+                releasePreview(shape: plateShape, dark: dark, reduceBlur: reduceBlur, maxWidth: maxWidth)
             }
         }
         .buttonStyle(.plain)
-        .shadow(color: .black.opacity(0.36), radius: 18, y: 10)
+        .shadow(color: .black.opacity(0.46), radius: 22, y: 12)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(item.title)
     }
 
-    private func stationPreview(shape: RoundedRectangle) -> some View {
-        Color(.secondarySystemFill)
-            .frame(width: 118, height: 118)
+    private func stationPreview(side: CGFloat) -> some View {
+        let tileShape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return Color(.secondarySystemFill)
+            .frame(width: side, height: side)
             .overlay {
                 ArtworkImage(item.thumbnailUrl, pixels: 48, cornerRadius: 0)
                     .scaleEffect(1.5)
@@ -404,7 +569,7 @@ struct FrostedBrowseMenuOverlay: View {
             .overlay {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    WaveMark(height: 32, tint: .white)
+                    WaveMark(height: side * 0.27, tint: .white)
                     Spacer(minLength: 0)
                     Text(item.title)
                         .font(.caption.weight(.semibold))
@@ -414,14 +579,13 @@ struct FrostedBrowseMenuOverlay: View {
                         .padding(.bottom, 9)
                 }
             }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.75))
+            .clipShape(tileShape)
     }
 
-    private func releasePreview(shape: RoundedRectangle, dark: Bool) -> some View {
+    private func releasePreview(shape: RoundedRectangle, dark: Bool, reduceBlur: Bool, maxWidth: CGFloat) -> some View {
         HStack(spacing: 12) {
             ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.card, cornerRadius: 10)
-                .artworkFrame(76, cornerRadius: 10)
+                .artworkFrame(72, cornerRadius: 10)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title)
                     .font(CollectionsType.title)
@@ -436,40 +600,169 @@ struct FrostedBrowseMenuOverlay: View {
             }
         }
         .padding(10)
-        .frame(maxWidth: 276, alignment: .leading)
-        .background {
-            shape.fill(.ultraThinMaterial)
-                .overlay(shape.fill(dark ? Color.black.opacity(0.36) : Color.white.opacity(0.60)))
-        }
+        .frame(width: maxWidth, alignment: .leading)
+        .background { smokedGlassSurface(shape: shape, dark: dark, reduceBlur: reduceBlur) }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(dark ? 0.14 : 0.30), lineWidth: 0.75))
+        .overlay(shape.strokeBorder(dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08), lineWidth: 0.65))
     }
 
     private func menuPanel(dark: Bool, reduceBlur: Bool, width: CGFloat, maxHeight: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        let slabColor: Color = dark
-            ? Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255).opacity(reduceBlur ? 0.96 : 0.76)
-            : Color(red: 0xF6 / 255, green: 0xF6 / 255, blue: 0xF7 / 255).opacity(reduceBlur ? 0.96 : 0.80)
-        let rimColor = dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
+        let rimColor = dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08)
 
         return BrowseActionsSheet(item: item, showsHeader: !isFromCard, embeddedInOverlay: true)
             .frame(width: width)
             .frame(maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
-            .background {
-                ZStack {
-                    if !reduceBlur { shape.fill(.ultraThinMaterial) }
-                    shape.fill(slabColor)
-                }
-            }
+            .background { smokedGlassSurface(shape: shape, dark: dark, reduceBlur: reduceBlur) }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(rimColor, lineWidth: 0.75))
-            .shadow(color: .black.opacity(0.38), radius: 24, y: 12)
+            .overlay(shape.strokeBorder(rimColor, lineWidth: 0.65))
+            .shadow(color: .black.opacity(0.48), radius: 26, y: 14)
+    }
+
+    @ViewBuilder
+    private func smokedGlassSurface(shape: RoundedRectangle, dark: Bool, reduceBlur: Bool) -> some View {
+        let baseFill: Color = if dark {
+            Color.black.opacity(reduceBlur ? 0.90 : 0.48)
+        } else {
+            Color.white.opacity(reduceBlur ? 0.94 : 0.72)
+        }
+        if !reduceBlur, #available(iOS 26.0, *) {
+            let tint = dark ? Color.black.opacity(0.46) : Color.white.opacity(0.32)
+            shape
+                .fill(baseFill)
+                .glassEffect(.clear.tint(tint), in: shape)
+        } else {
+            shape.fill(baseFill)
+        }
     }
 
     private func dismissOverlay() {
-        withAnimation(.easeOut(duration: 0.18)) {
+        if let onDismiss {
+            onDismiss()
+        } else {
             router.dismissSheet()
         }
+    }
+}
+
+private struct OverlayPlacement {
+    let stationSide: CGFloat
+    let menuWidth: CGFloat
+    let maxMenuHeight: CGFloat
+    let cardCenterX: CGFloat
+    let cardCenterY: CGFloat
+    let menuCenterX: CGFloat
+    let menuCenterY: CGFloat
+    let alignEnd: Bool
+    let menuBelow: Bool
+    let travelDx: CGFloat
+    let travelDy: CGFloat
+
+    static func compute(
+        containerSize: CGSize,
+        safeInsets: EdgeInsets,
+        anchor: CGRect?,
+        hasCard: Bool,
+        isStation: Bool,
+        measuredCard: CGSize,
+        measuredMenu: CGSize
+    ) -> OverlayPlacement {
+        let width = max(containerSize.width, 320)
+        let height = max(containerSize.height, 480)
+        let margin: CGFloat = 16
+        let gap: CGFloat = 10
+        let safeTop = safeInsets.top + 10
+        let safeBottom = height - safeInsets.bottom - 10
+        let menuWidth = min(268, max(236, width - margin * 2))
+
+        let stationSide: CGFloat = if isStation, let anchor, anchor.width >= 88 {
+            min(148, max(108, anchor.width))
+        } else {
+            118
+        }
+        let fallbackCard = isStation
+            ? CGSize(width: stationSide + 12, height: stationSide + 12)
+            : CGSize(width: menuWidth, height: 92)
+        let cardSize = measuredCard.width > 0 && measuredCard.height > 0 ? measuredCard : fallbackCard
+        let maxMenuHeight = max(220, safeBottom - safeTop - (hasCard ? cardSize.height + gap : 0))
+        let estMenuHeight = measuredMenu.height > 0 ? min(measuredMenu.height, maxMenuHeight) : min(420, maxMenuHeight)
+
+        guard let anchor, !anchor.isEmpty else {
+            let groupHeight = (hasCard ? cardSize.height + gap : 0) + estMenuHeight
+            let startY = min(
+                max(safeTop, (height - groupHeight) / 2),
+                max(safeTop, safeBottom - groupHeight)
+            )
+            let groupLeading = max(margin, (width - menuWidth) / 2)
+            let cardX = groupLeading + cardSize.width / 2
+            let cardY = startY + cardSize.height / 2
+            let menuY = (hasCard ? startY + cardSize.height + gap : startY) + estMenuHeight / 2
+            return OverlayPlacement(
+                stationSide: stationSide,
+                menuWidth: menuWidth,
+                maxMenuHeight: maxMenuHeight,
+                cardCenterX: cardX,
+                cardCenterY: cardY,
+                menuCenterX: groupLeading + menuWidth / 2,
+                menuCenterY: menuY,
+                alignEnd: false,
+                menuBelow: true,
+                travelDx: 0,
+                travelDy: 14
+            )
+        }
+
+        let cardLeft = min(
+            max(margin, anchor.midX - cardSize.width / 2),
+            max(margin, width - margin - cardSize.width)
+        )
+        let idealTop = min(
+            max(safeTop, anchor.minY - (isStation ? 6 : 4)),
+            max(safeTop, safeBottom - cardSize.height)
+        )
+
+        var cardTop = idealTop
+        let menuBelow: Bool
+        if !hasCard {
+            menuBelow = true
+        } else if idealTop + cardSize.height + gap + estMenuHeight <= safeBottom {
+            menuBelow = true
+        } else if idealTop - gap - estMenuHeight >= safeTop {
+            menuBelow = false
+        } else {
+            menuBelow = true
+            cardTop = max(safeTop, safeBottom - estMenuHeight - gap - cardSize.height)
+        }
+
+        let cardCenterX = cardLeft + cardSize.width / 2
+        let cardCenterY = cardTop + cardSize.height / 2
+        let alignEnd = cardCenterX > width / 2
+        let rawMenuLeft = alignEnd ? (cardLeft + cardSize.width - menuWidth) : cardLeft
+        let menuLeft = min(
+            max(margin, rawMenuLeft),
+            max(margin, width - margin - menuWidth)
+        )
+        let menuTop = if !hasCard {
+            min(max(safeTop, anchor.midY - estMenuHeight / 2), max(safeTop, safeBottom - estMenuHeight))
+        } else if menuBelow {
+            cardTop + cardSize.height + gap
+        } else {
+            cardTop - gap - estMenuHeight
+        }
+
+        return OverlayPlacement(
+            stationSide: stationSide,
+            menuWidth: menuWidth,
+            maxMenuHeight: maxMenuHeight,
+            cardCenterX: cardCenterX,
+            cardCenterY: cardCenterY,
+            menuCenterX: menuLeft + menuWidth / 2,
+            menuCenterY: menuTop + estMenuHeight / 2,
+            alignEnd: alignEnd,
+            menuBelow: menuBelow,
+            travelDx: anchor.midX - cardCenterX,
+            travelDy: anchor.midY - cardCenterY
+        )
     }
 }

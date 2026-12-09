@@ -107,7 +107,7 @@ struct LibraryScreen: View {
     /// selection of work rather than a running order, so holding one does nothing.
     private func longPress(_ item: ShelfItem) {
         guard let browse = item.asBrowseItem(), browse.type != .artist, browse.browseId != LocalBrowseID.offlineBackup else { return }
-        Haptics.shared.play(.tap)
+        Haptics.shared.play(.select)
         model.router.present(.browseActions(browse))
     }
 
@@ -179,8 +179,11 @@ struct LibraryGridShelf<Leading: View>: View {
                     if let leading { leading }
                     ForEach(Array(row.items.enumerated()), id: \.offset) { _, item in
                         LibraryShelfCard(item: item, isPinned: item.browseId.map(pinned.contains) ?? false)
-                            .onTapGesture { onOpen(item) }
-                            .onLongPressGesture(minimumDuration: 0.4) { onLongPress(item) }
+                            .heldContextTrigger(
+                                enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,
+                                onTap: { onOpen(item) },
+                                onHold: { onLongPress(item) }
+                            )
                             .accessibilityAddTraits(.isButton)
                             .accessibilityIdentifier("libraryCard")
                     }

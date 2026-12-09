@@ -15,6 +15,9 @@ final class AppRouter {
     /// Each tab's pushed pages. Kept per tab so switching tabs and back keeps your place.
     var paths: [AppTab: [AppRoute]] = [:]
     var sheet: AppSheet?
+    /// Screen-space frame of the card that triggered `.browseActions`, consumed by `FrostedBrowseMenuOverlay`.
+    private(set) var menuSourceFrame: CGRect?
+    @ObservationIgnored private var armedMenuSourceFrame: CGRect?
     let nowPlaying = PlayerDock()
     @ObservationIgnored private var deferredSheetTask: Task<Void, Never>?
 
@@ -75,9 +78,24 @@ final class AppRouter {
         paths[tab, default: []].append(route)
     }
 
-    func present(_ sheet: AppSheet) {
+    func armMenuSourceFrame(_ frame: CGRect) {
+        guard !frame.isEmpty else { return }
+        armedMenuSourceFrame = frame
+    }
+
+    func present(_ sheet: AppSheet, sourceFrame: CGRect? = nil) {
         deferredSheetTask?.cancel()
         deferredSheetTask = nil
+        if let sourceFrame, !sourceFrame.isEmpty {
+            menuSourceFrame = sourceFrame
+            armedMenuSourceFrame = nil
+        } else if case .browseActions = sheet {
+            menuSourceFrame = armedMenuSourceFrame
+            armedMenuSourceFrame = nil
+        } else {
+            menuSourceFrame = nil
+            armedMenuSourceFrame = nil
+        }
         self.sheet = sheet
     }
 
@@ -85,6 +103,8 @@ final class AppRouter {
     /// UIKit from dropping the presentation when a caller closes itself in the same turn.
     func presentAfterTransition(_ sheet: AppSheet) {
         deferredSheetTask?.cancel()
+        armedMenuSourceFrame = nil
+        menuSourceFrame = nil
         self.sheet = nil
         deferredSheetTask = Task { @MainActor [weak self] in
             // Allow SwiftUI to begin the outgoing popover/sheet dismissal before polling UIKit.
@@ -105,6 +125,8 @@ final class AppRouter {
     func dismissSheet() {
         deferredSheetTask?.cancel()
         deferredSheetTask = nil
+        armedMenuSourceFrame = nil
+        menuSourceFrame = nil
         sheet = nil
     }
 

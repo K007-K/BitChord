@@ -301,9 +301,7 @@ private struct RecentTrackRow: View {
             }
         }
         .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture { onOpen(item) }
-        .onLongPressGesture(minimumDuration: 0.4) { onMenu?(item) }
+        .heldContextTrigger(enabled: onMenu != nil && item.hasCardMenu, onTap: { onOpen(item) }, onHold: onMenu.map { menu in { menu(item) } })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onOpen(item) }
@@ -320,9 +318,7 @@ extension View {
     /// Tap opens a card; holding it (Android's `combinedClickable` long click) opens its menu.
     func cardGestures(item: ShelfItem, onOpen: @escaping (ShelfItem) -> Void, onMenu: ((ShelfItem) -> Void)?) -> some View {
         self
-            .contentShape(Rectangle())
-            .onTapGesture { onOpen(item) }
-            .onLongPressGesture(minimumDuration: 0.4) { onMenu?(item) }
+            .heldContextTrigger(enabled: onMenu != nil && item.hasCardMenu, onTap: { onOpen(item) }, onHold: onMenu.map { menu in { menu(item) } })
             .accessibilityAction { onOpen(item) }
             .accessibilityActions {
                 // Only where holding the card opens something: not on a mood page's cards, and

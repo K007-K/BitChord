@@ -39,6 +39,7 @@ struct MixesScreen: View {
             #if DEBUG
             if BrowseDebugLaunch.take("radio:demoMenu") != nil {
                 mixes.loadDemo()
+                await Task.yield()
                 if let supermix = MixesModel.demoSupermixBrowseItem {
                     model.router.present(.browseActions(supermix))
                 }
