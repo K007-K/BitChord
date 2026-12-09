@@ -1,16 +1,11 @@
-// About and developer details screen showing version info, maintainer links, credits, and onboarding replay.
+// About and developer details screen showing version info and maintainer links.
 
 import BitChordCore
 import SwiftUI
 
-/// Settings sub-screen displaying developer details, upstream credits, links, and welcome guide replay.
+/// Settings sub-screen displaying developer details, app version, and community links.
 struct AboutScreen: View {
-    @Environment(AppModel.self) private var model
-    @Environment(AppRouter.self) private var router
     @Environment(\.openURL) private var openURL
-
-    @State private var onboardingPresented = false
-    @State private var pendingSignIn = false
 
     private var appBuild: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
@@ -56,49 +51,11 @@ struct AboutScreen: View {
                     urlString: "https://discord.gg/pDdKfrdHY6"
                 )
             }
-
-            SettingsGroup(header: "Credits & Upstream") {
-                linkRow(
-                    symbol: "iphone",
-                    title: "iOS Foundation",
-                    subtitle: "maanya145/BitChord-iOS",
-                    urlString: "https://github.com/maanya145/BitChord-iOS"
-                )
-                linkRow(
-                    symbol: "music.note.list",
-                    title: "Original Android App",
-                    subtitle: "kushagrasinghx/BitChord",
-                    urlString: "https://github.com/kushagrasinghx/BitChord"
-                )
-            }
-
-            SettingsGroup(header: "Welcome Guide") {
-                SettingsRow(
-                    symbol: "sparkles",
-                    title: "Replay Welcome Onboarding",
-                    subtitle: "Walk through highlights, Listen Together name, and account sign-in"
-                ) {
-                    onboardingPresented = true
-                }
-            }
         }
         .settingsGroupList()
         .collectionsListBottomInset()
         .navigationTitle("About & Developer")
         .navigationBarTitleDisplayMode(.large)
-        .fullScreenCover(
-            isPresented: $onboardingPresented,
-            onDismiss: {
-                if pendingSignIn {
-                    pendingSignIn = false
-                    router.present(.googleSignIn)
-                }
-            }
-        ) {
-            OnboardingScreen {
-                pendingSignIn = true
-            }
-        }
     }
 
     private var headerCard: some View {

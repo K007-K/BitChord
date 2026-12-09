@@ -118,6 +118,8 @@ struct SettingsScreen: View {
             #if DEBUG
             if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
                 query = presetQuery
+            } else if category == nil, SettingsDebugLaunch.takeAbout() {
+                openingAbout = true
             }
             #endif
         }
@@ -514,7 +516,7 @@ struct SettingsScreen: View {
             }
         case .about:
             SettingsRow(symbol: "info.circle.fill", title: "About & Developer",
-                        subtitle: "K Karthik (K007-K) · Credits, links & welcome guide",
+                        subtitle: "K Karthik (K007-K) · Version, links & info",
                         value: "v\(SettingsBackup.appVersion)") {
                 openingAbout = true
             }
@@ -693,6 +695,7 @@ private struct SettingsHubSearchableModifier: ViewModifier {
 enum SettingsDebugLaunch {
     @MainActor private static var consumedOpen = false
     @MainActor private static var consumedQuery = false
+    @MainActor private static var consumedAbout = false
 
     static var rawTarget: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -710,6 +713,12 @@ enum SettingsDebugLaunch {
         guard !consumedQuery, let rawTarget, rawTarget.hasPrefix("search:") else { return nil }
         consumedQuery = true
         return String(rawTarget.dropFirst("search:".count)).replacingOccurrences(of: "+", with: " ")
+    }
+
+    @MainActor static func takeAbout() -> Bool {
+        guard !consumedAbout, rawTarget == "about" else { return false }
+        consumedAbout = true
+        return true
     }
 }
 #endif

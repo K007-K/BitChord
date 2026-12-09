@@ -3,7 +3,7 @@
 import BitChordCore
 import SwiftUI
 
-/// First-run welcome screen shown once on launch and replayable from About & Developer in Settings.
+/// First-run welcome screen shown only on initial app installation.
 struct OnboardingScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
