@@ -66,8 +66,8 @@ struct HomeScreen: View {
                     BrowseMessage(message: message, actionTitle: L10n.retry) { reload() }
                     // The feed needs a connection; what's already on the device doesn't.
                     Button(DownloadsText.offlineBackup) { model.router.open(.offlineBackup) }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
+                        .font(BrowseFont.title)
+                        .buttonStyle(MonochromeCapsuleButtonStyle())
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("home.offlineBackup")
                 case .success(let shelves):
@@ -408,8 +408,8 @@ struct SignInBanner: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(L10n.signIn, action: onSignIn)
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .font(BrowseFont.label)
+                .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 16, verticalPadding: 8))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

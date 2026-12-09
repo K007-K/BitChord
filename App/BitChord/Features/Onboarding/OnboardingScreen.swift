@@ -199,11 +199,9 @@ struct OnboardingScreen: View {
             Text(title)
                 .font(.headline)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .buttonBorderShape(.capsule)
+        .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 12))
     }
 
     private var backButton: some View {

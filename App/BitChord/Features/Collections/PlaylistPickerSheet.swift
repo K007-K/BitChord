@@ -100,9 +100,7 @@ struct PlaylistPickerSheet: View {
                             .font(CollectionsType.title)
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 14))
                     .disabled(selection.isEmpty)
                     .padding(.horizontal, 22)
                     .padding(.top, 12)
@@ -297,9 +295,7 @@ struct NewPlaylistForm: View {
                 Button(action: submit) {
                     Text(L10n.createPlaylist).font(CollectionsType.title).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .buttonBorderShape(.capsule)
+                .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 14))
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .padding(.horizontal, 22)
                 .padding(.top, 20)

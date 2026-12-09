@@ -69,3 +69,23 @@ extension ThemeMode {
         }
     }
 }
+
+/// Prominent monochrome capsule button ensuring crisp inverted ink regardless of host trait mismatches.
+struct MonochromeCapsuleButtonStyle: ButtonStyle {
+    var horizontalPadding: CGFloat = 18
+    var verticalPadding: CGFloat = 10
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let ink: Color = colorScheme == .dark ? .black : .white
+        let fill: Color = colorScheme == .dark ? .white : .black
+        return configuration.label
+            .foregroundStyle(ink)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .background(fill, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.78 : 1) : 0.35)
+    }
+}

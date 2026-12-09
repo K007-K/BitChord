@@ -251,9 +251,7 @@ struct RenamePlaylistForm: View {
             Button(action: submit) {
                 Text(L10n.saveName).font(CollectionsType.title).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .buttonBorderShape(.capsule)
+            .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 14))
             .disabled(!canSave)
             .padding(.horizontal, 22)
             .accessibilityIdentifier("playlist.saveName")

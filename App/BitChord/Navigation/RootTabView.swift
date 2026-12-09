@@ -26,7 +26,13 @@ struct RootTabView: View {
                 QueueNoticeOverlay(bottomPadding: player.currentSong != nil ? 132 : 82)
             }
         }
-        .sheet(item: router.nowPlaying.isPresented ? .constant(nil) : $router.sheet) { sheet in
+        .overlay {
+            if case .browseActions(let item) = router.sheet, !router.nowPlaying.isPresented {
+                FrostedBrowseMenuOverlay(item: item)
+                    .transition(.opacity)
+            }
+        }
+        .sheet(item: modalSheetBinding) { sheet in
             presented(SheetDestination(sheet: sheet))
         }
         .fullScreenCover(isPresented: router.nowPlaying.presentation) {
@@ -68,6 +74,19 @@ struct RootTabView: View {
         .task { openAccountDebugTarget() }
         .dockProbe()
         #endif
+    }
+
+    private var modalSheetBinding: Binding<AppSheet?> {
+        Binding(
+            get: {
+                guard !router.nowPlaying.isPresented else { return nil }
+                if case .browseActions = router.sheet { return nil }
+                return router.sheet
+            },
+            set: { next in
+                router.sheet = next
+            }
+        )
     }
 
     /// A sheet or cover hung from the TabView, given the environment this view reads. On a Mac

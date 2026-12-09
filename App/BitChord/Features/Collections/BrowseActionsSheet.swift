@@ -13,6 +13,8 @@ import SwiftUI
 /// Every row closes the menu first — the tracks may still have to be fetched.
 struct BrowseActionsSheet: View {
     let item: BrowseItem
+    var showsHeader: Bool = true
+    var embeddedInOverlay: Bool = false
 
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -45,8 +47,10 @@ struct BrowseActionsSheet: View {
     private var pinnableId: String? { item.type == .playlist ? item.browseId : nil }
     private var downloadId: String? { store.service.downloadRecordId(for: item.browseId) }
 
-    init(item: BrowseItem) {
+    init(item: BrowseItem, showsHeader: Bool = true, embeddedInOverlay: Bool = false) {
         self.item = item
+        self.showsHeader = showsHeader
+        self.embeddedInOverlay = embeddedInOverlay
     }
 
     var body: some View {
@@ -57,10 +61,10 @@ struct BrowseActionsSheet: View {
                     Task { await store.renamePlaylist(playlist, to: name) }
                 }
             } else {
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     VStack(spacing: 0) { rows }
-                        .padding(.top, 12)
-                        .padding(.bottom, 24)
+                        .padding(.top, embeddedInOverlay ? 6 : 12)
+                        .padding(.bottom, embeddedInOverlay ? 6 : 24)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -82,8 +86,10 @@ struct BrowseActionsSheet: View {
 
     @ViewBuilder
     private var rows: some View {
-        BrowseSheetHeader(item: item, songCount: songs.count)
-        SheetDivider()
+        if showsHeader {
+            BrowseSheetHeader(item: item, songCount: songs.count)
+            SheetDivider()
+        }
         if fromCard {
             SheetActionRow(symbol: AppSymbol.play, label: L10n.play, identifier: "browseActions.play") {
                 act { player.play($0, startAt: 0, source: source) }
@@ -92,6 +98,7 @@ struct BrowseActionsSheet: View {
                 // Shuffle goes on before the queue is built, so it is built shuffled.
                 act { player.shufflePlay($0, source: source) }
             }
+            if embeddedInOverlay { SheetDivider() }
         }
         SheetActionRow(symbol: AppSymbol.playNext, label: L10n.playNext, identifier: "browseActions.playNext") {
             act { player.playNext($0) }
@@ -99,6 +106,7 @@ struct BrowseActionsSheet: View {
         SheetActionRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "browseActions.addToQueue") {
             act { player.addToQueue($0) }
         }
+        if embeddedInOverlay { SheetDivider() }
         if remote, item.type == .album || item.type == .playlist {
             addToPlaylistRow
         }
@@ -108,6 +116,7 @@ struct BrowseActionsSheet: View {
         if remote, item.type == .playlist {
             autoSyncRow
         }
+        if embeddedInOverlay { SheetDivider() }
         if fromCard {
             SheetActionRow(symbol: AppSymbol.chevronRight, label: DetailText.openLabel(of: item.type), identifier: "browseActions.open") {
                 close()
@@ -296,5 +305,171 @@ struct BrowseSheetHeader: View {
         if !item.subtitle.isEmpty { return item.subtitle }
         if let noun = DetailText.label(of: item.type) { return noun.capitalized(with: LanguageBundle.locale) }
         return songCount > 0 ? L10n.songCountPlural(songCount) : ""
+    }
+}
+
+/// Full-screen translucent frosted context overlay for holding a card or opening a release menu
+/// (ports `HeldContextMenu` + `IosMenu` on Android without iOS modal sheets snapping to opaque grey).
+struct FrostedBrowseMenuOverlay: View {
+    let item: BrowseItem
+
+    @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let signatureStationTitles: Set<String> = [
+        "my supermix", "discover mix", "new release mix", "replay mix", "archive mix", "liked music",
+    ]
+
+    private var store: CollectionsStore { CollectionsStore.shared(for: model) }
+    private var isFromCard: Bool {
+        guard let pending = store.pageMenuContext else { return true }
+        return pending.browseId != item.browseId
+    }
+    private var isSignatureStation: Bool {
+        Self.signatureStationTitles.contains(item.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let reduceBlur = settings.reduceDynamicBlur
+        GeometryReader { proxy in
+            let previewHeight: CGFloat = isFromCard ? 132 : 0
+            let verticalChrome: CGFloat = proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom + 48 + previewHeight
+            let maxMenuHeight = max(240, proxy.size.height - verticalChrome)
+            let menuWidth: CGFloat = min(276, max(240, proxy.size.width - 48))
+
+            ZStack {
+                backdrop(dark: dark, reduceBlur: reduceBlur)
+                    .contentShape(Rectangle())
+                    .onTapGesture { dismissOverlay() }
+
+                VStack(alignment: .leading, spacing: 14) {
+                    if isFromCard {
+                        cardPreview(dark: dark)
+                    }
+                    menuPanel(dark: dark, reduceBlur: reduceBlur, width: menuWidth, maxHeight: maxMenuHeight)
+                }
+                .padding(.horizontal, 24)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .ignoresSafeArea()
+        .inAppLayoutDirection()
+        .accessibilityAction(.escape) { dismissOverlay() }
+    }
+
+    @ViewBuilder
+    private func backdrop(dark: Bool, reduceBlur: Bool) -> some View {
+        ZStack {
+            if !reduceBlur {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+            }
+            Color.black.opacity(reduceBlur ? (dark ? 0.72 : 0.42) : (dark ? 0.48 : 0.22))
+        }
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder
+    private func cardPreview(dark: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Button {
+            dismissOverlay()
+            router.open(AppRoute.item(item))
+        } label: {
+            if isSignatureStation {
+                stationPreview(shape: shape)
+            } else {
+                releasePreview(shape: shape, dark: dark)
+            }
+        }
+        .buttonStyle(.plain)
+        .shadow(color: .black.opacity(0.36), radius: 18, y: 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(item.title)
+    }
+
+    private func stationPreview(shape: RoundedRectangle) -> some View {
+        Color(.secondarySystemFill)
+            .frame(width: 118, height: 118)
+            .overlay {
+                ArtworkImage(item.thumbnailUrl, pixels: 48, cornerRadius: 0)
+                    .scaleEffect(1.5)
+                    .blur(radius: 24, opaque: true)
+                    .clipped()
+            }
+            .overlay { Color.black.opacity(0.18) }
+            .overlay {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    WaveMark(height: 32, tint: .white)
+                    Spacer(minLength: 0)
+                    Text(item.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 9)
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.75))
+    }
+
+    private func releasePreview(shape: RoundedRectangle, dark: Bool) -> some View {
+        HStack(spacing: 12) {
+            ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.card, cornerRadius: 10)
+                .artworkFrame(76, cornerRadius: 10)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(CollectionsType.title)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                if !item.subtitle.isEmpty {
+                    Text(item.subtitle)
+                        .font(CollectionsType.bodySmall)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: 276, alignment: .leading)
+        .background {
+            shape.fill(.ultraThinMaterial)
+                .overlay(shape.fill(dark ? Color.black.opacity(0.36) : Color.white.opacity(0.60)))
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(dark ? 0.14 : 0.30), lineWidth: 0.75))
+    }
+
+    private func menuPanel(dark: Bool, reduceBlur: Bool, width: CGFloat, maxHeight: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        let slabColor: Color = dark
+            ? Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255).opacity(reduceBlur ? 0.96 : 0.76)
+            : Color(red: 0xF6 / 255, green: 0xF6 / 255, blue: 0xF7 / 255).opacity(reduceBlur ? 0.96 : 0.80)
+        let rimColor = dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
+
+        return BrowseActionsSheet(item: item, showsHeader: !isFromCard, embeddedInOverlay: true)
+            .frame(width: width)
+            .frame(maxHeight: maxHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            .background {
+                ZStack {
+                    if !reduceBlur { shape.fill(.ultraThinMaterial) }
+                    shape.fill(slabColor)
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(rimColor, lineWidth: 0.75))
+            .shadow(color: .black.opacity(0.38), radius: 24, y: 12)
+    }
+
+    private func dismissOverlay() {
+        withAnimation(.easeOut(duration: 0.18)) {
+            router.dismissSheet()
+        }
     }
 }

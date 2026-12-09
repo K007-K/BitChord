@@ -37,6 +37,13 @@ struct MixesScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .task(id: model.accounts.listenerKey) {
             #if DEBUG
+            if BrowseDebugLaunch.take("radio:demoMenu") != nil {
+                mixes.loadDemo()
+                if let supermix = MixesModel.demoSupermixBrowseItem {
+                    model.router.present(.browseActions(supermix))
+                }
+                return
+            }
             if BrowseDebugLaunch.take("radio:demo") != nil {
                 mixes.loadDemo()
                 return
@@ -158,6 +165,10 @@ final class MixesModel {
     func loadDemo() {
         showingDemo = true
         state = .success(Self.demoMixes)
+    }
+
+    static var demoSupermixBrowseItem: BrowseItem? {
+        demoMixes.first?.item.shelfBrowseItem
     }
 
     private static let demoMixes: [KeyedMix] = [

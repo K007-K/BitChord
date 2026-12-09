@@ -248,8 +248,8 @@ struct MessageState: View {
                 .multilineTextAlignment(.center)
             if let actionLabel, let action {
                 Button(actionLabel, action: action)
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
+                    .font(CollectionsType.title)
+                    .buttonStyle(MonochromeCapsuleButtonStyle())
             }
         }
         .frame(maxWidth: .infinity)
