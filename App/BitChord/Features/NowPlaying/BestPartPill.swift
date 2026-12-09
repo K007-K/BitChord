@@ -86,7 +86,7 @@ struct BestPartPill: View {
                         .padding(.trailing, 11)
                         .padding(.vertical, 7)
                         .frame(minHeight: 34)
-                        .modifier(BestPartGlassModifier(reduceBlur: settings.reduceDynamicBlur, transparency: settings.glassTransparency))
+                        .modifier(BestPartGlassModifier(reduceBlur: settings.reduceDynamicBlur))
                 }
                 .buttonStyle(BestPartPressStyle(reduceMotion: reduceAnimation))
                 .accessibilityLabel("Skip to the best part")
@@ -176,17 +176,15 @@ private struct BestPartPositionProbe: View {
 /// Applies optical Liquid Glass on iOS 26+ or a balanced translucent frost fallback.
 private struct BestPartGlassModifier: ViewModifier {
     let reduceBlur: Bool
-    let transparency: Double
 
     func body(content: Content) -> some View {
-        let t = min(max(transparency, 0), 1)
         let rim = LinearGradient(
             colors: [Color.white.opacity(0.46), Color.white.opacity(0.10), Color.white.opacity(0.24)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        let topSmoke = 0.18 + (0.14 * (1.0 - t))
-        let bottomSmoke = 0.32 + (0.18 * (1.0 - t))
+        let topSmoke: Double = 0.23
+        let bottomSmoke: Double = 0.38
 
         content
             .background {

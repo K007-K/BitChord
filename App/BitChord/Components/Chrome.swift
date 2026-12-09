@@ -204,11 +204,10 @@ struct PlayerSheetGlassBackdrop: View {
 
     var body: some View {
         let reduceBlur = (settings?.reduceDynamicBlur ?? false) || reduceTransparency
-        let t = min(max(settings?.glassTransparency ?? 0.65, 0.0), 1.0)
-        let blurIntensity = 0.72 - (0.42 * t)
-        let topSmoke = 0.24 - (0.14 * t)
-        let midSmoke = 0.44 - (0.24 * t)
-        let bottomSmoke = 0.66 - (0.32 * t)
+        let blurIntensity: CGFloat = 0.45
+        let topSmoke: Double = 0.15
+        let midSmoke: Double = 0.28
+        let bottomSmoke: Double = 0.45
         let topShape = UnevenRoundedRectangle(
             topLeadingRadius: cornerRadius,
             bottomLeadingRadius: 0,
@@ -236,7 +235,7 @@ struct PlayerSheetGlassBackdrop: View {
                 if let tintWash {
                     LinearGradient(
                         stops: [
-                            .init(color: tintWash.opacity(0.28 * (0.4 + 0.6 * t)), location: 0),
+                            .init(color: tintWash.opacity(0.22), location: 0),
                             .init(color: tintWash.opacity(0.10), location: 0.52),
                             .init(color: .clear, location: 1),
                         ],
@@ -263,7 +262,7 @@ struct PlayerSheetGlassBackdrop: View {
                     .strokeBorder(
                         LinearGradient(
                             stops: [
-                                .init(color: Color.white.opacity(0.22 + (0.06 * t)), location: 0),
+                                .init(color: Color.white.opacity(0.26), location: 0),
                                 .init(color: Color.white.opacity(0.06), location: 0.14),
                                 .init(color: .clear, location: 0.35),
                             ],

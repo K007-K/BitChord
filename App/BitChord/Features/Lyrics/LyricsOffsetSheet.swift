@@ -145,8 +145,8 @@ struct PlayerDrawerBackground: View {
             if settings.reduceDynamicBlur {
                 Color(red: 0x12 / 255, green: 0x12 / 255, blue: 0x12 / 255)
             } else {
-                Rectangle().fill(.regularMaterial)
-                Color(red: 0x12 / 255, green: 0x12 / 255, blue: 0x12 / 255).opacity(0.9)
+                ScrubbedBlurView(style: .dark, intensity: 0.48)
+                Color(red: 0x12 / 255, green: 0x12 / 255, blue: 0x12 / 255).opacity(0.72)
             }
         }
         .environment(\.colorScheme, .dark)

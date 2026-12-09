@@ -96,7 +96,6 @@ struct PlayerSongMenuOverlayHost: View {
                     insets: insets,
                     isExpanded: isExpanded,
                     reduceBlur: settings.reduceDynamicBlur || reduceTransparency,
-                    glassTransparency: settings.glassTransparency,
                     reduceMotion: reduceAnimation,
                     onRequestDismiss: { immediately, completion in
                         close(immediately: immediately, completion: completion)
@@ -113,8 +112,6 @@ struct PlayerSongMenuOverlayHost: View {
                 dismissTask = nil
                 guard let current = song else { return }
                 let reduceBlur = settings.reduceDynamicBlur || reduceTransparency
-                let t = min(max(settings.glassTransparency, 0), 1)
-                let blurPoints = 28.0 - (14.0 * t * t)
                 let alreadyShowing = presentedSong != nil && isExpanded
                 if !alreadyShowing && snapshot == nil, !reduceBlur {
                     // Wait for the Now Playing sheet to finish docking before screenshotting so the
@@ -127,7 +124,7 @@ struct PlayerSongMenuOverlayHost: View {
                     guard !Task.isCancelled else { return }
                     snapshot = MenuBackdropRenderer.capture(
                         window: hostWindow,
-                        blurPoints: blurPoints,
+                        blurPoints: 22.0,
                         saturation: 1.25
                     )
                 }
@@ -200,7 +197,6 @@ private struct PlayerSongMenuOverlay: View {
     let insets: EdgeInsets
     let isExpanded: Bool
     let reduceBlur: Bool
-    let glassTransparency: Double
     let reduceMotion: Bool
     let onRequestDismiss: (_ immediately: Bool, _ completion: (() -> Void)?) -> Void
 
@@ -272,8 +268,7 @@ private struct PlayerSongMenuOverlay: View {
                         canvasSize: size,
                         snapshot: snapshot,
                         artworkImage: artworkImage,
-                        reduceBlur: reduceBlur,
-                        glassTransparency: glassTransparency
+                        reduceBlur: reduceBlur
                     )
                     .allowsHitTesting(false)
                 }
@@ -732,11 +727,9 @@ private struct MenuFrostedBackdrop: View {
     let snapshot: BackdropSnapshot?
     let artworkImage: UIImage?
     let reduceBlur: Bool
-    let glassTransparency: Double
 
     var body: some View {
-        let t = min(max(glassTransparency, 0), 1)
-        let veilOpacity = 0.84 - (0.48 * t)
+        let veilOpacity: Double = 0.56
 
         if reduceBlur {
             shape.fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.96))
