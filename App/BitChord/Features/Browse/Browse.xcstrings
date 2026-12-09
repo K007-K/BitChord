@@ -17,6 +17,12 @@
     "mood_after_hours_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Late-night grooves for when the city goes quiet." } } } },
     "mood_alone_time" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Alone Time" } } } },
     "mood_alone_time_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mellow songs for time to yourself." } } } },
+    "mixes_none" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No mixes yet. Keep listening and YouTube Music will make some for you." } } }
+    },
+    "mixes_yours" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Mixes" } } }
+    },
     "mood_chill" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Chill" } } } },
     "mood_chill_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Laid-back sounds to take it easy." } } } },
     "mood_commuting" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Commuting" } } } },
@@ -69,6 +75,9 @@
     "mood_wellbeing_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Calm music for mindfulness and yoga." } } } },
     "mood_work" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Work" } } } },
     "mood_work_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Steady instrumentals to get things done." } } } },
+    "radio" : {
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Radio" } } }
+    },
     "replay_year_open" : {
       "comment" : "Accessibility description for the REPLAY'26 pill on Home.",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open your %@ Replay" } } }

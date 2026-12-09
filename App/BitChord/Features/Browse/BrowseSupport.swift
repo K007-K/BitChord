@@ -54,6 +54,13 @@ extension BrowseCatalog {
         return try await repo.mixedForYou()
     }
 
+    func mixedForYouKeyed() async throws -> [KeyedMix] {
+        guard let repo = self as? YTMusicRepository else {
+            return try await mixedForYou().map { KeyedMix(item: $0, englishTitle: $0.title) }
+        }
+        return try await repo.mixedForYouKeyed()
+    }
+
     func browseSongs(browseId: String) async throws -> YTMusicRepository.SongPage {
         guard let repo = self as? YTMusicRepository else {
             return YTMusicRepository.SongPage(songs: [], continuation: nil)
@@ -117,6 +124,9 @@ enum BrowseStrings {
     static var findYourMood: String { tr("find_your_mood") }
     static var hideTopPicks: String { tr("hide_top_picks") }
     static var hideTopPicksSubtitle: String { tr("hide_top_picks_subtitle") }
+    static var radio: String { tr("radio") }
+    static var mixesYours: String { tr("mixes_yours") }
+    static var mixesNone: String { tr("mixes_none") }
 
     static func topPickFeaturing(_ artist: String) -> String {
         String(format: tr("top_pick_featuring"), locale: LanguageBundle.locale, artist)

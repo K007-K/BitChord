@@ -104,6 +104,11 @@ struct RootTabView: View {
                 } label: {
                     Label(AppTab.explore.title, systemImage: AppTab.explore.symbol)
                 }
+                Tab(value: AppTab.radio) {
+                    TabStack(tab: .radio, hostsLegacyAccessory: false)
+                } label: {
+                    Label(AppTab.radio.title, systemImage: AppTab.radio.symbol)
+                }
                 Tab(value: AppTab.library) {
                     TabStack(tab: .library, hostsLegacyAccessory: false)
                 } label: {
@@ -204,6 +209,7 @@ struct TabStack: View {
         switch tab {
         case .home: HomeScreen()
         case .explore: ExploreScreen()
+        case .radio: MixesScreen()
         case .library: LibraryScreen()
         case .search: SearchScreen()
         }

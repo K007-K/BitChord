@@ -102,6 +102,40 @@ public final class YTMusicRepository: Sendable {
         }
     }
 
+    /// Mixed for you items paired with English titles so non-English locales still group mixes reliably.
+    public func mixedForYouKeyed() async throws -> [KeyedMix] {
+        guard await client.isSignedIn else { return [] }
+        return try await call("mixedForYouKeyed") {
+            let needsEnglish = await !self.client.currentLanguage.lowercased().hasPrefix("en")
+            async let shownTask: [ShelfItem] = InnerTubeParser.parseTwoRowItemsDeep(
+                try await self.client.browse("FEmusic_mixed_for_you")
+            )
+            async let englishTask: [ShelfItem]? = needsEnglish ? self.fetchEnglishMixes() : nil
+            let items = try await shownTask
+            let englishTitles = await englishTask ?? []
+            let byKey = Dictionary(
+                englishTitles.map { ($0.browseId ?? $0.title, $0.title) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            return items.map { item in
+                KeyedMix(item: item, englishTitle: byKey[item.browseId ?? item.title] ?? item.title)
+            }
+        }
+    }
+
+    private func fetchEnglishMixes() async -> [ShelfItem]? {
+        do {
+            return InnerTubeParser.parseTwoRowItemsDeep(
+                try await client.browse("FEmusic_mixed_for_you", language: "en")
+            )
+        } catch {
+            if !(error is CancellationError) {
+                DebugLog.w(Self.log, "mixedForYou in English failed; sorting by shown titles: \(error.localizedDescription)")
+            }
+            return nil
+        }
+    }
+
     /// Tracks of a playlist, artist radio, or artist shuffle target (`next`).
     public func watchQueue(_ target: WatchTarget) async throws -> [Song] {
         try await call("watch:\(target.playlistId)") {

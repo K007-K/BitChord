@@ -4,12 +4,13 @@ import Foundation
 // Ports the navigation state MainActivity.kt kept as a pile of flags (`selectedTab`, `detail`,
 // `showSettings`, `showHistory`, `libraryShowAll`…) as typed values a NavigationStack can hold.
 
-/// The four tabs, in Android's order (MainActivity's `TAB_HOME`…`TAB_SEARCH`).
+/// The five tabs, in Android's order (`Home`, `Explore`, `Radio`, `Library`, `Search`).
 enum AppTab: Int, CaseIterable, Identifiable, Hashable, Codable {
     case home = 0
     case explore = 1
-    case library = 2
-    case search = 3
+    case radio = 2
+    case library = 3
+    case search = 4
 
     var id: Int { rawValue }
 
@@ -17,16 +18,18 @@ enum AppTab: Int, CaseIterable, Identifiable, Hashable, Codable {
         switch self {
         case .home: return L10n.home
         case .explore: return L10n.explore
+        case .radio: return BrowseStrings.radio
         case .library: return L10n.library
         case .search: return L10n.search
         }
     }
 
-    /// BitChordIcons.Home / Explore / Library / Search as SF Symbols.
+    /// BitChordIcons.Home / Explore / Radio / Library / Search as SF Symbols.
     var symbol: String {
         switch self {
         case .home: return AppSymbol.home
         case .explore: return AppSymbol.explore
+        case .radio: return AppSymbol.radio
         case .library: return AppSymbol.library
         case .search: return AppSymbol.search
         }

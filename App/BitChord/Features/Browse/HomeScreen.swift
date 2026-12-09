@@ -93,6 +93,9 @@ struct HomeScreen: View {
             #if DEBUG
             if BrowseDebugLaunch.take("explore") != nil || BrowseDebugLaunch.target == "moodGenre" {
                 model.router.select(.explore)
+            } else if BrowseDebugLaunch.target?.hasPrefix("radio") == true {
+                model.router.select(.radio)
+                if BrowseDebugLaunch.target == "radio" { _ = BrowseDebugLaunch.take("radio") }
             } else if let query = BrowseDebugLaunch.take("search:") {
                 model.router.select(.search)
                 model.router.pendingSearch = AppRouter.PendingSearch(query: query, play: false)

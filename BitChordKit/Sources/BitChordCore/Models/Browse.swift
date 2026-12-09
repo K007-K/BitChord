@@ -229,3 +229,15 @@ public struct MoodGenre: Codable, Hashable, Sendable, Identifiable {
         hasher.combine(thumbnailUrl)
     }
 }
+
+/// One card from `FEmusic_mixed_for_you`, paired with its English title so non-English locales can
+/// group signature stations, personal mixes, and mood mixes by stable names.
+public struct KeyedMix: Codable, Hashable, Sendable {
+    public var item: ShelfItem
+    public var englishTitle: String
+
+    public init(item: ShelfItem, englishTitle: String) {
+        self.item = item
+        self.englishTitle = englishTitle
+    }
+}
