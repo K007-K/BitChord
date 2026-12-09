@@ -584,30 +584,46 @@ struct SearchScreen: View {
     }
     #endif
 
+    private enum SingleAddonSearchResult: Sendable {
+        case songs([Song])
+        case failed(String)
+    }
+
     private static func addonMatches(for query: String, in model: AppModel) async -> AddonSearchOutcome {
         let addons = model.sourceRegistry.active().compactMap { $0 as? AddonSource }
         guard !addons.isEmpty else { return .noAddons }
         let timeout = Self.addonSearchTimeout
         let limit = Self.addonSearchLimit
-        var perAddon = Array(repeating: [Song](), count: addons.count)
-        await withTaskGroup(of: (Int, [Song]).self) { group in
+        var perAddon: [SingleAddonSearchResult] = Array(repeating: .songs([]), count: addons.count)
+        await withTaskGroup(of: (Int, SingleAddonSearchResult).self) { group in
             for (index, addon) in addons.enumerated() {
                 group.addTask {
-                    let songs = await Self.searchSingleAddon(addon, query: query, limit: limit, timeout: timeout)
-                    return (index, songs)
+                    let result = await Self.searchSingleAddon(addon, query: query, limit: limit, timeout: timeout)
+                    return (index, result)
                 }
             }
-            for await (index, songs) in group {
-                perAddon[index] = songs
+            for await (index, result) in group {
+                perAddon[index] = result
             }
         }
-        let longest = perAddon.map(\.count).max() ?? 0
+        let songLists = perAddon.compactMap { result -> [Song]? in
+            guard case .songs(let songs) = result else { return nil }
+            return songs
+        }
+        let failures = perAddon.compactMap { result -> String? in
+            guard case .failed(let message) = result else { return nil }
+            return message
+        }
+        let longest = songLists.map(\.count).max() ?? 0
         var merged: [Song] = []
-        merged.reserveCapacity(perAddon.reduce(0) { $0 + $1.count })
+        merged.reserveCapacity(songLists.reduce(0) { $0 + $1.count })
         for i in 0..<longest {
-            for list in perAddon where i < list.count {
+            for list in songLists where i < list.count {
                 merged.append(list[i])
             }
+        }
+        if merged.isEmpty && songLists.isEmpty && !failures.isEmpty {
+            return .error(failures.joined(separator: "\n"))
         }
         return .results(merged)
     }
@@ -617,15 +633,20 @@ struct SearchScreen: View {
         query: String,
         limit: Int,
         timeout: Duration
-    ) async -> [Song] {
-        await withDeadline(timeout) { () async -> [Song]? in
-            do {
-                return try await addon.search(query, limit: limit, waitForAll: true, tier: nil)
-            } catch {
-                searchScreenLog.warning("Addon search failed for \(addon.displayName, privacy: .public): \(error.localizedDescription, privacy: .public)")
-                return []
+    ) async -> SingleAddonSearchResult {
+        await withDeadline(timeout) { () async -> SingleAddonSearchResult? in
+            switch await addon.searchOutcome(query, limit: limit, waitForAll: true, tier: nil) {
+            case .success(let songs):
+                return .songs(songs)
+            case .failure(let error):
+                let reason = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                searchScreenLog.warning("Addon search failed for \(addon.displayName, privacy: .public): \(reason, privacy: .public)")
+                return .failed("\(addon.displayName): \(reason)")
             }
-        } ?? []
+        } ?? {
+            searchScreenLog.warning("Addon search timed out for \(addon.displayName, privacy: .public)")
+            return .failed("\(addon.displayName): Request timed out")
+        }()
     }
 
     private static func libraryMatches(for query: String, in model: AppModel) async -> [SearchResult] {

@@ -47,6 +47,7 @@ enum SearchSource: Int, CaseIterable, Hashable, Identifiable {
 
 enum AddonSearchOutcome: Sendable {
     case noAddons
+    case error(String)
     case results([Song])
 }
 
@@ -314,6 +315,8 @@ final class SearchModel {
             switch outcome {
             case .noAddons:
                 addonResults = .error(L10n.searchAddonsNone)
+            case .error(let message):
+                addonResults = .error(message)
             case .results(let songs):
                 addonResults = .success(songs)
             }

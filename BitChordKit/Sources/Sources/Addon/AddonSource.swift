@@ -57,11 +57,12 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             rowsLock.withLock {
                 cachedAllowDownloads = manifest.allowDownloads
             }
-            if manifest.bitchordAuth,
-               case .failure(let probeError) = await client.probeSearch(),
-               case AddonError.rejected(let probeReason) = probeError,
-               probeReason == AddonClient.bitChordAuthUnsupportedReason {
-                return .rejected(probeReason)
+            if manifest.bitchordAuth, case .failure(let probeError) = await client.probeSearch() {
+                if case AddonError.rejected(let probeReason) = probeError {
+                    return .rejected(Self.annotatedRejection(probeReason, bitchordAuth: true))
+                }
+                let reason = probeError.localizedDescription.nonBlank ?? "Could not reach the addon"
+                return .unreachable(reason)
             }
             if let learned = client.learnedAuthRejection {
                 return .rejected(learned)
@@ -115,20 +116,46 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         tier: StreamRequest.Tier?,
         target: TrackMatcher.Target?
     ) async throws -> [Song] {
-        if query.nonBlank == nil || isAuthBlocked() { return [] }
+        switch await searchOutcome(query, limit: limit, waitForAll: waitForAll, tier: tier, target: target) {
+        case .success(let songs):
+            return songs
+        case .failure(let failure):
+            if failure is CancellationError { throw failure }
+            SourcesLog.w("\(displayName): search failed — \(failure.localizedDescription)")
+            return []
+        }
+    }
+
+    /// Searches this addon and preserves any transport or authorization failure for callers that need
+    /// to surface why no tracks came back instead of treating failures as an empty catalogue.
+    public func searchOutcome(
+        _ query: String,
+        limit: Int,
+        waitForAll: Bool = true,
+        tier: StreamRequest.Tier? = nil,
+        target: TrackMatcher.Target? = nil
+    ) async -> Result<[Song], Error> {
+        if query.nonBlank == nil { return .success([]) }
+        if isAuthBlocked() {
+            return .failure(AddonError.rejected(
+                client.learnedAuthRejection ?? AddonClient.bitChordAuthUnsupportedReason
+            ))
+        }
         let tierName = tier.map(ModuleSource.tierName) ?? AddonClient.tierLossless
         let tracks: [AddonTrack]
         switch await client.search(query, tier: tierName, title: target?.title ?? "", artist: target?.artist ?? "") {
         case .success(let found):
             tracks = found
         case .failure(let failure):
-            if failure is CancellationError { throw failure }
-            SourcesLog.w("\(displayName): search failed — \(failure.localizedDescription)")
-            return []
+            if case AddonError.rejected(let reason) = failure {
+                let requiresAuth = (try? await client.manifest().get())?.bitchordAuth == true
+                return .failure(AddonError.rejected(Self.annotatedRejection(reason, bitchordAuth: requiresAuth)))
+            }
+            return .failure(failure)
         }
         let kept = tracks.filter { $0.id.nonBlank != nil && $0.title.nonBlank != nil }.prefix(max(limit, 0))
         remember(Array(kept))
-        return kept.map { track in
+        return .success(kept.map { track in
             Song(
                 videoId: SourceRegistry.trackKey(configId: configId, trackId: track.id),
                 title: track.title,
@@ -140,7 +167,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
                 // rows as `audioQuality: LOW`.
                 sourceQuality: track.isDolbyAtmos ? SourceQuality.immersive : ModuleSource.sourceQuality("\(track.audioQuality) \(track.format)")
             )
-        }
+        })
     }
 
     // MARK: Stream
@@ -282,6 +309,15 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     public func clearCompletedTrackCalls() async {
         rowsLock.withLock { loggedAuthSkip = false }
         await client.clearCompletedTrackCalls()
+    }
+
+    /// Explains server blocks (401/403) on `bitchordAuth` addons with why iOS cannot verify.
+    private static func annotatedRejection(_ reason: String, bitchordAuth: Bool) -> String {
+        guard bitchordAuth, reason != AddonClient.bitChordAuthUnsupportedReason,
+              reason.hasPrefix("HTTP 401") || reason.hasPrefix("HTTP 403") else {
+            return reason
+        }
+        return "\(reason) — \(AddonClient.bitChordAuthUnsupportedReason)"
     }
 
     private func isAuthBlocked() -> Bool {

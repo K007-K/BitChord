@@ -395,7 +395,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         guard let (source, chosen) = try await bestAcross(
             candidates, target, request.tier,
             waitForAll: true, strictLength: true, requireSharedArtist: true, provesFirstBytes: true,
-            patience: Self.upgradePatience,
+            patience: Self.upgradePatience, firstBytesTimeout: Self.upgradeFirstBytesTimeout,
             accept: { candidate, stream in
                 let worth = Self.worthSwapping(stream.format, playing: playing)
                 if !worth {
@@ -524,6 +524,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         requireSharedArtist: Bool = false,
         provesFirstBytes: Bool = false,
         patience: TimeInterval? = nil,
+        firstBytesTimeout: TimeInterval = SourceResolver.firstBytesTimeout,
         accept: @escaping @Sendable (MusicSource, ResolvedStream) -> Bool = { _, _ in true }
     ) async throws -> (MusicSource, ResolvedStream)? {
         guard !sources.isEmpty else { return nil }
@@ -549,7 +550,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                         // Weighed before it is proved: no request for a copy that wouldn't be taken.
                         if let found = stream, !accept(source, found) { stream = nil }
                         if provesFirstBytes, let found = stream {
-                            let sounded = await self.firstBytesArrive(found)
+                            let sounded = await self.firstBytesArrive(found, timeout: firstBytesTimeout)
                             try Task.checkCancellation()
                             SourcesLog.d("\(source.displayName)'s copy of '\(target.title)' "
                                 + (sounded ? "sent its first bytes" : "sent no audio; passing over it")
@@ -699,7 +700,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     /// win a start YouTube's copy could already have made, and one whose server refuses it, or
     /// hasn't answered by then, is not one to start on or swap to. For a remote playlist it is the
     /// playlist's server that answers. A file this device converted or holds has nothing to prove.
-    func firstBytesArrive(_ stream: ResolvedStream) async -> Bool {
+    func firstBytesArrive(_ stream: ResolvedStream, timeout: TimeInterval = SourceResolver.firstBytesTimeout) async -> Bool {
         guard let scheme = stream.url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return true }
         var request = URLRequest(url: stream.url)
         for (name, value) in stream.headers { request.setValue(value, forHTTPHeaderField: name) }
@@ -708,7 +709,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let session = environment.session
         let host = stream.url.host() ?? "unknown"
         do {
-            return try await withDeadline(Self.firstBytesTimeout) { @Sendable () async throws -> Bool in
+            return try await withDeadline(timeout) { @Sendable () async throws -> Bool in
                 let (bytes, response) = try await session.bytes(for: probeRequest)
                 defer { bytes.task.cancel() }
                 guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
@@ -861,6 +862,9 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     /// How long ``firstBytesArrive(_:)`` waits for that first byte: the YouTube probe's budget
     /// (`StreamURLProbe.timeout`). A server slower than that to start can't keep a track playing.
     static let firstBytesTimeout: TimeInterval = 6
+    /// Upgrades already have playback running safely on YouTube, so give cold lossless mirrors more
+    /// time to send their first bytes without stalling initial song start.
+    static let upgradeFirstBytesTimeout: TimeInterval = 20
     /// How long a ``StreamRequest/waitsForSources`` track holds YouTube's ready stream for a ranked
     /// source, counted from when YouTube's stream is ready. Past it YouTube plays and the upgrade
     /// takes over, so a slow catalogue costs a wait, never a stall.
