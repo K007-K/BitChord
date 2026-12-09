@@ -2,6 +2,7 @@ import BitChordCore
 import Downloads
 import InnerTube
 import SwiftUI
+import UIKit
 
 // The trailing items of MainActivity.kt's FrostedTopBar (the `actions` block, ~lines 3090–3200),
 // placed by RootTabView on every page of every tab: the History clock (Library's own page only),
@@ -82,39 +83,129 @@ private struct AppTopBarItems: ViewModifier {
     @Environment(AppRouter.self) private var router
 
     func body(content: Content) -> some View {
-        // Keep a tab root's trailing toolbar mounted while Settings/Account are pushed over it:
-        // removing it from a backgrounded root while a setting invalidates that root (e.g. toggling
-        // Top Picks on Home) causes iOS 26/27 to drop the trailing button on pop.
-        let showToolbar = placement.showsItems || placement.route == nil
-        content.toolbar {
-            if showToolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if placement.showsHistory {
-                        Button {
-                            router.open(.history)
-                        } label: {
-                            Image(systemName: AppSymbol.history)
+        // Keep a tab root's trailing toolbar items structurally mounted while Settings/Account
+        // are pushed over it (and while Now Playing's clear `.fullScreenCover` opens/closes):
+        // conditionally removing them from a backgrounded root causes iOS 26/27 `UINavigationBar`
+        // to drop the trailing profile button when returning to Home.
+        let keepRootItems = placement.route == nil
+        let showActionsGroup = placement.showsItems && (
+            placement.showsHistory ||
+            placement.releaseBrowseId != nil ||
+            placement.sortButton != nil
+        )
+        let showsAccountItem = keepRootItems || placement.showsAccountButton
+
+        content
+            .background {
+                TopBarNavigationRedraw(
+                    playerPresented: router.nowPlaying.isPresented,
+                    sheetPresented: router.sheet != nil,
+                    showsAccount: placement.showsAccountButton
+                )
+            }
+            .toolbar {
+                if showActionsGroup || placement.showsItems {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if placement.showsHistory {
+                            Button {
+                                router.open(.history)
+                            } label: {
+                                Image(systemName: AppSymbol.history)
+                            }
+                            .accessibilityLabel(L10n.listeningHistory)
+                            .accessibilityIdentifier("topBar.history")
                         }
-                        .accessibilityLabel(L10n.listeningHistory)
-                        .accessibilityIdentifier("topBar.history")
+                        if let releaseId = placement.releaseBrowseId {
+                            DetailTopBarSearchButton(browseId: releaseId)
+                        }
+                        switch placement.sortButton {
+                        case .songs(let browseId): SongSortButton(browseId: browseId)
+                        case .library: LibrarySortButton()
+                        case nil: EmptyView()
+                        }
+                        if let releaseId = placement.releaseBrowseId {
+                            DetailTopBarMoreButton(browseId: releaseId)
+                        }
+                        if placement.showsItems {
+                            TopBarDownloadButton()
+                        }
                     }
-                    if let releaseId = placement.releaseBrowseId {
-                        DetailTopBarSearchButton(browseId: releaseId)
-                    }
-                    switch placement.sortButton {
-                    case .songs(let browseId): SongSortButton(browseId: browseId)
-                    case .library: LibrarySortButton()
-                    case nil: EmptyView()
-                    }
-                    if let releaseId = placement.releaseBrowseId {
-                        DetailTopBarMoreButton(browseId: releaseId)
-                    }
-                    TopBarDownloadButton()
-                    if placement.showsAccountButton {
+                }
+                if showsAccountItem {
+                    ToolbarItem(placement: .topBarTrailing) {
                         TopBarAccountButton()
+                            .opacity(placement.showsAccountButton ? 1 : 0)
+                            .allowsHitTesting(placement.showsAccountButton)
+                            .accessibilityHidden(!placement.showsAccountButton)
                     }
                 }
             }
+    }
+}
+
+/// Forces UIKit's `UINavigationBar` to lay out trailing bar items after route pops, tab switches,
+/// and `.fullScreenCover` dismissals (with `.presentationBackground(.clear)`, UIKit does not fire
+/// `viewDidAppear` on the presenting navigation controller when closing Now Playing).
+private struct TopBarNavigationRedraw: UIViewControllerRepresentable {
+    let playerPresented: Bool
+    let sheetPresented: Bool
+    let showsAccount: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        let wasPresented = context.coordinator.wasPlayerPresented
+        let wasSheet = context.coordinator.wasSheetPresented
+        let couldShowAccount = context.coordinator.wasShowingAccount
+        context.coordinator.wasPlayerPresented = playerPresented
+        context.coordinator.wasSheetPresented = sheetPresented
+        context.coordinator.wasShowingAccount = showsAccount
+
+        let coverJustClosed = wasPresented && !playerPresented
+        let sheetJustClosed = wasSheet && !sheetPresented
+        let accountRestored = !couldShowAccount && showsAccount
+        if coverJustClosed || sheetJustClosed || accountRestored {
+            controller.scheduleRedraw()
+        }
+    }
+
+    final class Coordinator {
+        var wasPlayerPresented = false
+        var wasSheetPresented = false
+        var wasShowingAccount = true
+    }
+
+    final class Controller: UIViewController {
+        private var pendingWork: [DispatchWorkItem] = []
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            redrawNow()
+        }
+
+        func scheduleRedraw() {
+            cancelPending()
+            redrawNow()
+            for delay in [0.06, 0.25] {
+                let work = DispatchWorkItem { [weak self] in
+                    self?.redrawNow()
+                }
+                pendingWork.append(work)
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            }
+        }
+
+        private func cancelPending() {
+            for work in pendingWork { work.cancel() }
+            pendingWork.removeAll()
+        }
+
+        private func redrawNow() {
+            guard let navBar = navigationController?.navigationBar else { return }
+            navBar.setNeedsLayout()
+            navBar.layoutIfNeeded()
         }
     }
 }
@@ -214,30 +305,36 @@ struct TopBarAccountButton: View {
 
     var body: some View {
         let identity = AccountIdentity(model.accounts)
-        AccountAvatar(url: identity.signedIn ? identity.account?.thumbnailUrl : nil, size: Self.avatarSize)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-            .offset(y: nudge)
-            .onTapGesture { tap(signedIn: identity.signedIn) }
-            .gesture(
-                DragGesture(minimumDistance: 8)
-                    .onEnded { value in
-                        guard let forward = AvatarSwipe.direction(forVerticalDrag: value.translation.height) else { return }
-                        step(forward: forward)
-                    }
-            )
-            .accessibilityElement()
-            .accessibilityLabel(L10n.switchAccount)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { tap(signedIn: identity.signedIn) }
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: step(forward: true)
-                case .decrement: step(forward: false)
-                @unknown default: break
+        Button {
+            tap(signedIn: identity.signedIn)
+        } label: {
+            AccountAvatar(url: identity.signedIn ? identity.account?.thumbnailUrl : nil, size: Self.avatarSize)
+                .frame(width: 34, height: 34)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .frame(width: 44, height: 44)
+        .fixedSize()
+        .offset(y: nudge)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12)
+                .onEnded { value in
+                    guard let forward = AvatarSwipe.direction(forVerticalDrag: value.translation.height) else { return }
+                    step(forward: forward)
                 }
+        )
+        .accessibilityElement()
+        .accessibilityLabel(L10n.switchAccount)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { tap(signedIn: identity.signedIn) }
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: step(forward: true)
+            case .decrement: step(forward: false)
+            @unknown default: break
             }
-            .accessibilityIdentifier("topBar.account")
+        }
+        .accessibilityIdentifier("topBar.account")
     }
 
     private func tap(signedIn: Bool) {
