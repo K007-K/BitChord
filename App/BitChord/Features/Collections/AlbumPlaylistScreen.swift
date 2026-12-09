@@ -8,13 +8,10 @@ import Theming
 /// An album or playlist page (ports ui/screens/DetailScreen.kt's release half, placed the way
 /// MainActivity.kt places it).
 ///
-/// The page paints itself in the artwork's colours: the wash behind everything, the sleeve across
-/// the top running up under the bar, and glass across the join so the two read as one surface.
-/// Under the sleeve: the title, the credit (tap → the artist), the metadata line and the circles —
-/// save to library (signed in, where YouTube offers it), Shuffle, Play, search this list, More (the
-/// release's actions sheet). Then the About block (albums), the track list — filtered live by the
-/// search field, reordered by the bar's sort button, album rows numbered by the sleeve — and a
-/// playlist's Suggested songs with their add buttons.
+/// The sleeve is framed on a single flat artwork background color cleanly below the navigation
+/// bar (keeping full-bleed heroes strictly for Artist pages). Under the sleeve: title, credit,
+/// metadata line, and `[Shuffle | Play | + Library]` across one bar, while Search, Sort, and More
+/// live in the trailing navigation bar without the profile photo.
 struct AlbumPlaylistScreen: View {
     let browseId: String
     let seed: BrowseItem?
@@ -24,7 +21,6 @@ struct AlbumPlaylistScreen: View {
     @Environment(AppSettings.self) private var settings
     @State private var opened = false
     @State private var loadedListener: String?
-    @State private var searching = false
     @State private var query = ""
     /// Whether the header has gone under the bar, read only by ``DetailBar``: it flips mid-scroll,
     /// and read here it would rebuild the whole track list each time it did.
@@ -35,6 +31,7 @@ struct AlbumPlaylistScreen: View {
     @FocusState private var searchFocused: Bool
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
+    private var searching: Bool { model.router.detailSearchingBrowseId == browseId }
 
     private var page: DetailPage {
         store.page(browseId) ?? DetailPage(
@@ -55,11 +52,16 @@ struct AlbumPlaylistScreen: View {
             // Named outside the scroll view: named on it, the space scrolls with the content and the
             // header's reading never moves.
             .coordinateSpace(name: "detail")
-            .background(ArtworkWash(palette: palette))
+            .background(palette.backgroundColor.ignoresSafeArea())
             .environment(\.colorScheme, palette.background.luminance < 0.5 ? .dark : .light)
         }
         .modifier(DetailBar(state: bar, title: page.title))
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear {
+            if model.router.detailSearchingBrowseId == browseId {
+                model.router.detailSearchingBrowseId = nil
+            }
+        }
         .task(id: store.service.listenerKey) {
             let listener = store.service.listenerKey
             let needsLoad = !opened
@@ -83,7 +85,7 @@ struct AlbumPlaylistScreen: View {
 
     @ViewBuilder
     private func content(page: DetailPage, palette: ArtworkPalette, size: CGSize, topInset: CGFloat, bottomInset: CGFloat) -> some View {
-        let artHeight = detailArtHeight(size: size, isArtist: false)
+        let sleeveSize = framedSleeveSize(for: size)
         let tracks = trackList.value(for: DetailTrackList.Input(songs: page.songs.value ?? [], suggested: page.suggestedSongs,
                                                                 sort: settings.detailSongSort(for: browseId), query: query),
                                      DetailTrackList.init)
@@ -98,7 +100,7 @@ struct AlbumPlaylistScreen: View {
                 // and a lazy stack drops it once it is out of sight — which put the bar's title
                 // back to hidden just as the header's own title had gone under it.
                 VStack(spacing: 0) {
-                header(page: page, palette: palette, artHeight: artHeight, songs: tracks.sorted, playtime: tracks.playtime)
+                header(page: page, palette: palette, sleeveSize: sleeveSize, topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
                     .id("header")
                 LazyVStack(spacing: 0) {
                     if searching {
@@ -133,7 +135,11 @@ struct AlbumPlaylistScreen: View {
             .onChange(of: searching) { _, isSearching in
                 // Opening the search carries the page up to it, so the field lands under the bar
                 // with the tracks beneath it.
-                guard isSearching else { return }
+                if !isSearching {
+                    query = ""
+                    searchFocused = false
+                    return
+                }
                 searchFocused = true
                 // The list runs up under the bar, so "top" would park the field beneath it: the
                 // anchor is set just clear of the bar instead (Android scrolls to the item less the
@@ -145,15 +151,39 @@ struct AlbumPlaylistScreen: View {
         }
     }
 
-    private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat, songs: [Song], playtime: String?) -> some View {
+    private func framedSleeveSize(for size: CGSize) -> CGFloat {
+        let widthCap = size.width * 0.76
+        let heightCap = size.height * 0.46
+        return max(140, min(widthCap, min(heightCap, 380)))
+    }
+
+    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
         let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count,
                                            playtime: playtime)
         // A browse card's subtitle sometimes omits the artist; the tracks know who it is.
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         let artist = songs.first
-        return ZStack(alignment: .bottom) {
-            DetailArtworkHeaderBackground(artwork: page.thumbnailUrl, palette: palette, artHeight: artHeight,
-                                          reduceBlur: settings.reduceDynamicBlur, canvas: canvas)
+        let sleeveShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return VStack(spacing: 0) {
+            Color.clear
+                .frame(width: sleeveSize, height: sleeveSize)
+                .overlay {
+                    ArtworkImage(page.thumbnailUrl, pixels: ArtworkSize.header, cornerRadius: 0)
+                        .scaledToFill()
+                        .frame(width: sleeveSize, height: sleeveSize)
+                }
+                .overlay {
+                    if let canvas {
+                        PlayerCanvasView(canvas: canvas, isPlaying: true)
+                            .accessibilityIdentifier("detail.canvas")
+                    }
+                }
+                .background(palette.elevatedColor)
+                .clipShape(sleeveShape)
+                .overlay(sleeveShape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65))
+                .shadow(color: .black.opacity(0.38), radius: 18, y: 10)
+                .padding(.top, topInset + 56)
+
             VStack(spacing: 0) {
                 Text(page.title)
                     .font(CollectionsType.headline)
@@ -176,18 +206,19 @@ struct AlbumPlaylistScreen: View {
                 }
                 if !songs.isEmpty {
                     actionRow(page: page, songs: songs)
-                        .padding(.top, 14)
+                        .padding(.top, 18)
                 }
             }
+            .padding(.top, 20)
             .padding(.horizontal, CollectionsMetrics.headerGutter)
-            .padding(.bottom, 14)
+            .padding(.bottom, 18)
         }
-        // Where the header sits against the page: past the foot of the artwork, its title is under
-        // the bar and the bar takes it (MainActivity's `detailScrolled`). Read as geometry rather
-        // than through a preference, which a scroll view does not re-send as it scrolls.
+        .frame(maxWidth: .infinity)
+        // Where the header sits against the page: past the foot of the sleeve, its title is under
+        // the bar and the bar takes it (MainActivity's `detailScrolled`).
         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("detail")).minY }) { minY in
-            guard artHeight > 0 else { return }
-            let now = -minY > artHeight - 40
+            guard sleeveSize > 0 else { return }
+            let now = -minY > sleeveSize + 24
             if now != bar.scrolled { withAnimation(.easeInOut(duration: 0.2)) { bar.scrolled = now } }
         }
     }
@@ -195,8 +226,8 @@ struct AlbumPlaylistScreen: View {
     @ViewBuilder
     private func creditLine(_ credit: String, artist: Song?, palette: ArtworkPalette) -> some View {
         let text = Text(credit)
-            .font(CollectionsType.title)
-            .foregroundStyle(palette.accentColor)
+            .font(CollectionsType.body)
+            .foregroundStyle(palette.onBackgroundVariantColor)
             .lineLimit(1)
         if let artist, let id = artist.artistId, !id.isEmpty {
             Button {
@@ -210,37 +241,40 @@ struct AlbumPlaylistScreen: View {
         }
     }
 
-    /// Every release action is a circle; five of them come down a size so the row stays inside the
-    /// header's gutter.
+    /// Release bar matching Android (`DetailScreen.kt`): `[Shuffle (50pt) | Wide White ▶ Play | + Library (50pt)]`,
+    /// or `[Wide White ▶ Play | Glass Shuffle]` when the release is already local on-device.
     private func actionRow(page: DetailPage, songs: [Song]) -> some View {
         let library = store.service.isSignedIn ? page.library : nil
-        let circles = (library == nil ? 0 : 1) + 3
-        let full = circles >= 4
-        let size: CGFloat = full ? 46 : 50
-        return HStack(spacing: full ? 8 : 10) {
-            if let library {
-                // A tick, not a filled plus: the pair reads "not yet / done", which is the state.
-                CircleIconButton(symbol: library.saved ? AppSymbol.check : AppSymbol.plus,
-                                 label: library.saved ? L10n.removeFromLibrary : L10n.addToLibrary,
-                                 size: size, haptic: library.saved ? .toggleOff : .toggleOn, identifier: "detail.library") {
+        let isLocal = LocalBrowseID.isLocal(browseId)
+        return HStack(spacing: 14) {
+            if isLocal {
+                PlayPill(expanded: true, size: 50) {
+                    player.play(songs, startAt: 0, source: source(page))
+                }
+                DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 50, identifier: "detail.shuffle") {
+                    player.shufflePlay(songs, source: source(page))
+                }
+            } else {
+                CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 50, haptic: .resume, identifier: "detail.shuffle") {
+                    player.shufflePlay(songs, source: source(page))
+                }
+                PlayPill(expanded: true, size: 50) {
+                    player.play(songs, startAt: 0, source: source(page))
+                }
+                CircleIconButton(
+                    symbol: library?.saved == true ? AppSymbol.check : AppSymbol.plus,
+                    label: library?.saved == true ? L10n.removeFromLibrary : L10n.addToLibrary,
+                    size: 50,
+                    haptic: library?.saved == true ? .toggleOff : .toggleOn,
+                    enabled: library != nil,
+                    identifier: "detail.library"
+                ) {
                     Task { await store.toggleLibrary(browseId) }
                 }
             }
-            CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: size, haptic: .resume, identifier: "detail.shuffle") {
-                player.shufflePlay(songs, source: source(page))
-            }
-            PlayPill(iconOnly: true, size: size) {
-                player.play(songs, startAt: 0, source: source(page))
-            }
-            CircleIconButton(symbol: searching ? AppSymbol.close : AppSymbol.search,
-                             label: searching ? L10n.closeSearch : L10n.searchThisList, size: size, identifier: "detail.search") {
-                if searching { closeSearch() } else { searching = true }
-            }
-            CircleIconButton(symbol: AppSymbol.more, label: L10n.more, size: size, identifier: "detail.more") {
-                openPageMenu(page: page, songs: songs)
-            }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 420)
+        .padding(.horizontal, CollectionsMetrics.headerGutter)
     }
 
     @ViewBuilder
@@ -326,7 +360,7 @@ struct AlbumPlaylistScreen: View {
     }
 
     private func closeSearch() {
-        searching = false
+        model.router.detailSearchingBrowseId = nil
         query = ""
         searchFocused = false
     }
@@ -343,12 +377,6 @@ struct AlbumPlaylistScreen: View {
     private func openSongMenu(_ song: Song, page: DetailPage) {
         let prepared = withAlbum(song, page: page).withFallbackArtwork(page.thumbnailUrl)
         model.router.present(.songActions(prepared))
-    }
-
-    private func openPageMenu(page: DetailPage, songs: [Song]) {
-        store.pageMenuContext = (browseId, songs.map { withAlbum($0, page: page).withFallbackArtwork(page.thumbnailUrl) })
-        model.router.present(.browseActions(BrowseItem(browseId: browseId, title: page.title, subtitle: page.subtitle,
-                                                       thumbnailUrl: page.thumbnailUrl, type: page.type)))
     }
 }
 
@@ -410,8 +438,8 @@ struct DetailSearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 46)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+        .background(palette.elevatedColor.opacity(0.62), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5))
         .padding(.horizontal, CollectionsMetrics.headerGutter)
         .padding(.bottom, 10)
     }

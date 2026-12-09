@@ -15,6 +15,8 @@ final class AppRouter {
     /// Each tab's pushed pages. Kept per tab so switching tabs and back keeps your place.
     var paths: [AppTab: [AppRoute]] = [:]
     var sheet: AppSheet?
+    /// Active browse id whose release-detail inline list search bar is expanded from the top bar.
+    var detailSearchingBrowseId: String?
     /// Screen-space frame of the card that triggered `.browseActions`, consumed by `FrostedBrowseMenuOverlay`.
     private(set) var menuSourceFrame: CGRect?
     @ObservationIgnored private var armedMenuSourceFrame: CGRect?
@@ -53,6 +55,13 @@ final class AppRouter {
 
     func setPath(_ path: [AppRoute], for tab: AppTab) {
         paths[tab] = path
+        if tab == selectedTab, let active = detailSearchingBrowseId {
+            let stillOnRoute = switch path.last {
+            case .album(let id, _), .playlist(let id, _): id == active
+            default: false
+            }
+            if !stillOnRoute { detailSearchingBrowseId = nil }
+        }
     }
 
     /// The tab bar: selects `tab`. Tapping the tab already showing pops it to its root, as iOS
@@ -64,16 +73,19 @@ final class AppRouter {
             paths[tab] = []
         }
         selectedTab = tab
+        detailSearchingBrowseId = nil
         if tab == .search { searchFocusRequest += 1 }
     }
 
     /// Pushes `route` on the current tab.
     func open(_ route: AppRoute) {
+        detailSearchingBrowseId = nil
         paths[selectedTab, default: []].append(route)
     }
 
     /// Pushes `route` on `tab`, switching to it.
     func open(_ route: AppRoute, in tab: AppTab) {
+        detailSearchingBrowseId = nil
         selectedTab = tab
         paths[tab, default: []].append(route)
     }
@@ -138,6 +150,7 @@ final class AppRouter {
     }
 
     func popToRoot() {
+        detailSearchingBrowseId = nil
         paths[selectedTab] = []
     }
 

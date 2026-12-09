@@ -159,33 +159,41 @@ struct CircleIconButton: View {
     let label: String
     var size: CGFloat = 50
     var haptic: Haptic = .tap
+    var enabled: Bool = true
     var identifier: String?
     let action: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let dark = colorScheme == .dark
+        let fill = dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06)
+        let stroke = dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
         Button {
             Haptics.shared.play(haptic)
             action()
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.38, weight: .semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary.opacity(enabled ? 1 : 0.42))
                 .frame(width: size, height: size)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+                .background(fill, in: Circle())
+                .overlay(Circle().strokeBorder(stroke, lineWidth: 0.75))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .disabled(!enabled)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier ?? "")
     }
 }
 
-/// The Play control (DetailScreen.kt's PlayPill): a fixed white surface with black content so the
-/// primary action survives every palette. Releases use the icon-only circle; the artist keeps the
-/// labelled pill.
+/// The Play control (DetailScreen.kt's PlayPill / ActionPill): fixed white capsule with black
+/// ink on dark and light artwork backgrounds alike. Releases expand it to fill between Shuffle
+/// and Add to Library; Artist pages keep it compact.
 struct PlayPill: View {
     var iconOnly = false
+    var expanded = false
     var size: CGFloat = 50
     let action: () -> Void
 
@@ -203,13 +211,52 @@ struct PlayPill: View {
             }
             .foregroundStyle(.black)
             .frame(width: iconOnly ? size : nil, height: size)
-            .padding(.horizontal, iconOnly ? 0 : 32)
+            .frame(maxWidth: expanded ? .infinity : nil)
+            .padding(.horizontal, iconOnly ? 0 : (expanded ? 20 : 32))
             .background(Color.white, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.play)
         .accessibilityIdentifier("detail.play")
+    }
+}
+
+/// Translucent secondary action pill for on-device releases (`Play` white pill alongside `Shuffle` pill).
+struct DetailSecondaryPill: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 50
+    var haptic: Haptic = .resume
+    var identifier: String?
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let fill = dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06)
+        let stroke = dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
+        Button {
+            Haptics.shared.play(haptic)
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.system(size: 16, weight: .semibold))
+                Text(label).font(CollectionsType.title)
+            }
+            .foregroundStyle(.primary)
+            .frame(height: size)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .background(fill, in: Capsule())
+            .overlay(Capsule().strokeBorder(stroke, lineWidth: 0.75))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier ?? "")
     }
 }
 

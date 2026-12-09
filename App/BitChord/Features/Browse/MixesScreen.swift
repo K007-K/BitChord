@@ -37,6 +37,18 @@ struct MixesScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .task(id: model.accounts.listenerKey) {
             #if DEBUG
+            if BrowseDebugLaunch.take("radio:demoDetail") != nil {
+                mixes.loadDemo()
+                let demoRelease = BrowseItem(
+                    browseId: "VLRDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs",
+                    title: "Today's Biggest Hits",
+                    subtitle: "Playlist",
+                    thumbnailUrl: nil,
+                    type: .playlist
+                )
+                model.router.open(AppRoute.item(demoRelease))
+                return
+            }
             if BrowseDebugLaunch.take("radio:demoMenu") != nil {
                 mixes.loadDemo()
                 await Task.yield()

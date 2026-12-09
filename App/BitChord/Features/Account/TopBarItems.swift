@@ -51,6 +51,23 @@ struct TopBarPlacement: Equatable {
             return nil
         }
     }
+
+    /// Browse id when positioned on an album or playlist detail page (`isReleaseDetail`).
+    var releaseBrowseId: String? {
+        guard showsItems else { return nil }
+        switch route {
+        case .album(let browseId, _), .playlist(let browseId, _): return browseId
+        default: return nil
+        }
+    }
+
+    var isReleaseDetail: Bool { releaseBrowseId != nil }
+
+    /// Android leaves the profile avatar off album/playlist detail pages (already crowded by
+    /// Search / Sort / More), matching Apple Music's release top bar.
+    var showsAccountButton: Bool {
+        showsItems && !isReleaseDetail
+    }
 }
 
 extension View {
@@ -81,15 +98,93 @@ private struct AppTopBarItems: ViewModifier {
                         .accessibilityLabel(L10n.listeningHistory)
                         .accessibilityIdentifier("topBar.history")
                     }
+                    if let releaseId = placement.releaseBrowseId {
+                        DetailTopBarSearchButton(browseId: releaseId)
+                    }
                     switch placement.sortButton {
                     case .songs(let browseId): SongSortButton(browseId: browseId)
                     case .library: LibrarySortButton()
                     case nil: EmptyView()
                     }
+                    if let releaseId = placement.releaseBrowseId {
+                        DetailTopBarMoreButton(browseId: releaseId)
+                    }
                     TopBarDownloadButton()
-                    TopBarAccountButton()
+                    if placement.showsAccountButton {
+                        TopBarAccountButton()
+                    }
                 }
             }
+        }
+    }
+}
+
+private final class TopBarButtonFrameBox {
+    var rect: CGRect = .zero
+}
+
+private struct DetailTopBarSearchButton: View {
+    let browseId: String
+    @Environment(AppModel.self) private var model: AppModel?
+    @Environment(AppRouter.self) private var router: AppRouter?
+
+    var body: some View {
+        let songs = model.map { CollectionsStore.shared(for: $0).page(browseId)?.songs.value ?? [] } ?? []
+        if !songs.isEmpty, let router {
+            let searching = router.detailSearchingBrowseId == browseId
+            Button {
+                Haptics.shared.play(.tap)
+                router.detailSearchingBrowseId = searching ? nil : browseId
+            } label: {
+                Image(systemName: searching ? AppSymbol.close : AppSymbol.search)
+            }
+            .accessibilityLabel(searching ? L10n.closeSearch : L10n.searchThisList)
+            .accessibilityIdentifier("detail.search")
+        }
+    }
+}
+
+private struct DetailTopBarMoreButton: View {
+    let browseId: String
+    @Environment(AppModel.self) private var model: AppModel?
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(AppSettings.self) private var settings: AppSettings?
+    @State private var frameBox = TopBarButtonFrameBox()
+
+    var body: some View {
+        if let model,
+           let page = CollectionsStore.shared(for: model).page(browseId),
+           let rawSongs = page.songs.value,
+           !rawSongs.isEmpty {
+            Button {
+                let store = CollectionsStore.shared(for: model)
+                let sort = settings?.detailSongSort(for: browseId) ?? .default
+                let sorted = rawSongs.sortedForDetail(sort)
+                let stamped = sorted.map { song -> Song in
+                    var copy = song.withFallbackArtwork(page.thumbnailUrl)
+                    if page.type == .album, copy.albumName == nil {
+                        copy.albumName = page.title
+                    }
+                    return copy
+                }
+                store.pageMenuContext = (browseId, stamped)
+                Haptics.shared.play(.tap)
+                let item = BrowseItem(
+                    browseId: browseId,
+                    title: page.title,
+                    subtitle: page.subtitle,
+                    thumbnailUrl: page.thumbnailUrl,
+                    type: page.type
+                )
+                router?.present(.browseActions(item), sourceFrame: frameBox.rect)
+            } label: {
+                Image(systemName: AppSymbol.more)
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                frameBox.rect = rect
+            }
+            .accessibilityLabel(L10n.more)
+            .accessibilityIdentifier("detail.more")
         }
     }
 }

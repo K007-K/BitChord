@@ -610,7 +610,7 @@ struct FrostedBrowseMenuOverlay: View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         let rimColor = dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08)
 
-        return BrowseActionsSheet(item: item, showsHeader: !isFromCard, embeddedInOverlay: true)
+        return BrowseActionsSheet(item: item, showsHeader: false, embeddedInOverlay: true)
             .frame(width: width)
             .frame(maxHeight: maxHeight)
             .fixedSize(horizontal: false, vertical: true)
@@ -725,8 +725,31 @@ private struct OverlayPlacement {
         var cardTop = idealTop
         let menuBelow: Bool
         if !hasCard {
-            menuBelow = true
-        } else if idealTop + cardSize.height + gap + estMenuHeight <= safeBottom {
+            let anchorAlignEnd = anchor.midX > width / 2
+            let anchorBelow = anchor.midY < height / 2
+            let rawLeft = anchorAlignEnd ? (anchor.maxX - menuWidth) : anchor.minX
+            let anchoredMenuLeft = min(
+                max(margin, rawLeft),
+                max(margin, width - margin - menuWidth)
+            )
+            let anchoredMenuTop = anchorBelow
+                ? min(max(safeTop, anchor.maxY + 8), max(safeTop, safeBottom - estMenuHeight))
+                : max(safeTop, min(safeBottom - estMenuHeight, anchor.minY - 8 - estMenuHeight))
+            return OverlayPlacement(
+                stationSide: stationSide,
+                menuWidth: menuWidth,
+                maxMenuHeight: maxMenuHeight,
+                cardCenterX: width / 2,
+                cardCenterY: height / 2,
+                menuCenterX: anchoredMenuLeft + menuWidth / 2,
+                menuCenterY: anchoredMenuTop + estMenuHeight / 2,
+                alignEnd: anchorAlignEnd,
+                menuBelow: anchorBelow,
+                travelDx: 0,
+                travelDy: 0
+            )
+        }
+        if idealTop + cardSize.height + gap + estMenuHeight <= safeBottom {
             menuBelow = true
         } else if idealTop - gap - estMenuHeight >= safeTop {
             menuBelow = false
@@ -743,13 +766,7 @@ private struct OverlayPlacement {
             max(margin, rawMenuLeft),
             max(margin, width - margin - menuWidth)
         )
-        let menuTop = if !hasCard {
-            min(max(safeTop, anchor.midY - estMenuHeight / 2), max(safeTop, safeBottom - estMenuHeight))
-        } else if menuBelow {
-            cardTop + cardSize.height + gap
-        } else {
-            cardTop - gap - estMenuHeight
-        }
+        let menuTop = menuBelow ? (cardTop + cardSize.height + gap) : (cardTop - gap - estMenuHeight)
 
         return OverlayPlacement(
             stationSide: stationSide,
