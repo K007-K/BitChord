@@ -14,9 +14,13 @@ import UniformTypeIdentifiers
 // bar's large title and its always-visible search field here — the native form of the same
 // layout. Rows are grouped in an inset grouped list, which is what Android drew by hand.
 
-/// Grouped settings with search. Opened from the account avatar (signed out) or the account
-/// selector's "Open settings" (`AppRoute.settings`).
+/// Grouped settings Hub & sub-pages (ports `SettingsScreen(section = ...)` in
+/// `SettingsSheet.kt`). Opened from the account avatar or the account selector's "Settings"
+/// (`AppRoute.settings`).
 struct SettingsScreen: View {
+    /// Nil for the main Settings Hub; non-nil for a dedicated category sub-page.
+    var category: SettingsCategory? = nil
+
     @Environment(AppModel.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
@@ -47,26 +51,39 @@ struct SettingsScreen: View {
     @State private var showImporter = false
 
     var body: some View {
-        let search = SettingsSearch(query)
-        let groups = SettingsCatalog.groups(visibility: visibility, search: search)
+        let search = SettingsSearch(category == nil ? query : "")
+        let isHub = category == nil && search.isBlank
+        let groups: [SettingsGroupSpec] = if let category {
+            SettingsCatalog.groups(for: category, visibility: visibility)
+        } else if search.isBlank {
+            SettingsCatalog.hubGroups(visibility: visibility)
+        } else {
+            SettingsCatalog.groups(visibility: visibility, search: search)
+        }
+        let appInfo = SettingsCatalog.appInfoGroup(visibility: visibility)
+
         ScrollViewReader { proxy in
             List {
                 ForEach(groups) { group in
-                    SettingsGroup(header: group.header) {
-                        ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, spec in
-                            let nextIsSub = index + 1 < group.rows.count && group.rows[index + 1].isSubRow
-                            rowView(spec.id)
-                                .id(spec.id)
-                                .listRowSeparator(nextIsSub ? .hidden : .automatic, edges: .bottom)
-                                .listRowSeparator(spec.isSubRow && index > 0 ? .hidden : .automatic, edges: .top)
+                    groupSection(group, topSpacing: category != nil ? 12 : 26)
+                }
+
+                if isHub {
+                    SettingsGroup(header: nil, topSpacing: 26) {
+                        ForEach(SettingsCategory.allCases) { item in
+                            SettingsRow(symbol: item.symbol, title: item.title) {
+                                router.open(.settingsCategory(item))
+                            }
+                            .accessibilityIdentifier("settings.category.\(item.rawValue)")
                         }
                     }
-                    .id(group.id)
+
+                    groupSection(appInfo, topSpacing: 26)
                 }
 
                 // Read after every group has had its turn at the query, which is what makes this
                 // an accurate "nothing here" rather than a guess.
-                if groups.isEmpty {
+                if category == nil, !search.isBlank, groups.isEmpty {
                     Section {
                         Text(L10n.settingsSearchEmpty(query))
                             .foregroundStyle(.secondary)
@@ -77,9 +94,9 @@ struct SettingsScreen: View {
                     }
                 }
 
-                // The version line is the page's colophon, not a setting: it goes when the list is
-                // narrowed to a few rows.
-                if search.isBlank {
+                // The version line is the page's colophon, not a setting: it goes when searching or
+                // inside a sub-page.
+                if isHub {
                     Section {
                         SettingsColophon()
                             .padding(.top, 8)
@@ -96,9 +113,15 @@ struct SettingsScreen: View {
                 if let first = groups.first { proxy.scrollTo(first.id, anchor: .top) }
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.settingsSearchHint)
-        .background { SearchFieldRedraw() }
-        .navigationTitle(L10n.settings)
+        .modifier(SettingsHubSearchableModifier(enabled: category == nil, query: $query))
+        .onAppear {
+            #if DEBUG
+            if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
+                query = presetQuery
+            }
+            #endif
+        }
+        .navigationTitle(category?.title ?? L10n.settings)
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(isPresented: $openingSpotifyCanvas) { SpotifyCanvasSetupScreen() }
         .navigationDestination(isPresented: $openingWidgets) { WidgetsScreen() }
@@ -167,6 +190,20 @@ struct SettingsScreen: View {
         return try Data(contentsOf: url)
     }
 
+    @ViewBuilder
+    private func groupSection(_ group: SettingsGroupSpec, topSpacing: CGFloat) -> some View {
+        SettingsGroup(header: group.header, topSpacing: topSpacing) {
+            ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, spec in
+                let nextIsSub = index + 1 < group.rows.count && group.rows[index + 1].isSubRow
+                rowView(spec.id)
+                    .id(spec.id)
+                    .listRowSeparator(nextIsSub ? .hidden : .automatic, edges: .bottom)
+                    .listRowSeparator(spec.isSubRow && index > 0 ? .hidden : .automatic, edges: .top)
+            }
+        }
+        .id(group.id)
+    }
+
     // MARK: - Rows
 
     @ViewBuilder
@@ -175,9 +212,13 @@ struct SettingsScreen: View {
         switch id {
         case .account:
             let account = app.accounts.account
-            SettingsRow(symbol: "person.fill", title: L10n.accountIntegrations,
-                        subtitle: account.map(\.email).flatMap { $0.isEmpty ? nil : $0 }
-                            ?? (app.accounts.isSignedIn ? L10n.signedIn : L10n.notSignedIn)) {
+            SettingsRow(
+                symbol: "person.fill",
+                avatarURL: app.accounts.isSignedIn ? account?.thumbnailUrl : nil,
+                title: L10n.accountIntegrations,
+                subtitle: account.map(\.email).flatMap { $0.isEmpty ? nil : $0 }
+                    ?? (app.accounts.isSignedIn ? L10n.signedIn : L10n.notSignedIn)
+            ) {
                 router.open(.account)
             }
         case .listenTogether:
@@ -296,15 +337,22 @@ struct SettingsScreen: View {
                 HStack(spacing: SettingsMetrics.iconGap) {
                     SettingsIcon(symbol: "circle.lefthalf.filled")
                     Text(L10n.theme)
+                        .font(.body)
                         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 }
-                Picker(L10n.theme, selection: $settings.themeMode) {
-                    ForEach(ThemeMode.allCases) { mode in
-                        Text(mode.settingsLabel).tag(mode)
-                    }
+                PillSegmentedControl(
+                    options: ThemeMode.allCases.map { mode in
+                        PillSegmentedOption(
+                            value: mode,
+                            title: mode.settingsLabel,
+                            accessibilityIdentifier: "settings.theme.\(mode.rawValue)"
+                        )
+                    },
+                    selection: settings.themeMode
+                ) { mode in
+                    settings.themeMode = mode
                 }
-                .pickerStyle(.segmented)
-                .sensoryFeedback(.selection, trigger: settings.themeMode)
+                .padding(.leading, SettingsMetrics.textInset)
             }
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
         case .reduceAnimation:
@@ -622,6 +670,49 @@ extension AutomixPerformanceMode {
         }
     }
 }
+
+// MARK: - Searchable Hub Modifier
+
+private struct SettingsHubSearchableModifier: ViewModifier {
+    let enabled: Bool
+    @Binding var query: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.settingsSearchHint)
+                .background { SearchFieldRedraw() }
+        } else {
+            content
+        }
+    }
+}
+
+#if DEBUG
+enum SettingsDebugLaunch {
+    @MainActor private static var consumedOpen = false
+    @MainActor private static var consumedQuery = false
+
+    static var rawTarget: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-settingsOpen"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
+
+    @MainActor static func take() -> String? {
+        guard !consumedOpen, let rawTarget else { return nil }
+        consumedOpen = true
+        return rawTarget
+    }
+
+    @MainActor static func takeSearchQuery() -> String? {
+        guard !consumedQuery, let rawTarget, rawTarget.hasPrefix("search:") else { return nil }
+        consumedQuery = true
+        return String(rawTarget.dropFirst("search:".count)).replacingOccurrences(of: "+", with: " ")
+    }
+}
+#endif
 
 // MARK: - Colophon
 

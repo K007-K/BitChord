@@ -85,6 +85,7 @@ enum AppRoute: Hashable {
     case folder(LocalFolder)
     case networkLibrary(NetworkLibraryKind)
     case settings
+    case settingsCategory(SettingsCategory)
     case widgets
     case equalizer
     case sources
@@ -108,6 +109,14 @@ enum AppRoute: Hashable {
         case .playlist(let id, _): return .playlist(browseId: id, seed: nil)
         case .artist(let id, _): return .artist(browseId: id, seed: nil)
         default: return self
+        }
+    }
+
+    /// True when the route belongs to Settings or Account & integrations so top-bar actions stay hidden.
+    var isSettingsOrAccount: Bool {
+        switch self {
+        case .settings, .settingsCategory, .account: return true
+        default: return false
         }
     }
 

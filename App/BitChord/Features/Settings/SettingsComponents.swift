@@ -101,10 +101,25 @@ struct SettingsRowText: View {
     }
 }
 
-/// The standard row: glyph, title, optional subtitle, and on the trailing edge either `trailing`
-/// (a switch) or the current `value` followed by a chevron when the row opens something.
+/// A user's circular avatar inside a Settings row, matching ``SettingsIcon`` width so text aligns.
+private struct SettingsAvatarIcon: View {
+    let rawURL: String
+    @ScaledMetric(relativeTo: .body) private var box: CGFloat = SettingsMetrics.iconSize
+
+    var body: some View {
+        ArtworkImage(rawURL, pixels: 72, cornerRadius: box / 2, placeholderSymbol: AppSymbol.account)
+            .frame(width: box, height: box)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+    }
+}
+
+/// The standard row: glyph (or circular avatar), title, optional subtitle, and on the trailing edge
+/// either `trailing` (a switch) or the current `value` followed by a chevron when the row opens
+/// something.
 struct SettingsRow<Trailing: View>: View {
     var symbol: String?
+    var avatarURL: String? = nil
     let title: String
     var subtitle: String?
     var value: String?
@@ -117,7 +132,10 @@ struct SettingsRow<Trailing: View>: View {
     var body: some View {
         let stacked = typeSize.isAccessibilitySize
         let content = HStack(spacing: 0) {
-            if let symbol {
+            if let avatarURL, !avatarURL.isEmpty {
+                SettingsAvatarIcon(rawURL: avatarURL)
+                Spacer().frame(width: SettingsMetrics.iconGap)
+            } else if let symbol {
                 SettingsIcon(symbol: symbol)
                 Spacer().frame(width: SettingsMetrics.iconGap)
             }
@@ -151,9 +169,10 @@ struct SettingsRow<Trailing: View>: View {
 }
 
 extension SettingsRow where Trailing == EmptyView {
-    init(symbol: String? = nil, title: String, subtitle: String? = nil, value: String? = nil, badge: String? = nil,
-         enabled: Bool = true, action: (() -> Void)? = nil) {
+    init(symbol: String? = nil, avatarURL: String? = nil, title: String, subtitle: String? = nil,
+         value: String? = nil, badge: String? = nil, enabled: Bool = true, action: (() -> Void)? = nil) {
         self.symbol = symbol
+        self.avatarURL = avatarURL
         self.title = title
         self.subtitle = subtitle
         self.value = value

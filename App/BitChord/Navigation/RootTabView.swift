@@ -401,7 +401,14 @@ struct RootTabView: View {
         case .signIn: router.present(.googleSignIn)
         case .library: router.selectedTab = .library
         case nil:
-            if let browseTarget = BrowseDebugLaunch.target {
+            if let settingsTarget = SettingsDebugLaunch.take() {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                router.open(.settings)
+                if let cat = SettingsCategory(rawValue: settingsTarget) {
+                    router.open(.settingsCategory(cat))
+                }
+            } else if let browseTarget = BrowseDebugLaunch.target {
                 if ["search", "searchLibrary", "searchAddons", "searchAddonsDemo"].contains(browseTarget) {
                     try? await Task.sleep(for: .milliseconds(600))
                     guard !Task.isCancelled else { return }
@@ -562,6 +569,8 @@ struct RouteDestination: View {
             NetworkLibraryScreen(kind: kind)
         case .settings:
             SettingsScreen()
+        case .settingsCategory(let category):
+            SettingsScreen(category: category)
         case .widgets:
             WidgetsScreen()
         case .equalizer:

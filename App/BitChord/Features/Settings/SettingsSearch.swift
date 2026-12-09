@@ -72,6 +72,46 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case smartVersionAlignment, showBestPart, showNerdStats, appIcon, keepDiagnosticLog, shareDiagnosticLog
 }
 
+/// The grouped Settings pages opened from the main Settings Hub (Android `SettingsCategory`).
+enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
+    case downloads
+    case playback
+    case appearance
+    case storage
+    case yourData
+    case miscellaneous
+    case language
+    case advanced
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .downloads: L10n.downloads
+        case .playback: L10n.playback
+        case .appearance: L10n.appearance
+        case .storage: L10n.storage
+        case .yourData: L10n.yourData
+        case .miscellaneous: L10n.miscellaneous
+        case .language: L10n.language
+        case .advanced: L10n.advancedOptions
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .downloads: "arrow.down.circle"
+        case .playback: "play.circle"
+        case .appearance: "circle.lefthalf.filled"
+        case .storage: "internaldrive"
+        case .yourData: "chart.bar.fill"
+        case .miscellaneous: "ellipsis.circle"
+        case .language: "globe"
+        case .advanced: "wrench.and.screwdriver"
+        }
+    }
+}
+
 /// One searchable setting: what somebody might type looking for it, and whether it is drawn as
 /// part of the row above it (Android's `divided = false`) rather than as a setting of its own.
 struct SettingsRowSpec: Hashable, Identifiable {
@@ -83,7 +123,7 @@ struct SettingsRowSpec: Hashable, Identifiable {
 /// One group of rows under an optional header.
 struct SettingsGroupSpec: Hashable, Identifiable {
     let id: String
-    let header: String?
+    var header: String?
     var rows: [SettingsRowSpec]
 }
 
@@ -106,6 +146,33 @@ struct SettingsVisibility: Hashable {
 
 /// The Settings screen's rows, grouped and filtered.
 enum SettingsCatalog {
+    /// Groups rendered on the main Settings Hub when no search query is entered (Account + Audio quality).
+    static func hubGroups(visibility: SettingsVisibility) -> [SettingsGroupSpec] {
+        allGroups(visibility: visibility).filter { $0.id == "account" || $0.id == "audioQuality" }
+    }
+
+    /// Compact app-feature & info card (`Widgets`, `Check for Updates`, `About & Developer`) at the
+    /// foot of the main Settings Hub above the colophon.
+    static func appInfoGroup(visibility: SettingsVisibility) -> SettingsGroupSpec {
+        let infoIds: Set<String> = ["widgets", "checkForUpdates", "about"]
+        let rows = allGroups(visibility: visibility)
+            .filter { infoIds.contains($0.id) }
+            .flatMap(\.rows)
+        return SettingsGroupSpec(id: "appInfo", header: nil, rows: rows)
+    }
+
+    /// Groups for a single category sub-page, hiding the redundant section header because the
+    /// navigation title already names the category (matching Android `search.inPage`).
+    static func groups(for category: SettingsCategory, visibility: SettingsVisibility) -> [SettingsGroupSpec] {
+        allGroups(visibility: visibility)
+            .filter { $0.id == category.rawValue }
+            .map { group in
+                var copy = group
+                copy.header = nil
+                return copy
+            }
+    }
+
     /// Every group that has a row answering `search`, with only those rows, in Android's order. An
     /// empty result is the "no settings match" state.
     static func groups(visibility: SettingsVisibility, search: SettingsSearch) -> [SettingsGroupSpec] {
