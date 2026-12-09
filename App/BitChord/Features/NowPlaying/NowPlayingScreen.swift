@@ -61,7 +61,6 @@ struct NowPlayingScreen: View {
 
                 PlayerSongMenuOverlayHost(
                     song: player.currentSong,
-                    artworkImage: player.currentSong.flatMap { model.artwork.image ?? PlayerArtworkLoader.standIn(for: $0) },
                     size: fullSize,
                     insets: proxy.safeAreaInsets,
                     isOpen: model.sheet == .songActions,
