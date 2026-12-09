@@ -39,7 +39,7 @@ struct RootTabView: View {
         @Bindable var router = router
         tabShell
         .overlay(alignment: .bottom) {
-            if #available(iOS 26.1, *) {
+            if #available(iOS 26.1, *), !router.nowPlaying.isPresented {
                 QueueNoticeOverlay(bottomPadding: player.currentSong != nil ? 132 : 82)
             }
         }
@@ -402,11 +402,15 @@ struct RootTabView: View {
         case .library: router.selectedTab = .library
         case nil:
             if let browseTarget = BrowseDebugLaunch.target,
-               browseTarget == "songMenu" || browseTarget == "songPopover" {
+               ["songMenu", "songPopover", "playlistPicker", "newPlaylist"].contains(browseTarget) {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
                 let sample = BrowseDebugLaunch.sampleRecents[0]
-                if browseTarget == "songPopover" {
+                if browseTarget == "playlistPicker" {
+                    router.present(.playlistPicker([sample]))
+                } else if browseTarget == "newPlaylist" {
+                    router.present(.playlistPicker([]))
+                } else if browseTarget == "songPopover" {
                     let screenWidth = UIApplication.shared.connectedScenes
                         .compactMap { ($0 as? UIWindowScene)?.windows.first(where: \.isKeyWindow)?.bounds.width }
                         .first ?? 393
@@ -494,34 +498,6 @@ private struct LegacyBottomAccessoryModifier: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-/// Floating toast above the iOS 26 Liquid Glass dock for queue feedback messages.
-private struct QueueNoticeOverlay: View {
-    let bottomPadding: CGFloat
-    @Environment(PlayerController.self) private var player
-    @Environment(AppSettings.self) private var settings
-
-    var body: some View {
-        Group {
-            if let notice = player.notice {
-                QueueNoticeView(notice: notice, reduceBlur: settings.reduceDynamicBlur)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .padding(.bottom, bottomPadding)
-                    .task(id: notice.id) {
-                        do {
-                            try await Task.sleep(for: .seconds(2.5))
-                        } catch {
-                            return
-                        }
-                        guard !Task.isCancelled, player.notice?.id == notice.id else { return }
-                        withAnimation(.easeOut(duration: 0.25)) { player.notice = nil }
-                    }
-            }
-        }
-        .animation(.spring(duration: 0.3), value: player.notice?.id)
-        .animation(.spring(duration: 0.3), value: bottomPadding)
     }
 }
 
@@ -617,7 +593,9 @@ struct SheetDestination: View {
                 .presentationDetents([.medium, .large])
         case .playlistPicker(let songs):
             PlaylistPickerSheet(songs: songs)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+                .presentationBackground(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }))
         case .reorderPlaylist(let item):
             PlaylistReorderSheet(item: item)
         case .downloadManager:

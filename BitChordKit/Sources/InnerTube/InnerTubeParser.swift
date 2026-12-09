@@ -1253,9 +1253,9 @@ public enum InnerTubeParser {
     }
 
     /// Playlist-id prefixes nothing can be added to: `LM` is Liked Music (a song joins it by being
-    /// liked), `SE` is Episodes for Later, `RD` is a generated radio mix, and `OLAK`/`MPRE` are
-    /// albums wearing a playlist id.
-    private static let notEditable = ["LM", "SE", "RD", "OLAK", "MPRE"]
+    /// liked), `SE` is Episodes for Later, `RD` is a generated radio mix, `OLAK`/`MPRE` are
+    /// albums wearing a playlist id, and `LR` are auto-generated Recap playlists ("Made for …").
+    private static let notEditable = ["LM", "SE", "RD", "OLAK", "MPRE", "LR"]
 
     /// YouTube nests this badge differently across search, album and queue renderers. Nil (not
     /// false) when absent: several renderer shapes simply omit badges, which is no proof of a clean

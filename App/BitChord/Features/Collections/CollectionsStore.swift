@@ -379,6 +379,24 @@ final class CollectionsStore {
         playlistOwned[browseId] = owned
     }
 
+    private static func remoteSongs(from songs: [Song]) -> [Song] {
+        var seen = Set<String>()
+        var unique: [Song] = []
+        unique.reserveCapacity(songs.count)
+        for song in songs {
+            let id = song.videoId.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty,
+                  !id.hasPrefix("file:"),
+                  !id.hasPrefix("ipod-library:"),
+                  !id.hasPrefix("content:"),
+                  !id.hasPrefix("local:"),
+                  !id.hasPrefix("src:"),
+                  seen.insert(id).inserted else { continue }
+            unique.append(song)
+        }
+        return unique
+    }
+
     /// Adds `songs` to `playlist` from the picker. Not optimistic: YouTube has no objection to a
     /// duplicate, so the playlist is checked first (its open page, or a fresh fetch) and a track
     /// already in it is never sent. Returns whether everything was already there, for the notice;
@@ -386,18 +404,30 @@ final class CollectionsStore {
     @discardableResult
     func addToPlaylist(_ playlist: UserPlaylist, songs: [Song]) async -> Bool? {
         guard service.isSignedIn, !songs.isEmpty else { return nil }
+        let eligible = Self.remoteSongs(from: songs)
+        guard !eligible.isEmpty else {
+            collectionsLog.error("Add to playlist \(playlist.browseId, privacy: .public) skipped: no YouTube track IDs")
+            return nil
+        }
         var known = pages[playlist.browseId]?.songs.value
         if known == nil { known = try? await service.allSongs(playlist.browseId) }
         let knownIds = Set((known ?? []).map(\.videoId))
-        let fresh = songs.filter { !knownIds.contains($0.videoId) }
+        let fresh = eligible.filter { !knownIds.contains($0.videoId) }
         if fresh.isEmpty { return true }
         do {
-            let added = try await service.addToPlaylist(playlistId: playlist.playlistId, videoIds: fresh.map(\.videoId))
+            var added: [String: String] = [:]
+            let batchSize = 50
+            for start in stride(from: 0, to: fresh.count, by: batchSize) {
+                let chunk = Array(fresh[start..<min(start + batchSize, fresh.count)])
+                let result = try await service.addToPlaylist(playlistId: playlist.playlistId, videoIds: chunk.map(\.videoId))
+                for (videoId, setVideoId) in result { added[videoId] = setVideoId }
+            }
             libraryStale = true
             for song in fresh { appendToOpenPlaylist(playlist.browseId, song: song, setVideoId: added[song.videoId]) }
             onPlaylistChanged(playlist.browseId, playlist.title, playlist.thumbnailUrl)
             return false
         } catch {
+            collectionsLog.error("Add to playlist \(playlist.browseId, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }
@@ -430,13 +460,35 @@ final class CollectionsStore {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? L10n.newPlaylist : trimmed
         let listener = service.listenerKey
-        guard let playlistId = try? await service.createPlaylist(title: name, privacy: privacy, videoIds: songs.map(\.videoId)),
-              listener == service.listenerKey else { return }
+        let eligible = Self.remoteSongs(from: songs)
+        let batchSize = 50
+        let initial = Array(eligible.prefix(batchSize))
+        let playlistId: String
+        do {
+            playlistId = try await service.createPlaylist(title: name, privacy: privacy, videoIds: initial.map(\.videoId))
+        } catch {
+            collectionsLog.error("Create playlist failed: \(error.localizedDescription, privacy: .public)")
+            notify(L10n.failed, AppSymbol.error)
+            return
+        }
+        var addedCount = initial.count
+        if eligible.count > batchSize {
+            for start in stride(from: batchSize, to: eligible.count, by: batchSize) {
+                let chunk = Array(eligible[start..<min(start + batchSize, eligible.count)])
+                do {
+                    _ = try await service.addToPlaylist(playlistId: playlistId, videoIds: chunk.map(\.videoId))
+                    addedCount += chunk.count
+                } catch {
+                    collectionsLog.error("Follow-up create chunk for \(playlistId, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
+        guard listener == service.listenerKey else { return }
         let created = UserPlaylist(
             playlistId: playlistId,
             title: name,
-            subtitle: songs.isEmpty ? "" : L10n.songCountPlural(songs.count),
-            thumbnailUrl: songs.first?.thumbnailUrl
+            subtitle: addedCount == 0 ? "" : L10n.songCountPlural(addedCount),
+            thumbnailUrl: eligible.first?.thumbnailUrl
         )
         // The owner by construction, so its card is editable the moment it appears.
         setPlaylistOwned(created.browseId, true, askedBy: listener)
@@ -445,6 +497,9 @@ final class CollectionsStore {
         editPlaylistShelf { items in
             [ShelfItem(title: created.title, subtitle: created.subtitle, thumbnailUrl: created.thumbnailUrl, videoId: nil, browseId: created.browseId)]
                 + items.filter { $0.browseId != created.browseId }
+        }
+        if !songs.isEmpty {
+            notify(addedCount > 0 ? L10n.songAddedToPlaylist : L10n.failed, addedCount > 0 ? AppSymbol.playlistAdd : AppSymbol.error)
         }
     }
 

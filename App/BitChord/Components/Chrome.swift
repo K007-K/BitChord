@@ -138,6 +138,35 @@ struct QueueNoticeView: View {
     }
 }
 
+/// Floating auto-dismissing toast for queue and playlist feedback across tabs and Now Playing.
+struct QueueNoticeOverlay: View {
+    let bottomPadding: CGFloat
+    @Environment(PlayerController.self) private var player
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        Group {
+            if let notice = player.notice {
+                QueueNoticeView(notice: notice, reduceBlur: settings.reduceDynamicBlur)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, bottomPadding)
+                    .task(id: notice.id) {
+                        do {
+                            try await Task.sleep(for: .seconds(2.5))
+                        } catch {
+                            return
+                        }
+                        guard !Task.isCancelled, player.notice?.id == notice.id else { return }
+                        withAnimation(.easeOut(duration: 0.25)) { player.notice = nil }
+                    }
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(.spring(duration: 0.3), value: player.notice?.id)
+        .animation(.spring(duration: 0.3), value: bottomPadding)
+    }
+}
+
 /// Blurred, dimmed artwork filling a page's background (ArtworkBackdrop.kt), for Now Playing and
 /// page headers.
 struct ArtworkBackdrop: View {

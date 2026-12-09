@@ -550,6 +550,8 @@ enum L10n {
     static var filterNonMusicAudio: String { tr("filter_non_music_audio") }
     /// Hides clips under 30 seconds, WAV files, voice notes, recordings and system sounds
     static var filterNonMusicAudioSubtitle: String { tr("filter_non_music_audio_subtitle") }
+    /// Find a playlist
+    static var findAPlaylist: String { tr("find_a_playlist") }
     /// First button
     static var firstButton: String { tr("first_button") }
     /// French
@@ -1082,6 +1084,8 @@ enum L10n {
     static var noLyricsFound: String { tr("no_lyrics_found") }
     /// None. Lyrics will not be fetched.
     static var noLyricsSourcesEnabled: String { tr("no_lyrics_sources_enabled") }
+    /// No playlists match “%1$s”
+    static func noPlaylistsMatch(_ a1: String) -> String { String(format: tr("no_playlists_match"), locale: LanguageBundle.locale, a1) }
     /// No playlists yet. Use the row above to create one.
     static var noPlaylistsYet: String { tr("no_playlists_yet") }
     /// No results

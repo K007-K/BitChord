@@ -1,5 +1,6 @@
 import BitChordCore
 import SwiftUI
+import UIKit
 
 /// Where a track goes: one of the account's playlists, or a new one (ports
 /// ui/components/PlaylistPickerSheet.kt, with the callbacks MainActivity.kt wires into it).
@@ -9,8 +10,8 @@ import SwiftUI
 /// track. Opened with no tracks — the Library's New playlist tile — it goes straight to the form.
 ///
 /// Playlists are ticked rather than picked: one track often belongs in more than one list, and a
-/// sheet that closed on the first tap meant opening it again for each. The button adds to every
-/// ticked playlist at once.
+/// sheet that closed on the first tap meant opening it again for each. The top-right checkmark
+/// confirms every ticked playlist at once.
 struct PlaylistPickerSheet: View {
     let songs: [Song]
 
@@ -21,6 +22,9 @@ struct PlaylistPickerSheet: View {
     @State private var searchQuery = ""
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
+    private var sheetBackground: Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
+    }
 
     init(songs: [Song]) {
         self.songs = songs
@@ -30,16 +34,22 @@ struct PlaylistPickerSheet: View {
     var body: some View {
         Group {
             if creating {
-                NewPlaylistForm(onBack: songs.isEmpty ? nil : { creating = false }) { title, privacy in
+                NewPlaylistForm(
+                    onBack: songs.isEmpty ? nil : { creating = false },
+                    onClose: close
+                ) { title, privacy in
+                    let activeStore = store
                     let seeds = songs
                     close()
-                    Task { await store.createPlaylist(title: title, privacy: privacy, songs: seeds) }
+                    Task { await activeStore.createPlaylist(title: title, privacy: privacy, songs: seeds) }
                 }
             } else {
                 picker
             }
         }
-        .presentationDragIndicator(.visible)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(sheetBackground.ignoresSafeArea())
+        .presentationDragIndicator(.hidden)
         .task { await store.loadPlaylists() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheet.playlistPicker")
@@ -47,88 +57,101 @@ struct PlaylistPickerSheet: View {
     }
 
     private var picker: some View {
-        let displayed = filteredPlaylists
-        return ScrollView {
-            VStack(spacing: 0) {
-                if songs.count > 1, let first = songs.first {
-                    SheetBatchHeader(
-                        artwork: first.thumbnailUrl,
-                        title: first.playbackSource ?? first.albumName ?? first.title,
-                        subtitle: L10n.songCountPlural(songs.count)
+        let available = visiblePlaylists
+        let displayed = filteredPlaylists(from: available)
+        let trimmedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return VStack(spacing: 0) {
+            SheetTopBar(
+                leadingSymbol: "xmark",
+                leadingLabel: L10n.close,
+                leadingIdentifier: "picker.close",
+                onLeading: close,
+                confirmLabel: selection.buttonTitle,
+                confirmEnabled: !selection.isEmpty && !songs.isEmpty,
+                confirmIdentifier: "picker.add",
+                onConfirm: addTicked
+            ) {
+                Spacer(minLength: 0)
+            }
+
+            if songs.count > 1, let first = songs.first {
+                SheetBatchHeader(
+                    artwork: first.thumbnailUrl,
+                    title: first.playbackSource ?? first.albumName ?? first.title,
+                    subtitle: L10n.songCountPlural(songs.count)
+                )
+                SheetDivider(color: Color.primary.opacity(0.12))
+            } else if let song = songs.first {
+                SheetTrackHeader(song: song)
+                SheetDivider(color: Color.primary.opacity(0.12))
+            }
+
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    SheetHeading(
+                        text: (songs.isEmpty ? L10n.yourPlaylists : L10n.addToPlaylist)
+                            .uppercased(with: LanguageBundle.locale)
                     )
-                    SheetDivider()
-                } else if let song = songs.first {
-                    SheetTrackHeader(song: song)
-                    SheetDivider()
-                }
-                SheetHeading(text: songs.isEmpty ? L10n.yourPlaylists : L10n.addToPlaylist)
-                SheetActionRow(symbol: AppSymbol.plus, label: L10n.newPlaylist, identifier: "picker.newPlaylist") {
-                    creating = true
-                }
-                if !store.playlists.isEmpty {
-                    PlaylistSearchField(text: $searchQuery)
-                }
-                if store.playlistsLoading && store.playlists.isEmpty {
-                    // Only while there is nothing to show: a refetch under a list already up would
-                    // swap it for a spinner for no gain.
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
-                } else if store.playlists.isEmpty {
-                    Text(L10n.noPlaylistsYet)
-                        .font(CollectionsType.bodySmall)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 22)
-                        .padding(.vertical, 18)
-                } else {
-                    SheetDivider(vertical: 6)
-                    if displayed.isEmpty {
-                        Text(L10n.noResults)
+                    SheetActionRow(symbol: AppSymbol.plus, label: L10n.newPlaylist, identifier: "picker.newPlaylist") {
+                        creating = true
+                    }
+                    if store.playlistsLoading && available.isEmpty {
+                        // Only while there is nothing to show: a refetch under a list already up
+                        // would swap it for a spinner for no gain.
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                    } else if available.isEmpty {
+                        Text(L10n.noPlaylistsYet)
                             .font(CollectionsType.bodySmall)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 22)
                             .padding(.vertical, 18)
                     } else {
-                        ForEach(displayed) { playlist in
-                            PlaylistRow(playlist: playlist, selected: selection.isTicked(playlist.playlistId)) {
-                                selection.toggle(playlist.playlistId)
+                        PlaylistSearchField(text: $searchQuery)
+                        if displayed.isEmpty {
+                            Text(L10n.noPlaylistsMatch(trimmedQuery))
+                                .font(CollectionsType.bodySmall)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 22)
+                                .padding(.vertical, 18)
+                        } else {
+                            ForEach(displayed) { playlist in
+                                PlaylistRow(playlist: playlist, selected: selection.isTicked(playlist.playlistId)) {
+                                    selection.toggle(playlist.playlistId)
+                                }
                             }
                         }
                     }
-                    Button(action: addTicked) {
-                        Text(selection.buttonTitle)
-                            .font(CollectionsType.title)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 14))
-                    .disabled(selection.isEmpty)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("picker.add")
                 }
+                .padding(.bottom, 28)
             }
-            .padding(.top, 12)
-            .padding(.bottom, 24)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .scrollBounceBehavior(.basedOnSize)
     }
 
-    private var filteredPlaylists: [UserPlaylist] {
+    private var visiblePlaylists: [UserPlaylist] {
+        store.playlists.filter { store.playlistOwned[$0.browseId] != false }
+    }
+
+    private func filteredPlaylists(from available: [UserPlaylist]) -> [UserPlaylist] {
         let needle = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return store.playlists }
-        return store.playlists.filter { $0.title.localizedCaseInsensitiveContains(needle) }
+        guard !needle.isEmpty else { return available }
+        return available.filter { $0.title.localizedCaseInsensitiveContains(needle) }
     }
 
     /// One line for the whole batch, saying the outcome that matters most (MainActivity's `onAdd`).
     private func addTicked() {
-        let picked = selection.picked(from: store.playlists)
+        let activeStore = store
+        let picked = selection.picked(from: visiblePlaylists)
         let adding = songs
         close()
         guard !adding.isEmpty else { return }
         Task {
-            guard let result = await store.addToPlaylists(picked, songs: adding) else { return }
-            store.notify(
+            guard let result = await activeStore.addToPlaylists(picked, songs: adding) else { return }
+            activeStore.notify(
                 PlaylistBatchNotice.text(added: result.added, alreadyThere: result.alreadyThere, failed: result.failed),
                 AppSymbol.playlistAdd
             )
@@ -171,6 +194,52 @@ struct PlaylistPickerSelection: Equatable {
     }
 }
 
+/// Leading back/close action on the left, checkmark confirmation on the right (PlaylistPickerSheet.kt's SheetTopBar).
+private struct SheetTopBar<Title: View>: View {
+    let leadingSymbol: String
+    let leadingLabel: String
+    let leadingIdentifier: String
+    let onLeading: () -> Void
+    let confirmLabel: String
+    let confirmEnabled: Bool
+    let confirmIdentifier: String
+    let onConfirm: () -> Void
+    @ViewBuilder let title: () -> Title
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: onLeading) {
+                Image(systemName: leadingSymbol)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(leadingLabel)
+            .accessibilityIdentifier(leadingIdentifier)
+
+            title()
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button(action: onConfirm) {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(confirmEnabled ? Color.primary : Color.primary.opacity(0.28))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!confirmEnabled)
+            .accessibilityLabel(confirmLabel)
+            .accessibilityIdentifier(confirmIdentifier)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+}
+
 private struct SheetBatchHeader: View {
     let artwork: String?
     let title: String
@@ -204,9 +273,9 @@ private struct PlaylistSearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: AppSymbol.search)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.secondary)
-            TextField(L10n.search, text: $text)
+            TextField(L10n.findAPlaylist, text: $text)
                 .font(CollectionsType.body)
                 .submitLabel(.search)
                 .accessibilityIdentifier("picker.searchField")
@@ -223,10 +292,10 @@ private struct PlaylistSearchField: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .padding(.vertical, 10)
+        .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .padding(.horizontal, 22)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
     }
 }
 
@@ -240,9 +309,14 @@ private struct PlaylistRow: View {
             HStack(spacing: 16) {
                 ArtworkImage(playlist.thumbnailUrl, pixels: ArtworkSize.row, cornerRadius: 7)
                     .artworkFrame(44, cornerRadius: 7)
-                VStack(alignment: .leading, spacing: 1) {
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
                         .font(CollectionsType.body)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                     if !playlist.subtitle.isEmpty {
                         Text(playlist.subtitle)
@@ -254,10 +328,10 @@ private struct PlaylistRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 22, weight: .regular))
-                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
             }
             .padding(.horizontal, 22)
-            .padding(.vertical, 8)
+            .padding(.vertical, 9)
             .contentShape(Rectangle())
         }
         .buttonStyle(SheetRowButtonStyle())
@@ -269,42 +343,66 @@ private struct PlaylistRow: View {
 /// Name and visibility, and nothing else (PlaylistPickerSheet.kt's NewPlaylistForm): YouTube also
 /// takes a description, which nobody fills in from a phone at the moment of saving a song.
 struct NewPlaylistForm: View {
-    /// Nil when the sheet opened straight onto the form: its own dismiss is the way out.
+    /// Nil when the sheet opened straight onto the form: its own close button dismisses it.
     let onBack: (() -> Void)?
+    var onClose: (() -> Void)? = nil
     let onCreate: (String, PlaylistPrivacy) -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var privacy: PlaylistPrivacy = .private
     @FocusState private var focused: Bool
 
+    private var canCreate: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                SheetPanelHeader(title: L10n.newPlaylist, subtitle: L10n.savedToYoutubeMusicAccount, onBack: onBack)
-                SheetDivider()
-                PillNameField(placeholder: L10n.playlistName, text: $name, focused: $focused, onSubmit: submit)
-                SheetHeading(text: L10n.whoCanSeeIt.uppercased(with: LanguageBundle.locale))
-                HStack(spacing: 8) {
-                    ForEach(PlaylistPrivacy.allCases, id: \.self) { option in
-                        PrivacyPill(option: option, selected: option == privacy) { privacy = option }
-                    }
-                    Spacer(minLength: 0)
+        VStack(spacing: 0) {
+            SheetTopBar(
+                leadingSymbol: onBack != nil ? "chevron.backward" : "xmark",
+                leadingLabel: onBack != nil ? L10n.back : L10n.close,
+                leadingIdentifier: onBack != nil ? "playlist.back" : "playlist.close",
+                onLeading: {
+                    focused = false
+                    (onBack ?? onClose ?? { dismiss() })()
+                },
+                confirmLabel: L10n.createPlaylist,
+                confirmEnabled: canCreate,
+                confirmIdentifier: "playlist.create",
+                onConfirm: submit
+            ) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L10n.newPlaylist)
+                        .font(CollectionsType.title)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(L10n.savedToYoutubeMusicAccount)
+                        .font(CollectionsType.bodySmall)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 4)
-                Button(action: submit) {
-                    Text(L10n.createPlaylist).font(CollectionsType.title).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 14))
-                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .padding(.horizontal, 22)
-                .padding(.top, 20)
-                .accessibilityIdentifier("playlist.create")
             }
-            .padding(.top, 12)
-            .padding(.bottom, 28)
+            SheetDivider(color: Color.primary.opacity(0.12))
+
+            ScrollView {
+                VStack(spacing: 0) {
+                    PillNameField(placeholder: L10n.playlistName, text: $name, focused: $focused, onSubmit: submit)
+                    SheetHeading(text: L10n.whoCanSeeIt.uppercased(with: LanguageBundle.locale))
+                    HStack(spacing: 8) {
+                        ForEach(PlaylistPrivacy.allCases, id: \.self) { option in
+                            PrivacyPill(option: option, selected: option == privacy) { privacy = option }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 6)
+                }
+                .padding(.bottom, 28)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
         // Opened to be typed into: the keyboard comes up with it.
         .onAppear { focused = true }
         .accessibilityElement(children: .contain)
@@ -312,7 +410,7 @@ struct NewPlaylistForm: View {
     }
 
     private func submit() {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard canCreate else { return }
         focused = false
         onCreate(name, privacy)
     }
@@ -346,7 +444,7 @@ private struct PrivacyPill: View {
             .padding(.leading, 11)
             .padding(.trailing, 14)
             .padding(.vertical, 7)
-            .background(selected ? Color.accentColor : Color(.secondarySystemFill), in: Capsule())
+            .background(selected ? Color.primary : Color(.secondarySystemFill), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

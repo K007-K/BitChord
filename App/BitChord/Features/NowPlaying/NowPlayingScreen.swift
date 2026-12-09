@@ -59,6 +59,10 @@ struct NowPlayingScreen: View {
                 .dockStage()
                 .ignoresSafeArea()
 
+                QueueNoticeOverlay(bottomPadding: max(proxy.safeAreaInsets.bottom, 12) + 78)
+                    .frame(width: fullSize.width, height: fullSize.height, alignment: .bottom)
+                    .ignoresSafeArea()
+
                 PlayerSongMenuOverlayHost(
                     song: player.currentSong,
                     artworkImage: player.currentSong.flatMap { model.artwork.image ?? PlayerArtworkLoader.standIn(for: $0) },
