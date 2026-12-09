@@ -401,23 +401,28 @@ struct RootTabView: View {
         case .signIn: router.present(.googleSignIn)
         case .library: router.selectedTab = .library
         case nil:
-            if let browseTarget = BrowseDebugLaunch.target,
-               ["songMenu", "songPopover", "playlistPicker", "newPlaylist"].contains(browseTarget) {
-                try? await Task.sleep(for: .milliseconds(350))
-                guard !Task.isCancelled else { return }
-                let sample = BrowseDebugLaunch.sampleRecents[0]
-                if browseTarget == "playlistPicker" {
-                    router.present(.playlistPicker([sample]))
-                } else if browseTarget == "newPlaylist" {
-                    router.present(.playlistPicker([]))
-                } else if browseTarget == "songPopover" {
-                    let screenWidth = UIApplication.shared.connectedScenes
-                        .compactMap { ($0 as? UIWindowScene)?.windows.first(where: \.isKeyWindow)?.bounds.width }
-                        .first ?? 393
-                    let buttonAnchor = CGRect(x: max(20, screenWidth - 56), y: 210, width: 36, height: 44)
-                    router.present(.songActions(sample), sourceFrame: buttonAnchor, showsPreviewCard: false)
-                } else {
-                    router.present(.songActions(sample), showsPreviewCard: true)
+            if let browseTarget = BrowseDebugLaunch.target {
+                if ["search", "searchLibrary", "searchAddons", "searchAddonsDemo"].contains(browseTarget) {
+                    try? await Task.sleep(for: .milliseconds(600))
+                    guard !Task.isCancelled else { return }
+                    router.select(.search)
+                } else if ["songMenu", "songPopover", "playlistPicker", "newPlaylist"].contains(browseTarget) {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    let sample = BrowseDebugLaunch.sampleRecents[0]
+                    if browseTarget == "playlistPicker" {
+                        router.present(.playlistPicker([sample]))
+                    } else if browseTarget == "newPlaylist" {
+                        router.present(.playlistPicker([]))
+                    } else if browseTarget == "songPopover" {
+                        let screenWidth = UIApplication.shared.connectedScenes
+                            .compactMap { ($0 as? UIWindowScene)?.windows.first(where: \.isKeyWindow)?.bounds.width }
+                            .first ?? 393
+                        let buttonAnchor = CGRect(x: max(20, screenWidth - 56), y: 210, width: 36, height: 44)
+                        router.present(.songActions(sample), sourceFrame: buttonAnchor, showsPreviewCard: false)
+                    } else {
+                        router.present(.songActions(sample), showsPreviewCard: true)
+                    }
                 }
             }
         }

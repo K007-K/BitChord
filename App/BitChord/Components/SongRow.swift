@@ -15,6 +15,12 @@ struct SongRow: View {
     var subtitle: String?
     /// Whether the swipe queues the row. Off on the queue panel itself.
     var swipeToQueue = true
+    /// Shows `song.sourceQuality` inline ahead of the subtitle (Addon search rows).
+    var showSourceQuality = false
+    /// Dims rows blocked by the active Wi-Fi/cellular audio quality ceiling.
+    var isBlocked = false
+    /// Optional swipe override (blocked addon rows explain the quality block instead of queueing).
+    var onSwipeToQueue: (() -> Void)? = nil
     let onTap: () -> Void
 
     @Environment(PlayerController.self) private var player
@@ -22,14 +28,12 @@ struct SongRow: View {
 
     var body: some View {
         let isCurrent = player.currentSong?.isSameTrackAs(song) == true
+        let subtitleText = subtitle ?? song.artist
         HStack(spacing: 12) {
             leading(isCurrent: isCurrent)
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: song, font: AppTheme.Typeface.title, color: isCurrent ? .accentColor : .primary)
-                Text(subtitle ?? song.artist)
-                    .font(AppTheme.Typeface.bodySmall)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                subtitleRow(subtitleText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let duration = song.durationText, !duration.isEmpty, subtitle == nil {
@@ -52,18 +56,48 @@ struct SongRow: View {
         }
         .padding(.horizontal, AppTheme.gutter)
         .padding(.vertical, 6)
+        .opacity(isBlocked ? 0.42 : 1)
         .heldContextTrigger(showsPreviewCard: true, squeezeScale: 0.97, onTap: onTap) {
             Haptics.shared.play(.tap)
             router.present(.songActions(song))
         }
         .modifier(SwipeToQueue(enabled: swipeToQueue, playNext: player.settings.swipeToPlayNext) {
-            player.queueFromSwipe(song)
+            if let onSwipeToQueue {
+                onSwipeToQueue()
+            } else {
+                player.queueFromSwipe(song)
+            }
         })
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("songRow")
         .accessibilityAction(named: Text(player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue)) {
             player.queueFromSwipe(song)
+        }
+    }
+
+    @ViewBuilder
+    private func subtitleRow(_ text: String) -> some View {
+        let quality = showSourceQuality ? SourceQualityBadgeInfo(quality: song.sourceQuality) : nil
+        HStack(spacing: 4) {
+            if let quality {
+                Image(systemName: quality.symbol)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(quality.label)
+                    .font(AppTheme.Typeface.bodySmall)
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                if !text.isEmpty {
+                    Text("·")
+                        .font(AppTheme.Typeface.bodySmall)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(text)
+                .font(AppTheme.Typeface.bodySmall)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
@@ -93,6 +127,30 @@ struct SongRow: View {
                             .symbolEffect(.variableColor.iterative, isActive: player.isPlaying)
                     }
                 }
+        }
+    }
+}
+
+private struct SourceQualityBadgeInfo {
+    let symbol: String
+    let label: String
+
+    init?(quality: SourceQuality?) {
+        switch quality {
+        case .dolby:
+            symbol = "dot.radiowaves.left.and.right"
+            label = "Dolby Atmos"
+        case .hiRes:
+            symbol = "waveform"
+            label = L10n.hiResLossless
+        case .lossless:
+            symbol = "waveform"
+            label = L10n.lossless
+        case .high:
+            symbol = "headphones"
+            label = L10n.highQuality
+        case .low, nil:
+            return nil
         }
     }
 }

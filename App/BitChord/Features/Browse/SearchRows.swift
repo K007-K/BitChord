@@ -4,48 +4,25 @@ import SwiftUI
 // The rows of ui/screens/SearchScreen.kt: SearchFilterTabs, SuggestionRow, TypeaheadSongRow,
 // BrowseRow, RecentSearchEntityRow and TopResultCard. (Song hits use the shared SongRow.)
 
-/// `SearchFilterTabs`: squarish pills scrolling sideways, the selected one inverted.
+/// `SearchFilterTabs`: monochrome sliding-pill selector for YouTube result categories.
 struct SearchFilterPills: View {
-    let scope: SearchScope
-    let onChange: (SearchScope) -> Void
+    let filter: SearchFilter
+    let onChange: (SearchFilter) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(SearchModel.allScopes) { entry in
-                    let selected = entry == scope
-                    Button {
-                        // Re-tapping the current filter changes nothing, so it doesn't buzz.
-                        if !selected { Haptics.shared.play(.select) }
-                        onChange(entry)
-                    } label: {
-                        Text(label(for: entry))
-                            .font(BrowseFont.label)
-                            .lineLimit(1)
-                            .foregroundStyle(selected ? Color(.systemBackground) : Color.primary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(
-                                selected ? Color.primary : Color(.secondarySystemFill),
-                                // Rounded, but well short of a capsule.
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? [.isSelected] : [])
-                    .accessibilityIdentifier("search.filter.\(entry.id)")
-                }
-            }
-            .padding(.horizontal, BrowseMetrics.gutter)
-            .padding(.vertical, 6)
-        }
-    }
-
-    private func label(for entry: SearchScope) -> String {
-        switch entry {
-        case .catalog(let filter): return BrowseStrings.filterLabel(filter)
-        case .library: return BrowseStrings.filterLibrary
-        }
+        PillSegmentedControl(
+            options: SearchModel.youtubeFilters.map { entry in
+                PillSegmentedOption(
+                    value: entry,
+                    title: BrowseStrings.filterLabel(entry),
+                    accessibilityIdentifier: "search.filter.\(entry.id)"
+                )
+            },
+            selection: filter,
+            onSelect: onChange
+        )
+        .padding(.horizontal, BrowseMetrics.gutter)
+        .padding(.bottom, 6)
     }
 }
 
@@ -216,6 +193,44 @@ struct RecentSearchRow: View {
         case .artist: return L10n.artist
         case .playlist: return L10n.playlist
         }
+    }
+}
+
+/// Recent Addons query row: tap to re-run the search, or remove it from history.
+struct RecentAddonQueryRow: View {
+    let term: String
+    let onTap: () -> Void
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: AppSymbol.history)
+                .font(.system(size: 18))
+                .foregroundStyle(.secondary)
+                .frame(width: 22)
+            Text(term)
+                .font(BrowseFont.title)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onRemove) {
+                Image(systemName: AppSymbol.close)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.recentSearchRemove(term))
+            .accessibilityIdentifier("search.addonRecent.remove")
+        }
+        .padding(.leading, BrowseMetrics.gutter)
+        .padding(.trailing, 8)
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onTap)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("search.addonRecent")
     }
 }
 

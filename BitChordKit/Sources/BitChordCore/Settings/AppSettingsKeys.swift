@@ -90,6 +90,7 @@ extension AppSettings {
         case homeRecentsViewType = "home_recents_view_type"
         case pinnedPlaylists = "pinned_playlists"
         case searchHistory = "search_history"
+        case addonSearchHistory = "addon_search_history"
 
         // Network libraries (passwords are credentials, not here)
         case webdavUrl = "webdav_url"
@@ -152,7 +153,8 @@ extension AppSettings {
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
-                 .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory, .webdavUrl,
+                 .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
+                 .addonSearchHistory, .webdavUrl,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,

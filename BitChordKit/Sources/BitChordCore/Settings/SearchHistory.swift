@@ -23,22 +23,30 @@ public final class SearchHistory {
 
     /// Most recent first.
     public private(set) var recent: [SearchHistoryEntity] = []
+    /// Most recent Addons queries, most recent first. Text only, matching Android `SearchHistory.kt`.
+    public private(set) var addonRecent: [String] = []
 
     @ObservationIgnored private let defaults: UserDefaults
     private static var storageKey: String { AppSettings.Key.searchHistory.rawValue }
+    private static var addonStorageKey: String { AppSettings.Key.addonSearchHistory.rawValue }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         reload()
     }
 
-    /// Re-reads the list from storage. An unreadable list reads as empty.
+    /// Re-reads both lists from storage. An unreadable list reads as empty.
     public func reload() {
-        guard let json = defaults.string(forKey: Self.storageKey), let data = json.data(using: .utf8) else {
+        if let json = defaults.string(forKey: Self.storageKey), let data = json.data(using: .utf8) {
+            recent = (try? JSONDecoder().decode([SearchHistoryEntity].self, from: data)) ?? []
+        } else {
             recent = []
-            return
         }
-        recent = (try? JSONDecoder().decode([SearchHistoryEntity].self, from: data)) ?? []
+        if let json = defaults.string(forKey: Self.addonStorageKey), let data = json.data(using: .utf8) {
+            addonRecent = (try? JSONDecoder().decode([String].self, from: data)) ?? []
+        } else {
+            addonRecent = []
+        }
     }
 
     /// Records `entity`, or moves it back to the top if it's already there. Matched by id,
@@ -56,11 +64,35 @@ public final class SearchHistory {
         save([])
     }
 
+    /// Records a submitted Addons search query, moving an existing case-insensitive match to the top.
+    public func recordAddonQuery(_ query: String) {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let deduped = addonRecent.filter { $0.caseInsensitiveCompare(text) != .orderedSame }
+        saveAddon(Array(([text] + deduped).prefix(Self.maxEntries)))
+    }
+
+    public func removeAddonQuery(_ query: String) {
+        saveAddon(addonRecent.filter { $0 != query })
+    }
+
+    public func clearAddonQueries() {
+        saveAddon([])
+    }
+
     private func save(_ entries: [SearchHistoryEntity]) {
         recent = entries
         guard let data = try? JSONEncoder().encode(entries), let json = String(data: data, encoding: .utf8) else {
             return
         }
         defaults.set(json, forKey: Self.storageKey)
+    }
+
+    private func saveAddon(_ queries: [String]) {
+        addonRecent = queries
+        guard let data = try? JSONEncoder().encode(queries), let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        defaults.set(json, forKey: Self.addonStorageKey)
     }
 }

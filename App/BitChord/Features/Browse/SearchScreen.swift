@@ -1,18 +1,25 @@
 import BitChordCore
 import InnerTube
+import os
 import PlaybackQueue
+import Sources
 import SwiftUI
+
+private let searchScreenLog = Logger(subsystem: "com.music.bitchord", category: "Search")
 
 /// Search (ports ui/screens/SearchScreen.kt and its wiring in MainActivity.kt).
 ///
-/// The field and, once there are results, the filter pills (All, Songs, Videos, Albums, Artists,
-/// Playlists) stay pinned under the bar; everything else scrolls beneath them:
-/// - while typing: up to three completions (tap to search one, the arrow to put it in the field
-///   and keep typing), then a divider and live results;
-/// - with nothing searched: recent searches (up to 20, each removable, Clear for all), or a line
-///   saying what to do;
-/// - results: on All, the top-result card with Play and Playlist, then the hits grouped as Songs,
-///   Artists, Albums, Playlists and More; on any other filter, one list. More load at the end.
+/// The field and — while empty — the source switcher (`YouTube | Library | Addons`) stay pinned
+/// under the bar, replaced by the category filter pills once YouTube results land; everything else
+/// scrolls beneath them:
+/// - while typing on YouTube: up to three completions (tap to search one, the arrow to put it in
+///   the field and keep typing), then a divider and live results;
+/// - while typing in Library: immediate filtering across downloaded, cached, local and saved items;
+/// - in Addons: recent addon queries when empty, or concurrent search across every enabled addon;
+/// - with nothing searched on YouTube: recent searches (up to 20, each removable, Clear for all),
+///   or a line saying what to do;
+/// - YouTube results: on All, the top-result card with Play and Playlist, then the hits grouped as
+///   Songs, Artists, Albums, Playlists and More; on any other filter, one list. More load at the end.
 ///
 /// A song starts a one-off from itself (Android's `playRadio`) and is remembered as a recent
 /// search; swiping a song row queues it (play next or add to queue, per the setting); holding it
@@ -20,33 +27,89 @@ import SwiftUI
 /// opens its menu.
 struct SearchScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppSettings.self) private var settings
     @Environment(SearchHistory.self) private var history
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var search = SearchModel()
     @State private var pendingPlay: String?
+    @State private var metered = false
+    @State private var blockedAddonSong: Song?
     @FocusState private var fieldFocused: Bool
+
+    private static let addonSearchLimit = 20
+    private static let addonSearchTimeout: Duration = .seconds(12)
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || settings.reduceAnimation
+    }
+
+    private var activeQualityCeiling: AudioQuality {
+        metered ? settings.audioQualityCellular : settings.audioQualityWifi
+    }
+
+    private var headerBar: some View {
+        VStack(spacing: 0) {
+            SearchField(
+                text: queryBinding,
+                prompt: search.searchSource.placeholder,
+                focus: $fieldFocused
+            ) {
+                fieldFocused = false
+                search.submit()
+            }
+            .padding(.horizontal, BrowseMetrics.gutter)
+            .padding(.bottom, 6)
+
+            if search.query.isEmpty {
+                PillSegmentedControl(
+                    options: SearchSource.allCases.map { source in
+                        PillSegmentedOption(
+                            value: source,
+                            title: source.title,
+                            accessibilityIdentifier: source.accessibilityIdentifier
+                        )
+                    },
+                    selection: search.searchSource
+                ) { source in
+                    search.setSearchSource(source)
+                }
+                .padding(.horizontal, BrowseMetrics.gutter)
+                .padding(.bottom, 6)
+                .transition(.opacity)
+            }
+
+            if search.showsFilters {
+                SearchFilterPills(filter: search.filter) { search.onFilterChange($0) }
+                    .transition(.opacity)
+            }
+        }
+        .padding(.top, 4)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: search.query.isEmpty)
+        .zIndex(1)
+    }
+
+    private var resultsScrollView: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                Color.clear.frame(height: 0).id(Self.topAnchor)
+                content
+                    .padding(.bottom, 16)
+            }
+            .collectionsListBottomInset()
+            // Android keeps the keyboard up while the list under it changes (recent searches
+            // give way to completions as you type); it never drops on a scroll or a content
+            // swap, so neither does this.
+            .onChange(of: search.scrollResetTrigger) { _, _ in
+                proxy.scrollTo(Self.topAnchor, anchor: .top)
+            }
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                SearchField(text: queryBinding, focus: $fieldFocused) { search.submit() }
-                    .padding(.horizontal, BrowseMetrics.gutter)
-                    .padding(.bottom, 4)
-                if search.showsFilters {
-                    SearchFilterPills(scope: search.scope) { search.onScopeChange($0) }
-                }
-            }
-            .padding(.top, 4)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Color.clear.frame(height: 0).id(Self.topAnchor)
-                    content
-                        .padding(.bottom, 16)
-                }
-                // Android keeps the keyboard up while the list under it changes (recent searches
-                // give way to completions as you type); it never drops on a scroll or a content
-                // swap, so neither does this.
-                .onChange(of: search.scrollResetTrigger) { _, _ in proxy.scrollTo(Self.topAnchor, anchor: .top) }
-            }
+            headerBar
+            resultsScrollView
         }
         // Search has no big in-list heading to hand its title to — the field takes that space —
         // so the bar's title is always up, as on Android.
@@ -68,9 +131,15 @@ struct SearchScreen: View {
         }
         .onAppear {
             wireSources()
+            metered = model.network.status.isMetered == true
             #if DEBUG
-            if let text = BrowseDebugLaunch.take("typing:") { search.onQueryChange(text) }
+            applyDebugLaunch()
             #endif
+        }
+        .task {
+            for await status in model.network.statusUpdates() {
+                metered = status.isMetered == true
+            }
         }
         // Tapping the Search tab focuses the field and brings the keyboard up. `.task(id:)` runs
         // on appear — with the request the tab tap already made — as well as on every later tap,
@@ -84,6 +153,18 @@ struct SearchScreen: View {
         // A play handed over for a query is dropped once the field moves to another.
         .onChange(of: search.query) { _, query in
             if pendingPlay != query { pendingPlay = nil }
+        }
+        .alert(
+            L10n.addonBlockedTitle,
+            isPresented: Binding(
+                get: { blockedAddonSong != nil },
+                set: { if !$0 { blockedAddonSong = nil } }
+            ),
+            presenting: blockedAddonSong
+        ) { _ in
+            Button(L10n.gotIt, role: .cancel) { blockedAddonSong = nil }
+        } message: { song in
+            Text(addonBlockedMessage(for: song))
         }
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
@@ -100,9 +181,14 @@ struct SearchScreen: View {
 
     @ViewBuilder
     private var content: some View {
+        let trimmed = search.query.trimmingCharacters(in: .whitespacesAndNewlines)
         // One container per phase (see HomeScreen: rows of different branches sharing ids in one
         // lazy stack keep drawing the old branch).
-        if search.isSuggesting {
+        if search.searchSource == .addons {
+            addonsContent(trimmedQuery: trimmed)
+        } else if search.searchSource == .library || search.scope == .library {
+            libraryContent
+        } else if search.isSuggesting {
             suggestionList
         } else if let results = search.results {
             switch results {
@@ -115,15 +201,52 @@ struct SearchScreen: View {
             case .success(let rows):
                 resultList(rows)
             }
-        } else if search.scope == .library {
-            VStack(spacing: 0) {
-                SearchFilterPills(scope: search.scope) { search.onScopeChange($0) }
-                BrowseMessage(message: L10n.searchEmpty)
-            }
         } else if history.recent.isEmpty {
             BrowseMessage(message: L10n.searchEmpty)
         } else {
             recentSearches
+        }
+    }
+
+    @ViewBuilder
+    private var libraryContent: some View {
+        if let results = search.results {
+            switch results {
+            case .loading:
+                VStack(spacing: 0) {
+                    ForEach(0..<8, id: \.self) { BrowseRowSkeleton(index: $0, circular: false) }
+                }
+            case .error(let message):
+                BrowseMessage(message: message)
+            case .success(let rows):
+                resultList(rows)
+            }
+        } else {
+            BrowseMessage(message: L10n.searchLibraryEmpty)
+        }
+    }
+
+    @ViewBuilder
+    private func addonsContent(trimmedQuery: String) -> some View {
+        if let results = search.addonResults {
+            switch results {
+            case .loading:
+                VStack(spacing: 0) {
+                    ForEach(0..<8, id: \.self) { BrowseRowSkeleton(index: $0, circular: false) }
+                }
+            case .error(let message):
+                BrowseMessage(message: message)
+            case .success(let songs):
+                if songs.isEmpty {
+                    BrowseMessage(message: L10n.searchAddonsNoResults(trimmedQuery))
+                } else {
+                    addonResultList(songs)
+                }
+            }
+        } else if trimmedQuery.isEmpty, !history.addonRecent.isEmpty {
+            recentAddonSearches
+        } else {
+            BrowseMessage(message: L10n.searchAddonsEmpty)
         }
     }
 
@@ -156,6 +279,61 @@ struct SearchScreen: View {
         }
     }
 
+    private var recentAddonSearches: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(L10n.recentSearches)
+                    .font(BrowseFont.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(L10n.clear) { history.clearAddonQueries() }
+                    .font(BrowseFont.title)
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("search.clearAddonHistory")
+            }
+            .padding(.horizontal, BrowseMetrics.gutter)
+            .padding(.vertical, 10)
+            ForEach(history.addonRecent, id: \.self) { term in
+                RecentAddonQueryRow(term: term) {
+                    fieldFocused = false
+                    search.searchFor(term)
+                } onRemove: {
+                    history.removeAddonQuery(term)
+                }
+            }
+        }
+    }
+
+    private func addonResultList(_ songs: [Song]) -> some View {
+        let playable = songs.filter { !isAddonSongBlocked($0) }
+        return LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
+                let blocked = isAddonSongBlocked(song)
+                SongRow(
+                    song: song,
+                    showSourceQuality: true,
+                    isBlocked: blocked,
+                    onSwipeToQueue: {
+                        if blocked {
+                            blockedAddonSong = song
+                        } else {
+                            model.player.queueFromSwipe(song)
+                        }
+                    }
+                ) {
+                    if blocked {
+                        blockedAddonSong = song
+                    } else if let start = playable.firstIndex(where: { $0.videoId == song.videoId }) {
+                        playAddonSongs(playable, startAt: start)
+                    }
+                }
+                if index < songs.count - 1 {
+                    Divider().padding(.leading, BrowseMetrics.rowDividerInset)
+                }
+            }
+        }
+    }
+
     private var recentSearches: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -179,7 +357,7 @@ struct SearchScreen: View {
     }
 
     private func resultList(_ rows: [SearchResult]) -> some View {
-        let inLibrary = search.scope == .library
+        let inLibrary = search.searchSource == .library || search.scope == .library
         let activeFilter = inLibrary ? SearchFilter.all : search.filter
         let top = rows.lazy.compactMap { row -> Song? in
             if case .topTrack(let song) = row { return song } else { return nil }
@@ -187,6 +365,7 @@ struct SearchScreen: View {
         let sections = SearchSection.sections(rows, filter: activeFilter)
         let ordered = sections.flatMap(\.rows)
         let total = ordered.count
+        let librarySongs = inLibrary ? rows.compactMap(\.song) : []
         return LazyVStack(alignment: .leading, spacing: 0) {
             if !inLibrary, activeFilter == .all, let top {
                 TopResultCard(song: top) { playSong(top) } onPlaylist: {
@@ -208,7 +387,7 @@ struct SearchScreen: View {
                 }
                 let before = sections[..<sectionIndex].reduce(0) { $0 + $1.rows.count }
                 ForEach(Array(section.rows.enumerated()), id: \.element.id) { index, row in
-                    resultRow(row)
+                    resultRow(row, librarySongs: librarySongs)
                         .onAppear { search.rowAppeared(at: before + index, of: total) }
                         .prefetchingCovers(after: before + index, in: ordered, covers: Self.cover)
                     if index < section.rows.count - 1 {
@@ -223,15 +402,28 @@ struct SearchScreen: View {
     }
 
     @ViewBuilder
-    private func resultRow(_ row: SearchResult) -> some View {
+    private func resultRow(_ row: SearchResult, librarySongs: [Song]) -> some View {
+        let inLibrary = search.searchSource == .library || search.scope == .library
         switch row {
         case .topTrack(let song):
-            if search.filter != .all || search.scope == .library {
-                SongRow(song: song) { playSong(song) }
+            if search.filter != .all || inLibrary {
+                SongRow(song: song) {
+                    if inLibrary, let start = librarySongs.firstIndex(where: { $0.videoId == song.videoId }) {
+                        playLibrarySongs(librarySongs, startAt: start)
+                    } else {
+                        playSong(song)
+                    }
+                }
             }
         case .track(let song):
             // The shared row: tap, the More button, long-press → song menu, swipe → queue.
-            SongRow(song: song) { playSong(song) }
+            SongRow(song: song) {
+                if inLibrary, let start = librarySongs.firstIndex(where: { $0.videoId == song.videoId }) {
+                    playLibrarySongs(librarySongs, startAt: start)
+                } else {
+                    playSong(song)
+                }
+            }
         case .browse(let item):
             // Holding an artist does nothing, as on Android.
             BrowseResultRow(item: item, onTap: { openBrowse(item) },
@@ -254,9 +446,36 @@ struct SearchScreen: View {
     /// one-off and let AutoPlay carry on from it.
     private func playSong(_ song: Song) { BrowseNavigator(app: model).playSearchHit(song) }
 
+    private func playLibrarySongs(_ songs: [Song], startAt index: Int) {
+        _ = model.player.play(songs, startAt: index, source: QueueSource(title: L10n.localMusic, type: .browse, id: "local:all"))
+    }
+
+    private func playAddonSongs(_ songs: [Song], startAt index: Int) {
+        _ = model.player.play(songs, startAt: index, source: QueueSource(title: L10n.searchSourceAddons, type: .browse, id: "addons:search"))
+    }
+
     private func openBrowse(_ item: BrowseItem) { BrowseNavigator(app: model).openSearchHit(item) }
 
     private func openHistory(_ entity: SearchHistoryEntity) { BrowseNavigator(app: model).openRecent(entity) }
+
+    private func isAddonSongBlocked(_ song: Song) -> Bool {
+        guard let configId = SourceRegistry.parseTrackKey(song.videoId)?.configId,
+              let kind = model.sourceRegistry.config(configId)?.kind else {
+            return false
+        }
+        return !activeQualityCeiling.permits(kind)
+    }
+
+    private func addonBlockedMessage(for song: Song) -> String {
+        let addonName = SourceRegistry.parseTrackKey(song.videoId)
+            .flatMap { model.sourceRegistry.config($0.configId)?.displayName }
+            ?? L10n.searchSourceAddons
+        return L10n.addonBlockedQuality(
+            metered ? L10n.mobileData : L10n.wifi,
+            activeQualityCeiling.settingsLabel,
+            addonName
+        )
+    }
 
     /// A search handed over by a deep link or Siri: run it, and play the best match if asked.
     private func consumePendingSearch() {
@@ -277,6 +496,136 @@ struct SearchScreen: View {
                 await Self.libraryMatches(for: query, in: app)
             }
         }
+        if search.searchAddons == nil {
+            let app = model
+            search.searchAddons = { query in
+                await Self.addonMatches(for: query, in: app)
+            }
+        }
+        if search.onRecordAddonQuery == nil {
+            let history = self.history
+            search.onRecordAddonQuery = { query in
+                history.recordAddonQuery(query)
+            }
+        }
+    }
+
+    #if DEBUG
+    private func applyDebugLaunch() {
+        if let text = BrowseDebugLaunch.take("typing:") {
+            search.onQueryChange(text)
+            return
+        }
+        if BrowseDebugLaunch.take("searchLibrary") != nil {
+            search.setSearchSource(.library)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                fieldFocused = false
+            }
+            return
+        }
+        if BrowseDebugLaunch.take("searchAddonsDemo") != nil {
+            for term in ["Daft Punk Lossless", "Random Access Memories", "Blinding Lights FLAC"] {
+                history.recordAddonQuery(term)
+            }
+            search.setSearchSource(.addons)
+            let sampleSongs = [
+                Song(
+                    videoId: SourceRegistry.trackKey(configId: "demo-addon", trackId: "1"),
+                    title: "Instant Crush (feat. Julian Casablancas)",
+                    artist: "Daft Punk",
+                    thumbnailUrl: "https://i.ytimg.com/vi/khnokW3Mw24/hqdefault.jpg",
+                    durationText: "5:37",
+                    sourceQuality: .hiRes
+                ),
+                Song(
+                    videoId: SourceRegistry.trackKey(configId: "demo-addon", trackId: "2"),
+                    title: "Get Lucky (feat. Pharrell Williams)",
+                    artist: "Daft Punk",
+                    thumbnailUrl: "https://i.ytimg.com/vi/5NV6Rdv1a3I/hqdefault.jpg",
+                    durationText: "6:09",
+                    sourceQuality: .lossless
+                ),
+                Song(
+                    videoId: SourceRegistry.trackKey(configId: "demo-addon", trackId: "3"),
+                    title: "Giorgio by Moroder",
+                    artist: "Daft Punk",
+                    thumbnailUrl: "https://i.ytimg.com/vi/zhl-Cs1-sG4/hqdefault.jpg",
+                    durationText: "9:04",
+                    sourceQuality: .dolby
+                ),
+            ]
+            search.searchAddons = { _ in .results(sampleSongs) }
+            search.searchFor("Daft Punk")
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                fieldFocused = false
+            }
+            return
+        }
+        if BrowseDebugLaunch.take("searchAddons") != nil {
+            for term in ["Daft Punk Lossless", "Random Access Memories", "Blinding Lights FLAC"] {
+                history.recordAddonQuery(term)
+            }
+            search.setSearchSource(.addons)
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                fieldFocused = false
+            }
+            return
+        }
+        if BrowseDebugLaunch.target == "search", BrowseDebugLaunch.take("search") != nil {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                fieldFocused = false
+            }
+            return
+        }
+    }
+    #endif
+
+    private static func addonMatches(for query: String, in model: AppModel) async -> AddonSearchOutcome {
+        let addons = model.sourceRegistry.active().compactMap { $0 as? AddonSource }
+        guard !addons.isEmpty else { return .noAddons }
+        let timeout = Self.addonSearchTimeout
+        let limit = Self.addonSearchLimit
+        var perAddon = Array(repeating: [Song](), count: addons.count)
+        await withTaskGroup(of: (Int, [Song]).self) { group in
+            for (index, addon) in addons.enumerated() {
+                group.addTask {
+                    let songs = await Self.searchSingleAddon(addon, query: query, limit: limit, timeout: timeout)
+                    return (index, songs)
+                }
+            }
+            for await (index, songs) in group {
+                perAddon[index] = songs
+            }
+        }
+        let longest = perAddon.map(\.count).max() ?? 0
+        var merged: [Song] = []
+        merged.reserveCapacity(perAddon.reduce(0) { $0 + $1.count })
+        for i in 0..<longest {
+            for list in perAddon where i < list.count {
+                merged.append(list[i])
+            }
+        }
+        return .results(merged)
+    }
+
+    private nonisolated static func searchSingleAddon(
+        _ addon: AddonSource,
+        query: String,
+        limit: Int,
+        timeout: Duration
+    ) async -> [Song] {
+        await withDeadline(timeout) { () async -> [Song]? in
+            do {
+                return try await addon.search(query, limit: limit, waitForAll: true, tier: nil)
+            } catch {
+                searchScreenLog.warning("Addon search failed for \(addon.displayName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                return []
+            }
+        } ?? []
     }
 
     private static func libraryMatches(for query: String, in model: AppModel) async -> [SearchResult] {

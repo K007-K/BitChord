@@ -52,6 +52,12 @@ enum L10n {
     static var addToQueue: String { tr("add_to_queue") }
     /// Added to %1$lld playlist
     static func addedToPlaylistsNotice(_ count: Int) -> String { String(format: tr("added_to_playlists_notice"), locale: LanguageBundle.locale, count) }
+    /// Audio quality on %1$s is set to %2$s. Songs from %3$s only play at Lossless — change it in Settings → Audio quality to play this one.
+    static func addonBlockedQuality(_ a1: String, _ a2: String, _ a3: String) -> String { String(format: tr("addon_blocked_quality"), locale: LanguageBundle.locale, a1, a2, a3) }
+    /// Can't play this song
+    static var addonBlockedTitle: String { tr("addon_blocked_title") }
+    /// Music is playing through your watch, which limits audio below Lossless. Songs from %1$s play again once your phone takes the music back.
+    static func addonBlockedWatch(_ a1: String) -> String { String(format: tr("addon_blocked_watch"), locale: LanguageBundle.locale, a1) }
     /// Paste the addon’s URL — either its root or its manifest.json. BitChord reads what it can search and 
     static var addonUrlDescription: String { tr("addon_url_description") }
     /// Advanced & experimental options
@@ -1444,12 +1450,30 @@ enum L10n {
     static var scrobblingPausedFooter: String { tr("scrobbling_paused_footer") }
     /// Search
     static var search: String { tr("search") }
+    /// Search every enabled addon at once. Tracks play straight from the addon.
+    static var searchAddonsEmpty: String { tr("search_addons_empty") }
+    /// Search your addons
+    static var searchAddonsHint: String { tr("search_addons_hint") }
+    /// No addon has “%1$s”.
+    static func searchAddonsNoResults(_ a1: String) -> String { String(format: tr("search_addons_no_results"), locale: LanguageBundle.locale, a1) }
+    /// No addons are enabled. Add one in Settings → Sources.
+    static var searchAddonsNone: String { tr("search_addons_none") }
     /// Search millions of songs on YouTube Music.
     static var searchEmpty: String { tr("search_empty") }
     /// Artists, Songs, Lyrics and More
     static var searchHint: String { tr("search_hint") }
     /// Search languages
     static var searchLanguages: String { tr("search_languages") }
+    /// Search the songs in your Local Music folder.
+    static var searchLibraryEmpty: String { tr("search_library_empty") }
+    /// Songs, Artists and Albums
+    static var searchLibraryHint: String { tr("search_library_hint") }
+    /// Nothing in Local Music matches “%1$s”.
+    static func searchLibraryNoResults(_ a1: String) -> String { String(format: tr("search_library_no_results"), locale: LanguageBundle.locale, a1) }
+    /// Addons
+    static var searchSourceAddons: String { tr("search_source_addons") }
+    /// YouTube
+    static var searchSourceYoutube: String { tr("search_source_youtube") }
     /// Search this folder
     static var searchThisFolder: String { tr("search_this_folder") }
     /// Search this list

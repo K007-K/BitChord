@@ -1,6 +1,54 @@
 import BitChordCore
 import Foundation
 import InnerTube
+import os
+
+private let searchModelLog = Logger(subsystem: "com.music.bitchord", category: "Search")
+
+enum SearchSource: Int, CaseIterable, Hashable, Identifiable {
+    case youtube
+    case library
+    case addons
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .youtube: return L10n.searchSourceYoutube
+        case .library: return L10n.library
+        case .addons: return L10n.searchSourceAddons
+        }
+    }
+
+    var placeholder: String {
+        switch self {
+        case .youtube: return L10n.searchHint
+        case .library: return L10n.searchLibraryHint
+        case .addons: return L10n.searchAddonsHint
+        }
+    }
+
+    var emptyMessage: String {
+        switch self {
+        case .youtube: return L10n.searchEmpty
+        case .library: return L10n.searchLibraryEmpty
+        case .addons: return L10n.searchAddonsEmpty
+        }
+    }
+
+    var accessibilityIdentifier: String {
+        switch self {
+        case .youtube: return "search.source.youtube"
+        case .library: return "search.source.library"
+        case .addons: return "search.source.addons"
+        }
+    }
+}
+
+enum AddonSearchOutcome: Sendable {
+    case noAddons
+    case results([Song])
+}
 
 enum SearchScope: Equatable, Hashable, Identifiable {
     case catalog(SearchFilter)
@@ -27,6 +75,8 @@ enum SearchScope: Equatable, Hashable, Identifiable {
 @MainActor
 @Observable
 final class SearchModel {
+    static let youtubeFilters: [SearchFilter] = SearchFilter.allCases
+
     static var allScopes: [SearchScope] {
         [
             .catalog(.all),
@@ -39,12 +89,16 @@ final class SearchModel {
         ]
     }
 
+    /// Which catalogue the Search tab is pointed at (YouTube Music, Local Library, or Addons).
+    private(set) var searchSource: SearchSource = .youtube
     /// What is in the field.
     private(set) var query = ""
     private(set) var filter: SearchFilter = .all
     private(set) var scope: SearchScope = .catalog(.all)
     /// Nil until something has been searched (the page then shows recent searches).
     private(set) var results: LoadState<[SearchResult]>?
+    /// Nil until an Addons query has been submitted.
+    private(set) var addonResults: LoadState<[Song]>?
     /// Whether `results` answer the query in the field. False while an earlier, shorter query's
     /// rows stand in for it until the real answer lands.
     private(set) var resultsAreFinal = false
@@ -58,12 +112,16 @@ final class SearchModel {
 
     @ObservationIgnored var catalog: BrowseCatalog?
     @ObservationIgnored var searchLibrary: (@MainActor (String) async -> [SearchResult])?
+    @ObservationIgnored var searchAddons: (@MainActor (String) async -> AddonSearchOutcome)?
+    @ObservationIgnored var onRecordAddonQuery: (@MainActor (String) -> Void)?
     @ObservationIgnored private var searchSubmitted = false
     @ObservationIgnored private var newestRequestId = 0
+    @ObservationIgnored private var addonRequestId = 0
     @ObservationIgnored private var session: Session?
     @ObservationIgnored private var cache = SearchCache(capacity: SearchModel.cacheEntries)
     @ObservationIgnored private var suggestTask: Task<Void, Never>?
     @ObservationIgnored private var typeaheadTask: Task<Void, Never>?
+    @ObservationIgnored private var addonSearchTask: Task<Void, Never>?
     @ObservationIgnored private let suggestDelay: Duration
     @ObservationIgnored private let typeaheadDelay: Duration
 
@@ -99,30 +157,34 @@ final class SearchModel {
     var visibleSuggestions: [String] { Array(suggestions.dropFirst().prefix(Self.visibleSuggestions)) }
     /// Live rows show only alongside completions, never under committed results.
     var showsTypeahead: Bool { isSuggesting && !typeahead.isEmpty }
-    /// The filter pills: once there's a result set to narrow (an empty or failed one included, so
-    /// the control to leave it stays), and not while typing.
-    var showsFilters: Bool { results != nil && !isSuggesting }
+    /// The filter pills: once there's a result set to narrow on YouTube (an empty or failed one
+    /// included, so the control to leave it stays), and not while typing.
+    var showsFilters: Bool { searchSource == .youtube && scope != .library && results != nil && !isSuggesting }
 
     // MARK: - Input
 
     func onQueryChange(_ newValue: String) {
         guard newValue != query else { return }
         query = newValue
-        if newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
             searchSubmitted = false
             suggestions = []
             typeahead = []
             results = nil
+            addonResults = nil
             resultsAreFinal = false
             newestRequestId += 1
+            addonRequestId += 1
             session = nil
             loadingMore = false
             scrollResetTrigger += 1
             suggestTask?.cancel()
             typeaheadTask?.cancel()
+            addonSearchTask?.cancel()
             return
         }
-        if scope == .library {
+        if searchSource == .library || scope == .library {
             searchSubmitted = true
             suggestions = []
             typeahead = []
@@ -131,38 +193,84 @@ final class SearchModel {
             runSearch()
             return
         }
+        if searchSource == .addons {
+            searchSubmitted = false
+            suggestions = []
+            typeahead = []
+            suggestTask?.cancel()
+            typeaheadTask?.cancel()
+            return
+        }
         searchSubmitted = false
         requestCompletions(for: newValue)
     }
 
     /// The Search key: runs what's in the field.
     func submit() {
-        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
         searchSubmitted = true
         suggestTask?.cancel()
         typeaheadTask?.cancel()
         suggestions = []
         typeahead = []
-        runSearch()
+        if searchSource == .addons {
+            runAddonSearch(trimmed)
+        } else {
+            runSearch()
+        }
     }
 
     /// A term picked from a list (a suggestion): as deliberate as submitting, so it searches now.
     func searchFor(_ term: String) {
         query = term
-        searchSubmitted = true
-        suggestTask?.cancel()
-        typeaheadTask?.cancel()
-        suggestions = []
-        typeahead = []
-        runSearch()
+        submit()
     }
 
     /// A search handed over from outside the screen (a link, Siri): whatever pill was up before
     /// doesn't narrow it. One request, for the unfiltered query.
     func searchFromOutside(_ term: String) {
+        searchSource = .youtube
         scope = .catalog(.all)
         filter = .all
         searchFor(term)
+    }
+
+    func setSearchSource(_ source: SearchSource) {
+        guard source != searchSource else { return }
+        searchSource = source
+        suggestTask?.cancel()
+        typeaheadTask?.cancel()
+        suggestions = []
+        typeahead = []
+        scrollResetTrigger += 1
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch source {
+        case .youtube:
+            scope = .catalog(filter)
+            if trimmed.isEmpty {
+                results = nil
+                resultsAreFinal = false
+            } else {
+                submit()
+            }
+        case .library:
+            scope = .library
+            if trimmed.isEmpty {
+                results = nil
+                resultsAreFinal = false
+            } else {
+                searchSubmitted = true
+                runSearch()
+            }
+        case .addons:
+            scope = .catalog(filter)
+            if trimmed.isEmpty {
+                addonResults = nil
+            } else {
+                submit()
+            }
+        }
     }
 
     func onFilterChange(_ value: SearchFilter) {
@@ -170,10 +278,14 @@ final class SearchModel {
     }
 
     func onScopeChange(_ value: SearchScope) {
-        guard value != scope else { return }
+        guard value != scope || (value != .library && searchSource != .youtube) else { return }
         scope = value
-        if case .catalog(let nextFilter) = value {
+        switch value {
+        case .catalog(let nextFilter):
+            searchSource = .youtube
             filter = nextFilter
+        case .library:
+            searchSource = .library
         }
         suggestTask?.cancel()
         typeaheadTask?.cancel()
@@ -185,9 +297,33 @@ final class SearchModel {
 
     // MARK: - Searching
 
+    private func runAddonSearch(_ trimmedQuery: String) {
+        onRecordAddonQuery?(trimmedQuery)
+        addonSearchTask?.cancel()
+        addonRequestId += 1
+        let id = addonRequestId
+        scrollResetTrigger += 1
+        guard let searchAddons else {
+            addonResults = .error(L10n.searchAddonsNone)
+            return
+        }
+        addonResults = .loading
+        addonSearchTask = Task {
+            let outcome = await searchAddons(trimmedQuery)
+            guard !Task.isCancelled, id == addonRequestId else { return }
+            switch outcome {
+            case .noAddons:
+                addonResults = .error(L10n.searchAddonsNone)
+            case .results(let songs):
+                addonResults = .success(songs)
+            }
+        }
+    }
+
     private func runSearch() {
         let query = self.query
-        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
             newestRequestId += 1
             session = nil
             loadingMore = false
@@ -200,9 +336,9 @@ final class SearchModel {
         scrollResetTrigger += 1
         session = nil
         loadingMore = false
-        if scope == .library {
+        if scope == .library || searchSource == .library {
             guard let searchLibrary else {
-                results = .error(L10n.noResults)
+                results = .error(L10n.searchLibraryNoResults(trimmed))
                 resultsAreFinal = true
                 return
             }
@@ -211,7 +347,7 @@ final class SearchModel {
             Task {
                 let matched = await searchLibrary(query)
                 guard id == newestRequestId else { return }
-                results = matched.isEmpty ? .error(L10n.noResults) : .success(matched)
+                results = matched.isEmpty ? .error(L10n.searchLibraryNoResults(trimmed)) : .success(matched)
                 resultsAreFinal = true
             }
             return
@@ -249,6 +385,7 @@ final class SearchModel {
                     resultsAreFinal = true
                 }
             case .failure(let error):
+                searchModelLog.warning("YouTube search failed: \(error.localizedDescription, privacy: .public)")
                 results = .error(BrowseErrorText.friendly(error))
             }
         }
@@ -256,7 +393,7 @@ final class SearchModel {
 
     /// The next page, only once the list reaches its end.
     func loadMore() async {
-        guard let session, let token = session.continuation, !loadingMore, let catalog else { return }
+        guard searchSource == .youtube, let session, let token = session.continuation, !loadingMore, let catalog else { return }
         loadingMore = true
         let next = try? await catalog.searchContinuation(token: token, filter: session.filter)
         guard self.session == session, session.requestId == newestRequestId else { return }
@@ -273,7 +410,7 @@ final class SearchModel {
     }
 
     /// Whether another page can be asked for.
-    var canLoadMore: Bool { session?.continuation != nil && !loadingMore }
+    var canLoadMore: Bool { searchSource == .youtube && session?.continuation != nil && !loadingMore }
 
     /// How many rows from the end a row coming into view asks for the next page: half of a page of
     /// about 20, so it lands before the reader gets there. Android waits until the last visible row
@@ -294,7 +431,7 @@ final class SearchModel {
     private func requestCompletions(for input: String) {
         suggestTask?.cancel()
         typeaheadTask?.cancel()
-        guard let catalog else { return }
+        guard searchSource == .youtube, let catalog else { return }
         let suggestDelay = self.suggestDelay
         let typeaheadDelay = self.typeaheadDelay
         suggestTask = Task {
