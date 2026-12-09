@@ -276,7 +276,9 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         // Downloads aren't budgeted by the connection's ceiling (see forDownload), though a fallback
         // ask can restrict `permittedSources` to `[.youtube]` to skip a failing source.
         let isDownload = request.purpose == .download
-        let active = (isDownload ? registry.active().filter { request.permits($0.kind) } : registry.activeForPlayback(request))
+        let active = isDownload
+            ? registry.active().filter { request.permits($0.kind) && $0.allowsDownloads }
+            : registry.activeForPlayback(request)
         // A pin identifies where the row came from; it does not override the source switch. Looking
         // the instance up directly reopened disabled sources' tracks already in the queue.
         let pinned = active.first { $0.configId == configId }
@@ -430,7 +432,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         case .best: wantsLossless = false
         case .capped: return nil
         }
-        let active = registry.active().filter { request.permits($0.kind) }
+        let active = registry.active().filter { request.permits($0.kind) && $0.allowsDownloads }
         // An absent (disabled) YouTube means everything enabled outranks it.
         let youtubeId = active.first { $0.kind == .youtube }?.configId ?? ""
         let ranked = Self.rankedAbove(youtubeId, active)
@@ -612,7 +614,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         if let atmosWanted { atmos = atmosWanted } else { atmos = await environment.atmosWanted() }
         for query in TrackMatcher.queries(target) {
             guard let candidates = try await attempt(source, {
-                try await source.search(query, limit: Self.matchCandidates, waitForAll: waitForAll, tier: tier)
+                try await source.search(query, limit: Self.matchCandidates, waitForAll: waitForAll, tier: tier, target: target)
             }) else { return nil }
             var matches = TrackMatcher.ranked(candidates, target)
             if requireSharedArtist {

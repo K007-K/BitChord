@@ -314,7 +314,9 @@ struct SongActionsSheet: View {
 
         let quality = PlayerQualityMenu.row(
             for: song, openedFromPlayer: fromPlayer,
-            currentItem: player.currentSong.map { PlayerQualityMenu.CurrentItem(mediaId: $0.videoId, playbackURI: nil) }
+            currentItem: player.currentSong.map {
+                PlayerQualityMenu.CurrentItem(mediaId: $0.videoId, playbackURI: player.currentPlaybackURI(for: $0))
+            }
         )
         let offersVersion = fromPlayer && !player.isInParty && !isOffline
         let hasVersionGroup = quality != nil || offersVersion

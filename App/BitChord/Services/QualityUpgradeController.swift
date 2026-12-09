@@ -436,12 +436,12 @@ final class QualityUpgradeController {
         jobVideoId = song.videoId
         // The cached path only earns the badge once adoption has actually made the track a
         // candidate: a track that turns out already to be lossless must not flash "Upgrading".
-        if !adoptCached { status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching) }
+        if afresh || !adoptCached { status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching) }
         job = Task { @MainActor [weak self] in
             // A press asks the sources as they are now (Android `upgradeQualityNow`): an answer
             // cached a minute ago, an add-on's "nothing" while its upstream was down, is dropped.
             if afresh { await self?.upgrade.clearCompletedAnswers() }
-            await self?.lookForBetterCopy(song, playing: playing, generation: generation, adoptCached: adoptCached)
+            await self?.lookForBetterCopy(song, playing: playing, generation: generation, adoptCached: adoptCached, afresh: afresh)
             self?.settle(song)
         }
     }
@@ -462,7 +462,7 @@ final class QualityUpgradeController {
         finish(song, phase: .unavailable)
     }
 
-    private func lookForBetterCopy(_ song: Song, playing: StreamFormat?, generation: Int, adoptCached: Bool) async {
+    private func lookForBetterCopy(_ song: Song, playing: StreamFormat?, generation: Int, adoptCached: Bool, afresh: Bool = false) async {
         defer {
             if jobVideoId == song.videoId, !Task.isCancelled {
                 jobVideoId = nil
@@ -493,6 +493,13 @@ final class QualityUpgradeController {
             case .refused:
                 if status?.videoId == song.videoId, status?.isUpgrading == true { status = nil }
                 return
+            case .awaitingMeasurement:
+                guard afresh, upgrade.settledForLess(song.videoId, target: QualityUpgrade.Target(song: song), playing: nil) else {
+                    if status?.videoId == song.videoId, status?.isUpgrading == true { status = nil }
+                    return
+                }
+                floor = nil
+                status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching)
             case .adopted(let adoptedFloor):
                 floor = adoptedFloor
                 status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching)
@@ -763,8 +770,10 @@ final class QualityUpgradeController {
     // MARK: The cached-track half (Android `adoptCachedTrack`)
 
     private enum CachedAdoption {
-        /// Not a candidate (no decoder verdict yet, already lossless, or a blank target).
+        /// Not a candidate (already lossless/Atmos, saved download, or blank target).
         case refused
+        /// Playing from cache without decoder format measurement yet.
+        case awaitingMeasurement
         /// Now pending. The floor is how good the bytes already on disk measured — nil when
         /// nothing could say.
         case adopted(StreamFormat?)
@@ -782,14 +791,14 @@ final class QualityUpgradeController {
     /// data replacing a file the user deliberately saved.
     private func adoptCachedTrack(_ song: Song) async -> CachedAdoption {
         guard let player else { return .refused }
+        guard player.sources.savedFile(song) == nil else { return .refused }
         let itemID = player.sources.engineItemID(for: song)
         // The decoder must be reporting THIS item: after a queue advance the renderer still names
         // the outgoing track's codec for a moment, and reading it here cost Android a track its
         // upgrade for the rest of the session.
         guard player.engine.currentItem?.id == itemID,
               let stats = player.engine.stats, stats.itemID == itemID,
-              let mime = PlayerNerdStatsText.mimeType(forCodec: stats.codec) else { return .refused }
-        guard player.sources.savedFile(song) == nil else { return .refused }
+              let mime = PlayerNerdStatsText.mimeType(forCodec: stats.codec) else { return .awaitingMeasurement }
         // Dolby Atmos is final: a kept Atmos copy playing from disk is not "less than lossless" to
         // be searched past and swapped for the same mix as a stream.
         guard !mime.contains("eac3") else { return .refused }

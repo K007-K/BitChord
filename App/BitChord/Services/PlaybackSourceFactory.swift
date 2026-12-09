@@ -345,6 +345,7 @@ final class PlaybackSourceFactory {
     /// item resolved through `youTube`.
     func fallBackToYouTube(_ song: Song) {
         streamChoice.refuseSubstitutes(for: song.videoId)
+        streamChoice.forget(song.videoId)
         setRendition("original", stream: nil, for: song)
     }
 
@@ -553,6 +554,7 @@ final class PlaybackSourceFactory {
         let resolver = pinned ? youTube! : self.resolver
         let cache = self.cache
         let facts = self.facts
+        let streamChoice = self.streamChoice
         let session = self.session
         let request = self.request
         let atmosAllowed = self.atmosAllowed
@@ -601,6 +603,7 @@ final class PlaybackSourceFactory {
                     // YouTube's was whole): left in place, it would declare that copy's format and
                     // count a retry of this one as dying above YouTube.
                     facts.forget(itemID: itemID)
+                    streamChoice.forget(song.videoId)
                     let factory = self
                     await MainActor.run {
                         factory?.learnLoudness(of: song.videoId)
@@ -721,6 +724,9 @@ final class PlaybackSourceFactory {
             let stream = stamped
             let refindAhead = refind
             facts.record(itemID: itemID, stream: stream)
+            if sourceKey == nil {
+                streamChoice.remember(stream, for: song.videoId, substituted: stream.origin != .youtube)
+            }
             let factory = self
             await MainActor.run { factory?.noteResolved(itemID: itemID, videoId: song.videoId, stream: stream) }
 

@@ -43,11 +43,17 @@ final class AddonClient: @unchecked Sendable {
     /// behind it too, and the addon gets the quiet it asked for.
     private let quietLock = NSLock()
     private var quietUntil: Date = .distantPast
+    /// Learned when an endpoint rejects requests with `401` + `WWW-Authenticate: BitChord`.
+    private var authRejectionReason: String?
     /// The derived request parameters, per tier, with when they were derived. See `settings(for:)`.
     private var settingsMemo: [String: (at: Date, params: [(String, String)])] = [:]
     /// Long enough to cover one resolve's burst of settings calls, short enough that a fresh
     /// manifest (new TTL) is picked up on the very next look.
     private static let settingsMemoLifetime: TimeInterval = 1
+
+    var learnedAuthRejection: String? {
+        quietLock.withLock { authRejectionReason }
+    }
 
     init(
         baseUrl rawBaseUrl: String,
@@ -106,18 +112,27 @@ final class AddonClient: @unchecked Sendable {
 
     /// Tracks the addon holds for `query`. The protocol has no limit parameter; trimming is the
     /// caller's job.
-    func search(_ query: String, tier: String) async -> Result<[AddonTrack], Error> {
+    ///
+    /// Optional `title` and `artist` ride along beside `q` (matching Android `AddonClient`) so addons
+    /// can disambiguate multi-word titles across artists.
+    func search(_ query: String, tier: String, title: String = "", artist: String = "") async -> Result<[AddonTrack], Error> {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return .success([]) }
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
         let params = await settings(for: tier)
-        guard let url = endpoint(["search"], params + [("q", trimmed)]) else {
+        var queryParams = params
+        if !trimmedTitle.isEmpty { queryParams.append(("title", trimmedTitle)) }
+        if !trimmedArtist.isEmpty { queryParams.append(("artist", trimmedArtist)) }
+        queryParams.append(("q", trimmed))
+        guard let url = endpoint(["search"], queryParams) else {
             return .failure(AddonError.rejected("That is not a usable address"))
         }
         let base = baseUrl
         // The parameters are in the key because they are in the request: the same query at a
         // different quality is a different question.
         return await searches.get(
-            sharedCallKey(trimmed, Self.describe(params)),
+            sharedCallKey(trimmed, trimmedTitle, trimmedArtist, Self.describe(params)),
             describe: { "▶ addon search(\(Self.redact(base))) q=\"\(trimmed)\" tier=\(tier)" }
         ) { [self] in
             await fetch(url, as: AddonSearchResponse.self)
@@ -328,7 +343,11 @@ final class AddonClient: @unchecked Sendable {
             case 429:
                 throw AddonError.unavailable("This addon is rate limiting BitChord")
             default:
-                throw AddonError.rejected("HTTP \(status)")
+                let failure = Self.httpError(status: status, response: response as? HTTPURLResponse)
+                if case .rejected(let reason) = failure, reason == Self.bitChordAuthUnsupportedReason {
+                    quietLock.withLock { authRejectionReason = reason }
+                }
+                throw failure
             }
         }
     }
@@ -349,6 +368,7 @@ final class AddonClient: @unchecked Sendable {
         await streams.clear()
         quietLock.withLock {
             quietUntil = .distantPast
+            authRejectionReason = nil
             settingsMemo = [:]
         }
     }
@@ -361,6 +381,26 @@ final class AddonClient: @unchecked Sendable {
     }
 
     // MARK: Constants and URL helpers
+
+    static let bitChordAuthUnsupportedReason =
+        "Requires BitChord app verification (not supported on iOS builds)"
+
+    /// Translates an unexpected non-2xx HTTP status into a specific ``AddonError``.
+    static func httpError(status: Int, response: HTTPURLResponse?) -> AddonError {
+        if status == 401 {
+            let challenge = response?.value(forHTTPHeaderField: "WWW-Authenticate")?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+            if challenge?.hasPrefix("bitchord") == true {
+                return .rejected(bitChordAuthUnsupportedReason)
+            }
+            return .rejected("HTTP 401 — Unauthorized")
+        }
+        if status >= 500 {
+            return .unavailable("HTTP \(status)")
+        }
+        return .rejected("HTTP \(status)")
+    }
 
     static let tierLossless = "LOSSLESS"
     static let tierHigh = "HIGH"

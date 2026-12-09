@@ -20,12 +20,29 @@ public struct AddonManifest: Decodable, Hashable, Sendable {
     /// declared defaults are what the reference host sends. That is what reaches an addon that
     /// gates its lossless tier behind a `quality` setting.
     var settings: [AddonSetting]
+    /// Whether the addon allows its streams to be saved (`allowDownloads`). Defaults to true when absent.
+    public var allowDownloads: Bool
+    /// Whether the addon declares it requires a lossless-capable output (`checkValidLossless`).
+    public var checkValidLossless: Bool
+    /// Whether the addon requires BitChord app verification (`bitchordAuth`).
+    public var bitchordAuth: Bool
 
-    public init(id: String = "", name: String = "", version: String = "", resources: [String] = []) {
+    public init(
+        id: String = "",
+        name: String = "",
+        version: String = "",
+        resources: [String] = [],
+        allowDownloads: Bool = true,
+        checkValidLossless: Bool = false,
+        bitchordAuth: Bool = false
+    ) {
         self.id = id
         self.name = name
         self.version = version
         self.resources = resources
+        self.allowDownloads = allowDownloads
+        self.checkValidLossless = checkValidLossless
+        self.bitchordAuth = bitchordAuth
         settings = []
     }
 
@@ -36,6 +53,9 @@ public struct AddonManifest: Decodable, Hashable, Sendable {
         version = c.lenientString("version") ?? ""
         resources = c.lenientStrings("resources")
         settings = c.lenientArray("settings", of: AddonSetting.self)
+        allowDownloads = c.lenientFlag("allowDownloads") ?? true
+        checkValidLossless = c.lenientFlag("checkValidLossless") ?? false
+        bitchordAuth = c.lenientFlag("bitchordAuth") ?? false
     }
 
     public func declares(_ resource: String) -> Bool {

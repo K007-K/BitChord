@@ -137,8 +137,19 @@ public protocol MusicSource: AnyObject, Sendable {
 
 extension MusicSource {
     public var config: SourceConfig? { nil }
+    public var allowsDownloads: Bool { true }
     public func release() {}
     public func clearCompletedTrackCalls() async {}
+
+    public func search(
+        _ query: String,
+        limit: Int,
+        waitForAll: Bool,
+        tier: StreamRequest.Tier?,
+        target: TrackMatcher.Target?
+    ) async throws -> [Song] {
+        try await search(query, limit: limit, waitForAll: waitForAll, tier: tier)
+    }
 
     public func search(_ query: String, limit: Int = 25) async throws -> [Song] {
         try await search(query, limit: limit, waitForAll: false, tier: nil)

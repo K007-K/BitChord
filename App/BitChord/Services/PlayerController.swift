@@ -618,6 +618,18 @@ final class PlayerController {
 
     // MARK: - Versions
 
+    /// The `bitchord://` URI describing what `song` is playing right now, carrying any active
+    /// upgrade rendition marker (`q=hifi` / `q=hifi-2`) or revert pin (`direct_youtube=1&q=original`).
+    func currentPlaybackURI(for song: Song) -> String {
+        let pinned = OriginalVersion.shared.isPinned(song.videoId)
+        var uri = PlaybackURI.forStreaming(song, pinnedToOriginal: pinned)
+        if PlaybackURI.queryValue(PlaybackURI.renditionParameter, in: uri) == nil,
+           let tag = sources.renditionTag(for: song), tag.hasPrefix("hifi") {
+            uri += "&\(PlaybackURI.renditionParameter)=\(tag)"
+        }
+        return uri
+    }
+
     /// Reverts the playing track to YouTube's own upload (pinned until "Upgrade quality").
     func revertToOriginal() {
         guard let song = currentSong, OriginalVersion.shared.revert(song) != nil else { return }
