@@ -73,7 +73,7 @@ struct PlayerSongMenuOverlayHost: View {
                 guard !Task.isCancelled else { return }
                 let anim: Animation = reduceAnimation
                     ? .linear(duration: 0.14)
-                    : .spring(response: 0.34, dampingFraction: 0.84)
+                    : .easeOut(duration: 0.22)
                 withAnimation(anim) { isExpanded = true }
             } else if presentedSong != nil {
                 collapseOut(immediately: false, completion: nil)
@@ -221,7 +221,6 @@ private struct PlayerSongMenuOverlay: View {
                 .shadow(color: .black.opacity(0.48), radius: 26, y: 14)
                 .padding(.top, topPadding)
                 .padding(.trailing, trailingMargin)
-                .scaleEffect(isExpanded || reduceMotion ? 1 : 0.86, anchor: .topTrailing)
                 .opacity(isExpanded ? 1 : 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -281,6 +280,7 @@ private struct PlayerSongMenuOverlay: View {
                 }
             }
             .padding(.vertical, 8)
+            .offset(y: isExpanded || reduceMotion ? 0 : -6)
         }
         .scrollBounceBehavior(.basedOnSize)
         .clipShape(shape)
