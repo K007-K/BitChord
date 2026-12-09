@@ -158,6 +158,8 @@ struct PlayerSleeve: View {
     var pausedForTransition = false
     var onCanvasRendered: (Bool) -> Void = { _ in }
     var onCanvasFrame: ((ArtworkPixels) -> Void)?
+    var menuFrameFeed: CanvasMenuFrameFeed? = nil
+    var menuLiveActive = false
 
     var body: some View {
         // Overlays of a flexible base, so a filled picture can't size the sleeve: `scaledToFill`
@@ -183,7 +185,10 @@ struct PlayerSleeve: View {
                         isPlaying: isPlaying,
                         pausedForTransition: pausedForTransition,
                         onRenderedChange: onCanvasRendered,
-                        onFrame: onCanvasFrame
+                        onFrame: onCanvasFrame,
+                        menuFrameFeed: menuFrameFeed,
+                        menuLiveActive: menuLiveActive,
+                        menuDissolves: false
                     )
                 }
             }
@@ -204,6 +209,8 @@ struct PlayerHeroBanner: View {
     var pausedForTransition = false
     var onCanvasRendered: (Bool) -> Void = { _ in }
     var onCanvasFrame: ((ArtworkPixels) -> Void)?
+    var menuFrameFeed: CanvasMenuFrameFeed? = nil
+    var menuLiveActive = false
 
     var body: some View {
         // Overlays of a flexible clear base, so the filled picture can't size the banner.
@@ -223,7 +230,10 @@ struct PlayerHeroBanner: View {
                         isPlaying: isPlaying,
                         pausedForTransition: pausedForTransition,
                         onRenderedChange: onCanvasRendered,
-                        onFrame: onCanvasFrame
+                        onFrame: onCanvasFrame,
+                        menuFrameFeed: menuFrameFeed,
+                        menuLiveActive: menuLiveActive,
+                        menuDissolves: true
                     )
                     .dockClipFade()
                 }

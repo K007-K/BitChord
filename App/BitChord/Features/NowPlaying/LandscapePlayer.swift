@@ -205,7 +205,9 @@ struct LandscapePlayer: View {
                         canvas: model.canvas.canvas,
                         isPlaying: player.isPlaying,
                         pausedForTransition: router.nowPlaying.isMoving,
-                        onCanvasRendered: { model.canvas.rendered = $0 }
+                        onCanvasRendered: { model.canvas.rendered = $0 },
+                        menuFrameFeed: model.canvas.menuFrameFeed,
+                        menuLiveActive: model.sheet == .songActions
                     )
                     .docked(open: rect, shape: ArtworkShape(corner: 10, castsShadow: image != nil), pose: pose)
                     .animation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.5), value: player.playWhenReady)

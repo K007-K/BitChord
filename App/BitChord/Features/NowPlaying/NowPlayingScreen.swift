@@ -61,6 +61,9 @@ struct NowPlayingScreen: View {
 
                 PlayerSongMenuOverlayHost(
                     song: player.currentSong,
+                    artworkImage: player.currentSong.flatMap { model.artwork.image ?? PlayerArtworkLoader.standIn(for: $0) },
+                    mesh: model.mesh.currentMesh(for: PlayerArtworkLoader.url(for: player.currentSong)),
+                    menuFrameFeed: model.canvas.menuFrameFeed,
                     size: fullSize,
                     insets: proxy.safeAreaInsets,
                     isOpen: model.sheet == .songActions,
@@ -324,7 +327,9 @@ private struct PortraitPlayer: View {
                     isPlaying: player.isPlaying,
                     pausedForTransition: moving,
                     onCanvasRendered: { model.canvas.rendered = $0 },
-                    onCanvasFrame: canvasFrameHandler(main: main)
+                    onCanvasFrame: canvasFrameHandler(main: main),
+                    menuFrameFeed: model.canvas.menuFrameFeed,
+                    menuLiveActive: model.sheet == .songActions
                 )
                 .docked(
                     open: CGRect(x: 0, y: 0, width: size.width, height: bannerHeight),
@@ -569,7 +574,9 @@ private struct PortraitPlayer: View {
                             isPlaying: player.isPlaying,
                             pausedForTransition: router.nowPlaying.isMoving,
                             onCanvasRendered: { model.canvas.rendered = $0 },
-                            onCanvasFrame: canvasFrameHandler(main: true)
+                            onCanvasFrame: canvasFrameHandler(main: true),
+                            menuFrameFeed: model.canvas.menuFrameFeed,
+                            menuLiveActive: model.sheet == .songActions
                         )
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)
