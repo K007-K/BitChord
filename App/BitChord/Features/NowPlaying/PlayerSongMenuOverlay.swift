@@ -203,16 +203,20 @@ private struct PlayerSongMenuOverlay: View {
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { onRequestDismiss(false, nil) }
-                // Absorb background swipes so dragging outside the menu never dismisses the player sheet underneath.
-                .highPriorityGesture(DragGesture(minimumDistance: 6))
+                // Swallow larger drags without stealing light taps from empty space around the menu.
+                .gesture(DragGesture(minimumDistance: 16))
                 .accessibilityAction(.escape) { onRequestDismiss(false, nil) }
 
             panelBody(shape: shape)
                 .frame(width: panelWidth)
                 .frame(maxHeight: maxPanelHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                .background { smokedGlassSurface(shape: shape, origin: panelOrigin) }
+                .background {
+                    smokedGlassSurface(shape: shape, origin: panelOrigin)
+                        .allowsHitTesting(false)
+                }
                 .clipShape(shape)
+                .contentShape(shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65))
                 .shadow(color: .black.opacity(0.48), radius: 26, y: 14)
                 .padding(.top, topPadding)
