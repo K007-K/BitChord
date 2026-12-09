@@ -319,9 +319,18 @@ struct BrowseSheetHeader: View {
 /// menu animates against true-black smoked backdrop blur with zero per-frame blur overhead or grey wash.
 @MainActor
 enum OverlayBackdropRenderer {
+    struct CapturedBackdrop {
+        let image: UIImage
+        let canvasSize: CGSize
+    }
+
     private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
     static func captureBlurredBackdrop(dark: Bool) -> UIImage? {
+        captureBlurred(dark: dark, blurRadius: 11.0)?.image
+    }
+
+    static func captureBlurred(dark: Bool, blurRadius: CGFloat = 11.0, saturation: CGFloat? = nil) -> CapturedBackdrop? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow)
             ?? scenes.flatMap(\.windows).first else {
@@ -336,26 +345,31 @@ enum OverlayBackdropRenderer {
         let raw = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
             window.drawHierarchy(in: bounds, afterScreenUpdates: false)
         }
-        guard let input = CIImage(image: raw) else { return raw }
+        guard let input = CIImage(image: raw) else {
+            return CapturedBackdrop(image: raw, canvasSize: bounds.size)
+        }
 
         var current = input
         if let controls = CIFilter(name: "CIColorControls") {
             controls.setValue(current, forKey: kCIInputImageKey)
-            controls.setValue(dark ? 1.35 : 1.15, forKey: kCIInputSaturationKey)
+            controls.setValue(saturation ?? (dark ? 1.35 : 1.15), forKey: kCIInputSaturationKey)
             controls.setValue(dark ? -0.02 : 0.0, forKey: kCIInputBrightnessKey)
             controls.setValue(dark ? 1.06 : 1.0, forKey: kCIInputContrastKey)
             if let out = controls.outputImage { current = out }
         }
 
         let clamped = current.clampedToExtent()
-        guard let blur = CIFilter(name: "CIGaussianBlur") else { return raw }
+        guard let blur = CIFilter(name: "CIGaussianBlur") else {
+            return CapturedBackdrop(image: raw, canvasSize: bounds.size)
+        }
         blur.setValue(clamped, forKey: kCIInputImageKey)
-        blur.setValue(11.0, forKey: kCIInputRadiusKey)
+        blur.setValue(blurRadius, forKey: kCIInputRadiusKey)
         guard let blurred = blur.outputImage?.cropped(to: input.extent),
               let cgImage = ciContext.createCGImage(blurred, from: input.extent) else {
-            return raw
+            return CapturedBackdrop(image: raw, canvasSize: bounds.size)
         }
-        return UIImage(cgImage: cgImage, scale: scale, orientation: raw.imageOrientation)
+        let image = UIImage(cgImage: cgImage, scale: scale, orientation: raw.imageOrientation)
+        return CapturedBackdrop(image: image, canvasSize: bounds.size)
     }
 }
 

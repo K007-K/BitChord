@@ -24,6 +24,10 @@ struct RootTabView: View {
     @State private var activeBrowseSnapshot: UIImage?
     @State private var browseOverlayExpanded = false
     @State private var browseDismissTask: Task<Void, Never>?
+    @State private var activeProfileOverlay = false
+    @State private var activeProfileSnapshot: OverlayBackdropRenderer.CapturedBackdrop?
+    @State private var profileOverlayExpanded = false
+    @State private var profileDismissTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var router = router
@@ -45,8 +49,21 @@ struct RootTabView: View {
                 .allowsHitTesting(browseOverlayExpanded)
             }
         }
+        .overlay {
+            if activeProfileOverlay {
+                FrostedProfileSwitcherOverlay(
+                    backdrop: activeProfileSnapshot,
+                    isExpanded: profileOverlayExpanded,
+                    onDismiss: { router.dismissSheet() }
+                )
+                .allowsHitTesting(profileOverlayExpanded)
+            }
+        }
         .onChange(of: requestedBrowseItem, initial: true) { _, next in
             syncBrowseOverlay(for: next)
+        }
+        .onChange(of: requestedProfileSwitcher, initial: true) { _, next in
+            syncProfileOverlay(for: next)
         }
         .sheet(item: modalSheetBinding) { sheet in
             presented(SheetDestination(sheet: sheet))
@@ -87,7 +104,7 @@ struct RootTabView: View {
             }
         }
         #if DEBUG
-        .task { openAccountDebugTarget() }
+        .task { await openAccountDebugTarget() }
         .dockProbe()
         #endif
     }
@@ -95,6 +112,11 @@ struct RootTabView: View {
     private var requestedBrowseItem: BrowseItem? {
         guard !router.nowPlaying.isPresented, case .browseActions(let item) = router.sheet else { return nil }
         return item
+    }
+
+    private var requestedProfileSwitcher: Bool {
+        guard !router.nowPlaying.isPresented, case .profileSwitcher = router.sheet else { return false }
+        return true
     }
 
     private func syncBrowseOverlay(for next: BrowseItem?) {
@@ -146,11 +168,62 @@ struct RootTabView: View {
         }
     }
 
+    private func syncProfileOverlay(for next: Bool) {
+        let reduceMotion = settings.reduceAnimation || systemReduceMotion
+        if next {
+            profileDismissTask?.cancel()
+            profileDismissTask = nil
+            let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
+            if !activeProfileOverlay && !settings.reduceDynamicBlur {
+                activeProfileSnapshot = OverlayBackdropRenderer.captureBlurred(
+                    dark: dark,
+                    blurRadius: 14.0,
+                    saturation: dark ? 1.25 : 1.15
+                )
+            }
+            activeProfileOverlay = true
+            profileOverlayExpanded = false
+            DispatchQueue.main.async {
+                guard activeProfileOverlay else { return }
+                withAnimation(reduceMotion ? .linear(duration: 0.14) : .easeOut(duration: 0.22)) {
+                    profileOverlayExpanded = true
+                }
+            }
+            return
+        }
+
+        guard activeProfileOverlay else { return }
+        if router.sheet != nil || router.nowPlaying.isPresented {
+            profileDismissTask?.cancel()
+            profileDismissTask = nil
+            profileOverlayExpanded = false
+            activeProfileOverlay = false
+            activeProfileSnapshot = nil
+            return
+        }
+        withAnimation(.easeOut(duration: reduceMotion ? 0.10 : 0.18)) {
+            profileOverlayExpanded = false
+        }
+        profileDismissTask?.cancel()
+        profileDismissTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(reduceMotion ? 110 : 190))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, !requestedProfileSwitcher else { return }
+            activeProfileOverlay = false
+            activeProfileSnapshot = nil
+            profileDismissTask = nil
+        }
+    }
+
     private var modalSheetBinding: Binding<AppSheet?> {
         Binding(
             get: {
                 guard !router.nowPlaying.isPresented else { return nil }
                 if case .browseActions = router.sheet { return nil }
+                if case .profileSwitcher = router.sheet { return nil }
                 return router.sheet
             },
             set: { next in
@@ -227,7 +300,7 @@ struct RootTabView: View {
     #if DEBUG
     /// `-accountOpen …` (AccountDebugLaunch): the account pages open on the Home tab, stacked the
     /// way they are reached (Settings → Account & integrations → Discord).
-    private func openAccountDebugTarget() {
+    private func openAccountDebugTarget() async {
         switch AccountDebugLaunch.target {
         case .account, .listenBrainzToken, .lastfmLogin:
             router.open(.settings)
@@ -236,7 +309,12 @@ struct RootTabView: View {
             router.open(.settings)
             router.open(.account)
             router.open(.discord)
-        case .profiles: router.present(.profileSwitcher)
+        case .profiles:
+            // Give the root tab view a moment to finish its first layout pass so the overlay
+            // backdrop captures real screen content instead of a blank frame.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            router.present(.profileSwitcher)
         case .signIn: router.present(.googleSignIn)
         case .library: router.selectedTab = .library
         case nil: break
@@ -460,7 +538,6 @@ struct SheetDestination: View {
             TranslationLanguageSheet()
         case .profileSwitcher:
             ProfileSwitcher()
-                .presentationDetents([.medium, .large])
         case .googleSignIn:
             // Android covers the whole app; a full-height sheet is the iOS form of an in-app
             // sign-in page, and swiping it down is the back gesture that closed Android's.
