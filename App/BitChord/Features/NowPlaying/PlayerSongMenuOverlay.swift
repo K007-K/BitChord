@@ -6,12 +6,19 @@ import Playback
 import PlaybackPolicy
 import SwiftUI
 import Theming
+import UIKit
 
 private let playerMenuLog = Logger(subsystem: "com.music.bitchord", category: "PlayerSongMenu")
+
+private struct BackdropSnapshot {
+    let image: UIImage
+    let canvasSize: CGSize
+}
 
 /// Animates and anchors the top-right frosted song menu overlay above Now Playing without UIKit's bottom sheet chrome.
 struct PlayerSongMenuOverlayHost: View {
     let song: Song?
+    let artworkImage: UIImage?
     let size: CGSize
     let insets: EdgeInsets
     let isOpen: Bool
@@ -22,6 +29,8 @@ struct PlayerSongMenuOverlayHost: View {
     @State private var presentedSong: Song?
     @State private var isExpanded = false
     @State private var dismissTask: Task<Void, Never>?
+    @State private var hostWindow: UIWindow?
+    @State private var snapshot: BackdropSnapshot?
 
     private var reduceAnimation: Bool { reduceMotion || settings.reduceAnimation }
 
@@ -30,6 +39,8 @@ struct PlayerSongMenuOverlayHost: View {
             if let presentedSong {
                 PlayerSongMenuOverlay(
                     song: presentedSong,
+                    artworkImage: artworkImage,
+                    snapshot: snapshot,
                     size: size,
                     insets: insets,
                     isExpanded: isExpanded,
@@ -41,11 +52,19 @@ struct PlayerSongMenuOverlayHost: View {
                 )
             }
         }
+        .background(MenuHostWindowFinder { window in
+            if hostWindow !== window { hostWindow = window }
+        })
         .task(id: isOpen) {
             if isOpen {
                 dismissTask?.cancel()
                 dismissTask = nil
                 guard let current = song else { return }
+                if snapshot == nil, !settings.reduceDynamicBlur {
+                    // On cold debug launch (`-nowPlayingSheet songActions`), let the player paint one frame first.
+                    if presentedSong == nil { await Task.yield() }
+                    snapshot = captureBackdropSnapshot()
+                }
                 if presentedSong?.videoId != current.videoId {
                     presentedSong = current
                 }
@@ -66,11 +85,24 @@ struct PlayerSongMenuOverlayHost: View {
         }
     }
 
+    private func captureBackdropSnapshot() -> BackdropSnapshot? {
+        guard let window = hostWindow, !window.bounds.isEmpty else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 0.25
+        format.opaque = true
+        let bounds = window.bounds
+        let image = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+            window.drawHierarchy(in: bounds, afterScreenUpdates: false)
+        }
+        return BackdropSnapshot(image: image, canvasSize: bounds.size)
+    }
+
     private func close(immediately: Bool, completion: (() -> Void)?) {
         dismissTask?.cancel()
         if immediately {
             isExpanded = false
             presentedSong = nil
+            snapshot = nil
             onDismiss()
             completion?()
         } else {
@@ -86,6 +118,7 @@ struct PlayerSongMenuOverlayHost: View {
         if immediately {
             isExpanded = false
             presentedSong = nil
+            snapshot = nil
             completion?()
             return
         }
@@ -101,6 +134,7 @@ struct PlayerSongMenuOverlayHost: View {
             }
             guard !Task.isCancelled else { return }
             presentedSong = nil
+            snapshot = nil
             completion?()
         }
     }
@@ -109,6 +143,8 @@ struct PlayerSongMenuOverlayHost: View {
 /// Top-right frosted dark-glass panel displaying Android-aligned Now Playing quick tiles, grouped rows, and sub-panels.
 private struct PlayerSongMenuOverlay: View {
     let song: Song
+    let artworkImage: UIImage?
+    let snapshot: BackdropSnapshot?
     let size: CGSize
     let insets: EdgeInsets
     let isExpanded: Bool
@@ -156,6 +192,10 @@ private struct PlayerSongMenuOverlay: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
         let trailingMargin: CGFloat = isRegularWidth ? 24 : 14
+        let panelOrigin = CGPoint(
+            x: max(0, size.width - trailingMargin - panelWidth),
+            y: topPadding
+        )
 
         ZStack(alignment: .topTrailing) {
             Color.black
@@ -171,7 +211,7 @@ private struct PlayerSongMenuOverlay: View {
                 .frame(width: panelWidth)
                 .frame(maxHeight: maxPanelHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                .background { smokedGlassSurface(shape: shape) }
+                .background { smokedGlassSurface(shape: shape, origin: panelOrigin) }
                 .clipShape(shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65))
                 .shadow(color: .black.opacity(0.48), radius: 26, y: 14)
@@ -453,19 +493,37 @@ private struct PlayerSongMenuOverlay: View {
     }
 
     @ViewBuilder
-    private func smokedGlassSurface(shape: RoundedRectangle) -> some View {
+    private func smokedGlassSurface(shape: RoundedRectangle, origin: CGPoint) -> some View {
+        // Android `IosMenu`: neutral dark veil (`#1C1C1E` at 58%) over a 1.8x saturated 24pt blurred window snapshot.
+        let tintVeil = Color(red: 0.11, green: 0.11, blue: 0.12).opacity(reduceBlur ? 0.96 : 0.58)
         if reduceBlur {
-            shape.fill(Color(red: 0.10, green: 0.10, blue: 0.11).opacity(0.96))
+            shape.fill(tintVeil)
         } else {
-            ZStack {
-                shape.fill(.regularMaterial)
-                shape.fill(Color(red: 0.04, green: 0.04, blue: 0.05).opacity(0.68))
-                if #available(iOS 26.0, *) {
-                    shape
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
-                        .glassEffect(.clear, in: shape)
+            Color.clear
+                .overlay(alignment: .topLeading) {
+                    if let snapshot {
+                        Image(uiImage: snapshot.image)
+                            .resizable()
+                            .interpolation(.medium)
+                            .frame(width: snapshot.canvasSize.width, height: snapshot.canvasSize.height)
+                            .offset(x: -origin.x, y: -origin.y)
+                            .saturation(1.8)
+                            .blur(radius: 24, opaque: true)
+                    } else if let artworkImage {
+                        Image(uiImage: artworkImage)
+                            .resizable()
+                            .interpolation(.medium)
+                            .scaledToFill()
+                            .frame(width: size.width, height: size.height)
+                            .offset(x: -origin.x, y: -origin.y)
+                            .saturation(1.8)
+                            .blur(radius: 28, opaque: true)
+                    } else {
+                        Color(red: 0.08, green: 0.08, blue: 0.09)
+                    }
                 }
-            }
+                .overlay { shape.fill(tintVeil) }
+                .clipShape(shape)
         }
     }
 
@@ -625,5 +683,34 @@ private struct MenuRowButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
             )
+    }
+}
+
+private struct MenuHostWindowFinder: UIViewRepresentable {
+    let onWindow: (UIWindow?) -> Void
+
+    func makeUIView(context: Context) -> WindowProbeView {
+        let view = WindowProbeView()
+        view.isHidden = true
+        view.isUserInteractionEnabled = false
+        view.onWindow = onWindow
+        return view
+    }
+
+    func updateUIView(_ uiView: WindowProbeView, context: Context) {
+        uiView.onWindow = onWindow
+        if let window = uiView.window {
+            DispatchQueue.main.async { onWindow(window) }
+        }
+    }
+
+    final class WindowProbeView: UIView {
+        var onWindow: ((UIWindow?) -> Void)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            let current = window
+            DispatchQueue.main.async { [onWindow] in onWindow?(current) }
+        }
     }
 }
