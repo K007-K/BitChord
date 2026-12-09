@@ -26,7 +26,6 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     private var rows: [String: AddonTrack] = [:]
     private var rowOrder: [String] = []
     private var cachedAllowDownloads = true
-    private var cachedRequiresAuth = false
     private var loggedAuthSkip = false
     private static let maxRows = 256
 
@@ -51,14 +50,18 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     /// which kind of working it is.
     public func health() async -> SourceHealth {
         if sourceConfig.baseUrl.nonBlank == nil { return .rejected("An addon URL is required") }
+        client.clearAuthRejection()
+        rowsLock.withLock { loggedAuthSkip = false }
         switch await client.manifest() {
         case .success(let manifest):
             rowsLock.withLock {
                 cachedAllowDownloads = manifest.allowDownloads
-                cachedRequiresAuth = manifest.bitchordAuth
             }
-            if manifest.bitchordAuth {
-                return .rejected(AddonClient.bitChordAuthUnsupportedReason)
+            if manifest.bitchordAuth,
+               case .failure(let probeError) = await client.probeSearch(),
+               case AddonError.rejected(let probeReason) = probeError,
+               probeReason == AddonClient.bitChordAuthUnsupportedReason {
+                return .rejected(probeReason)
             }
             if let learned = client.learnedAuthRejection {
                 return .rejected(learned)
@@ -92,7 +95,6 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         guard let manifest = try? await client.manifest().get() else { return nil }
         rowsLock.withLock {
             cachedAllowDownloads = manifest.allowDownloads
-            cachedRequiresAuth = manifest.bitchordAuth
         }
         return manifest.displayName.nonBlank
     }
@@ -271,7 +273,6 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             rows.removeAll()
             rowOrder.removeAll()
             cachedAllowDownloads = true
-            cachedRequiresAuth = false
             loggedAuthSkip = false
         }
         let client = client
@@ -284,7 +285,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     }
 
     private func isAuthBlocked() -> Bool {
-        let blocked = rowsLock.withLock { cachedRequiresAuth } || client.learnedAuthRejection != nil
+        let blocked = client.learnedAuthRejection != nil
         guard blocked else { return false }
         let shouldLog = rowsLock.withLock { () -> Bool in
             guard !loggedAuthSkip else { return false }

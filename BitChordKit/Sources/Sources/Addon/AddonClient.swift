@@ -373,9 +373,15 @@ final class AddonClient: @unchecked Sendable {
         }
     }
 
+    /// Clears any recorded HTTP 401 BitChord verification rejection so the next probe or lookup asks live.
+    func clearAuthRejection() {
+        quietLock.withLock { authRejectionReason = nil }
+    }
+
     /// Makes the next catalogue and stream lookups real requests without disturbing one in flight —
     /// the listener's explicit "Upgrade quality", which must recover from a cached empty answer.
     func clearCompletedTrackCalls() async {
+        clearAuthRejection()
         await searches.clearCompleted()
         await streams.clearCompleted()
     }
