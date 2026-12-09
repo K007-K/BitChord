@@ -1,3 +1,5 @@
+// Top-right frosted song menu overlay and shared song menu helpers (see `PlayerSongMenuOverlay.swift`).
+import AudioCache
 import BitChordCore
 import Downloads
 import InnerTube
@@ -28,57 +30,18 @@ struct SongActionsSheet: View {
     @State private var pickingSleepTimer = false
     @State private var viewingAudioQuality = false
     @State private var viewingSongInfo = false
-    @State private var audioSpecs: DownloadedAudioSpecs?
-    @State private var mediaDetails: MediaDetails?
-    @State private var loadingMediaDetails = false
-    @State private var links: Song?
-    @State private var resolvingLinks = false
+    @State private var loader = SongActionsLoader()
 
     private var localAudioURL: URL? {
-        model.downloadLibrary.savedFileURL(for: song.videoId)
-            ?? song.localPath.map { URL(fileURLWithPath: $0) }
-            ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
-    }
-
-    private var hasAudioQualityInfo: Bool {
-        localAudioURL != nil
-            || !(song.downloadFormat ?? "").isEmpty
-            || song.localUri != nil
-            || model.downloadLibrary.records[song.videoId] != nil
+        loader.localAudioURL(for: song, downloadLibrary: model.downloadLibrary)
     }
 
     private var resolvedAudioSpecs: DownloadedAudioSpecs? {
-        if let audioSpecs { return audioSpecs }
-        guard hasAudioQualityInfo else { return nil }
-        return DownloadedAudioSpecs.fallback(for: song, fileURL: localAudioURL)
+        loader.resolvedAudioSpecs(for: song, downloadLibrary: model.downloadLibrary)
     }
 
     private var audioSourceLabel: String? {
-        if let record = model.downloadLibrary.records[song.videoId] {
-            return record.origin == .download ? "BitChord Download" : "Local Import"
-        }
-        if song.localPath != nil || song.localUri != nil {
-            return "Local File"
-        }
-        return nil
-    }
-
-    @MainActor
-    private func loadAudioQualityIfAvailable() async {
-        do {
-            try Task.checkCancellation()
-            guard hasAudioQualityInfo else {
-                audioSpecs = nil
-                return
-            }
-            let inspected = await DownloadedAudioInspector.shared.inspect(song, fileURL: localAudioURL)
-            guard !Task.isCancelled else { return }
-            audioSpecs = inspected
-        } catch is CancellationError {
-            return
-        } catch {
-            songMenuQualityLog.error("Failed inspecting song menu quality for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
+        loader.audioSourceLabel(for: song, downloadLibrary: model.downloadLibrary)
     }
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
@@ -93,8 +56,8 @@ struct SongActionsSheet: View {
     /// share a link for.
     private var isOffline: Bool { song.localUri != nil }
 
-    private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(links?.albumId) }
-    private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(links?.artistId) }
+    private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(loader.links?.albumId) }
+    private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
 
     var body: some View {
         ArtworkPaletteReader(artwork: song.thumbnailUrl, artPixels: ArtworkSize.row) { palette in
@@ -117,8 +80,8 @@ struct SongActionsSheet: View {
                     } else if viewingSongInfo {
                         SongInfoPanel(
                             song: song,
-                            details: mediaDetails,
-                            isLoading: loadingMediaDetails,
+                            details: loader.mediaDetails,
+                            isLoading: loader.loadingMediaDetails,
                             isOffline: isOffline,
                             audioSpecs: resolvedAudioSpecs,
                             sourceLabel: audioSourceLabel,
@@ -147,10 +110,14 @@ struct SongActionsSheet: View {
             // The rating the menu shows is refreshed from YouTube as it opens.
             await store.loadSongMenu(song.videoId)
         }
-        .task(id: song.videoId) { await resolveLinksIfNeeded() }
-        .task(id: song.videoId) { await loadMediaDetailsIfNeeded() }
+        .task(id: song.videoId) {
+            await loader.resolveLinksIfNeeded(for: song, fromPlayer: fromPlayer, isOffline: isOffline, repository: model.repository)
+        }
+        .task(id: song.videoId) {
+            await loader.loadMediaDetailsIfNeeded(for: song, isOffline: isOffline, repository: model.repository)
+        }
         .task(id: "\(song.videoId)|\(song.localPath ?? "")|\(song.downloadFormat ?? "")") {
-            await loadAudioQualityIfAvailable()
+            await loader.loadAudioQualityIfAvailable(for: song, downloadLibrary: model.downloadLibrary)
         }
         .onDisappear {
             // A failure is worth stating once, not again next week.
@@ -175,17 +142,12 @@ struct SongActionsSheet: View {
             SheetActionRow(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart, label: liked ? L10n.removeFromLiked : L10n.like,
                            tint: liked ? palette.accentColor : nil, accent: palette.accentColor, identifier: "songActions.like") {
                 // The sheet stays up for a rating: it shows the new state in place.
-                Haptics.shared.play(liked ? .toggleOff : .toggleOn)
-                let next = player.toggleLike(song)
-                Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+                SongMenuActions.toggleLike(song: song, player: player, store: store)
             }
             SheetActionRow(symbol: disliked ? AppSymbol.dislikeFilled : AppSymbol.dislike,
                            label: disliked ? L10n.undoDislike : L10n.dislike,
                            tint: disliked ? palette.accentColor : nil, accent: palette.accentColor, identifier: "songActions.dislike") {
-                Haptics.shared.play(disliked ? .toggleOff : .toggleOn)
-                // Disliking the song that is playing skips it (the player's DislikeSkipPolicy).
-                let next = player.toggleDislike(song)
-                Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+                SongMenuActions.toggleDislike(song: song, player: player, store: store)
             }
             SheetActionRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, accent: palette.accentColor,
                            identifier: "songActions.addToPlaylist") {
@@ -219,7 +181,7 @@ struct SongActionsSheet: View {
         SheetActionRow(
             symbol: "info.circle",
             label: "Song Info & Credits",
-            value: mediaDetails?.year,
+            value: loader.mediaDetails?.year,
             accent: palette.accentColor,
             identifier: "songActions.songInfo"
         ) {
@@ -245,7 +207,7 @@ struct SongActionsSheet: View {
                 openPage(.album(browseId: albumId, seed: BrowseItem(browseId: albumId, title: song.albumName ?? song.title,
                                                                      subtitle: song.artist, thumbnailUrl: song.thumbnailUrl, type: .album)))
             }
-        } else if resolvingLinks {
+        } else if loader.resolvingLinks {
             loadingRow(symbol: AppSymbol.album, label: L10n.openAlbum, palette: palette)
         }
         if let artistId {
@@ -254,11 +216,11 @@ struct SongActionsSheet: View {
                 openPage(.artist(browseId: artistId, seed: BrowseItem(browseId: artistId, title: song.artist, subtitle: L10n.artist,
                                                                        thumbnailUrl: nil, type: .artist)))
             }
-        } else if resolvingLinks {
+        } else if loader.resolvingLinks {
             loadingRow(symbol: "person", label: L10n.openArtist, palette: palette)
         }
         if fromPlayer {
-            SheetActionRow(symbol: AppSymbol.sleepTimer, label: L10n.sleepTimer, value: sleepTimerStatus,
+            SheetActionRow(symbol: AppSymbol.sleepTimer, label: L10n.sleepTimer, value: SongMenuActions.sleepTimerStatus(player: player),
                            accent: palette.accentColor, identifier: "songActions.sleepTimer") {
                 pickingSleepTimer = true
             }
@@ -278,10 +240,7 @@ struct SongActionsSheet: View {
         if fromPlayer {
             // Last, and only from the player: it is about the track playing now.
             SheetActionRow(symbol: "ladybug", label: L10n.copyLog, accent: palette.accentColor, identifier: "songActions.copyLog") {
-                let text = TrackLog.shared.forTrack(song)
-                UIPasteboard.general.string = text
-                let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
-                player.notice = QueueNotice(message: L10n.logCopiedLineCount(lines), symbol: nil)
+                SongMenuActions.copyLog(song: song, player: player)
                 close()
             }
         }
@@ -336,40 +295,6 @@ struct SongActionsSheet: View {
         return store.editablePlaylist(browseId)
     }
 
-    private var sleepTimerStatus: String? {
-        guard let timer = player.sleepTimer else { return nil }
-        if timer.afterTrack { return L10n.afterThisSong }
-        guard let remaining = player.sleepTimerRemaining else { return nil }
-        let seconds = Int(remaining.rounded(.up))
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-
-    /// Only the player's copy of a track is ever missing its album and artist ids and backfills them
-    /// — a row opened from a list already has whatever it will ever have.
-    private func resolveLinksIfNeeded() async {
-        guard fromPlayer, !isOffline, song.albumId == nil || song.artistId == nil else { return }
-        resolvingLinks = true
-        links = try? await model.repository.trackLinks(videoId: song.videoId)
-        resolvingLinks = false
-    }
-
-    @MainActor
-    private func loadMediaDetailsIfNeeded() async {
-        guard !isOffline, !song.videoId.isEmpty else { return }
-        loadingMediaDetails = true
-        defer { loadingMediaDetails = false }
-        do {
-            try Task.checkCancellation()
-            let fetched = await model.repository.mediaInfo(videoId: song.videoId)
-            guard !Task.isCancelled else { return }
-            mediaDetails = fetched
-        } catch is CancellationError {
-            return
-        } catch {
-            songMenuQualityLog.error("Failed loading song info for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     private func close() {
         model.router.dismissSheet()
         dismiss()
@@ -389,6 +314,228 @@ struct SongActionsSheet: View {
     }
 }
 
+/// Shared loader for song metadata, album/artist link resolution, download audio specs, and cache status.
+@MainActor
+@Observable
+final class SongActionsLoader {
+    var audioSpecs: DownloadedAudioSpecs?
+    var mediaDetails: MediaDetails?
+    var loadingMediaDetails = false
+    var links: Song?
+    var resolvingLinks = false
+    var inCache = false
+
+    func localAudioURL(for song: Song, downloadLibrary: DownloadLibrary) -> URL? {
+        downloadLibrary.savedFileURL(for: song.videoId)
+            ?? song.localPath.map { URL(fileURLWithPath: $0) }
+            ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
+    }
+
+    func hasAudioQualityInfo(for song: Song, downloadLibrary: DownloadLibrary) -> Bool {
+        localAudioURL(for: song, downloadLibrary: downloadLibrary) != nil
+            || !(song.downloadFormat ?? "").isEmpty
+            || song.localUri != nil
+            || downloadLibrary.records[song.videoId] != nil
+    }
+
+    func resolvedAudioSpecs(for song: Song, downloadLibrary: DownloadLibrary) -> DownloadedAudioSpecs? {
+        if let audioSpecs { return audioSpecs }
+        guard hasAudioQualityInfo(for: song, downloadLibrary: downloadLibrary) else { return nil }
+        return DownloadedAudioSpecs.fallback(for: song, fileURL: localAudioURL(for: song, downloadLibrary: downloadLibrary))
+    }
+
+    func audioSourceLabel(for song: Song, downloadLibrary: DownloadLibrary) -> String? {
+        if let record = downloadLibrary.records[song.videoId] {
+            return record.origin == .download ? "BitChord Download" : "Local Import"
+        }
+        if song.localPath != nil || song.localUri != nil {
+            return "Local File"
+        }
+        return nil
+    }
+
+    func loadAudioQualityIfAvailable(for song: Song, downloadLibrary: DownloadLibrary) async {
+        do {
+            try Task.checkCancellation()
+            guard hasAudioQualityInfo(for: song, downloadLibrary: downloadLibrary) else {
+                audioSpecs = nil
+                return
+            }
+            let inspected = await DownloadedAudioInspector.shared.inspect(song, fileURL: localAudioURL(for: song, downloadLibrary: downloadLibrary))
+            guard !Task.isCancelled else { return }
+            audioSpecs = inspected
+        } catch is CancellationError {
+            return
+        } catch {
+            songMenuQualityLog.error("Failed inspecting song menu quality for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func resolveLinksIfNeeded(for song: Song, fromPlayer: Bool, isOffline: Bool, repository: YTMusicRepository) async {
+        guard fromPlayer, !isOffline, song.albumId == nil || song.artistId == nil else { return }
+        resolvingLinks = true
+        defer { resolvingLinks = false }
+        do {
+            try Task.checkCancellation()
+            let resolved = try await repository.trackLinks(videoId: song.videoId)
+            guard !Task.isCancelled else { return }
+            links = resolved
+        } catch is CancellationError {
+            return
+        } catch {
+            songMenuQualityLog.error("Failed resolving links for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func loadMediaDetailsIfNeeded(for song: Song, isOffline: Bool, repository: YTMusicRepository) async {
+        guard !isOffline, !song.videoId.isEmpty else { return }
+        loadingMediaDetails = true
+        defer { loadingMediaDetails = false }
+        do {
+            try Task.checkCancellation()
+            let fetched = await repository.mediaInfo(videoId: song.videoId)
+            guard !Task.isCancelled else { return }
+            mediaDetails = fetched
+        } catch is CancellationError {
+            return
+        } catch {
+            songMenuQualityLog.error("Failed loading song info for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func refreshCacheStatus(for song: Song, isOffline: Bool, audioCache: AudioStreamCache?) async {
+        guard !isOffline, let audioCache, let trackID = OfflineBackup.trackID(of: song) else {
+            inCache = false
+            return
+        }
+        do {
+            try Task.checkCancellation()
+            let renditions = await audioCache.renditions(ofTrack: trackID)
+            guard !Task.isCancelled else { return }
+            inCache = !renditions.isEmpty
+        } catch is CancellationError {
+            return
+        } catch {
+            songMenuQualityLog.error("Failed checking cache status for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func removeFromCache(song: Song, audioCache: AudioStreamCache?, player: PlayerController) async {
+        guard let audioCache, let trackID = OfflineBackup.trackID(of: song) else { return }
+        do {
+            try Task.checkCancellation()
+            await audioCache.discard(trackID: trackID, keepComplete: false)
+            inCache = false
+            player.notice = QueueNotice(message: "Removed from cache", symbol: "trash")
+        } catch is CancellationError {
+            return
+        } catch {
+            songMenuQualityLog.error("Failed removing \(song.videoId, privacy: .public) from cache: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+}
+
+/// Shared callbacks and formatters reused by both `SongActionsSheet` and `PlayerSongMenuOverlay`.
+@MainActor
+enum SongMenuActions {
+    static func sleepTimerStatus(player: PlayerController) -> String? {
+        guard let timer = player.sleepTimer else { return nil }
+        if timer.afterTrack { return L10n.afterThisSong }
+        guard let remaining = player.sleepTimerRemaining else { return nil }
+        let seconds = Int(remaining.rounded(.up))
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    static func toggleLike(song: Song, player: PlayerController, store: CollectionsStore) {
+        let status = player.likeStatus(of: song)
+        Haptics.shared.play(status == .like ? .toggleOff : .toggleOn)
+        let next = player.toggleLike(song)
+        Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+    }
+
+    static func toggleDislike(song: Song, player: PlayerController, store: CollectionsStore) {
+        let status = player.likeStatus(of: song)
+        Haptics.shared.play(status == .dislike ? .toggleOff : .toggleOn)
+        let next = player.toggleDislike(song)
+        Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+    }
+
+    static func copyLog(song: Song, player: PlayerController) {
+        let text = TrackLog.shared.forTrack(song)
+        UIPasteboard.general.string = text
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        player.notice = QueueNotice(message: L10n.logCopiedLineCount(lines), symbol: nil)
+    }
+}
+
+/// Uniform download row model shared between sheet and floating glass player menu.
+struct SongDownloadRowState {
+    let symbol: String
+    let label: String
+    let value: String?
+    let tint: Color?
+    let accent: Color
+    let action: () -> Void
+
+    @MainActor
+    static func resolve(song: Song, isOffline: Bool, accent: Color, store: CollectionsStore) -> SongDownloadRowState? {
+        let service = store.service
+        switch service.downloadState(song.videoId) {
+        case .queued:
+            return SongDownloadRowState(
+                symbol: "arrow.down.circle.dotted",
+                label: DownloadNotice.queuedRowLabel(waitingForWiFi: service.isWaitingForWiFi),
+                value: L10n.cancel,
+                tint: nil,
+                accent: accent,
+                action: { service.cancelDownload(song.videoId) }
+            )
+        case .running(let fraction):
+            return SongDownloadRowState(
+                symbol: "arrow.down.circle.dotted",
+                label: L10n.downloadNotificationTitle,
+                value: fraction > 0 ? "\(Int(fraction * 100))%" : nil,
+                tint: accent,
+                accent: accent,
+                action: { service.cancelDownload(song.videoId) }
+            )
+        case .failed(let reason):
+            return SongDownloadRowState(
+                symbol: "exclamationmark.circle",
+                label: reason,
+                value: L10n.retry,
+                tint: .red,
+                accent: .red,
+                action: {
+                    if !service.retryDownload(song.videoId) { store.download(song) }
+                }
+            )
+        case nil:
+            if service.isDownloaded(song.videoId) {
+                return SongDownloadRowState(
+                    symbol: AppSymbol.downloaded,
+                    label: L10n.savedToDownloads,
+                    value: L10n.delete,
+                    tint: accent,
+                    accent: accent,
+                    action: { service.deleteDownload(song.videoId) }
+                )
+            } else if !isOffline {
+                return SongDownloadRowState(
+                    symbol: AppSymbol.download,
+                    label: L10n.download,
+                    value: nil,
+                    tint: nil,
+                    accent: accent,
+                    action: { store.download(song) }
+                )
+            } else {
+                return nil
+            }
+        }
+    }
+}
+
 /// One row carrying the whole life of a download (SongActionsSheet.kt's DownloadRow): start it,
 /// watch it, cancel it, delete what it produced. A failure stays legible as a failure whatever the
 /// sleeve is tinted.
@@ -401,43 +548,16 @@ struct SongDownloadRow: View {
 
     var body: some View {
         let store = CollectionsStore.shared(for: model)
-        let service = store.service
-        switch service.downloadState(song.videoId) {
-        case .queued:
-            // Held for Wi-Fi says why it sits still; a plain "Queued" on a stuck row reads as
-            // broken (Android says it in the tap's toast; the row carries it here).
-            SheetActionRow(symbol: "arrow.down.circle.dotted",
-                           label: DownloadNotice.queuedRowLabel(waitingForWiFi: service.isWaitingForWiFi),
-                           value: L10n.cancel, accent: accent,
-                           identifier: "songActions.download") {
-                service.cancelDownload(song.videoId)
-            }
-        case .running(let fraction):
-            // Indeterminate until the first response names a length: a stuck "0%" reads as broken.
-            SheetActionRow(symbol: "arrow.down.circle.dotted", label: L10n.downloadNotificationTitle,
-                           value: fraction > 0 ? "\(Int(fraction * 100))%" : nil, tint: accent, accent: accent,
-                           identifier: "songActions.download") {
-                service.cancelDownload(song.videoId)
-            }
-        case .failed(let reason):
-            SheetActionRow(symbol: "exclamationmark.circle", label: reason, value: L10n.retry, tint: .red, accent: .red,
-                           identifier: "songActions.download") {
-                if !service.retryDownload(song.videoId) {
-                    store.download(song)
-                }
-            }
-        case nil:
-            if service.isDownloaded(song.videoId) {
-                SheetActionRow(symbol: AppSymbol.downloaded, label: L10n.savedToDownloads, value: L10n.delete, tint: accent, accent: accent,
-                               identifier: "songActions.download") {
-                    service.deleteDownload(song.videoId)
-                }
-            } else if !isOffline {
-                SheetActionRow(symbol: AppSymbol.download, label: L10n.download, accent: accent, identifier: "songActions.download") {
-                    // Stays open: the row it turns into is the progress.
-                    store.download(song)
-                }
-            }
+        if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent, store: store) {
+            SheetActionRow(
+                symbol: row.symbol,
+                label: row.label,
+                value: row.value,
+                tint: row.tint,
+                accent: row.accent,
+                identifier: "songActions.download",
+                action: row.action
+            )
         }
     }
 }

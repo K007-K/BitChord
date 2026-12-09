@@ -35,24 +35,40 @@ struct NowPlayingScreen: View {
     var body: some View {
         @Bindable var model = model
         GeometryReader { proxy in
+            let fullSize = CGSize(
+                width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
+                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            )
             ZStack {
-                if let song = player.currentSong {
-                    if NowPlayingLayout.isLandscape(proxy.size) {
-                        LandscapePlayer(song: song, model: model, size: proxy.size)
-                            .safeAreaPadding(proxy.safeAreaInsets)
-                    } else {
-                        PortraitPlayer(song: song, model: model, size: proxy.size, insets: proxy.safeAreaInsets)
+                ZStack {
+                    if let song = player.currentSong {
+                        if NowPlayingLayout.isLandscape(proxy.size) {
+                            LandscapePlayer(song: song, model: model, size: proxy.size)
+                                .safeAreaPadding(proxy.safeAreaInsets)
+                        } else {
+                            PortraitPlayer(song: song, model: model, size: proxy.size, insets: proxy.safeAreaInsets)
+                        }
                     }
                 }
+                // The window is claimed above the stage's offset, because SwiftUI resolves a safe area
+                // against where a view is drawn. The portrait player takes the insets as values and has
+                // no safe area below this line: ignoring one from inside the offset re-laid the player
+                // out as its sheet crossed the top inset, a one-frame jump of up to 27 pt in the artwork
+                // and 9 pt in the title, wherever the finger was (measured from a screen recording). The landscape
+                // player still reads them as padding, for now.
+                .dockStage()
+                .ignoresSafeArea()
+
+                PlayerSongMenuOverlayHost(
+                    song: player.currentSong,
+                    size: fullSize,
+                    insets: proxy.safeAreaInsets,
+                    isOpen: model.sheet == .songActions,
+                    onDismiss: {
+                        if model.sheet == .songActions { model.sheet = nil }
+                    }
+                )
             }
-            // The window is claimed above the stage's offset, because SwiftUI resolves a safe area
-            // against where a view is drawn. The portrait player takes the insets as values and has
-            // no safe area below this line: ignoring one from inside the offset re-laid the player
-            // out as its sheet crossed the top inset, a one-frame jump of up to 27 pt in the artwork
-            // and 9 pt in the title, wherever the finger was (measured from a screen recording). The landscape
-            // player still reads them as padding, for now.
-            .dockStage()
-            .ignoresSafeArea()
         }
         .preferredColorScheme(.dark)
         // Capped where the fixed-height strips (caption, lyric line, credits) still hold their text;
@@ -61,8 +77,14 @@ struct NowPlayingScreen: View {
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.nowPlaying")
-        .accessibilityAction(.escape) { router.nowPlaying.close() }
-        .sheet(item: $model.sheet) { sheet in
+        .accessibilityAction(.escape) {
+            if model.sheet == .songActions {
+                model.sheet = nil
+            } else {
+                router.nowPlaying.close()
+            }
+        }
+        .sheet(item: modalSheetBinding) { sheet in
             sheetContent(sheet)
         }
         .environment(model.lyrics)
@@ -179,6 +201,16 @@ struct NowPlayingScreen: View {
         #endif
     }
 
+    private var modalSheetBinding: Binding<NowPlayingSheet?> {
+        Binding(
+            get: {
+                guard let sheet = model.sheet, sheet != .songActions else { return nil }
+                return sheet
+            },
+            set: { model.sheet = $0 }
+        )
+    }
+
     @ViewBuilder
     private func sheetContent(_ sheet: NowPlayingSheet) -> some View {
         let washTint = model.tint.currentSeed(for: PlayerArtworkLoader.url(for: player.currentSong))?
@@ -203,12 +235,7 @@ struct NowPlayingScreen: View {
                 .presentationCornerRadius(26)
                 .preferredColorScheme(.dark)
         case .songActions:
-            if let song = player.currentSong {
-                // The song menu knows it was opened from the player (the player is up and this is
-                // its track) and adds the player's rows: versions, sleep timer, lyrics offset, log.
-                SongActionsSheet(song: song)
-                    .presentationDetents([.medium, .large])
-            }
+            EmptyView()
         case .lyricsProvider:
             LyricsProviderSheet()
                 .environment(model.lyrics)
