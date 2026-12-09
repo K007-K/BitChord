@@ -373,13 +373,37 @@ enum OverlayBackdropRenderer {
     }
 }
 
-private final class HeldFrameBox {
+final class MenuFrameBox {
     var rect: CGRect = .zero
 }
 
-/// Squeeze-on-hold + anchor frame capture for cards and rows that open `FrostedBrowseMenuOverlay`.
+/// Button that captures its screen frame and arms `AppRouter` immediately before running `action`.
+struct MenuAnchorButton<Label: View>: View {
+    var showsPreviewCard: Bool = false
+    let action: () -> Void
+    @ViewBuilder let label: () -> Label
+
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @State private var frameBox = MenuFrameBox()
+
+    var body: some View {
+        Button {
+            router?.armMenuSourceFrame(frameBox.rect, showsPreviewCard: showsPreviewCard)
+            action()
+        } label: {
+            label()
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+            frameBox.rect = rect
+        }
+    }
+}
+
+/// Squeeze-on-hold + anchor frame capture for cards and rows that open `FrostedBrowseMenuOverlay` or `FrostedSongMenuOverlay`.
 struct HeldContextTriggerModifier: ViewModifier {
     var enabled: Bool = true
+    var showsPreviewCard: Bool = true
+    var squeezeScale: CGFloat = 0.94
     let onTap: () -> Void
     let onHold: (() -> Void)?
 
@@ -387,14 +411,14 @@ struct HeldContextTriggerModifier: ViewModifier {
     @Environment(AppSettings.self) private var settings: AppSettings?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var pressing = false
-    @State private var frameBox = HeldFrameBox()
+    @State private var frameBox = MenuFrameBox()
 
     func body(content: Content) -> some View {
         let reduceMotion = (settings?.reduceAnimation ?? false) || systemReduceMotion
         let squeezeActive = pressing && enabled && onHold != nil && !reduceMotion
         content
             .contentShape(Rectangle())
-            .scaleEffect(squeezeActive ? 0.94 : 1)
+            .scaleEffect(squeezeActive ? squeezeScale : 1)
             .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72), value: pressing)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
                 frameBox.rect = rect
@@ -403,7 +427,7 @@ struct HeldContextTriggerModifier: ViewModifier {
             .onLongPressGesture(minimumDuration: 0.38, perform: {
                 guard enabled, let onHold else { return }
                 pressing = false
-                router?.armMenuSourceFrame(frameBox.rect)
+                router?.armMenuSourceFrame(frameBox.rect, showsPreviewCard: showsPreviewCard)
                 onHold()
             }, onPressingChanged: { isPressing in
                 guard enabled, onHold != nil else {
@@ -417,13 +441,23 @@ struct HeldContextTriggerModifier: ViewModifier {
 
 extension View {
     /// Tap opens a card or row; holding squeezes with a soft spring, records its global frame
-    /// for `FrostedBrowseMenuOverlay`'s bounce launch, and invokes `onHold`.
+    /// for a context menu overlay, and invokes `onHold`.
     func heldContextTrigger(
         enabled: Bool = true,
+        showsPreviewCard: Bool = true,
+        squeezeScale: CGFloat = 0.94,
         onTap: @escaping () -> Void,
         onHold: (() -> Void)?
     ) -> some View {
-        modifier(HeldContextTriggerModifier(enabled: enabled, onTap: onTap, onHold: onHold))
+        modifier(
+            HeldContextTriggerModifier(
+                enabled: enabled,
+                showsPreviewCard: showsPreviewCard,
+                squeezeScale: squeezeScale,
+                onTap: onTap,
+                onHold: onHold
+            )
+        )
     }
 }
 
@@ -473,7 +507,7 @@ struct FrostedBrowseMenuOverlay: View {
                     height: rect.height
                 )
             }
-            let layout = OverlayPlacement.compute(
+            let layout = FrostedMenuPlacement.compute(
                 containerSize: proxy.size,
                 safeInsets: proxy.safeAreaInsets,
                 anchor: localAnchor,
@@ -636,6 +670,25 @@ struct FrostedBrowseMenuOverlay: View {
 
     @ViewBuilder
     private func smokedGlassSurface(shape: RoundedRectangle, dark: Bool, reduceBlur: Bool) -> some View {
+        FrostedMenuSurface(shape: shape, dark: dark, reduceBlur: reduceBlur)
+    }
+
+    private func dismissOverlay() {
+        if let onDismiss {
+            onDismiss()
+        } else {
+            router.dismissSheet()
+        }
+    }
+}
+
+/// Smoked dark/light glass plate shared by floating browse and song context menus.
+struct FrostedMenuSurface: View {
+    let shape: RoundedRectangle
+    let dark: Bool
+    let reduceBlur: Bool
+
+    var body: some View {
         let baseFill: Color = if dark {
             Color.black.opacity(reduceBlur ? 0.90 : 0.48)
         } else {
@@ -650,17 +703,9 @@ struct FrostedBrowseMenuOverlay: View {
             shape.fill(baseFill)
         }
     }
-
-    private func dismissOverlay() {
-        if let onDismiss {
-            onDismiss()
-        } else {
-            router.dismissSheet()
-        }
-    }
 }
 
-private struct OverlayPlacement {
+struct FrostedMenuPlacement {
     let stationSide: CGFloat
     let menuWidth: CGFloat
     let maxMenuHeight: CGFloat
@@ -680,15 +725,16 @@ private struct OverlayPlacement {
         hasCard: Bool,
         isStation: Bool,
         measuredCard: CGSize,
-        measuredMenu: CGSize
-    ) -> OverlayPlacement {
+        measuredMenu: CGSize,
+        preferredMenuWidth: CGFloat = 268
+    ) -> FrostedMenuPlacement {
         let width = max(containerSize.width, 320)
         let height = max(containerSize.height, 480)
         let margin: CGFloat = 16
         let gap: CGFloat = 10
         let safeTop = safeInsets.top + 10
         let safeBottom = height - safeInsets.bottom - 10
-        let menuWidth = min(268, max(236, width - margin * 2))
+        let menuWidth = min(preferredMenuWidth, max(236, width - margin * 2))
 
         let stationSide: CGFloat = if isStation, let anchor, anchor.width >= 88 {
             min(148, max(108, anchor.width))
@@ -712,7 +758,7 @@ private struct OverlayPlacement {
             let cardX = groupLeading + cardSize.width / 2
             let cardY = startY + cardSize.height / 2
             let menuY = (hasCard ? startY + cardSize.height + gap : startY) + estMenuHeight / 2
-            return OverlayPlacement(
+            return FrostedMenuPlacement(
                 stationSide: stationSide,
                 menuWidth: menuWidth,
                 maxMenuHeight: maxMenuHeight,
@@ -749,7 +795,7 @@ private struct OverlayPlacement {
             let anchoredMenuTop = anchorBelow
                 ? min(max(safeTop, anchor.maxY + 8), max(safeTop, safeBottom - estMenuHeight))
                 : max(safeTop, min(safeBottom - estMenuHeight, anchor.minY - 8 - estMenuHeight))
-            return OverlayPlacement(
+            return FrostedMenuPlacement(
                 stationSide: stationSide,
                 menuWidth: menuWidth,
                 maxMenuHeight: maxMenuHeight,
@@ -782,7 +828,7 @@ private struct OverlayPlacement {
         )
         let menuTop = menuBelow ? (cardTop + cardSize.height + gap) : (cardTop - gap - estMenuHeight)
 
-        return OverlayPlacement(
+        return FrostedMenuPlacement(
             stationSide: stationSide,
             menuWidth: menuWidth,
             maxMenuHeight: maxMenuHeight,

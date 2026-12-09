@@ -369,33 +369,33 @@ private struct PlayerSongMenuOverlay: View {
         }
 
         if hasVersionGroup {
-            if hasQuickActions { MenuGroupDivider() }
+            if hasQuickActions { FrostedMenuGroupDivider() }
             versionGroupRows(quality: quality, offersVersion: offersVersion)
         }
 
         if canRate {
-            if hasQuickActions || hasVersionGroup { MenuGroupDivider() }
-            MenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
+            if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
+            FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                 onRequestDismiss(true) {
                     app.router.present(.playlistPicker([song]))
                 }
             }
         }
 
-        if hasQuickActions || hasVersionGroup || canRate { MenuGroupDivider() }
-        MenuRow(symbol: AppSymbol.radio, label: L10n.startRadio, identifier: "songActions.radio") {
+        if hasQuickActions || hasVersionGroup || canRate { FrostedMenuGroupDivider() }
+        FrostedMenuRow(symbol: AppSymbol.radio, label: L10n.startRadio, identifier: "songActions.radio") {
             onRequestDismiss(false) {
                 Task { await player.startRadio(from: song) }
             }
         }
-        MenuRow(symbol: AppSymbol.playNext, label: L10n.playNext, identifier: "songActions.playNext") {
+        FrostedMenuRow(symbol: AppSymbol.playNext, label: L10n.playNext, identifier: "songActions.playNext") {
             onRequestDismiss(false) { player.playNext([song]) }
         }
-        MenuRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "songActions.addToQueue") {
+        FrostedMenuRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "songActions.addToQueue") {
             onRequestDismiss(false) { player.addToQueue([song]) }
         }
         if let downloadRow {
-            MenuRow(
+            FrostedMenuRow(
                 symbol: downloadRow.symbol,
                 label: downloadRow.label,
                 value: downloadRow.value,
@@ -406,14 +406,14 @@ private struct PlayerSongMenuOverlay: View {
             )
         }
         if loader.inCache {
-            MenuRow(symbol: "trash", label: "Remove from cache", identifier: "songActions.removeFromCache") {
+            FrostedMenuRow(symbol: "trash", label: "Remove from cache", identifier: "songActions.removeFromCache") {
                 onRequestDismiss(false) {
                     Task { await loader.removeFromCache(song: song, audioCache: app.audioCache, player: player) }
                 }
             }
         }
         if let specs {
-            MenuRow(
+            FrostedMenuRow(
                 symbol: specs.tier.symbol,
                 label: "Audio Quality",
                 value: specs.shortBadge ?? specs.tier.shortLabel,
@@ -423,9 +423,9 @@ private struct PlayerSongMenuOverlay: View {
             }
         }
 
-        MenuGroupDivider()
+        FrostedMenuGroupDivider()
         if let albumId {
-            MenuRow(
+            FrostedMenuRow(
                 symbol: AppSymbol.album,
                 label: L10n.openAlbum,
                 subtitle: nonEmpty(song.albumName),
@@ -438,10 +438,10 @@ private struct PlayerSongMenuOverlay: View {
                 ))
             }
         } else if loader.resolvingLinks {
-            MenuLoadingRow(symbol: AppSymbol.album, label: L10n.openAlbum)
+            FrostedMenuLoadingRow(symbol: AppSymbol.album, label: L10n.openAlbum)
         }
         if let artistId {
-            MenuRow(
+            FrostedMenuRow(
                 symbol: AppSymbol.artist,
                 label: L10n.openArtist,
                 subtitle: nonEmpty(song.artist),
@@ -454,9 +454,9 @@ private struct PlayerSongMenuOverlay: View {
                 ))
             }
         } else if loader.resolvingLinks {
-            MenuLoadingRow(symbol: AppSymbol.artist, label: L10n.openArtist)
+            FrostedMenuLoadingRow(symbol: AppSymbol.artist, label: L10n.openArtist)
         }
-        MenuRow(
+        FrostedMenuRow(
             symbol: "info.circle",
             label: "Song Info",
             value: loader.mediaDetails?.year,
@@ -465,8 +465,8 @@ private struct PlayerSongMenuOverlay: View {
             withAnimation(.snappy(duration: 0.24)) { subPanel = .songInfo }
         }
 
-        MenuGroupDivider()
-        MenuRow(
+        FrostedMenuGroupDivider()
+        FrostedMenuRow(
             symbol: AppSymbol.sleepTimer,
             label: L10n.sleepTimer,
             value: SongMenuActions.sleepTimerStatus(player: player),
@@ -474,12 +474,12 @@ private struct PlayerSongMenuOverlay: View {
         ) {
             withAnimation(.snappy(duration: 0.24)) { subPanel = .sleepTimer }
         }
-        MenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {
+        FrostedMenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {
             onRequestDismiss(true) {
                 app.router.present(.lyricsOffset)
             }
         }
-        MenuRow(symbol: "ladybug", label: L10n.copyLog, identifier: "songActions.copyLog") {
+        FrostedMenuRow(symbol: "ladybug", label: L10n.copyLog, identifier: "songActions.copyLog") {
             SongMenuActions.copyLog(song: song, player: player)
             onRequestDismiss(false, nil)
         }
@@ -495,35 +495,35 @@ private struct PlayerSongMenuOverlay: View {
                 Button {
                     SongMenuActions.toggleLike(song: song, player: player, store: store)
                 } label: {
-                    QuickActionTileLabel(
+                    FrostedMenuQuickTile(
                         symbol: liked ? "star.fill" : "star",
                         label: L10n.like,
                         highlighted: liked
                     )
                 }
-                .buttonStyle(MenuTileButtonStyle())
+                .buttonStyle(FrostedMenuTileButtonStyle())
                 .accessibilityLabel(liked ? L10n.removeFromLiked : L10n.like)
                 .accessibilityIdentifier("songActions.like")
 
                 Button {
                     SongMenuActions.toggleDislike(song: song, player: player, store: store)
                 } label: {
-                    QuickActionTileLabel(
+                    FrostedMenuQuickTile(
                         symbol: disliked ? "heart.slash.fill" : "heart.slash",
                         label: L10n.dislike,
                         highlighted: disliked
                     )
                 }
-                .buttonStyle(MenuTileButtonStyle())
+                .buttonStyle(FrostedMenuTileButtonStyle())
                 .accessibilityLabel(disliked ? L10n.undoDislike : L10n.dislike)
                 .accessibilityIdentifier("songActions.dislike")
             }
 
             if let shareURL {
                 ShareLink(item: shareURL, subject: Text(song.title)) {
-                    QuickActionTileLabel(symbol: AppSymbol.share, label: L10n.share, highlighted: false)
+                    FrostedMenuQuickTile(symbol: AppSymbol.share, label: L10n.share, highlighted: false)
                 }
-                .buttonStyle(MenuTileButtonStyle())
+                .buttonStyle(FrostedMenuTileButtonStyle())
                 .accessibilityIdentifier("songActions.share")
             }
         }
@@ -535,11 +535,11 @@ private struct PlayerSongMenuOverlay: View {
     private func versionGroupRows(quality: PlayerQualityMenu.Row?, offersVersion: Bool) -> some View {
         switch quality {
         case .revertToOriginal:
-            MenuRow(symbol: "arrow.uturn.backward", label: L10n.revertToOriginal) {
+            FrostedMenuRow(symbol: "arrow.uturn.backward", label: L10n.revertToOriginal) {
                 onRequestDismiss(false) { player.revertToOriginal() }
             }
         case .upgradeQuality(let enabled):
-            MenuRow(symbol: "sparkles", label: L10n.upgradeQuality, enabled: enabled) {
+            FrostedMenuRow(symbol: "sparkles", label: L10n.upgradeQuality, enabled: enabled) {
                 onRequestDismiss(false) { player.upgradeQuality() }
             }
         case nil:
@@ -547,7 +547,7 @@ private struct PlayerSongMenuOverlay: View {
         }
 
         if offersVersion {
-            MenuRow(
+            FrostedMenuRow(
                 symbol: song.isVideo ? AppSymbol.musicNote : "video",
                 label: song.isVideo ? L10n.convertToAudio : L10n.convertToVideo
             ) {
@@ -586,45 +586,54 @@ private struct PlayerSongMenuOverlay: View {
     }
 }
 
-private struct QuickActionTileLabel: View {
+struct FrostedMenuQuickTile: View {
     let symbol: String
     let label: String
     let highlighted: Bool
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let ink: Color = colorScheme == .dark ? .white : .black
         VStack(spacing: 5) {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .regular))
-                .foregroundStyle(highlighted ? .white : Color.white.opacity(0.90))
+                .foregroundStyle(highlighted ? ink : ink.opacity(0.90))
                 .frame(height: 22)
             Text(label)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color.white.opacity(highlighted ? 0.96 : 0.80))
+                .foregroundStyle(ink.opacity(highlighted ? 0.96 : 0.80))
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(highlighted ? 0.14 : 0))
+                .fill(ink.opacity(highlighted ? 0.14 : 0))
         )
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
-private struct MenuTileButtonStyle: ButtonStyle {
+struct FrostedMenuTileButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
     func makeBody(configuration: Configuration) -> some View {
+        let ink: Color = colorScheme == .dark ? .white : .black
         configuration.label
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
+                    .fill(ink.opacity(configuration.isPressed ? 0.12 : 0))
             )
     }
 }
 
-private struct MenuGroupDivider: View {
+struct FrostedMenuGroupDivider: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let ink: Color = colorScheme == .dark ? .white : .black
         Rectangle()
-            .fill(Color.white.opacity(0.11))
+            .fill(ink.opacity(0.11))
             .frame(height: 0.5)
             .padding(.horizontal, 18)
             .padding(.vertical, 6)
@@ -632,7 +641,7 @@ private struct MenuGroupDivider: View {
     }
 }
 
-private struct MenuRow: View {
+struct FrostedMenuRow: View {
     let symbol: String
     let label: String
     var subtitle: String?
@@ -643,23 +652,26 @@ private struct MenuRow: View {
     var identifier: String?
     let action: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let ink: Color = colorScheme == .dark ? .white : .black
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.system(size: 18, weight: .regular))
-                    .foregroundStyle((tint ?? Color.white.opacity(0.90)).opacity(enabled ? 1 : 0.38))
+                    .foregroundStyle((tint ?? ink.opacity(0.90)).opacity(enabled ? 1 : 0.38))
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(Color.white.opacity(enabled ? 0.92 : 0.38))
+                        .foregroundStyle(ink.opacity(enabled ? 0.92 : 0.38))
                         .lineLimit(2)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.system(size: 13, weight: .regular))
-                            .foregroundStyle(Color.white.opacity(enabled ? 0.58 : 0.30))
+                            .foregroundStyle(ink.opacity(enabled ? 0.58 : 0.30))
                             .lineLimit(1)
                     }
                 }
@@ -667,7 +679,7 @@ private struct MenuRow: View {
                 if let value, !value.isEmpty {
                     Text(value)
                         .font(.system(size: 14, weight: .regular))
-                        .foregroundStyle((valueColor ?? Color.white.opacity(0.62)).opacity(enabled ? 1 : 0.38))
+                        .foregroundStyle((valueColor ?? ink.opacity(0.62)).opacity(enabled ? 1 : 0.38))
                         .lineLimit(1)
                 }
             }
@@ -676,30 +688,33 @@ private struct MenuRow: View {
             .frame(minHeight: 42)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MenuRowButtonStyle())
+        .buttonStyle(FrostedMenuRowButtonStyle())
         .padding(.horizontal, 8)
         .disabled(!enabled)
         .accessibilityIdentifier(identifier ?? "")
     }
 }
 
-private struct MenuLoadingRow: View {
+struct FrostedMenuLoadingRow: View {
     let symbol: String
     let label: String
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let ink: Color = colorScheme == .dark ? .white : .black
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(Color.white.opacity(0.45))
+                .foregroundStyle(ink.opacity(0.45))
                 .frame(width: 24)
             Text(label)
                 .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(Color.white.opacity(0.45))
+                .foregroundStyle(ink.opacity(0.45))
                 .frame(maxWidth: .infinity, alignment: .leading)
             ProgressView()
                 .controlSize(.small)
-                .tint(.white)
+                .tint(ink)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 9)
@@ -707,12 +722,15 @@ private struct MenuLoadingRow: View {
     }
 }
 
-private struct MenuRowButtonStyle: ButtonStyle {
+struct FrostedMenuRowButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
     func makeBody(configuration: Configuration) -> some View {
+        let ink: Color = colorScheme == .dark ? .white : .black
         configuration.label
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
+                    .fill(ink.opacity(configuration.isPressed ? 0.12 : 0))
             )
     }
 }

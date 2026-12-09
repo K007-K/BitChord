@@ -1,4 +1,5 @@
-// Top-right frosted song menu overlay and shared song menu helpers (see `PlayerSongMenuOverlay.swift`).
+// Frosted floating song context overlay, menu rows, and shared song menu helpers (ports SongActionsMenu.kt).
+
 import AudioCache
 import BitChordCore
 import Downloads
@@ -11,22 +12,196 @@ import Theming
 
 private let songMenuQualityLog = Logger(subsystem: "com.music.bitchord", category: "DownloadQuality")
 
-/// The song menu (ports ui/components/SongActionsSheet.kt, with the callbacks MainActivity.kt wires
-/// into it).
-///
-/// Painted in the track's own colours. From the top: the track; the player's version rows (revert /
-/// upgrade quality, song ↔ video — only for the playing track opened from the player); the account
-/// rows (like, dislike, add to playlist, remove from this playlist on an editable playlist page) —
-/// hidden signed out and for a file on the device, which has no YouTube identity to rate; the
-/// download row carrying the download's whole life; start radio, play next, add to queue; open
-/// album and open artist when the track knows them (resolved on the fly from the player); the
-/// player's sleep timer and lyrics offset; share; and the player's copy-log row.
+/// Full-screen smoked frosted overlay for list/card song actions (`HeldContextMenu` on row/card
+/// long-press, or `IosMenuPopover` hung directly off a tapped `•••` button) with zero background zoom.
+struct FrostedSongMenuOverlay: View {
+    let song: Song
+    var sourceFrame: CGRect? = nil
+    var showsPreviewCard: Bool = true
+    var backdrop: OverlayBackdropRenderer.CapturedBackdrop? = nil
+    var isExpanded: Bool = true
+    var onDismiss: (() -> Void)? = nil
+
+    @Environment(AppModel.self) private var model
+    @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    @State private var measuredCardSize: CGSize = .zero
+    @State private var measuredMenuSize: CGSize = .zero
+
+    var body: some View {
+        let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
+        let reduceBlur = settings.reduceDynamicBlur || reduceTransparency
+        let reduceMotion = settings.reduceAnimation || systemReduceMotion
+        let hasCard = showsPreviewCard || sourceFrame == nil
+
+        GeometryReader { proxy in
+            let isRegularWidth = proxy.size.width >= 680
+            let overlayGlobal = proxy.frame(in: .global)
+            let localAnchor = sourceFrame.flatMap { rect -> CGRect? in
+                guard !rect.isEmpty else { return nil }
+                return CGRect(
+                    x: rect.minX - overlayGlobal.minX,
+                    y: rect.minY - overlayGlobal.minY,
+                    width: rect.width,
+                    height: rect.height
+                )
+            }
+            let layout = FrostedMenuPlacement.compute(
+                containerSize: proxy.size,
+                safeInsets: proxy.safeAreaInsets,
+                anchor: localAnchor,
+                hasCard: hasCard,
+                isStation: false,
+                measuredCard: measuredCardSize,
+                measuredMenu: measuredMenuSize,
+                preferredMenuWidth: isRegularWidth ? 290 : 272
+            )
+
+            ZStack(alignment: .topLeading) {
+                backdropLayer(size: proxy.size, dark: dark, reduceBlur: reduceBlur)
+                    .contentShape(Rectangle())
+                    .onTapGesture { dismissOverlay() }
+                    .gesture(DragGesture(minimumDistance: 16))
+                    .accessibilityAction(.escape) { dismissOverlay() }
+
+                if hasCard {
+                    let initialCardScale: CGFloat = localAnchor != nil ? 0.95 : 0.88
+                    songPreviewCard(dark: dark, reduceBlur: reduceBlur, maxWidth: layout.menuWidth)
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                            if size.width > 0, size.height > 0 { measuredCardSize = size }
+                        }
+                        .scaleEffect(isExpanded || reduceMotion ? 1.0 : initialCardScale, anchor: .center)
+                        .opacity(isExpanded ? 1 : 0)
+                        .offset(
+                            x: isExpanded || reduceMotion ? 0 : layout.travelDx,
+                            y: isExpanded || reduceMotion ? 0 : layout.travelDy
+                        )
+                        .position(x: layout.cardCenterX, y: layout.cardCenterY)
+                }
+
+                menuPanel(dark: dark, reduceBlur: reduceBlur, width: layout.menuWidth, maxHeight: layout.maxMenuHeight)
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                        if size.width > 0, size.height > 0 { measuredMenuSize = size }
+                    }
+                    .scaleEffect(
+                        isExpanded || reduceMotion ? 1.0 : 0.84,
+                        anchor: UnitPoint(x: layout.alignEnd ? 1 : 0, y: layout.menuBelow ? 0 : 1)
+                    )
+                    .opacity(isExpanded ? 1 : 0)
+                    .position(x: layout.menuCenterX, y: layout.menuCenterY)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        .ignoresSafeArea()
+        .inAppLayoutDirection()
+    }
+
+    @ViewBuilder
+    private func backdropLayer(size: CGSize, dark: Bool, reduceBlur: Bool) -> some View {
+        ZStack {
+            if let backdrop, !reduceBlur {
+                Color(dark ? .black : .white)
+                Image(uiImage: backdrop.image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
+                Color.black.opacity(dark ? 0.42 : 0.16)
+            } else {
+                Color.black.opacity(reduceBlur ? (dark ? 0.68 : 0.40) : (dark ? 0.64 : 0.32))
+            }
+        }
+        .opacity(isExpanded ? 1 : 0)
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder
+    private func songPreviewCard(dark: Bool, reduceBlur: Bool, maxWidth: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let rimColor = dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
+        Button {
+            guard let albumId = song.albumId, !albumId.isEmpty else { return }
+            dismissOverlay()
+            router.nowPlaying.close()
+            router.open(
+                .album(
+                    browseId: albumId,
+                    seed: BrowseItem(
+                        browseId: albumId,
+                        title: song.albumName ?? song.title,
+                        subtitle: song.artist,
+                        thumbnailUrl: song.thumbnailUrl,
+                        type: .album
+                    )
+                )
+            )
+        } label: {
+            HStack(spacing: 12) {
+                ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 10)
+                    .artworkFrame(56, cornerRadius: 10)
+                VStack(alignment: .leading, spacing: 3) {
+                    ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)
+                    if !song.artist.isEmpty {
+                        Text(song.artist)
+                            .font(CollectionsType.bodySmall)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(10)
+            .frame(width: maxWidth, alignment: .leading)
+            .background { FrostedMenuSurface(shape: shape, dark: dark, reduceBlur: reduceBlur) }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(rimColor, lineWidth: 0.65))
+        }
+        .buttonStyle(.plain)
+        .compositingGroup()
+        .shadow(color: .black.opacity(dark ? 0.44 : 0.18), radius: 22, y: 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(song.title)
+    }
+
+    private func menuPanel(dark: Bool, reduceBlur: Bool, width: CGFloat, maxHeight: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        let rimColor = dark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
+
+        return SongActionsSheet(song: song, embeddedInOverlay: true, onDismiss: dismissOverlay)
+            .frame(width: width)
+            .frame(maxHeight: maxHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            .background { FrostedMenuSurface(shape: shape, dark: dark, reduceBlur: reduceBlur) }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(rimColor, lineWidth: 0.65))
+            .compositingGroup()
+            .shadow(color: .black.opacity(dark ? 0.48 : 0.20), radius: 26, y: 14)
+    }
+
+    private func dismissOverlay() {
+        if let onDismiss {
+            onDismiss()
+        } else {
+            router.dismissSheet()
+        }
+    }
+}
+
+/// The song menu (ports ui/components/SongActionsMenu.kt, with the callbacks MainActivity.kt wires
+/// into it). Can be hosted inside `FrostedSongMenuOverlay` or standalone in tests.
 struct SongActionsSheet: View {
     let song: Song
+    var embeddedInOverlay: Bool = false
+    var onDismiss: (() -> Void)? = nil
 
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @State private var pickingSleepTimer = false
     @State private var viewingAudioQuality = false
     @State private var viewingSongInfo = false
@@ -60,54 +235,53 @@ struct SongActionsSheet: View {
     private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
 
     var body: some View {
-        ArtworkPaletteReader(artwork: song.thumbnailUrl, artPixels: ArtworkSize.row) { palette in
-            ScrollView {
-                VStack(spacing: 0) {
-                    if pickingSleepTimer {
-                        SleepTimerPicker(accent: palette.accentColor, divider: palette.dividerColor) { pickingSleepTimer = false }
-                    } else if viewingAudioQuality, let specs = resolvedAudioSpecs {
-                        AudioQualityPanel(
-                            specs: specs,
-                            sourceLabel: audioSourceLabel,
-                            labelColor: palette.onBackgroundVariantColor,
-                            valueColor: palette.onBackgroundColor,
-                            dividerColor: palette.dividerColor
-                        ) {
-                            withAnimation(.snappy(duration: 0.25)) {
-                                viewingAudioQuality = false
-                            }
-                        }
-                    } else if viewingSongInfo {
-                        SongInfoPanel(
-                            song: song,
-                            details: loader.mediaDetails,
-                            isLoading: loader.loadingMediaDetails,
-                            isOffline: isOffline,
-                            audioSpecs: resolvedAudioSpecs,
-                            sourceLabel: audioSourceLabel,
-                            accent: palette.accentColor,
-                            labelColor: palette.onBackgroundVariantColor,
-                            valueColor: palette.onBackgroundColor,
-                            dividerColor: palette.dividerColor
-                        ) {
-                            withAnimation(.snappy(duration: 0.25)) {
-                                viewingSongInfo = false
-                            }
-                        }
-                    } else {
-                        rows(palette: palette)
+        let dark = colorScheme == .dark
+        let ink: Color = dark ? .white : .black
+        let labelInk: Color = dark ? Color.white.opacity(0.65) : Color.black.opacity(0.60)
+        let dividerInk: Color = dark ? Color.white.opacity(0.12) : Color.black.opacity(0.10)
+
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 0) {
+                if pickingSleepTimer {
+                    SleepTimerPicker(accent: ink, divider: dividerInk) {
+                        withAnimation(.snappy(duration: 0.24)) { pickingSleepTimer = false }
                     }
+                    .padding(.vertical, 4)
+                } else if viewingAudioQuality, let specs = resolvedAudioSpecs {
+                    AudioQualityPanel(
+                        specs: specs,
+                        sourceLabel: audioSourceLabel,
+                        labelColor: labelInk,
+                        valueColor: ink,
+                        dividerColor: dividerInk
+                    ) {
+                        withAnimation(.snappy(duration: 0.24)) { viewingAudioQuality = false }
+                    }
+                    .padding(.vertical, 4)
+                } else if viewingSongInfo {
+                    SongInfoPanel(
+                        song: song,
+                        details: loader.mediaDetails,
+                        isLoading: loader.loadingMediaDetails,
+                        isOffline: isOffline,
+                        audioSpecs: resolvedAudioSpecs,
+                        sourceLabel: audioSourceLabel,
+                        accent: ink,
+                        labelColor: labelInk,
+                        valueColor: ink,
+                        dividerColor: dividerInk
+                    ) {
+                        withAnimation(.snappy(duration: 0.24)) { viewingSongInfo = false }
+                    }
+                    .padding(.vertical, 4)
+                } else {
+                    rows(ink: ink)
                 }
-                .padding(.top, 12)
-                .padding(.bottom, 24)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .presentationBackground { TintedSheetBackground(artwork: song.thumbnailUrl, palette: palette) }
-            .presentationDragIndicator(.visible)
-            .tint(palette.accentColor)
+            .padding(.vertical, embeddedInOverlay ? 8 : 10)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .task(id: song.videoId) {
-            // The rating the menu shows is refreshed from YouTube as it opens.
             await store.loadSongMenu(song.videoId)
         }
         .task(id: song.videoId) {
@@ -116,12 +290,16 @@ struct SongActionsSheet: View {
         .task(id: song.videoId) {
             await loader.loadMediaDetailsIfNeeded(for: song, isOffline: isOffline, repository: model.repository)
         }
+        .task(id: song.videoId) {
+            await loader.refreshCacheStatus(for: song, isOffline: isOffline, audioCache: model.audioCache)
+        }
         .task(id: "\(song.videoId)|\(song.localPath ?? "")|\(song.downloadFormat ?? "")") {
             await loader.loadAudioQualityIfAvailable(for: song, downloadLibrary: model.downloadLibrary)
         }
         .onDisappear {
-            // A failure is worth stating once, not again next week.
-            if case .failed = store.service.downloadState(song.videoId) { store.service.dismissDownloadFailure(song.videoId) }
+            if case .failed = store.service.downloadState(song.videoId) {
+                store.service.dismissDownloadFailure(song.videoId)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheet.songActions")
@@ -129,162 +307,209 @@ struct SongActionsSheet: View {
     }
 
     @ViewBuilder
-    private func rows(palette: ArtworkPalette) -> some View {
-        SheetTrackHeader(song: song, subtitleColor: palette.onBackgroundVariantColor)
-        SheetDivider(color: palette.dividerColor)
+    private func rows(ink: Color) -> some View {
+        let canRate = store.service.isSignedIn && !isOffline
+        let shareURL = (!isOffline && !song.videoId.isEmpty) ? DetailText.shareURL(videoId: song.videoId) : nil
+        let hasQuickActions = canRate || shareURL != nil
 
-        versionRows(palette: palette)
+        let quality = PlayerQualityMenu.row(
+            for: song, openedFromPlayer: fromPlayer,
+            currentItem: player.currentSong.map { PlayerQualityMenu.CurrentItem(mediaId: $0.videoId, playbackURI: nil) }
+        )
+        let offersVersion = fromPlayer && !player.isInParty && !isOffline
+        let hasVersionGroup = quality != nil || offersVersion
+        let hasAccountGroup = canRate || editablePlaylist != nil
 
-        if store.service.isSignedIn && !isOffline {
-            let status = player.likeStatus(of: song)
-            let liked = status == .like
-            let disliked = status == .dislike
-            SheetActionRow(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart, label: liked ? L10n.removeFromLiked : L10n.like,
-                           tint: liked ? palette.accentColor : nil, accent: palette.accentColor, identifier: "songActions.like") {
-                // The sheet stays up for a rating: it shows the new state in place.
-                SongMenuActions.toggleLike(song: song, player: player, store: store)
-            }
-            SheetActionRow(symbol: disliked ? AppSymbol.dislikeFilled : AppSymbol.dislike,
-                           label: disliked ? L10n.undoDislike : L10n.dislike,
-                           tint: disliked ? palette.accentColor : nil, accent: palette.accentColor, identifier: "songActions.dislike") {
-                SongMenuActions.toggleDislike(song: song, player: player, store: store)
-            }
-            SheetActionRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, accent: palette.accentColor,
-                           identifier: "songActions.addToPlaylist") {
-                // The picker is the next step, replacing this sheet rather than stacking on it.
-                model.router.present(.playlistPicker([song]))
+        if hasQuickActions {
+            quickActionsHeader(canRate: canRate, shareURL: shareURL)
+        }
+
+        if hasVersionGroup {
+            if hasQuickActions { FrostedMenuGroupDivider() }
+            versionRows(quality: quality, offersVersion: offersVersion)
+        }
+
+        if hasAccountGroup {
+            if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
+            if canRate {
+                FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
+                    model.router.present(.playlistPicker([song]))
+                }
             }
             if let editable = editablePlaylist {
-                SheetActionRow(symbol: "text.badge.minus", label: L10n.removeFromPlaylist, accent: palette.accentColor,
-                               identifier: "songActions.removeFromPlaylist") {
+                FrostedMenuRow(symbol: "text.badge.minus", label: L10n.removeFromPlaylist, identifier: "songActions.removeFromPlaylist") {
                     close()
                     Task { await store.removeFromPlaylist(editable.browseId, song: song) }
                 }
             }
-            SheetDivider(color: palette.dividerColor, vertical: 6)
         }
 
-        SongDownloadRow(song: song, isOffline: isOffline, accent: palette.accentColor)
-        if let specs = resolvedAudioSpecs {
-            SheetActionRow(
-                symbol: specs.tier.symbol,
-                label: "Audio Quality",
-                value: specs.shortBadge ?? specs.tier.shortLabel,
-                accent: palette.accentColor,
-                identifier: "songActions.audioQuality"
-            ) {
-                withAnimation(.snappy(duration: 0.25)) {
-                    viewingAudioQuality = true
-                }
-            }
+        if hasQuickActions || hasVersionGroup || hasAccountGroup {
+            FrostedMenuGroupDivider()
         }
-        SheetActionRow(
-            symbol: "info.circle",
-            label: "Song Info & Credits",
-            value: loader.mediaDetails?.year,
-            accent: palette.accentColor,
-            identifier: "songActions.songInfo"
-        ) {
-            withAnimation(.snappy(duration: 0.25)) {
-                viewingSongInfo = true
-            }
-        }
-        SheetActionRow(symbol: AppSymbol.radio, label: L10n.startRadio, accent: palette.accentColor, identifier: "songActions.radio") {
+        FrostedMenuRow(symbol: AppSymbol.radio, label: L10n.startRadio, identifier: "songActions.radio") {
             close()
             Task { await player.startRadio(from: song) }
         }
-        SheetActionRow(symbol: AppSymbol.playNext, label: L10n.playNext, accent: palette.accentColor, identifier: "songActions.playNext") {
+        FrostedMenuRow(symbol: AppSymbol.playNext, label: L10n.playNext, identifier: "songActions.playNext") {
             close()
             player.playNext([song])
         }
-        SheetActionRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, accent: palette.accentColor, identifier: "songActions.addToQueue") {
+        FrostedMenuRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "songActions.addToQueue") {
             close()
             player.addToQueue([song])
         }
+        SongDownloadRow(song: song, isOffline: isOffline, accent: ink)
+        if loader.inCache {
+            FrostedMenuRow(symbol: "trash", label: "Remove from cache", identifier: "songActions.removeFromCache") {
+                close()
+                Task { await loader.removeFromCache(song: song, audioCache: model.audioCache, player: player) }
+            }
+        }
+        if let specs = resolvedAudioSpecs {
+            FrostedMenuRow(
+                symbol: specs.tier.symbol,
+                label: "Audio Quality",
+                value: specs.shortBadge ?? specs.tier.shortLabel,
+                identifier: "songActions.audioQuality"
+            ) {
+                withAnimation(.snappy(duration: 0.24)) { viewingAudioQuality = true }
+            }
+        }
+
+        FrostedMenuGroupDivider()
         if let albumId {
-            SheetActionRow(symbol: AppSymbol.album, label: L10n.openAlbum, accent: palette.accentColor, identifier: "songActions.openAlbum") {
-                // The track's cover stands in for the album's until the page loads its own.
-                openPage(.album(browseId: albumId, seed: BrowseItem(browseId: albumId, title: song.albumName ?? song.title,
-                                                                     subtitle: song.artist, thumbnailUrl: song.thumbnailUrl, type: .album)))
+            FrostedMenuRow(
+                symbol: AppSymbol.album,
+                label: L10n.openAlbum,
+                subtitle: nonEmpty(song.albumName),
+                identifier: "songActions.openAlbum"
+            ) {
+                openPage(.album(
+                    browseId: albumId,
+                    seed: BrowseItem(browseId: albumId, title: song.albumName ?? song.title,
+                                     subtitle: song.artist, thumbnailUrl: song.thumbnailUrl, type: .album)
+                ))
             }
         } else if loader.resolvingLinks {
-            loadingRow(symbol: AppSymbol.album, label: L10n.openAlbum, palette: palette)
+            FrostedMenuLoadingRow(symbol: AppSymbol.album, label: L10n.openAlbum)
         }
         if let artistId {
-            SheetActionRow(symbol: "person", label: L10n.openArtist, accent: palette.accentColor, identifier: "songActions.openArtist") {
-                // Never the track's cover for an artist: that page loads its own picture.
-                openPage(.artist(browseId: artistId, seed: BrowseItem(browseId: artistId, title: song.artist, subtitle: L10n.artist,
-                                                                       thumbnailUrl: nil, type: .artist)))
+            FrostedMenuRow(
+                symbol: AppSymbol.artist,
+                label: L10n.openArtist,
+                subtitle: nonEmpty(song.artist),
+                identifier: "songActions.openArtist"
+            ) {
+                openPage(.artist(
+                    browseId: artistId,
+                    seed: BrowseItem(browseId: artistId, title: song.artist, subtitle: L10n.artist,
+                                     thumbnailUrl: nil, type: .artist)
+                ))
             }
         } else if loader.resolvingLinks {
-            loadingRow(symbol: "person", label: L10n.openArtist, palette: palette)
+            FrostedMenuLoadingRow(symbol: AppSymbol.artist, label: L10n.openArtist)
         }
+        FrostedMenuRow(
+            symbol: "info.circle",
+            label: "Song Info & Credits",
+            value: loader.mediaDetails?.year,
+            identifier: "songActions.songInfo"
+        ) {
+            withAnimation(.snappy(duration: 0.24)) { viewingSongInfo = true }
+        }
+
         if fromPlayer {
-            SheetActionRow(symbol: AppSymbol.sleepTimer, label: L10n.sleepTimer, value: SongMenuActions.sleepTimerStatus(player: player),
-                           accent: palette.accentColor, identifier: "songActions.sleepTimer") {
-                pickingSleepTimer = true
+            FrostedMenuGroupDivider()
+            FrostedMenuRow(
+                symbol: AppSymbol.sleepTimer,
+                label: L10n.sleepTimer,
+                value: SongMenuActions.sleepTimerStatus(player: player),
+                identifier: "songActions.sleepTimer"
+            ) {
+                withAnimation(.snappy(duration: 0.24)) { pickingSleepTimer = true }
             }
-            // Local files use the same lyric clock, so this sits outside the online-only rows.
-            SheetActionRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, accent: palette.accentColor,
-                           identifier: "songActions.lyricsOffset") {
+            FrostedMenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {
                 model.router.present(.lyricsOffset)
             }
-        }
-        if !isOffline, !song.videoId.isEmpty, let url = DetailText.shareURL(videoId: song.videoId) {
-            ShareLink(item: url, subject: Text(song.title)) {
-                SheetActionRowLabel(symbol: AppSymbol.share, label: L10n.share, accent: palette.accentColor)
-            }
-            .buttonStyle(SheetRowButtonStyle())
-            .accessibilityIdentifier("songActions.share")
-        }
-        if fromPlayer {
-            // Last, and only from the player: it is about the track playing now.
-            SheetActionRow(symbol: "ladybug", label: L10n.copyLog, accent: palette.accentColor, identifier: "songActions.copyLog") {
+            FrostedMenuRow(symbol: "ladybug", label: L10n.copyLog, identifier: "songActions.copyLog") {
                 SongMenuActions.copyLog(song: song, player: player)
                 close()
             }
         }
     }
 
-    /// The version rows: which recording is playing, answered before anything else on the menu.
-    @ViewBuilder
-    private func versionRows(palette: ArtworkPalette) -> some View {
-        let quality = PlayerQualityMenu.row(
-            for: song, openedFromPlayer: fromPlayer,
-            currentItem: player.currentSong.map { PlayerQualityMenu.CurrentItem(mediaId: $0.videoId, playbackURI: nil) }
-        )
-        // Offered from the player outside a party (every member plays the same cut). Android showed
-        // it only once the other cut was known to exist; the iOS player looks for it when asked and
-        // says so if there is none.
-        let offersVersion = fromPlayer && !player.isInParty && !isOffline
-        if quality != nil || offersVersion {
-            switch quality {
-            case .revertToOriginal:
-                SheetActionRow(symbol: "arrow.uturn.backward", label: L10n.revertToOriginal, accent: palette.accentColor) {
-                    player.revertToOriginal()
-                    close()
+    private func quickActionsHeader(canRate: Bool, shareURL: URL?) -> some View {
+        let status = player.likeStatus(of: song)
+        let liked = status == .like
+        let disliked = status == .dislike
+
+        return HStack(spacing: 4) {
+            if canRate {
+                Button {
+                    SongMenuActions.toggleLike(song: song, player: player, store: store)
+                } label: {
+                    FrostedMenuQuickTile(
+                        symbol: liked ? "star.fill" : "star",
+                        label: L10n.like,
+                        highlighted: liked
+                    )
                 }
-            case .upgradeQuality(let enabled):
-                SheetActionRow(symbol: "sparkles", label: L10n.upgradeQuality, accent: palette.accentColor, enabled: enabled) {
-                    player.upgradeQuality()
-                    close()
+                .buttonStyle(FrostedMenuTileButtonStyle())
+                .accessibilityLabel(liked ? L10n.removeFromLiked : L10n.like)
+                .accessibilityIdentifier("songActions.like")
+
+                Button {
+                    SongMenuActions.toggleDislike(song: song, player: player, store: store)
+                } label: {
+                    FrostedMenuQuickTile(
+                        symbol: disliked ? "heart.slash.fill" : "heart.slash",
+                        label: L10n.dislike,
+                        highlighted: disliked
+                    )
                 }
-            case nil:
-                EmptyView()
+                .buttonStyle(FrostedMenuTileButtonStyle())
+                .accessibilityLabel(disliked ? L10n.undoDislike : L10n.dislike)
+                .accessibilityIdentifier("songActions.dislike")
             }
-            if offersVersion {
-                SheetActionRow(symbol: song.isVideo ? AppSymbol.musicNote : "video",
-                               label: song.isVideo ? L10n.convertToAudio : L10n.convertToVideo, accent: palette.accentColor) {
-                    close()
-                    Task { await player.switchVersion() }
+
+            if let shareURL {
+                ShareLink(item: shareURL, subject: Text(song.title)) {
+                    FrostedMenuQuickTile(symbol: AppSymbol.share, label: L10n.share, highlighted: false)
                 }
+                .buttonStyle(FrostedMenuTileButtonStyle())
+                .accessibilityIdentifier("songActions.share")
             }
-            SheetDivider(color: palette.dividerColor, vertical: 6)
         }
+        .frame(height: 64)
+        .padding(.horizontal, 10)
     }
 
-    private func loadingRow(symbol: String, label: String, palette: ArtworkPalette) -> some View {
-        SheetActionRowLabel(symbol: symbol, label: label, enabled: false, trailing: AnyView(ProgressView().controlSize(.small)))
+    @ViewBuilder
+    private func versionRows(quality: PlayerQualityMenu.Row?, offersVersion: Bool) -> some View {
+        switch quality {
+        case .revertToOriginal:
+            FrostedMenuRow(symbol: "arrow.uturn.backward", label: L10n.revertToOriginal) {
+                player.revertToOriginal()
+                close()
+            }
+        case .upgradeQuality(let enabled):
+            FrostedMenuRow(symbol: "sparkles", label: L10n.upgradeQuality, enabled: enabled) {
+                player.upgradeQuality()
+                close()
+            }
+        case nil:
+            EmptyView()
+        }
+        if offersVersion {
+            FrostedMenuRow(
+                symbol: song.isVideo ? AppSymbol.musicNote : "video",
+                label: song.isVideo ? L10n.convertToAudio : L10n.convertToVideo
+            ) {
+                close()
+                Task { await player.switchVersion() }
+            }
+        }
     }
 
     /// "Remove from this playlist": only on a playlist page the account can edit, for a row that
@@ -296,12 +521,15 @@ struct SongActionsSheet: View {
     }
 
     private func close() {
-        model.router.dismissSheet()
-        dismiss()
+        if let onDismiss {
+            onDismiss()
+        } else {
+            model.router.dismissSheet()
+            dismiss()
+        }
     }
 
-    /// Navigating takes the player down with the sheet, or the page lands behind a still-covering
-    /// player.
+    /// Navigating takes the player down with the sheet, or the page lands behind a still-covering player.
     private func openPage(_ route: AppRoute) {
         close()
         model.router.nowPlaying.close()
@@ -468,7 +696,7 @@ enum SongMenuActions {
     }
 }
 
-/// Uniform download row model shared between sheet and floating glass player menu.
+/// Uniform download row model shared between list song overlay and floating player menu.
 struct SongDownloadRowState {
     let symbol: String
     let label: String
@@ -536,9 +764,7 @@ struct SongDownloadRowState {
     }
 }
 
-/// One row carrying the whole life of a download (SongActionsSheet.kt's DownloadRow): start it,
-/// watch it, cancel it, delete what it produced. A failure stays legible as a failure whatever the
-/// sleeve is tinted.
+/// One row carrying the whole life of a download (SongActionsSheet.kt's DownloadRow).
 struct SongDownloadRow: View {
     let song: Song
     let isOffline: Bool
@@ -549,12 +775,12 @@ struct SongDownloadRow: View {
     var body: some View {
         let store = CollectionsStore.shared(for: model)
         if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent, store: store) {
-            SheetActionRow(
+            FrostedMenuRow(
                 symbol: row.symbol,
                 label: row.label,
                 value: row.value,
                 tint: row.tint,
-                accent: row.accent,
+                valueColor: row.accent,
                 identifier: "songActions.download",
                 action: row.action
             )
@@ -562,8 +788,7 @@ struct SongDownloadRow: View {
     }
 }
 
-/// End of track or a duration, and a way out once one is running (SongActionsSheet.kt's
-/// SleepTimerPicker). "After this song" leads: it is the one people reach for at the end of a listen.
+/// End of track or a duration, and a way out once one is running (SongActionsSheet.kt's SleepTimerPicker).
 struct SleepTimerPicker: View {
     let accent: Color
     let divider: Color

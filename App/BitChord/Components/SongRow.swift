@@ -37,7 +37,7 @@ struct SongRow: View {
                     .font(AppTheme.Typeface.bodySmall.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
-            Button {
+            MenuAnchorButton(showsPreviewCard: false) {
                 Haptics.shared.play(.tap)
                 router.present(.songActions(song))
             } label: {
@@ -52,9 +52,7 @@ struct SongRow: View {
         }
         .padding(.horizontal, AppTheme.gutter)
         .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .onLongPressGesture(minimumDuration: 0.4) {
+        .heldContextTrigger(showsPreviewCard: true, squeezeScale: 0.97, onTap: onTap) {
             Haptics.shared.play(.tap)
             router.present(.songActions(song))
         }

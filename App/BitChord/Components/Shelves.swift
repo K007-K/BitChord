@@ -128,10 +128,13 @@ struct ShelfCarousel: View {
 
     private func card(_ item: ShelfItem) -> some View {
         let isArtist = item.browseId.map { BrowseType.of(browseId: $0) == .artist } ?? false
+        let hasMenu: Bool = switch item.cardAction {
+        case .play: true
+        case .open: item.browseItem != nil
+        case nil: false
+        }
         return ShelfCard(title: item.title, subtitle: item.subtitle, artwork: item.thumbnailUrl, isCircular: isArtist)
-            .contentShape(Rectangle())
-            .onTapGesture { tap(item) }
-            .onLongPressGesture(minimumDuration: 0.4) {
+            .heldContextTrigger(enabled: hasMenu, showsPreviewCard: true, onTap: { tap(item) }, onHold: {
                 Haptics.shared.play(.tap)
                 switch item.cardAction {
                 case .play(let song): router.present(.songActions(song))
@@ -139,7 +142,7 @@ struct ShelfCarousel: View {
                     if let browse = item.browseItem { router.present(.browseActions(browse)) }
                 case nil: break
                 }
-            }
+            })
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("shelfCard")

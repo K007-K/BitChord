@@ -512,7 +512,7 @@ struct CollectionsSongRow: View {
                     .foregroundStyle(subtitleColor)
                     .padding(.leading, 8)
             }
-            Button {
+            MenuAnchorButton(showsPreviewCard: false) {
                 Haptics.shared.play(.tap)
                 onMore()
             } label: {
@@ -528,9 +528,7 @@ struct CollectionsSongRow: View {
         .padding(.horizontal, CollectionsMetrics.gutter)
         .padding(.vertical, 4)
         .background(isCurrent ? activeTint.opacity(0.14) : .clear)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .onLongPressGesture(minimumDuration: 0.4) {
+        .heldContextTrigger(showsPreviewCard: true, squeezeScale: 0.97, onTap: onTap) {
             Haptics.shared.play(.tap)
             onMore()
         }
@@ -593,7 +591,7 @@ struct CompactSongRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             DownloadedBadge(videoId: song.videoId, tint: palette.accentColor)
-            Button {
+            MenuAnchorButton(showsPreviewCard: false) {
                 Haptics.shared.play(.tap)
                 onMore()
             } label: {
@@ -607,9 +605,7 @@ struct CompactSongRow: View {
             .accessibilityLabel(L10n.more)
         }
         .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .onLongPressGesture(minimumDuration: 0.4) {
+        .heldContextTrigger(showsPreviewCard: true, squeezeScale: 0.97, onTap: onTap) {
             Haptics.shared.play(.tap)
             onMore()
         }

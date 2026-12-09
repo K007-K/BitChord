@@ -17,9 +17,11 @@ final class AppRouter {
     var sheet: AppSheet?
     /// Active browse id whose release-detail inline list search bar is expanded from the top bar.
     var detailSearchingBrowseId: String?
-    /// Screen-space frame of the card that triggered `.browseActions`, consumed by `FrostedBrowseMenuOverlay`.
+    /// Screen-space frame of the card or button that triggered `.browseActions` or `.songActions`.
     private(set) var menuSourceFrame: CGRect?
+    private(set) var menuShowsPreviewCard = true
     @ObservationIgnored private var armedMenuSourceFrame: CGRect?
+    @ObservationIgnored private var armedMenuShowsPreviewCard = true
     let nowPlaying = PlayerDock()
     @ObservationIgnored private var deferredSheetTask: Task<Void, Never>?
 
@@ -90,23 +92,30 @@ final class AppRouter {
         paths[tab, default: []].append(route)
     }
 
-    func armMenuSourceFrame(_ frame: CGRect) {
+    func armMenuSourceFrame(_ frame: CGRect, showsPreviewCard: Bool = true) {
         guard !frame.isEmpty else { return }
         armedMenuSourceFrame = frame
+        armedMenuShowsPreviewCard = showsPreviewCard
     }
 
-    func present(_ sheet: AppSheet, sourceFrame: CGRect? = nil) {
+    func present(_ sheet: AppSheet, sourceFrame: CGRect? = nil, showsPreviewCard: Bool = true) {
         deferredSheetTask?.cancel()
         deferredSheetTask = nil
         if let sourceFrame, !sourceFrame.isEmpty {
             menuSourceFrame = sourceFrame
+            menuShowsPreviewCard = showsPreviewCard
             armedMenuSourceFrame = nil
-        } else if case .browseActions = sheet {
+            armedMenuShowsPreviewCard = true
+        } else if sheet.supportsMenuAnchor {
             menuSourceFrame = armedMenuSourceFrame
+            menuShowsPreviewCard = armedMenuShowsPreviewCard
             armedMenuSourceFrame = nil
+            armedMenuShowsPreviewCard = true
         } else {
             menuSourceFrame = nil
+            menuShowsPreviewCard = true
             armedMenuSourceFrame = nil
+            armedMenuShowsPreviewCard = true
         }
         self.sheet = sheet
     }
@@ -116,7 +125,9 @@ final class AppRouter {
     func presentAfterTransition(_ sheet: AppSheet) {
         deferredSheetTask?.cancel()
         armedMenuSourceFrame = nil
+        armedMenuShowsPreviewCard = true
         menuSourceFrame = nil
+        menuShowsPreviewCard = true
         self.sheet = nil
         deferredSheetTask = Task { @MainActor [weak self] in
             // Allow SwiftUI to begin the outgoing popover/sheet dismissal before polling UIKit.
@@ -138,7 +149,9 @@ final class AppRouter {
         deferredSheetTask?.cancel()
         deferredSheetTask = nil
         armedMenuSourceFrame = nil
+        armedMenuShowsPreviewCard = true
         menuSourceFrame = nil
+        menuShowsPreviewCard = true
         sheet = nil
     }
 

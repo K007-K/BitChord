@@ -28,6 +28,12 @@ struct RootTabView: View {
     @State private var activeProfileSnapshot: OverlayBackdropRenderer.CapturedBackdrop?
     @State private var profileOverlayExpanded = false
     @State private var profileDismissTask: Task<Void, Never>?
+    @State private var activeSongItem: Song?
+    @State private var activeSongAnchor: CGRect?
+    @State private var activeSongShowsPreview = true
+    @State private var activeSongSnapshot: OverlayBackdropRenderer.CapturedBackdrop?
+    @State private var songOverlayExpanded = false
+    @State private var songDismissTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var router = router
@@ -50,6 +56,19 @@ struct RootTabView: View {
             }
         }
         .overlay {
+            if let activeSongItem {
+                FrostedSongMenuOverlay(
+                    song: activeSongItem,
+                    sourceFrame: activeSongAnchor,
+                    showsPreviewCard: activeSongShowsPreview,
+                    backdrop: activeSongSnapshot,
+                    isExpanded: songOverlayExpanded,
+                    onDismiss: { router.dismissSheet() }
+                )
+                .allowsHitTesting(songOverlayExpanded)
+            }
+        }
+        .overlay {
             if activeProfileOverlay {
                 FrostedProfileSwitcherOverlay(
                     backdrop: activeProfileSnapshot,
@@ -61,6 +80,9 @@ struct RootTabView: View {
         }
         .onChange(of: requestedBrowseItem, initial: true) { _, next in
             syncBrowseOverlay(for: next)
+        }
+        .onChange(of: requestedSongItem, initial: true) { _, next in
+            syncSongOverlay(for: next)
         }
         .onChange(of: requestedProfileSwitcher, initial: true) { _, next in
             syncProfileOverlay(for: next)
@@ -114,6 +136,11 @@ struct RootTabView: View {
         return item
     }
 
+    private var requestedSongItem: Song? {
+        guard !router.nowPlaying.isPresented, case .songActions(let song) = router.sheet else { return nil }
+        return song
+    }
+
     private var requestedProfileSwitcher: Bool {
         guard !router.nowPlaying.isPresented, case .profileSwitcher = router.sheet else { return false }
         return true
@@ -165,6 +192,61 @@ struct RootTabView: View {
             activeBrowseAnchor = nil
             activeBrowseSnapshot = nil
             browseDismissTask = nil
+        }
+    }
+
+    private func syncSongOverlay(for next: Song?) {
+        let reduceMotion = settings.reduceAnimation || systemReduceMotion
+        if let next {
+            songDismissTask?.cancel()
+            songDismissTask = nil
+            let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
+            if activeSongItem == nil && !settings.reduceDynamicBlur {
+                activeSongSnapshot = OverlayBackdropRenderer.captureBlurred(
+                    dark: dark,
+                    blurRadius: 11.0,
+                    saturation: dark ? 1.30 : 1.15
+                )
+            }
+            activeSongAnchor = router.menuSourceFrame
+            activeSongShowsPreview = router.menuShowsPreviewCard
+            activeSongItem = next
+            songOverlayExpanded = false
+            DispatchQueue.main.async {
+                guard activeSongItem == next else { return }
+                let anim: Animation = reduceMotion
+                    ? .linear(duration: 0.14)
+                    : .spring(response: 0.34, dampingFraction: 0.72)
+                withAnimation(anim) { songOverlayExpanded = true }
+            }
+            return
+        }
+
+        guard activeSongItem != nil else { return }
+        if router.sheet != nil || router.nowPlaying.isPresented {
+            songDismissTask?.cancel()
+            songDismissTask = nil
+            songOverlayExpanded = false
+            activeSongItem = nil
+            activeSongAnchor = nil
+            activeSongSnapshot = nil
+            return
+        }
+        withAnimation(.easeOut(duration: reduceMotion ? 0.10 : 0.19)) {
+            songOverlayExpanded = false
+        }
+        songDismissTask?.cancel()
+        songDismissTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(reduceMotion ? 110 : 200))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled, requestedSongItem == nil else { return }
+            activeSongItem = nil
+            activeSongAnchor = nil
+            activeSongSnapshot = nil
+            songDismissTask = nil
         }
     }
 
@@ -223,6 +305,7 @@ struct RootTabView: View {
             get: {
                 guard !router.nowPlaying.isPresented else { return nil }
                 if case .browseActions = router.sheet { return nil }
+                if case .songActions = router.sheet { return nil }
                 if case .profileSwitcher = router.sheet { return nil }
                 return router.sheet
             },
@@ -317,7 +400,22 @@ struct RootTabView: View {
             router.present(.profileSwitcher)
         case .signIn: router.present(.googleSignIn)
         case .library: router.selectedTab = .library
-        case nil: break
+        case nil:
+            if let browseTarget = BrowseDebugLaunch.target,
+               browseTarget == "songMenu" || browseTarget == "songPopover" {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                let sample = BrowseDebugLaunch.sampleRecents[0]
+                if browseTarget == "songPopover" {
+                    let screenWidth = UIApplication.shared.connectedScenes
+                        .compactMap { ($0 as? UIWindowScene)?.windows.first(where: \.isKeyWindow)?.bounds.width }
+                        .first ?? 393
+                    let buttonAnchor = CGRect(x: max(20, screenWidth - 56), y: 210, width: 36, height: 44)
+                    router.present(.songActions(sample), sourceFrame: buttonAnchor, showsPreviewCard: false)
+                } else {
+                    router.present(.songActions(sample), showsPreviewCard: true)
+                }
+            }
         }
     }
     #endif
@@ -514,7 +612,6 @@ struct SheetDestination: View {
         switch sheet {
         case .songActions(let song):
             SongActionsSheet(song: song)
-                .presentationDetents([.medium, .large])
         case .browseActions(let item):
             BrowseActionsSheet(item: item)
                 .presentationDetents([.medium, .large])

@@ -124,13 +124,20 @@ private struct TapAndHold: ViewModifier {
     let onTap: () -> Void
     let onHold: (() -> Void)?
 
+    @Environment(AppRouter.self) private var router: AppRouter?
+    @State private var frameBox = MenuFrameBox()
+
     func body(content: Content) -> some View {
         content
             .contentShape(Rectangle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                frameBox.rect = rect
+            }
             .onTapGesture(perform: onTap)
             .onLongPressGesture(minimumDuration: 0.4) {
                 guard let onHold else { return }
                 Haptics.shared.play(.tap)
+                router?.armMenuSourceFrame(frameBox.rect, showsPreviewCard: true)
                 onHold()
             }
     }
@@ -277,7 +284,7 @@ struct LocalSongRow: View {
                 .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.secondary)
         }
-        Button {
+        MenuAnchorButton(showsPreviewCard: false) {
             Haptics.shared.play(.tap)
             onMore()
         } label: {

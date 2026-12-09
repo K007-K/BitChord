@@ -172,4 +172,11 @@ enum AppSheet: Identifiable, Hashable {
         case .partyInvite(let code, _): return "party:\(code)"
         }
     }
+
+    var supportsMenuAnchor: Bool {
+        switch self {
+        case .browseActions, .songActions: true
+        default: false
+        }
+    }
 }

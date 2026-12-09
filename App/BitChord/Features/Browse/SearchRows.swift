@@ -109,9 +109,7 @@ struct TypeaheadSongRow: View {
         }
         .padding(.horizontal, BrowseMetrics.gutter)
         .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .onLongPressGesture(minimumDuration: 0.4) {
+        .heldContextTrigger(showsPreviewCard: true, squeezeScale: 0.97, onTap: onTap) {
             Haptics.shared.play(.tap)
             onMenu()
         }
@@ -248,7 +246,7 @@ struct TopResultCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
-                Button(action: onMenu) {
+                MenuAnchorButton(showsPreviewCard: false, action: onMenu) {
                     Image(systemName: AppSymbol.more)
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.primary)
