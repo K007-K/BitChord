@@ -62,8 +62,6 @@ struct NowPlayingScreen: View {
                 PlayerSongMenuOverlayHost(
                     song: player.currentSong,
                     artworkImage: player.currentSong.flatMap { model.artwork.image ?? PlayerArtworkLoader.standIn(for: $0) },
-                    mesh: model.mesh.currentMesh(for: PlayerArtworkLoader.url(for: player.currentSong)),
-                    menuFrameFeed: model.canvas.menuFrameFeed,
                     size: fullSize,
                     insets: proxy.safeAreaInsets,
                     isOpen: model.sheet == .songActions,
@@ -325,11 +323,9 @@ private struct PortraitPlayer: View {
                     image: artworkImage,
                     canvas: main ? model.canvas.canvas : nil,
                     isPlaying: player.isPlaying,
-                    pausedForTransition: moving,
+                    pausedForTransition: moving || model.sheet != nil,
                     onCanvasRendered: { model.canvas.rendered = $0 },
-                    onCanvasFrame: canvasFrameHandler(main: main),
-                    menuFrameFeed: model.canvas.menuFrameFeed,
-                    menuLiveActive: model.sheet == .songActions
+                    onCanvasFrame: canvasFrameHandler(main: main)
                 )
                 .docked(
                     open: CGRect(x: 0, y: 0, width: size.width, height: bannerHeight),
@@ -572,11 +568,9 @@ private struct PortraitPlayer: View {
                             image: image,
                             canvas: main ? model.canvas.canvas : nil,
                             isPlaying: player.isPlaying,
-                            pausedForTransition: router.nowPlaying.isMoving,
+                            pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                             onCanvasRendered: { model.canvas.rendered = $0 },
-                            onCanvasFrame: canvasFrameHandler(main: true),
-                            menuFrameFeed: model.canvas.menuFrameFeed,
-                            menuLiveActive: model.sheet == .songActions
+                            onCanvasFrame: canvasFrameHandler(main: true)
                         )
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)

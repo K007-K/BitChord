@@ -1,5 +1,6 @@
 // Top-right frosted dark-glass song menu overlay presented over the Now Playing screen.
 import BitChordCore
+import CoreImage
 import Downloads
 import OSLog
 import Playback
@@ -13,20 +14,66 @@ private let playerMenuLog = Logger(subsystem: "com.music.bitchord", category: "P
 private struct BackdropSnapshot {
     let image: UIImage
     let canvasSize: CGSize
-    let hadArtwork: Bool
+}
+
+/// Captures a single downscaled, saturated, and CoreImage pre-blurred still of the paused player
+/// window so opening and closing the menu runs as a pure fade with zero GPU blur halo or zoom.
+@MainActor
+private enum MenuBackdropRenderer {
+    private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+    private static let captureScale: CGFloat = 0.35
+
+    static func capture(window: UIWindow?, blurPoints: CGFloat, saturation: CGFloat) -> BackdropSnapshot? {
+        guard let targetWindow = window ?? activeKeyWindow(), !targetWindow.bounds.isEmpty else { return nil }
+        let bounds = targetWindow.bounds
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = captureScale
+        format.opaque = true
+        let raw = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
+            targetWindow.drawHierarchy(in: bounds, afterScreenUpdates: false)
+        }
+        let processed = preBlur(image: raw, scale: captureScale, blurPoints: blurPoints, saturation: saturation)
+        return BackdropSnapshot(image: processed, canvasSize: bounds.size)
+    }
+
+    static func preBlur(image raw: UIImage, scale: CGFloat, blurPoints: CGFloat, saturation: CGFloat) -> UIImage {
+        guard let input = CIImage(image: raw) else { return raw }
+        var current = input
+        if let controls = CIFilter(name: "CIColorControls") {
+            controls.setValue(current, forKey: kCIInputImageKey)
+            controls.setValue(saturation, forKey: kCIInputSaturationKey)
+            controls.setValue(0.0, forKey: kCIInputBrightnessKey)
+            controls.setValue(1.0, forKey: kCIInputContrastKey)
+            if let out = controls.outputImage { current = out }
+        }
+        let clamped = current.clampedToExtent()
+        guard let blur = CIFilter(name: "CIGaussianBlur") else { return raw }
+        blur.setValue(clamped, forKey: kCIInputImageKey)
+        blur.setValue(max(1, blurPoints * scale), forKey: kCIInputRadiusKey)
+        guard let blurred = blur.outputImage?.cropped(to: input.extent),
+              let cgImage = ciContext.createCGImage(blurred, from: input.extent) else {
+            return raw
+        }
+        return UIImage(cgImage: cgImage, scale: scale, orientation: raw.imageOrientation)
+    }
+
+    private static func activeKeyWindow() -> UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap(\.windows).first(where: \.isKeyWindow)
+            ?? scenes.flatMap(\.windows).first
+    }
 }
 
 /// Animates and anchors the top-right frosted song menu overlay above Now Playing without UIKit's bottom sheet chrome.
 struct PlayerSongMenuOverlayHost: View {
     let song: Song?
     let artworkImage: UIImage?
-    let mesh: ArtworkMesh?
-    let menuFrameFeed: CanvasMenuFrameFeed
     let size: CGSize
     let insets: EdgeInsets
     let isOpen: Bool
     let onDismiss: () -> Void
 
+    @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -44,9 +91,7 @@ struct PlayerSongMenuOverlayHost: View {
                 PlayerSongMenuOverlay(
                     song: presentedSong,
                     artworkImage: artworkImage,
-                    mesh: mesh,
                     snapshot: snapshot,
-                    menuFrameFeed: menuFrameFeed,
                     size: size,
                     insets: insets,
                     isExpanded: isExpanded,
@@ -62,47 +107,45 @@ struct PlayerSongMenuOverlayHost: View {
         .background(MenuHostWindowFinder { window in
             if hostWindow !== window { hostWindow = window }
         })
-        .task(id: isOpen) {
+        .task(id: "\(isOpen)|\(song?.videoId ?? "")") {
             if isOpen {
                 dismissTask?.cancel()
                 dismissTask = nil
                 guard let current = song else { return }
                 let reduceBlur = settings.reduceDynamicBlur || reduceTransparency
-                if snapshot == nil, !reduceBlur {
-                    // On cold debug launch (`-nowPlayingSheet songActions`), let the player paint one frame first.
-                    if presentedSong == nil { await Task.yield() }
-                    snapshot = captureBackdropSnapshot(hadArtwork: artworkImage != nil)
+                let t = min(max(settings.glassTransparency, 0), 1)
+                let blurPoints = 28.0 - (14.0 * t * t)
+                let alreadyShowing = presentedSong != nil && isExpanded
+                if !alreadyShowing && snapshot == nil, !reduceBlur {
+                    // Wait for the Now Playing sheet to finish docking before screenshotting so the
+                    // backdrop never captures the underlying Home tab mid-slide, and give Canvas a
+                    // beat to settle its paused frame.
+                    for _ in 0..<24 where router.nowPlaying.isMoving {
+                        try? await Task.sleep(for: .milliseconds(25))
+                    }
+                    try? await Task.sleep(for: .milliseconds(32))
+                    guard !Task.isCancelled else { return }
+                    snapshot = MenuBackdropRenderer.capture(
+                        window: hostWindow,
+                        blurPoints: blurPoints,
+                        saturation: 1.25
+                    )
                 }
                 if presentedSong?.videoId != current.videoId {
                     presentedSong = current
                 }
+                guard !alreadyShowing else { return }
                 isExpanded = false
                 await Task.yield()
                 guard !Task.isCancelled else { return }
                 let anim: Animation = reduceAnimation
                     ? .linear(duration: 0.14)
-                    : .easeOut(duration: 0.22)
+                    : .easeOut(duration: 0.20)
                 withAnimation(anim) { isExpanded = true }
             } else if presentedSong != nil {
                 collapseOut(immediately: false, completion: nil)
             }
         }
-        .onChange(of: song?.videoId) { _, newId in
-            guard isOpen, let song, newId != presentedSong?.videoId else { return }
-            presentedSong = song
-        }
-    }
-
-    private func captureBackdropSnapshot(hadArtwork: Bool) -> BackdropSnapshot? {
-        guard let window = hostWindow, !window.bounds.isEmpty else { return nil }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 0.25
-        format.opaque = true
-        let bounds = window.bounds
-        let image = UIGraphicsImageRenderer(size: bounds.size, format: format).image { _ in
-            window.drawHierarchy(in: bounds, afterScreenUpdates: false)
-        }
-        return BackdropSnapshot(image: image, canvasSize: bounds.size, hadArtwork: hadArtwork)
     }
 
     private func close(immediately: Bool, completion: (() -> Void)?) {
@@ -152,9 +195,7 @@ struct PlayerSongMenuOverlayHost: View {
 private struct PlayerSongMenuOverlay: View {
     let song: Song
     let artworkImage: UIImage?
-    let mesh: ArtworkMesh?
     let snapshot: BackdropSnapshot?
-    let menuFrameFeed: CanvasMenuFrameFeed
     let size: CGSize
     let insets: EdgeInsets
     let isExpanded: Bool
@@ -231,10 +272,7 @@ private struct PlayerSongMenuOverlay: View {
                         canvasSize: size,
                         snapshot: snapshot,
                         artworkImage: artworkImage,
-                        mesh: mesh,
-                        menuFrameFeed: menuFrameFeed,
                         reduceBlur: reduceBlur,
-                        reduceMotion: reduceMotion,
                         glassTransparency: glassTransparency
                     )
                     .allowsHitTesting(false)
@@ -242,6 +280,7 @@ private struct PlayerSongMenuOverlay: View {
                 .clipShape(shape)
                 .contentShape(shape)
                 .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.65))
+                .compositingGroup()
                 .shadow(color: .black.opacity(0.48), radius: 26, y: 14)
                 .padding(.top, topPadding)
                 .padding(.trailing, trailingMargin)
@@ -309,7 +348,6 @@ private struct PlayerSongMenuOverlay: View {
                 }
             }
             .padding(.vertical, 8)
-            .offset(y: isExpanded || reduceMotion ? 0 : -6)
         }
         .scrollBounceBehavior(.basedOnSize)
         .clipShape(shape)
@@ -684,8 +722,8 @@ private struct MenuRowButtonStyle: ButtonStyle {
     }
 }
 
-/// Isolated smoked-glass backdrop so 20 Hz dynamic Canvas frame updates never invalidate the
-/// menu's interactive rows or triggers, while fixed-radius blur prevents UIKit/Liquid Glass zoom.
+/// Static CoreImage pre-blurred smoked-glass backdrop locked to window coordinates so opening or
+/// closing the menu fades smoothly with zero blur halo or background zoom.
 private struct MenuFrostedBackdrop: View {
     let shape: RoundedRectangle
     let origin: CGPoint
@@ -693,103 +731,47 @@ private struct MenuFrostedBackdrop: View {
     let canvasSize: CGSize
     let snapshot: BackdropSnapshot?
     let artworkImage: UIImage?
-    let mesh: ArtworkMesh?
-    let menuFrameFeed: CanvasMenuFrameFeed
     let reduceBlur: Bool
-    let reduceMotion: Bool
     let glassTransparency: Double
 
     var body: some View {
         let t = min(max(glassTransparency, 0), 1)
-        let blurRadius = 34.0 - (24.0 * t * t)
-        let veilOpacity = 0.88 - (0.56 * t)
+        let veilOpacity = 0.84 - (0.48 * t)
 
         if reduceBlur {
             shape.fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.96))
         } else {
             Color.clear
                 .overlay(alignment: .topLeading) {
-                    ZStack(alignment: .topLeading) {
-                        if let liveCanvas = menuFrameFeed.frame, !menuFrameFeed.globalRect.isEmpty {
-                            let localRect = menuFrameFeed.globalRect.offsetBy(
-                                dx: -overlayGlobalOrigin.x,
-                                dy: -overlayGlobalOrigin.y
-                            )
-                            PlayerMeshBackdrop(
-                                mesh: mesh,
-                                seam: menuFrameFeed.dissolves ? localRect.maxY : 0,
-                                reduceBlur: false,
-                                reduceMotion: reduceMotion
-                            )
-                            .frame(width: canvasSize.width, height: canvasSize.height)
-                            Image(decorative: liveCanvas, scale: 1)
-                                .resizable()
-                                .interpolation(.medium)
-                                .scaledToFill()
-                                .frame(width: localRect.width, height: localRect.height)
-                                .clipped()
-                                .modifier(CanvasBackdropDissolve(dissolves: menuFrameFeed.dissolves))
-                                .offset(x: localRect.minX, y: localRect.minY)
-                        } else if let snapshot, snapshot.hadArtwork || artworkImage == nil {
+                    Group {
+                        if let snapshot {
                             Image(uiImage: snapshot.image)
                                 .resizable()
                                 .interpolation(.medium)
                                 .frame(width: snapshot.canvasSize.width, height: snapshot.canvasSize.height)
+                                .offset(
+                                    x: -(origin.x + overlayGlobalOrigin.x),
+                                    y: -(origin.y + overlayGlobalOrigin.y)
+                                )
                         } else if let artworkImage {
                             Image(uiImage: artworkImage)
                                 .resizable()
                                 .interpolation(.medium)
                                 .scaledToFill()
                                 .frame(width: canvasSize.width, height: canvasSize.height)
+                                .offset(x: -origin.x, y: -origin.y)
+                                .saturation(1.3)
+                                .blur(radius: 24, opaque: true)
                         } else {
                             Color(red: 0.08, green: 0.08, blue: 0.09)
                         }
                     }
                     .frame(width: canvasSize.width, height: canvasSize.height, alignment: .topLeading)
-                    .offset(x: -origin.x, y: -origin.y)
-                    .saturation(1.8)
-                    .blur(radius: blurRadius, opaque: true)
                 }
                 .overlay {
                     shape.fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(veilOpacity))
                 }
                 .clipShape(shape)
-        }
-    }
-}
-
-private struct CanvasBackdropDissolve: ViewModifier {
-    let dissolves: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if dissolves {
-            content
-                .overlay(alignment: .bottom) {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0),
-                            .init(color: .black.opacity(0.18), location: 0.48),
-                            .init(color: .black.opacity(0.46), location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 180)
-                }
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black, location: 1 - NowPlayingLayout.heroFadeFraction),
-                            .init(color: .clear, location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-        } else {
-            content
         }
     }
 }

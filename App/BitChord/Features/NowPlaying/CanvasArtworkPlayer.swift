@@ -31,22 +31,6 @@ extension CanvasRepository: PlayerCanvasLookup {
     }
 }
 
-/// Lightweight observable holder carrying live animated Canvas frames for the frosted song menu
-/// without invalidating Now Playing itself at 20 Hz.
-@MainActor
-@Observable
-final class CanvasMenuFrameFeed {
-    var frame: CGImage?
-    var globalRect: CGRect = .zero
-    var dissolves = false
-
-    func clear() {
-        frame = nil
-        globalRect = .zero
-        dissolves = false
-    }
-}
-
 /// The looping clip some releases publish alongside their cover, for the playing track, or nil —
 /// a miss is the normal answer.
 @MainActor
@@ -61,7 +45,6 @@ final class PlayerCanvasModel {
     var rendered = false
     /// The decoded clip's width over height, 0 until known.
     var aspect: CGFloat = 0
-    @ObservationIgnored let menuFrameFeed = CanvasMenuFrameFeed()
 
     /// The identity a clip is kept across: title and artist, not the video id. A version switch
     /// swaps the video id for another cut of the same song, and a canvas is searched for by title
@@ -185,15 +168,11 @@ struct PlayerCanvasView: View {
     /// ``ArtworkMeshBackdropStyle/canvasRefreshInterval`` while it plays, for a backdrop that
     /// re-tints around it; never a black or empty one. Nil when nothing wants one.
     var onFrame: ((ArtworkPixels) -> Void)?
-    var menuFrameFeed: CanvasMenuFrameFeed? = nil
-    var menuLiveActive = false
-    var menuDissolves = false
 
     @Environment(AppModel.self) private var app
     @State private var rendered = false
     @State private var source: URL?
     @State private var poster: UIImage?
-    @State private var currentGlobalRect: CGRect = .zero
 
     var body: some View {
         PlayerCanvasClipView(
@@ -207,26 +186,8 @@ struct PlayerCanvasView: View {
                 onRenderedChange(value)
             },
             onAspect: onAspectChange,
-            onFrame: { onFrame?($0) },
-            onLiveMenuFrame: menuLiveActive ? { [menuFrameFeed] image in
-                menuFrameFeed?.frame = image
-            } : nil
+            onFrame: { onFrame?($0) }
         )
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { rect in
-            currentGlobalRect = rect
-            if menuLiveActive {
-                menuFrameFeed?.globalRect = rect
-                menuFrameFeed?.dissolves = menuDissolves
-            }
-        }
-        .onChange(of: menuLiveActive, initial: true) { _, active in
-            if active {
-                menuFrameFeed?.globalRect = currentGlobalRect
-                menuFrameFeed?.dissolves = menuDissolves
-            } else {
-                menuFrameFeed?.clear()
-            }
-        }
         .opacity(rendered ? 1 : 0)
         .animation(.easeOut(duration: 0.32), value: rendered)
         .background {
@@ -273,7 +234,6 @@ private struct PlayerCanvasClipView: UIViewRepresentable {
     let onRendered: (Bool) -> Void
     let onAspect: (CGFloat) -> Void
     let onFrame: (ArtworkPixels) -> Void
-    let onLiveMenuFrame: ((CGImage) -> Void)?
 
     func makeUIView(context: Context) -> PlayerCanvasUIView {
         let view = PlayerCanvasUIView()
@@ -286,7 +246,6 @@ private struct PlayerCanvasClipView: UIViewRepresentable {
         view.onRendered = onRendered
         view.onAspect = onAspect
         view.onFrame = captureFrames ? onFrame : nil
-        view.updateLiveMenuStream(onLiveMenuFrame)
         view.mount(url, fallback: fallback)
         view.setPlaying(playing)
     }
@@ -384,7 +343,6 @@ final class PlayerCanvasUIView: UIView {
     var onRendered: (Bool) -> Void = { _ in }
     var onAspect: (CGFloat) -> Void = { _ in }
     var onFrame: ((ArtworkPixels) -> Void)?
-    private var onLiveMenuFrame: ((CGImage) -> Void)?
 
     private var player: AVQueuePlayer?
     private var looper: AVPlayerLooper?
@@ -393,8 +351,6 @@ final class PlayerCanvasUIView: UIView {
     private var displayed = false
     private var schedule = CanvasFrameReadSchedule()
     private var readTimer: Timer?
-    private var menuTimer: Timer?
-    private var emittedMenuNonBlack = false
     private var readyObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
     private var itemObservation: NSKeyValueObservation?
@@ -481,19 +437,6 @@ final class PlayerCanvasUIView: UIView {
         onRendered(ready)
         if ready { reportAspect() }
         apply(schedule.displayChanged(ready))
-        syncMenuTimer(emitInitial: ready)
-    }
-
-    func updateLiveMenuStream(_ handler: ((CGImage) -> Void)?) {
-        let wasActive = onLiveMenuFrame != nil
-        onLiveMenuFrame = handler
-        let isActive = handler != nil
-        if !isActive {
-            emittedMenuNonBlack = false
-        }
-        if wasActive != isActive {
-            syncMenuTimer(emitInitial: isActive)
-        }
     }
 
     private func failed() {
@@ -549,47 +492,20 @@ final class PlayerCanvasUIView: UIView {
         apply(schedule.readFinished(valid: valid || onFrame == nil))
     }
 
-    private func syncMenuTimer(emitInitial: Bool) {
-        menuTimer?.invalidate()
-        menuTimer = nil
-        guard displayed, player != nil, onLiveMenuFrame != nil else { return }
-        if emitInitial { emitLiveMenuFrame(force: true) }
-        menuTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.emitLiveMenuFrame(force: false)
-            }
-        }
-    }
-
-    private func emitLiveMenuFrame(force: Bool) {
-        guard displayed, let handler = onLiveMenuFrame else { return }
-        guard force || wantsPlay else { return }
-        guard let cgImage = captureCGImage(maxDimension: 160, requireNewFrame: !force) else { return }
-        // Match `readFrame()`'s guard so initial pitch-black frames in Canvas clips never wash out the menu backdrop.
-        if !emittedMenuNonBlack {
-            guard let pixels = ArtworkPixels(image: cgImage), !pixels.isLikelyBlackFrame else { return }
-            emittedMenuNonBlack = true
-        }
-        handler(cgImage)
-    }
-
     /// One small frame off the clip at its current time. Small is the whole cost: the one caller
     /// averages the frame down to a handful of colours.
     private func captureFrame() -> ArtworkPixels? {
-        captureCGImage(maxDimension: 128, requireNewFrame: false).flatMap { ArtworkPixels(image: $0) }
+        captureCGImage(maxDimension: 128).flatMap { ArtworkPixels(image: $0) }
     }
 
-    private func captureCGImage(maxDimension: CGFloat, requireNewFrame: Bool) -> CGImage? {
+    private func captureCGImage(maxDimension: CGFloat) -> CGImage? {
         guard let output = videoOutput, let item = player?.currentItem else { return nil }
         attachOutput(to: item)
         let hostTime = output.itemTime(forHostTime: CACurrentMediaTime())
         let targetTime = hostTime.isValid ? hostTime : item.currentTime()
-        if requireNewFrame && !output.hasNewPixelBuffer(forItemTime: targetTime) {
-            return nil
-        }
-        // Not gated on hasNewPixelBuffer when forced: a paused clip still has the frame on screen worth reading.
+        // Not gated on hasNewPixelBuffer: a paused clip still has the frame on screen worth reading.
         guard let buffer = output.copyPixelBuffer(forItemTime: targetTime, itemTimeForDisplay: nil)
-            ?? (requireNewFrame ? nil : output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil)) else { return nil }
+            ?? output.copyPixelBuffer(forItemTime: item.currentTime(), itemTimeForDisplay: nil) else { return nil }
         let image = CIImage(cvPixelBuffer: buffer)
         let scale = maxDimension / max(image.extent.width, image.extent.height, 1)
         let small = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
@@ -602,13 +518,9 @@ final class PlayerCanvasUIView: UIView {
         if displayed { onRendered(false) }
         displayed = false
         apply(schedule.displayChanged(false))
-        syncMenuTimer(emitInitial: false)
     }
 
     private func tearDownPlayer() {
-        menuTimer?.invalidate()
-        menuTimer = nil
-        emittedMenuNonBlack = false
         setUndisplayed()
         readyObservation = nil
         statusObservation = nil
