@@ -19,6 +19,7 @@ struct AlbumPlaylistScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var query = ""
@@ -32,6 +33,7 @@ struct AlbumPlaylistScreen: View {
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
     private var searching: Bool { model.router.detailSearchingBrowseId == browseId }
+    private var reduceMotion: Bool { settings.reduceAnimation || systemReduceMotion }
 
     private var page: DetailPage {
         store.page(browseId) ?? DetailPage(
@@ -45,17 +47,23 @@ struct AlbumPlaylistScreen: View {
     var body: some View {
         let page = page
         ArtworkPaletteReader(artwork: page.thumbnailUrl) { palette in
-            GeometryReader { proxy in
-                content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
-                        bottomInset: proxy.safeAreaInsets.bottom)
+            ZStack {
+                ReleaseBlurBackdrop(artwork: page.thumbnailUrl, palette: palette, reduceBlur: settings.reduceDynamicBlur)
+                    .ignoresSafeArea()
+                GeometryReader { proxy in
+                    content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
+                            bottomInset: proxy.safeAreaInsets.bottom)
+                        .overlay(alignment: .top) {
+                            DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: proxy.safeAreaInsets.top)
+                        }
+                }
+                // Named outside the scroll view: named on it, the space scrolls with the content and the
+                // header's reading never moves.
+                .coordinateSpace(name: "detail")
             }
-            // Named outside the scroll view: named on it, the space scrolls with the content and the
-            // header's reading never moves.
-            .coordinateSpace(name: "detail")
-            .background(palette.backgroundColor.ignoresSafeArea())
             .environment(\.colorScheme, palette.background.luminance < 0.5 ? .dark : .light)
         }
-        .modifier(DetailBar(state: bar, title: page.title))
+        .modifier(DetailBar(state: bar, title: page.title, showsSystemBackground: false))
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear {
             if model.router.detailSearchingBrowseId == browseId {
@@ -100,53 +108,73 @@ struct AlbumPlaylistScreen: View {
                 // and a lazy stack drops it once it is out of sight — which put the bar's title
                 // back to hidden just as the header's own title had gone under it.
                 VStack(spacing: 0) {
-                header(page: page, palette: palette, sleeveSize: sleeveSize, topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
-                    .id("header")
-                LazyVStack(spacing: 0) {
+                    header(page: page, palette: palette, sleeveSize: sleeveSize, topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
+                        .id("header")
+                        .zIndex(1)
                     if searching {
                         DetailSearchField(query: $query, focused: $searchFocused, palette: palette, onClose: closeSearch)
                             .id("search")
+                            .transition(
+                                .asymmetric(
+                                    insertion: .opacity.combined(with: .move(edge: .top)).combined(with: .scale(scale: 0.96, anchor: .top)),
+                                    removal: .opacity.combined(with: .move(edge: .top))
+                                )
+                            )
                     }
-                    if page.type == .album, let description = page.description, !description.isEmpty {
-                        AboutSection(title: L10n.aboutAlbum, text: description, palette: palette)
-                            .padding(.bottom, 12)
-                    }
-                    trackRows(page: page, palette: palette, queue: tracks.rows, numbers: tracks.numbers, downloadedTint: downloadedTint)
-                    if !suggested.isEmpty {
-                        DetailSectionHeading(title: L10n.suggested, palette: palette)
-                        ForEach(Array(suggested.enumerated()), id: \.element.videoId) { index, song in
-                            SuggestedSongRow(song: song, palette: palette) {
-                                player.play(suggested, startAt: index, source: source(page))
-                            } onMore: {
-                                openSongMenu(song, page: page)
-                            } onAdd: {
-                                Task { await store.addSuggestedSong(browseId, song: song) }
+                    LazyVStack(spacing: 0) {
+                        if page.type == .album, let description = page.description, !description.isEmpty {
+                            AboutSection(title: L10n.aboutAlbum, text: description, palette: palette)
+                                .padding(.bottom, 12)
+                        }
+                        trackRows(page: page, palette: palette, queue: tracks.rows, numbers: tracks.numbers, downloadedTint: downloadedTint)
+                        if !suggested.isEmpty {
+                            DetailSectionHeading(title: L10n.suggested, palette: palette)
+                            ForEach(Array(suggested.enumerated()), id: \.element.videoId) { index, song in
+                                SuggestedSongRow(song: song, palette: palette) {
+                                    player.play(suggested, startAt: index, source: source(page))
+                                } onMore: {
+                                    openSongMenu(song, page: page)
+                                } onAdd: {
+                                    Task { await store.addSuggestedSong(browseId, song: song) }
+                                }
+                                .prefetchingCovers(after: index, in: suggested) { [$0.thumbnailUrl] }
+                                if index < suggested.count - 1 { RowDivider(color: palette.dividerColor) }
                             }
-                            .prefetchingCovers(after: index, in: suggested) { [$0.thumbnailUrl] }
-                            if index < suggested.count - 1 { RowDivider(color: palette.dividerColor) }
                         }
                     }
                 }
-                }
+                .clipped()
+                .animation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.34, dampingFraction: 0.86), value: searching)
                 .padding(.bottom, detailBottomInset(bottomInset: bottomInset, isPlaying: player.currentSong != nil))
             }
             .ignoresSafeArea(edges: .top)
+            .detailHideTopScrollEdge()
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: searching) { _, isSearching in
-                // Opening the search carries the page up to it, so the field lands under the bar
-                // with the tracks beneath it.
-                if !isSearching {
-                    query = ""
+            .task(id: searching) {
+                guard searching else {
                     searchFocused = false
+                    if !query.isEmpty { query = "" }
                     return
                 }
+                do {
+                    try await Task.sleep(for: .milliseconds(45))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, searching else { return }
+                let viewport = size.height + topInset + bottomInset
+                let topClearance = topInset + 58
+                let fraction = viewport > 56 ? min(0.45, max(0, topClearance / (viewport - 56))) : 0
+                withAnimation(reduceMotion ? .linear(duration: 0.12) : .easeInOut(duration: 0.28)) {
+                    reader.scrollTo("search", anchor: UnitPoint(x: 0.5, y: fraction))
+                }
+                do {
+                    try await Task.sleep(for: .milliseconds(160))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, searching else { return }
                 searchFocused = true
-                // The list runs up under the bar, so "top" would park the field beneath it: the
-                // anchor is set just clear of the bar instead (Android scrolls to the item less the
-                // top bar's padding).
-                let viewport = size.height + topInset
-                let anchor = UnitPoint(x: 0.5, y: viewport > 0 ? min(0.5, (topInset + 8) / viewport) : 0)
-                withAnimation(.easeInOut(duration: 0.3)) { reader.scrollTo("search", anchor: anchor) }
             }
         }
     }
@@ -214,12 +242,15 @@ struct AlbumPlaylistScreen: View {
             .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity)
-        // Where the header sits against the page: past the foot of the sleeve, its title is under
-        // the bar and the bar takes it (MainActivity's `detailScrolled`).
+        // Hysteresis prevents rapid toggling at the scroll threshold (e.g. during search scroll).
         .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("detail")).minY }) { minY in
             guard sleeveSize > 0 else { return }
-            let now = -minY > sleeveSize + 24
-            if now != bar.scrolled { withAnimation(.easeInOut(duration: 0.2)) { bar.scrolled = now } }
+            let scrolledOffset = -minY
+            if !bar.scrolled, scrolledOffset > sleeveSize + 28 {
+                bar.scrolled = true
+            } else if bar.scrolled, scrolledOffset < sleeveSize + 10 {
+                bar.scrolled = false
+            }
         }
     }
 
@@ -360,9 +391,11 @@ struct AlbumPlaylistScreen: View {
     }
 
     private func closeSearch() {
-        model.router.detailSearchingBrowseId = nil
-        query = ""
         searchFocused = false
+        withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.30, dampingFraction: 0.88)) {
+            model.router.detailSearchingBrowseId = nil
+            query = ""
+        }
     }
 
     /// An album page's rows carry no album name of their own, so the page title is stamped on as
@@ -387,17 +420,63 @@ final class DetailBarState {
     var scrolled = false
 }
 
-/// The bar's title and background, which come in once the header's own title has gone under it
-/// (MainActivity's `detailScrolled`). A modifier of its own so the flag is read here alone: the
-/// page's body, and the track list it builds, stay put as the flag flips.
+/// The bar's title and fade chrome without toggling UIKit's `toolbarBackground` on release
+/// pages (which causes a jarring bar snap during scroll and inline-search transitions). Compact
+/// widths crossfade `.principal` smoothly; regular widths (iPad) leave the center clear for the tab pill.
 struct DetailBar: ViewModifier {
     let state: DetailBarState
     let title: String
+    var showsSystemBackground: Bool = true
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
-        content
-            .navigationTitle(state.scrolled ? title : "")
-            .toolbarBackground(state.scrolled ? .visible : .hidden, for: .navigationBar)
+        if showsSystemBackground {
+            content
+                .navigationTitle(state.scrolled ? title : "")
+                .toolbarBackground(state.scrolled ? .visible : .hidden, for: .navigationBar)
+        } else {
+            content
+                .navigationTitle(sizeClass == .compact ? "" : (state.scrolled ? title : ""))
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbar {
+                    if sizeClass == .compact {
+                        ToolbarItem(placement: .principal) {
+                            Text(title)
+                                .font(.headline)
+                                .lineLimit(1)
+                                .opacity(state.scrolled ? 1 : 0)
+                                .animation(.easeInOut(duration: 0.22), value: state.scrolled)
+                        }
+                    }
+                }
+        }
+    }
+}
+
+/// Soft top-edge fade under the transparent navigation bar once scrolled past the sleeve.
+private struct DetailTopBarFadeScrim: View {
+    let bar: DetailBarState
+    let palette: ArtworkPalette
+    let topInset: CGFloat
+
+    var body: some View {
+        let dark = palette.background.luminance < 0.5
+        let edgeColor = dark ? Color(red: 0.04, green: 0.04, blue: 0.05) : palette.backgroundColor
+        LinearGradient(
+            stops: [
+                .init(color: edgeColor.opacity(0.92), location: 0),
+                .init(color: edgeColor.opacity(0.68), location: 0.62),
+                .init(color: .clear, location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: topInset + 58)
+        .ignoresSafeArea(edges: .top)
+        .opacity(bar.scrolled ? 1 : 0)
+        .animation(.easeInOut(duration: 0.22), value: bar.scrolled)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -452,5 +531,16 @@ extension Song {
         var copy = self
         copy.thumbnailUrl = fallback
         return copy
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func detailHideTopScrollEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            self
+        }
     }
 }

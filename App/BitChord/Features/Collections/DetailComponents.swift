@@ -89,6 +89,114 @@ struct ArtworkWash: View {
     }
 }
 
+/// Soft ambient blurred artwork backdrop for framed album/playlist detail pages: radiates the
+/// cover's own tones behind the sleeve and dissolves smoothly into a deep dark floor behind the
+/// track list (reusing `ArtworkPaletteCache.shared.blurredArtwork`).
+struct ReleaseBlurBackdrop: View {
+    let artwork: String?
+    let palette: ArtworkPalette
+    let reduceBlur: Bool
+
+    @State private var image: CGImage?
+    @State private var shownURL: URL?
+
+    private var url: URL? {
+        Artwork.resized(artwork, to: ArtworkSize.player).flatMap(URL.init(string:))
+    }
+
+    init(artwork: String?, palette: ArtworkPalette, reduceBlur: Bool) {
+        self.artwork = artwork
+        self.palette = palette
+        self.reduceBlur = reduceBlur
+        let initialURL = Artwork.resized(artwork, to: ArtworkSize.player).flatMap(URL.init(string:))
+        let cached = initialURL.flatMap(ArtworkPaletteCache.shared.cachedBlurredArtwork(for:))?.makeCGImage()
+        _image = State(initialValue: cached)
+        _shownURL = State(initialValue: cached == nil ? nil : initialURL)
+    }
+
+    var body: some View {
+        let dark = palette.background.luminance < 0.5
+        let floorColor = dark ? Color(red: 0.04, green: 0.04, blue: 0.05) : palette.backgroundColor
+
+        GeometryReader { proxy in
+            let glowHeight = max(420, proxy.size.height * 0.68)
+            ZStack(alignment: .top) {
+                floorColor
+
+                if let image, !reduceBlur {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .interpolation(.medium)
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: glowHeight)
+                        .scaleEffect(1.18)
+                        .saturation(1.35)
+                        .blur(radius: 22, opaque: true)
+                        .clipped()
+                        .mask(
+                            LinearGradient(stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black.opacity(0.86), location: 0.42),
+                                .init(color: .black.opacity(0.30), location: 0.78),
+                                .init(color: .clear, location: 1),
+                            ], startPoint: .top, endPoint: .bottom)
+                        )
+                        .overlay {
+                            LinearGradient(
+                                stops: dark ? [
+                                    .init(color: Color.black.opacity(0.18), location: 0),
+                                    .init(color: Color.black.opacity(0.10), location: 0.36),
+                                    .init(color: floorColor.opacity(0.70), location: 0.82),
+                                    .init(color: floorColor, location: 1),
+                                ] : [
+                                    .init(color: Color.white.opacity(0.28), location: 0),
+                                    .init(color: Color.white.opacity(0.16), location: 0.40),
+                                    .init(color: floorColor.opacity(0.78), location: 0.85),
+                                    .init(color: floorColor, location: 1),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                        .transition(.opacity)
+                        .id(shownURL)
+                } else {
+                    LinearGradient(
+                        stops: [
+                            .init(color: palette.washColor.opacity(dark ? 0.55 : 0.78), location: 0),
+                            .init(color: floorColor.opacity(0.92), location: 0.48),
+                            .init(color: floorColor, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(width: proxy.size.width, height: glowHeight)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .animation(.easeOut(duration: 0.35), value: shownURL)
+        .task(id: url) {
+            guard let url else {
+                image = nil
+                shownURL = nil
+                return
+            }
+            if let cached = ArtworkPaletteCache.shared.cachedBlurredArtwork(for: url)?.makeCGImage() {
+                image = cached
+                shownURL = url
+                return
+            }
+            guard let pixels = await ArtworkPaletteCache.shared.blurredArtwork(for: url, artPixels: ArtworkSize.player),
+                  !Task.isCancelled, let made = pixels.makeCGImage() else { return }
+            image = made
+            shownURL = url
+        }
+    }
+}
+
 /// The artwork across the top of the page, settled onto the wash at its foot, with one pane of
 /// glass laid across the join (DetailScreen.kt's PageBackground + MergeBand). The blur samples both
 /// sides of the join so the sleeve and the page read as one surface; with "Reduce dynamic blur" on,

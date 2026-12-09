@@ -127,16 +127,22 @@ private struct DetailTopBarSearchButton: View {
     let browseId: String
     @Environment(AppModel.self) private var model: AppModel?
     @Environment(AppRouter.self) private var router: AppRouter?
+    @Environment(AppSettings.self) private var settings: AppSettings?
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
         let songs = model.map { CollectionsStore.shared(for: $0).page(browseId)?.songs.value ?? [] } ?? []
         if !songs.isEmpty, let router {
             let searching = router.detailSearchingBrowseId == browseId
+            let reduceMotion = (settings?.reduceAnimation ?? false) || systemReduceMotion
             Button {
                 Haptics.shared.play(.tap)
-                router.detailSearchingBrowseId = searching ? nil : browseId
+                withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.34, dampingFraction: 0.86)) {
+                    router.detailSearchingBrowseId = searching ? nil : browseId
+                }
             } label: {
                 Image(systemName: searching ? AppSymbol.close : AppSymbol.search)
+                    .contentTransition(.symbolEffect(.replace))
             }
             .accessibilityLabel(searching ? L10n.closeSearch : L10n.searchThisList)
             .accessibilityIdentifier("detail.search")
