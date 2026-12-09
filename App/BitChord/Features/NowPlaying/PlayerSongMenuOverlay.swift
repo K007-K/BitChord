@@ -481,22 +481,25 @@ private struct PlayerSongMenuOverlay: View {
     @ViewBuilder
     private func smokedGlassSurface(shape: RoundedRectangle) -> some View {
         let t = min(max(glassTransparency, 0), 1)
-        let tintOpacity = 0.56 - (0.30 * t)
-        let blurIntensity = 0.85 - (0.35 * t)
+        let blurIntensity = 0.78 - (0.56 * t)
+        let topSmoke = 0.42 - (0.40 * t)
+        let bottomSmoke = 0.58 - (0.52 * t)
 
         if reduceBlur {
-            shape.fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.96))
-        } else if #available(iOS 26.0, *) {
-            Color.clear
-                .glassEffect(
-                    .regular.tint(Color(red: 0.08, green: 0.08, blue: 0.09).opacity(tintOpacity)),
-                    in: shape
-                )
+            shape.fill(Color(red: 0.08, green: 0.08, blue: 0.09).opacity(0.96))
         } else {
+            // Live UIKit dark blur + pure-black smoked gradient composites dynamic Canvas video at
+            // native frame rate with zero Liquid Glass refraction zoom and zero white/grey wash.
             ZStack {
                 ScrubbedBlurView(style: .dark, intensity: blurIntensity)
-                Color(red: 0.11, green: 0.11, blue: 0.12)
-                    .opacity(tintOpacity)
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(max(0.02, topSmoke)), location: 0),
+                        .init(color: Color.black.opacity(max(0.04, bottomSmoke)), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
             .clipShape(shape)
         }
