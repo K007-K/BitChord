@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bitchord-jade.vercel.app/sitemap.xml
+Sitemap: https://bitchord-ios.vercel.app/sitemap.xml
