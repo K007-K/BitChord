@@ -23,28 +23,32 @@ struct PlaybackLiveActivity: Widget {
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 46, corner: 10)
+                    LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 50, corner: 11)
                         .padding(.leading, 4)
+                        .padding(.top, 2)
                 }
 
                 DynamicIslandExpandedRegion(.trailing) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Image(systemName: outputSymbol(for: face.outputLabel))
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.75))
+                            .foregroundStyle(.white.opacity(0.76))
+                            .frame(width: 26, height: 26)
+                            .background(.white.opacity(0.10), in: Circle())
                             .accessibilityHidden(true)
 
                         Button(intent: ToggleLikeIntent()) {
                             Image(systemName: face.likeSymbol)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(face.isLiked ? WidgetPalette.crimson : .white.opacity(0.78))
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(face.isLiked ? WidgetPalette.crimson : .white.opacity(0.80))
                                 .frame(width: 28, height: 28)
-                                .contentShape(Circle())
+                                .background(.white.opacity(0.10), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(face.likeLabel)
                     }
                     .padding(.trailing, 4)
+                    .padding(.top, 2)
                 }
 
                 DynamicIslandExpandedRegion(.center) {
@@ -60,6 +64,7 @@ struct PlaybackLiveActivity: Widget {
                                 .lineLimit(1)
                         }
                     }
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 6)
                 }
 
@@ -69,7 +74,7 @@ struct PlaybackLiveActivity: Widget {
                         LiveActivityTransportRow(face: face, buttonSize: 32, playSize: 36, compact: true)
                     }
                     .padding(.horizontal, 6)
-                    .padding(.top, 2)
+                    .padding(.top, 4)
                 }
             } compactLeading: {
                 LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 22, corner: 6)
@@ -284,24 +289,58 @@ private struct LiveActivityProgressRow: View {
 
     @ViewBuilder
     private var progressTrack: some View {
-        if let interval = face.timerInterval {
-            ProgressView(timerInterval: interval, countsDown: false) {
-                EmptyView()
-            } currentValueLabel: {
-                EmptyView()
+        // Avoid ProgressView(timerInterval:) and GeometryReader inside ActivityKit scenes:
+        // SwiftUI's LinearProgressViewStyle evaluates a NaN origin inside WidgetRenderer_Activities.
+        LiveActivityProgressBar(progress: face.progress, tint: tint, height: barHeight)
+    }
+}
+
+/// Crash-free Capsule progress bar backed by SwiftUI Layout instead of GeometryReader or ProgressView(timerInterval:).
+@available(iOS 17.0, *)
+private struct LiveActivityProgressBar: View {
+    let progress: Double
+    let tint: Color
+    let height: CGFloat
+
+    var body: some View {
+        let clamped = progress.isFinite ? min(1, max(0, progress)) : 0
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(.white.opacity(0.22))
+            if clamped > 0 {
+                LiveActivityFillLayout(fraction: clamped, height: height) {
+                    Capsule()
+                        .fill(tint)
+                }
             }
-            .progressViewStyle(.linear)
-            .labelsHidden()
-            .tint(tint)
-            .scaleEffect(x: 1, y: max(0.75, barHeight / 4.0), anchor: .center)
-            .frame(height: barHeight)
-            .clipShape(Capsule())
-            .accessibilityHidden(true)
-        } else {
-            WidgetProgressBar(progress: face.progress, tint: tint, height: barHeight, trackOpacity: 0.22)
-                .frame(height: barHeight)
-                .accessibilityHidden(true)
         }
+        .frame(height: height)
+        .clipShape(Capsule())
+        .accessibilityHidden(true)
+    }
+}
+
+@available(iOS 17.0, *)
+private struct LiveActivityFillLayout: Layout {
+    let fraction: Double
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = (proposal.width ?? 0).isFinite ? max(0, proposal.width ?? 0) : 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard bounds.width.isFinite, bounds.height.isFinite,
+              bounds.width > 0, bounds.height > 0,
+              let subview = subviews.first else { return }
+        let safeFraction = fraction.isFinite ? min(1, max(0, fraction)) : 0
+        let fillWidth = safeFraction > 0 ? min(bounds.width, max(bounds.height, bounds.width * safeFraction)) : 0
+        subview.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: fillWidth, height: bounds.height)
+        )
     }
 }
 

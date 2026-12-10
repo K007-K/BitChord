@@ -15,14 +15,23 @@ struct DownloadManagerSheet: View {
 
     var body: some View {
         let context = DownloadsContext.shared(for: model)
-        DownloadManagerList(session: context.service.session,
+        let session = context.service.session
+        DownloadManagerList(session: session,
                             waitingForWiFi: context.service.isWaitingForWiFi,
                             onCancel: { context.service.cancelDownload($0) },
                             onRetry: { context.service.retryDownload($0) },
                             onRetryAll: { context.service.retryAllFailedDownloads() },
                             onClear: { context.service.clearDownloadSession() },
                             onClose: { dismiss() })
-            .onDisappear { context.service.session.markSeen() }
+            .presentationDetents(detents(for: session.state))
+            .onDisappear { session.markSeen() }
+    }
+
+    private func detents(for state: DownloadSession.State) -> Set<PresentationDetent> {
+        let count = state.items.count
+        guard count > 0, count <= 3 else { return [.medium, .large] }
+        let base = 136 + count * 94
+        return [.height(CGFloat(min(420, base))), .large]
     }
 }
 
@@ -60,19 +69,25 @@ struct DownloadManagerList: View {
                                            waitingForWiFi: waitingForWiFi,
                                            onCancel: { onCancel(item.videoId) },
                                            onRetry: { onRetry(item.videoId) })
+                        if item.id != items.last?.id {
+                            Divider()
+                                .padding(.leading, 76)
+                        }
                     }
                 }
-                .padding(.bottom, 24)
+                .padding(.top, 4)
+                .padding(.bottom, 20)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.top, 20)
+        .padding(.top, 18)
         .presentationDragIndicator(.visible)
         .environment(\.layoutDirection, LanguageBundle.layoutDirection)
         .accessibilityIdentifier("sheet.downloadManager")
     }
 
     private func header(_ state: DownloadSession.State, items: [DownloadSession.Item]) -> some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.downloads)
                     .font(.title3.bold())
@@ -84,16 +99,15 @@ struct DownloadManagerList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if state.busy {
-                Button(L10n.cancelAll) {
+                headerActionButton(L10n.cancelAll, identifier: "downloadManager.cancelAll") {
                     // Only what is still going. Cancelling a finished row would drop it from the
                     // list, which is the one thing this sheet exists to still be showing.
                     items.filter { !$0.progress.settled }.forEach { onCancel($0.videoId) }
                 }
-                .accessibilityIdentifier("downloadManager.cancelAll")
             } else {
-                HStack(spacing: 14) {
+                HStack(spacing: 8) {
                     if state.failed > 0 {
-                        Button(L10n.retry) {
+                        headerActionButton(L10n.retry, tint: .red, identifier: "downloadManager.retryAll") {
                             if let onRetryAll {
                                 onRetryAll()
                             } else {
@@ -102,9 +116,8 @@ struct DownloadManagerList: View {
                                     .forEach { onRetry($0.videoId) }
                             }
                         }
-                        .accessibilityIdentifier("downloadManager.retryAll")
                     }
-                    Button(L10n.clear) {
+                    headerActionButton(L10n.clear, identifier: "downloadManager.clear") {
                         if let onClear {
                             onClear()
                         } else {
@@ -112,14 +125,29 @@ struct DownloadManagerList: View {
                         }
                         onClose()
                     }
-                    .accessibilityIdentifier("downloadManager.clear")
                 }
             }
         }
-        .font(.body.weight(.semibold))
-        .padding(.leading, 20)
-        .padding(.trailing, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 12)
+    }
+
+    private func headerActionButton(
+        _ title: String,
+        tint: Color = .primary,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tint)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.fill.tertiary, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -166,7 +194,7 @@ struct DownloadManagerRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 12) {
             ZStack {
                 ArtworkImage(song: item.song, pixels: ArtworkSize.row)
                 // A finished or failed track is stated over its own cover rather than in a fourth
@@ -181,21 +209,22 @@ struct DownloadManagerRow: View {
                 }
             }
             .frame(width: 44, height: 44)
+            .padding(.top, 2)
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 ExplicitSongTitle(song: item.song, font: .callout.weight(.semibold))
                 Text(credit)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 progress
-                    .padding(.top, 2)
+                    .padding(.top, 1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             action
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("downloadManager.row")
     }
@@ -211,11 +240,12 @@ struct DownloadManagerRow: View {
     @ViewBuilder
     private var progress: some View {
         let status = Text(DownloadManagerSummary.status(of: item.progress, waitingForWiFi: waitingForWiFi))
-            .font(.caption.weight(.semibold))
-            .lineLimit(2)
+            .font(.caption.weight(.medium))
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
         switch item.progress {
         case .running(let fraction):
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: fraction)
                     .tint(.accentColor)
                 status.foregroundStyle(.secondary)
@@ -235,20 +265,19 @@ struct DownloadManagerRow: View {
             rowButton(symbol: "arrow.clockwise", label: L10n.retry, identifier: "downloadManager.retry", perform: onRetry)
         } else if !item.progress.settled {
             rowButton(symbol: AppSymbol.close, label: L10n.cancel, identifier: "downloadManager.cancel", perform: onCancel)
-        } else {
-            Color.clear.frame(width: 36, height: 36)
         }
     }
 
     private func rowButton(symbol: String, label: String, identifier: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.secondary)
-                .frame(width: 36, height: 36)
-                .contentShape(Circle())
+                .frame(width: 32, height: 32)
+                .background(.fill.tertiary, in: Circle())
         }
         .buttonStyle(.plain)
+        .padding(.top, 2)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }

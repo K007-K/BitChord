@@ -116,6 +116,9 @@ final class LiveActivityController {
             return true
         }
         let elapsed = previous.isPlaying ? max(0, next.updatedAt.timeIntervalSince(previous.updatedAt)) : 0
+        if next.isPlaying, elapsed >= 3.0 {
+            return true
+        }
         let expectedMs = min(previous.durationMs, max(0, previous.positionMs + Int64(elapsed * 1_000)))
         return abs(expectedMs - next.positionMs) > 1_500
     }

@@ -157,7 +157,7 @@ struct Downloader: Sendable {
             guard (200..<300).contains(result.statusCode) else {
                 throw DownloadError("Download failed (HTTP \(result.statusCode))")
             }
-            if Self.isWebPage(contentType: result.header("Content-Type"), file: result.fileURL) {
+            if Self.isWebPage(contentType: result.header("Content-Type"), file: result.fileURL, sniffOpening: state.written == 0) {
                 throw DownloadError("The network sent a web page, not the song. Sign in to the Wi-Fi, then try again")
             }
             // A server that ignores Range answers 200 with the whole file. From the start that is
@@ -295,16 +295,19 @@ struct Downloader: Sendable {
     }
 
     /// Whether a downloaded body is a web page (a captive portal's) rather than media: by its type,
-    /// or, when that is missing or wrong, by its first byte. No audio file opens with `<` (ID3,
-    /// an MPEG frame, `fLaC`, `RIFF`, an MP4 box size), and every page or XML document does.
-    static func isWebPage(contentType: String?, file: URL) -> Bool {
+    /// or, at offset 0 (`sniffOpening`), by its opening bytes. Byte-sniffing must only run at the
+    /// start of a file — compressed audio frames in mid-file ranged chunks can legitimately begin
+    /// with `'<'` (`0x3C`).
+    static func isWebPage(contentType: String?, file: URL, sniffOpening: Bool = true) -> Bool {
         let type = contentType?.lowercased() ?? ""
         if type.hasPrefix("text/html") || type.hasPrefix("application/xhtml") { return true }
+        guard sniffOpening else { return false }
         guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
         defer { try? handle.close() }
         let head = String(decoding: (try? handle.read(upToCount: 64)) ?? Data(), as: UTF8.self)
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
-        return head.hasPrefix("<")
+        guard head.hasPrefix("<"), let second = head.dropFirst().first else { return false }
+        return second == "!" || second == "?" || second == "/" || second.isASCII && second.isLetter
     }
 
     /// Looks at the first bytes of a source URL before it is allowed to become a download route.

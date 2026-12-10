@@ -614,7 +614,6 @@ struct SheetDestination: View {
             PlaylistReorderSheet(item: item)
         case .downloadManager:
             DownloadManagerSheet()
-                .presentationDetents([.medium, .large])
         case .lyricsSources:
             LyricsSourcesSheet()
         case .lyricsProvider:
