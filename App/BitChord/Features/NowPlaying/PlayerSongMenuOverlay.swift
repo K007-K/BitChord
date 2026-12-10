@@ -358,7 +358,8 @@ private struct PlayerSongMenuOverlay: View {
             for: song, openedFromPlayer: true,
             currentItem: player.currentSong.map {
                 PlayerQualityMenu.CurrentItem(mediaId: $0.videoId, playbackURI: player.currentPlaybackURI(for: $0))
-            }
+            },
+            hasUpgradeSources: PlayerQuality.hasUpgradeSources(app: app)
         )
         let offersVersion = !player.isInParty && !isOffline
         let hasVersionGroup = quality != nil || offersVersion

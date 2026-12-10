@@ -1068,6 +1068,11 @@ final class PlayerController {
         }
     }
 
+    /// Re-evaluates read-ahead immediately (for example, when enabled sources change).
+    func refreshPrefetch() {
+        prefetchUpcoming()
+    }
+
     /// Identifies what plays after the current track, for noticing when it changes.
     private var upcomingKey: [String] {
         let state = queue.state

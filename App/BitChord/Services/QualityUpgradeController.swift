@@ -428,6 +428,31 @@ final class QualityUpgradeController {
         lookForBetterCopy()
     }
 
+    /// Drops stale upgrade searches when enabled sources change, and cancels any running search if
+    /// no higher-ranked sources remain active.
+    func sourcesChanged(canSubstitute: Bool) {
+        if !canSubstitute {
+            var swapped = false
+            if case .upgraded? = status?.phase, status?.videoId == jobVideoId { swapped = true }
+            if job != nil, let id = jobVideoId, !swapped {
+                nerdStats.onLosslessRaceEnd(id)
+                job?.cancel()
+                job = nil
+                jobVideoId = nil
+                candidate = nil
+                if status?.videoId == id, status?.isUpgrading == true { status = nil }
+            }
+            if let playing = player?.currentSong {
+                if upgrade.isPending(playing.videoId) {
+                    forget(playing)
+                } else {
+                    nerdStats.onLosslessRaceEnd(playing.videoId)
+                }
+            }
+        }
+        Task { await upgrade.clearCompletedAnswers() }
+    }
+
     // MARK: The second look
 
     private func start(for song: Song, playing: StreamFormat?, generation: Int, adoptCached: Bool = false, afresh: Bool = false) {

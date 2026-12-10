@@ -646,7 +646,7 @@ final class PlaybackSourceFactory {
                 }
             }
 
-            let readsAhead = wanted.readsAheadFromSources && !pinned
+            let readsAhead = wanted.readsAheadFromSources && !pinned && canSubstitute(wanted)
             // Off: the quick sources' copy (JioSaavn) of a row opened ahead, shared with read-ahead,
             // which puts that same copy's bytes on disk.
             let quickFind = pinned || sourceKey != nil || isOffline() || wanted.waitsForSources || wanted.readsAheadFromSources
@@ -914,7 +914,7 @@ final class PlaybackSourceFactory {
                 await PlaybackSourceFactory.held(until: { await sounding(song.videoId) }, atMost: soundingWait)
             }
             let warmUp: @Sendable () async throws -> Void
-            if request.readsAheadFromSources, !refused {
+            if request.readsAheadFromSources, !needsSource, !refused {
                 // A lookup of its own, not this warm-up's: read-ahead is replaced on every queue
                 // edit (AutoPlay appending, most often), and a slow add-on's answer must outlive that.
                 let lookUp: @Sendable () -> Task<ResolvedStream, Error> = {
@@ -996,6 +996,12 @@ final class PlaybackSourceFactory {
             }
             return AudioCachePrefetchItem(key: key, source: source, warmUp: warmUp)
         }
+    }
+
+    /// Drops any remembered read-ahead streams and cancels in-flight lookups (for example, when
+    /// enabled sources change).
+    func invalidateReadAhead() {
+        readAheadStreams.forgetAll()
     }
 
     nonisolated static let logCategory = "Playback"
@@ -1241,6 +1247,17 @@ final class ReadAheadStreams: @unchecked Sendable {
             entries[videoId] = nil
             lookups[videoId] = nil
         }
+    }
+
+    /// Drops every remembered stream and cancels any source lookup still running.
+    func forgetAll() {
+        let running = lock.withLock { () -> [Task<ResolvedStream, Error>] in
+            let tasks = Array(lookups.values.map(\.task))
+            entries.removeAll()
+            lookups.removeAll()
+            return tasks
+        }
+        for task in running { task.cancel() }
     }
 }
 

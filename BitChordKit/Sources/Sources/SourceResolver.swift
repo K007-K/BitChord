@@ -212,6 +212,17 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         lookupsLock.withLock { stillLooking.removeValue(forKey: videoId) }
     }
 
+    /// Cancels and drops any in-flight substitute lookups that lost to YouTube (for example, when
+    /// enabled sources change or all higher-ranked sources are disabled).
+    public func clearStillLooking() {
+        let running = lookupsLock.withLock { () -> [Task<ResolvedStream?, Never>] in
+            let tasks = Array(stillLooking.values)
+            stillLooking.removeAll()
+            return tasks
+        }
+        for task in running { task.cancel() }
+    }
+
     private func handOff(_ lookup: Task<ResolvedStream?, Never>, for videoId: String) {
         lookupsLock.withLock { stillLooking[videoId] = lookup }
         // Kept only while it runs, as Android's is: one nobody took finishes into the sources'
