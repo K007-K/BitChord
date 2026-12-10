@@ -682,9 +682,18 @@ actor AudioCacheStore {
                 }
                 if !accept(ready, into: fetch) { break }
             }
-            // A stream shorter than an init segment: what arrived is all there is.
+            // A stream shorter than an init segment: what arrived is all there is. When the
+            // YouTube duration fix applies, only commit if the entire short file arrived
+            // uncancelled so an early stop never writes an unpatched offset-0 prefix to disk.
             if var held = gate {
-                _ = accept(held.release(), into: fetch)
+                let currentLength = entries[fetch.key]?.contentLength ?? 0
+                let isCompleteShortFile = !fetch.cancelled
+                    && currentLength > 0
+                    && fetch.requestEnd >= currentLength
+                    && Int64(held.bufferedCount) >= currentLength
+                if !source.requiresYouTubeDurationFix || isCompleteShortFile {
+                    _ = accept(held.release(), into: fetch)
+                }
             }
             finish(fetch, error: nil)
         } catch {
