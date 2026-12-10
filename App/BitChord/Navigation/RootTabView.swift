@@ -40,7 +40,13 @@ struct RootTabView: View {
         tabShell
         .overlay(alignment: .bottom) {
             if #available(iOS 26.1, *), !router.nowPlaying.isPresented {
-                QueueNoticeOverlay(bottomPadding: player.currentSong != nil ? 132 : 82)
+                VStack(spacing: 8) {
+                    UpdateToastOverlay(bottomPadding: 0) {
+                        openUpdaterFromToast()
+                    }
+                    QueueNoticeOverlay(bottomPadding: 0)
+                }
+                .padding(.bottom, player.currentSong != nil ? 132 : 82)
             }
         }
         .overlay {
@@ -116,6 +122,12 @@ struct RootTabView: View {
             // top bar's batch indicator reads it only after that.
             try? await Task.sleep(for: .seconds(2.5))
             downloadsReady = true
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-previewUpdateToast") {
+                AppUpdateService.shared.activeToastVersion = "1.3.3"
+                return
+            }
+            #endif
             let net = model.network.status
             if net.isOnline {
                 DriveBackupManager.shared.syncIfDueOnLaunch(
@@ -123,12 +135,21 @@ struct RootTabView: View {
                     downloadLibrary: model.downloadLibrary,
                     isMetered: net.isMetered == true
                 )
+                if UserDefaults.standard.bool(forKey: OnboardingScreen.doneKey) {
+                    await AppUpdateService.shared.checkOnLaunch()
+                }
             }
         }
         #if DEBUG
         .task { await openAccountDebugTarget() }
         .dockProbe()
         #endif
+    }
+
+    private func openUpdaterFromToast() {
+        Haptics.shared.play(.select)
+        AppUpdateService.shared.dismissToast()
+        router.openUpdater()
     }
 
     private var requestedBrowseItem: BrowseItem? {
@@ -521,30 +542,26 @@ private struct LegacyBottomAccessoryModifier: ViewModifier {
 /// The queue notice and the mini player, stacked above the tab bar on iOS 17–25.
 private struct BottomAccessory: View {
     let tab: AppTab
+    @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
-    @Environment(AppSettings.self) private var settings
+
+    private let updater = AppUpdateService.shared
 
     var body: some View {
         VStack(spacing: 8) {
-            if let notice = player.notice {
-                QueueNoticeView(notice: notice, reduceBlur: settings.reduceDynamicBlur)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: notice.id) {
-                        do {
-                            try await Task.sleep(for: .seconds(2.5))
-                        } catch {
-                            return
-                        }
-                        guard !Task.isCancelled, player.notice?.id == notice.id else { return }
-                        withAnimation(.easeOut(duration: 0.25)) { player.notice = nil }
-                    }
+            UpdateToastOverlay(bottomPadding: 0) {
+                Haptics.shared.play(.select)
+                updater.dismissToast()
+                router.openUpdater()
             }
+            QueueNoticeOverlay(bottomPadding: 0)
             if player.currentSong != nil {
                 MiniPlayer(tab: tab)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .padding(.bottom, player.currentSong == nil && player.notice == nil ? 0 : 8)
+        .padding(.bottom, player.currentSong == nil && player.notice == nil && updater.activeToastVersion == nil ? 0 : 8)
+        .animation(.spring(duration: 0.3), value: updater.activeToastVersion)
         .animation(.spring(duration: 0.3), value: player.notice?.id)
         .animation(.spring(duration: 0.3), value: player.currentSong == nil)
     }
@@ -578,6 +595,8 @@ struct RouteDestination: View {
             SettingsScreen()
         case .settingsCategory(let category):
             SettingsScreen(category: category)
+        case .checkForUpdates:
+            UpdaterScreen()
         case .widgets:
             WidgetsScreen()
         case .equalizer:

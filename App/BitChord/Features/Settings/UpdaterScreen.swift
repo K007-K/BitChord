@@ -1,4 +1,4 @@
-// UpdaterScreen.swift — In-app updater: checks GitHub releases, verifies IPA size/SHA-256, and hands off to eSign, AltStore, SideStore, or TrollStore.
+// UpdaterScreen.swift — In-app updater: checks GitHub releases via AppUpdateService, verifies IPA size/SHA-256, and hands off to eSign, AltStore, SideStore, or TrollStore.
 import CryptoKit
 import OSLog
 import SwiftUI
@@ -7,40 +7,6 @@ import UIKit
 private let updateLog = Logger(subsystem: "com.music.bitchord", category: "Updater")
 
 // MARK: - Models
-
-private struct GitHubRelease: Decodable, Equatable {
-    let tagName: String
-    let name: String
-    let body: String
-    let htmlURL: String
-    let assets: [GitHubAsset]
-
-    enum CodingKeys: String, CodingKey {
-        case tagName = "tag_name"
-        case htmlURL = "html_url"
-        case name, body, assets
-    }
-}
-
-private struct GitHubAsset: Decodable, Equatable {
-    let name: String
-    let browserDownloadURL: String
-    let size: Int64
-    let state: String?
-    let digest: String?
-
-    enum CodingKeys: String, CodingKey {
-        case name
-        case browserDownloadURL = "browser_download_url"
-        case size, state, digest
-    }
-
-    var expectedSHA256: String? {
-        guard let digest else { return nil }
-        let clean = digest.hasPrefix("sha256:") ? String(digest.dropFirst(7)) : digest
-        return clean.count == 64 ? clean.lowercased() : nil
-    }
-}
 
 private enum UpdateState: Equatable {
     case idle
@@ -117,9 +83,9 @@ struct UpdaterScreen: View {
     @State private var docController: UIDocumentInteractionControllerHolder?
     @State private var downloadController = IPADownloadController()
 
-    private let apiURL = "https://api.github.com/repos/K007-K/BitChord/releases/latest"
-    private let releasesPageURL = "https://github.com/K007-K/BitChord/releases/latest"
-    private let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+    private let updater = AppUpdateService.shared
+    private var releasesPageURL: String { updater.releasesPageURL }
+    private var currentVersion: String { updater.currentVersion }
 
     var body: some View {
         List {
@@ -330,7 +296,10 @@ struct UpdaterScreen: View {
         .collectionsListBottomInset()
         .navigationTitle("Check for Updates")
         .navigationBarTitleDisplayMode(.large)
-        .task { await checkForUpdates() }
+        .task {
+            updater.dismissToast()
+            await checkForUpdates()
+        }
         .onDisappear { downloadController.cancel() }
     }
 
@@ -375,45 +344,16 @@ struct UpdaterScreen: View {
     private func checkForUpdates() async {
         state = .checking
         do {
-            let release = try await fetchLatestRelease()
-            let latestVersion = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
-            if isNewer(latestVersion, than: currentVersion) {
-                let asset = selectIPAAsset(from: release)
-                state = .updateAvailable(release: release, asset: asset)
-            } else {
-                state = .upToDate(version: latestVersion)
+            switch try await updater.checkForUpdates() {
+            case .updateAvailable(let update):
+                state = .updateAvailable(release: update.release, asset: update.asset)
+            case .upToDate(let version):
+                state = .upToDate(version: version)
             }
         } catch {
             updateLog.error("Failed checking for updates: \(error.localizedDescription, privacy: .public)")
             state = .error(message: error.localizedDescription, releaseURL: releasesPageURL)
         }
-    }
-
-    private func fetchLatestRelease() async throws -> GitHubRelease {
-        do {
-            guard let url = URL(string: apiURL) else {
-                throw UpdaterError.invalidURL
-            }
-            var request = URLRequest(url: url)
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            request.timeoutInterval = 30
-            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            request.setValue("BitChord-iOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                throw UpdaterError.badResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
-            }
-            return try JSONDecoder().decode(GitHubRelease.self, from: data)
-        } catch {
-            updateLog.error("fetchLatestRelease error: \(error.localizedDescription, privacy: .public)")
-            throw error
-        }
-    }
-
-    private func selectIPAAsset(from release: GitHubRelease) -> GitHubAsset? {
-        release.assets.first(where: {
-            $0.name.lowercased().hasSuffix(".ipa") && ($0.state == nil || $0.state == "uploaded")
-        }) ?? release.assets.first(where: { $0.name.lowercased().hasSuffix(".ipa") })
     }
 
     @MainActor
@@ -456,10 +396,10 @@ struct UpdaterScreen: View {
         do {
             try await Task.detached(priority: .userInitiated) {
                 let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
-                let actualSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+                    let actualSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
                 if expectedSize > 0 && actualSize != expectedSize {
                     try? FileManager.default.removeItem(at: url)
-                    throw UpdaterError.sizeMismatch(actual: actualSize, expected: expectedSize)
+                    throw AppUpdateError.sizeMismatch(actual: actualSize, expected: expectedSize)
                 }
                 if let expectedSHA256 {
                     let handle = try FileHandle(forReadingFrom: url)
@@ -471,7 +411,7 @@ struct UpdaterScreen: View {
                     let actualHex = hasher.finalize().map { String(format: "%02x", $0) }.joined()
                     if actualHex.lowercased() != expectedSHA256 {
                         try? FileManager.default.removeItem(at: url)
-                        throw UpdaterError.checksumMismatch
+                        throw AppUpdateError.checksumMismatch
                     }
                 }
             }.value
@@ -514,53 +454,9 @@ struct UpdaterScreen: View {
         }
         return AttributedString(raw)
     }
-
-    /// Numeric dotted comparison matching Android's AppUpdateChecker: pre-release builds (-betaN)
-    /// rank below a plain release of the same numbers.
-    private func isNewer(_ latestRaw: String, than currentRaw: String) -> Bool {
-        let latest = parseVersion(latestRaw)
-        let current = parseVersion(currentRaw)
-        let count = max(latest.parts.count, current.parts.count)
-        for i in 0..<count {
-            let a = i < latest.parts.count ? latest.parts[i] : 0
-            let b = i < current.parts.count ? current.parts[i] : 0
-            if a != b { return a > b }
-        }
-        return current.isPreRelease && !latest.isPreRelease
-    }
-
-    private func parseVersion(_ raw: String) -> (parts: [Int], isPreRelease: Bool) {
-        let dash = raw.firstIndex(of: "-")
-        let base = dash.map { String(raw[..<$0]) } ?? raw
-        let parts = base.split(separator: ".").map { Int($0) ?? 0 }
-        return (parts, dash != nil)
-    }
 }
 
 // MARK: - Helpers
-
-private enum UpdaterError: LocalizedError {
-    case invalidURL
-    case badResponse(Int)
-    case fileWrite
-    case sizeMismatch(actual: Int64, expected: Int64)
-    case checksumMismatch
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidURL:
-            return "Invalid GitHub API URL."
-        case .badResponse(let code):
-            return "GitHub returned HTTP \(code). Check your internet connection."
-        case .fileWrite:
-            return "Could not write the downloaded file to disk."
-        case .sizeMismatch:
-            return "Downloaded IPA size does not match the release."
-        case .checksumMismatch:
-            return "Downloaded IPA failed its SHA-256 verification."
-        }
-    }
-}
 
 private enum IPADownloadEvent {
     case progress(Double, Int64, Int64)

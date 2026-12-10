@@ -87,6 +87,7 @@ enum AppRoute: Hashable {
     case networkLibrary(NetworkLibraryKind)
     case settings
     case settingsCategory(SettingsCategory)
+    case checkForUpdates
     case widgets
     case equalizer
     case sources
@@ -116,7 +117,7 @@ enum AppRoute: Hashable {
     /// True when the route belongs to Settings or Account & integrations so top-bar actions stay hidden.
     var isSettingsOrAccount: Bool {
         switch self {
-        case .settings, .settingsCategory, .account: return true
+        case .settings, .settingsCategory, .checkForUpdates, .account: return true
         default: return false
         }
     }

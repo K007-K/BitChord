@@ -99,6 +99,32 @@ struct SearchField: View {
     }
 }
 
+private struct ToastCapsuleModifier: ViewModifier {
+    var reduceBlur: Bool = false
+
+    func body(content: Content) -> some View {
+        let pill = Capsule(style: .continuous)
+        content
+            .background {
+                if reduceBlur {
+                    pill.fill(Color(.secondarySystemBackground))
+                } else if #available(iOS 26.0, *) {
+                    pill.fill(Color.clear)
+                        .glassEffect(.regular, in: pill)
+                } else {
+                    pill.fill(.thinMaterial)
+                }
+            }
+            .overlay {
+                if reduceBlur {
+                    pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
+                } else if #unavailable(iOS 26.0) {
+                    pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
+                }
+            }
+    }
+}
+
 /// The toast a queue action leaves above the mini player (QueueActionNotice.kt): "Song added to
 /// queue", "Only the host can do that". It clears itself after a moment.
 struct QueueNoticeView: View {
@@ -106,7 +132,6 @@ struct QueueNoticeView: View {
     var reduceBlur: Bool = false
 
     var body: some View {
-        let pill = Capsule(style: .continuous)
         HStack(spacing: 8) {
             if let symbol = notice.symbol {
                 Image(systemName: symbol)
@@ -117,24 +142,70 @@ struct QueueNoticeView: View {
         .font(AppTheme.Typeface.bodySmall.weight(.semibold))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background {
-            if reduceBlur {
-                pill.fill(Color(.secondarySystemBackground))
-            } else if #available(iOS 26.0, *) {
-                pill.fill(Color.clear)
-                    .glassEffect(.regular, in: pill)
-            } else {
-                pill.fill(.thinMaterial)
-            }
-        }
-        .overlay {
-            if reduceBlur {
-                pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
-            } else if #unavailable(iOS 26.0) {
-                pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
-            }
-        }
+        .modifier(ToastCapsuleModifier(reduceBlur: reduceBlur))
         .accessibilityIdentifier("queueNotice")
+    }
+}
+
+/// Tappable floating toast notifying the user when a newer BitChord release is available.
+struct UpdateToastView: View {
+    let version: String
+    var reduceBlur: Bool = false
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                Text("New update v\(version)")
+                    .lineLimit(1)
+                Text("Update")
+                    .font(AppTheme.Typeface.labelSmall.weight(.bold))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Color.primary.opacity(0.14), in: Capsule(style: .continuous))
+            }
+            .font(AppTheme.Typeface.bodySmall.weight(.semibold))
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .padding(.vertical, 8)
+            .modifier(ToastCapsuleModifier(reduceBlur: reduceBlur))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("updateNoticeToast")
+    }
+}
+
+/// Floating auto-dismissing toast for new GitHub releases; tapping opens Check for Updates.
+struct UpdateToastOverlay: View {
+    let bottomPadding: CGFloat
+    let onTap: () -> Void
+    @Environment(AppSettings.self) private var settings
+
+    private let updater = AppUpdateService.shared
+
+    var body: some View {
+        Group {
+            if let version = updater.activeToastVersion {
+                UpdateToastView(version: version, reduceBlur: settings.reduceDynamicBlur, onTap: onTap)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, bottomPadding)
+                    .task(id: version) {
+                        do {
+                            try await Task.sleep(for: .seconds(5.0))
+                        } catch {
+                            return
+                        }
+                        guard !Task.isCancelled, updater.activeToastVersion == version else { return }
+                        withAnimation(.easeOut(duration: 0.25)) {
+                            updater.dismissToast()
+                        }
+                    }
+            }
+        }
+        .animation(.spring(duration: 0.3), value: updater.activeToastVersion)
+        .animation(.spring(duration: 0.3), value: bottomPadding)
     }
 }
 

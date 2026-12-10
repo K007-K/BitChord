@@ -105,6 +105,16 @@ final class AppRouter {
         paths[tab, default: []].append(route)
     }
 
+    /// Navigates straight to Check for Updates without duplicating the route if it is already open.
+    func openUpdater() {
+        if sheet != nil {
+            dismissSheet()
+        }
+        if path(for: selectedTab).last != .checkForUpdates {
+            open(.checkForUpdates)
+        }
+    }
+
     func armMenuSourceFrame(_ frame: CGRect, showsPreviewCard: Bool = true) {
         guard !frame.isEmpty else { return }
         armedMenuSourceFrame = frame
