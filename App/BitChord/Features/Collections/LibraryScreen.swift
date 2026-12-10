@@ -240,6 +240,9 @@ private struct LibraryOnDeviceList: View {
             RowItem(id: "downloads", symbol: "arrow.down.to.line", title: L10n.downloads, route: .downloads),
             RowItem(id: "localMusic", symbol: "folder.fill", title: L10n.localMusic, route: .localMusic),
         ]
+        if settings.showCacheFolder {
+            list.append(RowItem(id: "cachedSongs", symbol: "internaldrive.fill", title: DownloadsText.offlineBackup, route: .offlineBackup))
+        }
         if !settings.webdavUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             list.append(RowItem(id: "webdav", symbol: "server.rack", title: L10n.webdav, route: .networkLibrary(.webDAV)))
         }

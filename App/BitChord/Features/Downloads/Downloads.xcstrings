@@ -2,16 +2,24 @@
   "sourceLanguage" : "en",
   "strings" : {
     "offline_backup" : {
-      "comment" : "Library card and page title: songs already whole on the device, playable with no connection.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Offline backup" } } }
+      "comment" : "Cached songs title in Settings → Storage and Library: songs kept whole in the audio cache.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached songs" } } }
     },
     "offline_backup_subtitle" : {
-      "comment" : "Subtitle of the Offline backup card.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Plays without a connection" } } }
+      "comment" : "Subtitle for the Cached songs row.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Played songs kept in the song cache" } } }
     },
     "offline_backup_empty" : {
-      "comment" : "The Offline backup page with nothing in it.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Songs you play are kept here, so they still play without a connection." } } }
+      "comment" : "Empty state for the Cached songs list.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No cached songs yet. Songs you play will appear here so they still play offline." } } }
+    },
+    "show_cache_folder" : {
+      "comment" : "Settings → Storage toggle to show Cached songs in Library.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show cached songs folder" } } }
+    },
+    "show_cache_folder_subtitle" : {
+      "comment" : "Subtitle for the Show cached songs folder toggle.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Adds a Cached songs folder to Library" } } }
     },
     "no_downloaded_tracks" : {
       "comment" : "The Downloads folder with nothing in it. Android hard-coded this in MainViewModel's openDetail (\"No downloaded tracks\").",

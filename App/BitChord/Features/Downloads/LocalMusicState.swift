@@ -17,6 +17,8 @@ enum DownloadsText {
     static var offlineBackup: String { tr("offline_backup") }
     static var offlineBackupSubtitle: String { tr("offline_backup_subtitle") }
     static var offlineBackupEmpty: String { tr("offline_backup_empty") }
+    static var showCacheFolder: String { tr("show_cache_folder") }
+    static var showCacheFolderSubtitle: String { tr("show_cache_folder_subtitle") }
     static var sortQualityDesc: String { tr("sort_quality_desc") }
     static var sortCustom: String { tr("sort_custom") }
     static var customReorder: String { tr("custom_reorder") }

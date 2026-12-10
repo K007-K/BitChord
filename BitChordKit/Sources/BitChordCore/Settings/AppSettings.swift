@@ -463,6 +463,11 @@ public final class AppSettings {
         didSet { write(.downloadedMusicOrder, Self.encodeStringList(downloadedMusicOrder)) }
     }
 
+    /// Whether Library's On-device list shows the Cached songs folder (`KEY_SHOW_CACHE_FOLDER`).
+    public var showCacheFolder: Bool = false {
+        didSet { write(.showCacheFolder, showCacheFolder) }
+    }
+
     public var localMusicViewType: LibraryViewType = .list {
         didSet { write(.localMusicViewType, localMusicViewType.rawValue) }
     }
@@ -1049,6 +1054,7 @@ public final class AppSettings {
         downloadedMusicSort = readEnum(.downloadedMusicSort, default: .titleAsc)
         localMusicOrder = Self.decodeStringList(readString(.localMusicOrder))
         downloadedMusicOrder = Self.decodeStringList(readString(.downloadedMusicOrder))
+        showCacheFolder = readBool(.showCacheFolder, default: false)
         localMusicViewType = readEnum(.localMusicViewType, default: .list)
         downloadedMusicViewType = readEnum(.downloadedMusicViewType, default: .list)
         homeRecentsViewType = readEnum(.homeRecentsViewType, default: .list)

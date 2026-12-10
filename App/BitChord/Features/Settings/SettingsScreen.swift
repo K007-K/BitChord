@@ -38,6 +38,8 @@ struct SettingsScreen: View {
     @State private var openingWidgets = false
     @State private var openingUpdater = false
     @State private var openingDriveBackup = false
+    @State private var openingCachedSongs = false
+    @State private var cachedSongCount: Int?
     @State private var openingAbout = false
     // What the last export or import did, shown on the row that did it rather than as a toast: a
     // backup is the one action here whose outcome nobody can check by looking at the app
@@ -129,8 +131,10 @@ struct SettingsScreen: View {
         .navigationDestination(isPresented: $openingWidgets) { WidgetsScreen() }
         .navigationDestination(isPresented: $openingUpdater) { UpdaterScreen() }
         .navigationDestination(isPresented: $openingDriveBackup) { DriveBackupScreen() }
+        .navigationDestination(isPresented: $openingCachedSongs) { OfflineBackupScreen() }
         .navigationDestination(isPresented: $openingAbout) { AboutScreen() }
         .task {
+            cachedSongCount = await app.offlineBackup.songs().count
             for await status in app.network.statusUpdates() {
                 metered = status.isMetered
             }
@@ -412,6 +416,20 @@ struct SettingsScreen: View {
                 router.present(.translationLanguage)
             }
 
+        case .cachedSongs:
+            let subtitle: String = if let count = cachedSongCount {
+                count == 0 ? DownloadsText.offlineBackupSubtitle : "\(L10n.songCountPlural(count)) · \(DownloadsText.offlineBackupSubtitle)"
+            } else {
+                DownloadsText.offlineBackupSubtitle
+            }
+            SettingsRow(symbol: "internaldrive.fill", title: DownloadsText.offlineBackup,
+                        subtitle: subtitle) {
+                openingCachedSongs = true
+            }
+        case .showCacheFolder:
+            SettingsToggleRow(symbol: "folder.fill", title: DownloadsText.showCacheFolder,
+                              subtitle: DownloadsText.showCacheFolderSubtitle,
+                              isOn: $settings.showCacheFolder)
         case .songCacheLimit:
             // Read straight off the setting (as Android's slider is), so a restored backup or any
             // other writer moves the slider too.
@@ -427,6 +445,7 @@ struct SettingsScreen: View {
             SettingsRow(symbol: "trash", title: L10n.clearSongCache, subtitle: L10n.clearSongCacheSubtitle) {
                 Task {
                     await SettingsStorage.clearSongCache(app.audioCache)
+                    cachedSongCount = 0
                     player.notice = QueueNotice(message: L10n.songCacheCleared, symbol: "trash")
                 }
             }
