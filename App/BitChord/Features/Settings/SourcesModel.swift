@@ -110,6 +110,12 @@ final class SourcesModel {
         ids.move(fromOffsets: source, toOffset: destination)
         registry.reorderAddons(ids)
     }
+
+    /// Removes a user-added source by config.
+    func removeAddon(_ config: SourceConfig) {
+        guard config.kind.isUserAdded else { return }
+        registry.remove(config.id)
+    }
 }
 
 /// Add or edit a source that has an address (SourcesScreen.kt `SourceEditorAlert`).
