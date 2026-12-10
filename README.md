@@ -46,43 +46,65 @@ The IPA is attached to the [latest release](https://github.com/K007-K/BitChord/r
 
 ## Features
 
-### Listening & Library
-- **YouTube Music** home, explore, charts, search, and playback, with optional Google sign-in and multi-channel profile switching in Settings.
-- **Offline Downloads** with background downloading, per-song progress, metadata/lyrics embedding, **Keep Liked Songs Downloaded**, and **Auto-Sync Playlists**.
-- **Library & Queue Controls** — swipe-to-remove queue rows, multi-select actions with undo, drag-and-drop playlist reordering, in-playlist & library search, and a Song Info & Credits sheet.
-- **Local & Network Playback** — import audio files from the Files app or stream directly from **SMB** and **WebDAV** network shares.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### Sound & Add-ons
-- Separate streaming quality for **Wi-Fi and mobile data**, plus **Hi-Res Lossless** and **Dolby Atmos** playback.
-- Optional **add-on sources** (available in [our Discord](https://discord.gg/pDdKfrdHY6)) for Hi-Res Lossless and Atmos streams, with YouTube Music as the fallback.
-- **Parametric Equalizer**, loudness normalization, skip silence, crossfade (0–12 s), and stereo widening.
-- Stats for nerds: codec, bitrate, sample rate, and signal pipeline inspection from the Now Playing screen.
+<h3>Playback</h3>
 
-### Automix
-- **DJ-style transitions** that match tempo, align beats, and hand over smoothly between tracks.
-- Beat analysis accelerated via Core ML on the Neural Engine, with built-in DSP fallback when no model is installed.
+<ul>
+  <li><b>Search, browse and play</b> anything available on YouTube Music across home, explore, charts, radio mixes, and playlists.</li>
+  <li><b>Hi-Res lossless &amp; Dolby Atmos</b> — FLAC/ALAC and immersive mixes from configured add-on sources, with YouTube Music as fallback.</li>
+  <li><b>Gapless playback with true crossfade</b>, adjustable <code>0–12s</code>.</li>
+  <li><b>Automix</b> — DJ-style transitions with beat-matching and tempo alignment (Core ML Neural Engine acceleration + DSP fallback).</li>
+  <li><b>Offline downloads</b> — save tracks with embedded metadata and lyrics, plus <b>Keep Liked Songs Downloaded</b> and <b>Auto-Sync Playlists</b>.</li>
+  <li><b>Local &amp; network library</b> — import files from the Files app or stream directly from <b>SMB</b> and <b>WebDAV</b> shares.</li>
+  <li><b>Background &amp; Apple playback</b> — Lock Screen, Control Center, Dynamic Island, and <b>CarPlay</b> integration.</li>
+  <li><b>Apple-like lyrics animation</b> — credit to <a href="https://github.com/binimum/am-lyrics">binimum</a>.</li>
+</ul>
 
-### Lyrics & Visuals
-- Word/syllable-timed and line-synced lyrics across **12 providers**: **BiniLyrics**, **BetterLyrics**, **LyricsPlus**, **SimpMusic**, **Unison**, **LRCLIB**, **KuGou**, **Megalobiz**, **YouTube Captions**, **YouTube Music Lyrics**, and **Genius** fallback.
-- Real-time lyrics translation, timing offset adjustment, **Best Part** highlight jumping, and shareable lyric image cards.
-- Optional **Spotify Canvas** looping motion artwork in Now Playing.
+<h3>Connectivity &amp; Accounts</h3>
 
-### Widgets (Home Screen & Lock Screen)
-- **Home Screen widgets** in four sizes (`2×2`, `4×2` Wide, `4×1` Pill, `4×4` Large) across **4 styles**: **Artwork · Glass · Vinyl · Minimal** — plus transparent wallpaper grid positioning in Edit Widget.
-- **Lock Screen widgets** (**Inline**, **Circular**, **Rectangular**) across **5 styles**: **Glass Ring · Vinyl · Controls · Meter · Clean**.
+<ul>
+  <li><b>Sign in with your Google account</b> for personalized feeds, library sync, and multi-channel profile switching.</li>
+  <li><b>Listen Together</b> — host or join live listening parties synced across iOS and Android via code, link, or QR.</li>
+  <li><b>Google Drive &amp; offline backup</b> — back up and restore your library, history, Replay stats, and settings.</li>
+  <li><b>Discord Rich Presence</b> — in-app sign-in with live track, artist, album, progress, and optional audio quality specs.</li>
+  <li><b>Scrobbling</b> to <b>Last.fm</b> and <b>ListenBrainz</b> with offline queuing.</li>
+  <li><b>Pluggable add-on sources</b> — add, test, health-check, enable/disable, and reorder audio sources (available in <a href="https://discord.gg/pDdKfrdHY6">our Discord</a>).</li>
+  <li><b>In-app updates</b> — <b>Settings → Updates → Check for Updates</b> downloads new IPA releases right inside BitChord.</li>
+</ul>
 
-### Made for iOS
-- **SwiftUI** throughout, with a full Now Playing stage, landscape layout, and **CarPlay** support.
-- **Lock Screen, Control Center, and Dynamic Island** Now Playing integration + customizable app icons.
-- **Share extension** that opens YouTube / YouTube Music links directly in BitChord, plus **App Intents** for Siri and Shortcuts.
-- **Google Drive & Offline Backup** for library, settings, and playback history backup/restore.
-- **In-app updater:** **Settings → Updates → Check for Updates** downloads new IPA releases right inside BitChord.
+</td>
+<td width="50%" valign="top">
 
-### Together & Social
-- **Listen Together:** host or join live listening parties synced with BitChord Android servers using a code, link, or QR code.
-- **Replay:** listening statistics and stories by period with a shareable poster.
-- **Discord Rich Presence** with in-app sign-in and optional audio quality specs on the status card.
-- Offline-queued scrobbling to **Last.fm** and **ListenBrainz**.
+<h3>Experience</h3>
+
+<ul>
+  <li><b>Animated album canvas</b> — optional looping <b>Spotify Canvas</b> motion artwork on the Now Playing screen.</li>
+  <li><b>Word-synced lyrics</b> — word/syllable-level highlighting, line-synced fallback, real-time translation, timing offset control, <b>Best Part</b> jump, and shareable lyric cards.</li>
+  <li><b>Lyrics providers</b> — <b>BiniLyrics</b>, <b>BetterLyrics</b>, <b>LyricsPlus</b>, <b>SimpMusic</b>, <b>Unison</b>, <b>YouTube Captions</b>, <b>YouTube Music</b>, <b>Megalobiz</b>, <b>KuGou</b>, <b>LRCLIB</b>, and <b>Genius</b> fallback.</li>
+  <li><b>Dynamic, artwork-driven theming</b> — mesh gradients and adaptive colors extracted from album art.</li>
+  <li><b>Liquid Glass UI</b> — native SwiftUI translucent floating dock, sheets, and playback controls crafted for <b>iPhone &amp; iPad</b>.</li>
+  <li><b>Home &amp; Lock Screen widgets</b> — 4 Home sizes across 4 styles (<b>Artwork · Glass · Vinyl · Minimal</b>) with transparent wallpaper placement, plus 5 Lock Screen styles.</li>
+  <li><b>Replay stories</b> — listening stats by period with animated story cards and shareable posters.</li>
+  <li><b>Share Extension &amp; App Intents</b> — open YouTube / YouTube Music links in BitChord and control playback via Siri &amp; Shortcuts.</li>
+</ul>
+
+<h3>Controls &amp; Tweaks</h3>
+
+<ul>
+  <li><b>Per-network audio quality</b> — separate quality ceilings for Wi-Fi and mobile data.</li>
+  <li><b>Playback speed &amp; silence skip</b> — adjustable playback speed (<code>0.5×–2.0×</code>) and skip silence.</li>
+  <li><b>Sleep timer</b> — fixed presets or &ldquo;stop after this track&rdquo;.</li>
+  <li><b>Parametric Equalizer &amp; DSP</b> — 7-band EQ (<code>±12 dB</code>), tone pad, loudness normalization, and stereo widening.</li>
+  <li><b>Queue &amp; library tools</b> — swipe-to-remove queue items, drag-and-drop playlist reordering, multi-select actions with undo, and in-playlist search.</li>
+  <li><b>Stats for nerds</b> — codec, bit depth, sample rate, and full audio pipeline inspection from Now Playing, plus custom app icons.</li>
+</ul>
+
+</td>
+</tr>
+</table>
 
 ## Install
 
