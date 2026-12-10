@@ -4,6 +4,7 @@ import Automix
 import AVFoundation
 import BitChordCore
 import Canvas
+import CarPlay
 import Downloads
 import Foundation
 import InnerTube
@@ -269,6 +270,7 @@ final class AppModel {
     @ObservationIgnored private var hasActiveWidgetSession = false
     @ObservationIgnored private var pausedIdleDeadline: Date?
     @ObservationIgnored private var pausedIdleTask: Task<Void, Never>?
+    @ObservationIgnored private var sceneDisconnectObserver: NSObjectProtocol?
 
     init(
         settings: AppSettings,
@@ -563,6 +565,19 @@ final class AppModel {
         trackers.append(ChangeTracker.track({ [player] in player.playWhenReady }, initial: false) { [weak self] playing in
             self?.playbackIntentChanged(playing)
         })
+        if sceneDisconnectObserver == nil {
+            sceneDisconnectObserver = NotificationCenter.default.addObserver(
+                forName: UIScene.didDisconnectNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard let windowScene = note.object as? UIWindowScene,
+                          windowScene.session.role == .windowApplication else { return }
+                    self?.handleWindowSceneRemoved(excluding: windowScene)
+                }
+            }
+        }
         Task { [weak self] in
             guard let self else { return }
             await self.accounts.restore()
@@ -594,12 +609,30 @@ final class AppModel {
         widgetObserver?.flushReload()
     }
 
+    /// Handles an iPhone/iPad window scene being swiped away or disconnected when no CarPlay/window scene remains.
+    func handleWindowSceneRemoved(excluding disconnectedScene: UIScene?) {
+        let otherInterfaceActive = UIApplication.shared.connectedScenes.contains { scene in
+            if let disconnectedScene, scene === disconnectedScene { return false }
+            if scene is CPTemplateApplicationScene { return true }
+            if let windowScene = scene as? UIWindowScene,
+               windowScene.session.role == .windowApplication {
+                return true
+            }
+            return false
+        }
+        guard !otherInterfaceActive else { return }
+        handleTermination()
+    }
+
     /// Stops playback, deactivates the audio session, and returns widgets/Live Activities to idle when the app is terminated.
     func handleTermination() {
         cancelPausedIdleTimer()
+        let needsWidgetReset = hasActiveWidgetSession || NowPlayingSnapshot.load() != nil
         hasActiveWidgetSession = false
         player.stopPlaybackForIdle()
-        widgetObserver?.clearSnapshot()
+        if needsWidgetReset {
+            widgetObserver?.clearSnapshot()
+        }
         liveActivityController?.end()
     }
 

@@ -34,6 +34,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     /// Stops playback and resets widgets to idle when the user removes the app from the App Switcher.
+    func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
+        MainActor.assumeIsolated {
+            guard sceneSessions.contains(where: { $0.role == .windowApplication }) else { return }
+            AppModel.current?.handleWindowSceneRemoved(excluding: nil)
+        }
+    }
+
+    /// Stops playback and resets widgets to idle when the app terminates cleanly.
     func applicationWillTerminate(_ application: UIApplication) {
         MainActor.assumeIsolated {
             AppModel.current?.handleTermination()
