@@ -100,6 +100,22 @@ final class LiveActivityController {
         #endif
     }
 
+    /// Awaits immediate dismissal of every active Live Activity before process termination completes.
+    func endAllImmediately() async {
+        #if canImport(ActivityKit)
+        guard #available(iOS 17.0, *) else { return }
+        dismissedVideoId = nil
+        desiredUpdate = nil
+        workerTask?.cancel()
+        workerTask = nil
+        for activity in Activity<PlaybackLiveActivityAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        currentActivity = nil
+        lastPushedState = nil
+        #endif
+    }
+
     #if canImport(ActivityKit)
     @available(iOS 17.0, *)
     private func shouldPush(

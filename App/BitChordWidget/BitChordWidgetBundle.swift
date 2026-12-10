@@ -176,11 +176,13 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: WidgetStyleIntent, in context: Context) async -> NowPlayingIntentEntry {
+        if context.isPreview {
+            return placeholder(in: context)
+        }
         let loaded = NowPlayingSnapshot.load()
         let live = (loaded?.isPausedExpired() == true) ? nil : loaded
-        let snapshot = live ?? WidgetFace.previewSnapshot
-        let art = WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt()
-        return NowPlayingIntentEntry(snapshot: snapshot, art: art, style: configuration.resolvedStyle)
+        let art = WidgetArt.load(for: live)
+        return NowPlayingIntentEntry(snapshot: live, art: art, style: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: WidgetStyleIntent, in context: Context) async -> Timeline<NowPlayingIntentEntry> {
@@ -280,11 +282,13 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
+        if context.isPreview {
+            return placeholder(in: context)
+        }
         let loaded = NowPlayingSnapshot.load()
         let live = (loaded?.isPausedExpired() == true) ? nil : loaded
-        let snapshot = live ?? WidgetFace.previewSnapshot
-        let art = context.family == .accessoryInline ? nil : (WidgetArt.loadCompact(for: live) ?? WidgetArt.makeSampleArt())
-        return LockNowPlayingIntentEntry(snapshot: snapshot, art: art, lockStyle: configuration.resolvedStyle)
+        let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: live)
+        return LockNowPlayingIntentEntry(snapshot: live, art: art, lockStyle: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {

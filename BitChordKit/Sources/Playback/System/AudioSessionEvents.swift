@@ -37,13 +37,14 @@ enum PreferredSampleRatePolicy {
 protocol AudioSessionControlling: AnyObject {
     var trackSampleRate: Double? { get set }
     func activate()
-    func deactivate()
+    func deactivate(force: Bool)
     func allowMultichannelContent()
     func mediaServicesWereReset()
 }
 
 extension AudioSessionControlling {
-    func deactivate() {}
+    func deactivate() { deactivate(force: false) }
+    func deactivate(force: Bool) {}
 }
 
 extension AudioSessionController: AudioSessionControlling {}
@@ -101,13 +102,15 @@ final class AudioSessionController {
     }
 
     /// Deactivates the audio session when playback stops completely or times out while paused.
-    func deactivate() {
-        guard isActive else { return }
+    func deactivate(force: Bool = false) {
+        guard isActive || force else { return }
         do {
             try session.setActive(false, options: .notifyOthersOnDeactivation)
             isActive = false
         } catch {
-            PlaybackLog.warning("audio session deactivation refused: \(error)")
+            if isActive {
+                PlaybackLog.warning("audio session deactivation refused: \(error)")
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
 // Ports MainActivity.kt's entry point and BitChordApplication.kt's process start.
 
@@ -37,7 +38,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
         MainActor.assumeIsolated {
             guard sceneSessions.contains(where: { $0.role == .windowApplication }) else { return }
-            AppModel.current?.handleWindowSceneRemoved(excluding: nil)
+            if let model = AppModel.current {
+                model.handleWindowSceneRemoved(excludingSessions: sceneSessions, disconnectedScene: nil)
+            } else {
+                NowPlayingSnapshot.clear()
+                NowPlayingSnapshot.clearArtwork()
+                WidgetCenter.shared.reloadAllTimelines()
+            }
         }
     }
 

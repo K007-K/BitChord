@@ -206,6 +206,7 @@ public final class AudioPlayerEngine {
     @ObservationIgnored let processors: [PlaybackDeckID: PlaybackAudioProcessor]
     @ObservationIgnored var nowPlaying: NowPlayingPublishing?
     @ObservationIgnored var remoteCommands: RemoteCommandRegistering?
+    @ObservationIgnored private var remoteCommandsActive = false
     @ObservationIgnored let artwork: NowPlayingArtworkLoader
     @ObservationIgnored var feedbackStatus: LikeStatus = .indifferent
     #if os(iOS)
@@ -279,9 +280,7 @@ public final class AudioPlayerEngine {
         crossfade.startLatency = CrossfadeController.initialStartLatency
         wire(deckA)
         wire(deckB)
-        remoteCommands?.activate { [weak self] command in
-            self?.dispatchRemoteCommand(command) ?? .noActionableNowPlayingItem
-        }
+        ensureRemoteCommandsActive()
         #if os(iOS)
         if configuration.integratesWithSystem {
             audioSession = AudioSessionController { [weak self] event in self?.handleAudioSessionEvent(event) }
@@ -305,6 +304,7 @@ public final class AudioPlayerEngine {
         deckA.invalidate()
         deckB.invalidate()
         remoteCommands?.deactivate()
+        remoteCommandsActive = false
         nowPlaying?.publish(nil)
         nowPlaying?.publishPlaybackState(isPlaying: false, hasItem: false)
         artwork.cancel()
@@ -373,7 +373,18 @@ public final class AudioPlayerEngine {
     /// Makes `item` current, at `start` seconds. `playWhenReady` nil keeps the current intent; pass
     /// false to restore a queue on launch without starting it. If `item` is the preloaded next
     /// item, it starts at once from the preloaded copy.
+    private func ensureRemoteCommandsActive() {
+        guard !remoteCommandsActive, let remoteCommands else { return }
+        remoteCommandsActive = true
+        remoteCommands.activate { [weak self] command in
+            self?.dispatchRemoteCommand(command) ?? .noActionableNowPlayingItem
+        }
+    }
+
     public func load(_ item: PlayableItem, startingAt start: TimeInterval = 0, playWhenReady play: Bool? = nil) {
+        if play == true || playWhenReady {
+            ensureRemoteCommandsActive()
+        }
         cancelSwap()
         crossfade.onSkipRequested()
         if let play { setPlayWhenReady(play) }
@@ -406,6 +417,7 @@ public final class AudioPlayerEngine {
 
     public func play() {
         guard let item = currentItem else { return }
+        ensureRemoteCommandsActive()
         setPlayWhenReady(true)
         hasEnded = false
         // Parked after its retries ran out (offline, say): the last attempt emptied the deck, so
@@ -489,26 +501,32 @@ public final class AudioPlayerEngine {
         crossfade.release()
         loadGeneration += 1
         pendingAdvancedFailure = nil
-        [loadTask, preloadTask, armTask, statsTask].forEach { $0?.cancel() }
+        [loadTask, preloadTask, armTask, statsTask, samplerTask].forEach { $0?.cancel() }
+        samplerTask = nil
+        silenceScans.values.forEach { $0.cancel() }
+        silenceScans.removeAll()
         active.pause()
         active.clear()
         standby.retire(rate: rate)
-        setPlayWhenReady(false)
         currentItem = nil
         upcomingItem = nil
         isPlaying = false
         isBuffering = false
         isLoadingItem = false
+        setPlayWhenReady(false)
         position = 0
         duration = 0
         stats = nil
         signalPath = nil
+        storedAnimatedArtworks.removeAll()
         lastError = nil
         if sleepTimer != nil { cancelSleepTimer() }
-        #if os(iOS)
-        audioSession?.deactivate()
-        #endif
+        remoteCommands?.deactivate()
+        remoteCommandsActive = false
         publishNowPlaying()
+        #if os(iOS)
+        audioSession?.deactivate(force: true)
+        #endif
     }
 
     /// Ask the delegate again what follows the current item — call after any queue edit (reorder,

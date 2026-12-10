@@ -271,6 +271,7 @@ final class AppModel {
     @ObservationIgnored private var pausedIdleDeadline: Date?
     @ObservationIgnored private var pausedIdleTask: Task<Void, Never>?
     @ObservationIgnored private var sceneDisconnectObserver: NSObjectProtocol?
+    @ObservationIgnored private var appTerminateObserver: NSObjectProtocol?
 
     init(
         settings: AppSettings,
@@ -521,6 +522,13 @@ final class AppModel {
         let liveActivity = LiveActivityController(settings: settings)
         self.liveActivityController = liveActivity
         let widgetSnapshotObserver = WidgetSnapshotObserver(player: player)
+        widgetSnapshotObserver.shouldPublish = { [weak self] in
+            guard let self else { return false }
+            if self.player.playWhenReady || self.player.isPlaying {
+                self.hasActiveWidgetSession = true
+            }
+            return self.hasActiveWidgetSession
+        }
         widgetSnapshotObserver.onSnapshotUpdated = { snapshot, hasVerified, justSaved in
             liveActivity.sync(snapshot: snapshot, hasVerifiedArtwork: hasVerified, artworkJustSaved: justSaved)
         }
@@ -559,9 +567,7 @@ final class AppModel {
             _ = player.restore()
         }
         // Keep widgets in their idle state after a cold launch/termination until playback starts.
-        if NowPlayingSnapshot.load() != nil {
-            widgetSnapshotObserver.clearSnapshot()
-        }
+        widgetSnapshotObserver.clearSnapshot()
         trackers.append(ChangeTracker.track({ [player] in player.playWhenReady }, initial: false) { [weak self] playing in
             self?.playbackIntentChanged(playing)
         })
@@ -574,7 +580,18 @@ final class AppModel {
                 MainActor.assumeIsolated {
                     guard let windowScene = note.object as? UIWindowScene,
                           windowScene.session.role == .windowApplication else { return }
-                    self?.handleWindowSceneRemoved(excluding: windowScene)
+                    self?.handleWindowSceneRemoved(excludingSessions: [windowScene.session], disconnectedScene: windowScene)
+                }
+            }
+        }
+        if appTerminateObserver == nil {
+            appTerminateObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.willTerminateNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.handleTermination()
                 }
             }
         }
@@ -610,13 +627,14 @@ final class AppModel {
     }
 
     /// Handles an iPhone/iPad window scene being swiped away or disconnected when no CarPlay/window scene remains.
-    func handleWindowSceneRemoved(excluding disconnectedScene: UIScene?) {
+    func handleWindowSceneRemoved(excludingSessions discardedSessions: Set<UISceneSession> = [], disconnectedScene: UIScene? = nil) {
         let otherInterfaceActive = UIApplication.shared.connectedScenes.contains { scene in
             if let disconnectedScene, scene === disconnectedScene { return false }
+            if discardedSessions.contains(scene.session) { return false }
             if scene is CPTemplateApplicationScene { return true }
             if let windowScene = scene as? UIWindowScene,
                windowScene.session.role == .windowApplication {
-                return true
+                return windowScene.activationState != .unattached
             }
             return false
         }
@@ -630,16 +648,30 @@ final class AppModel {
         let needsWidgetReset = hasActiveWidgetSession || NowPlayingSnapshot.load() != nil
         hasActiveWidgetSession = false
         player.stopPlaybackForIdle()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         if needsWidgetReset {
             widgetObserver?.clearSnapshot()
         }
-        liveActivityController?.end()
+        if let liveActivity = liveActivityController {
+            liveActivity.end()
+            let taskId = UIApplication.shared.beginBackgroundTask(withName: "end-live-activity")
+            if taskId != .invalid {
+                Task { @MainActor in
+                    await liveActivity.endAllImmediately()
+                    UIApplication.shared.endBackgroundTask(taskId)
+                }
+            }
+        }
     }
 
     private func playbackIntentChanged(_ playing: Bool) {
         if playing {
+            let becameActive = !hasActiveWidgetSession
             hasActiveWidgetSession = true
             cancelPausedIdleTimer()
+            if becameActive {
+                widgetObserver?.flushReload()
+            }
         } else {
             updatePausedIdleTimer()
         }

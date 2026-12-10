@@ -539,6 +539,8 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     private var queueShapeTracker: ChangeTracker?
     private var pipelineStatusTracker: ChangeTracker?
     private var pendingReloadTask: Task<Void, Never>?
+    /// Gates snapshot writes until playback has actually started in the current session.
+    var shouldPublish: () -> Bool = { true }
     var onSnapshotUpdated: ((NowPlayingSnapshot?, _ hasVerifiedArtwork: Bool, _ artworkJustSaved: Bool) -> Void)?
 
     init(player: PlayerController, defaults: UserDefaults? = NowPlayingSnapshot.sharedDefaults, reloadsWidgets: Bool = true) {
@@ -627,6 +629,12 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
 
     func write(playing: Bool? = nil, positionMsOverride: Int64? = nil, durationMsOverride: Int64? = nil) {
         guard let player else { return }
+        guard shouldPublish() else {
+            if lastWritten != nil || NowPlayingSnapshot.load(from: defaults) != nil {
+                clearSnapshot(reloadWidgets: true)
+            }
+            return
+        }
         guard var snapshot = Self.snapshot(
             of: player,
             playing: playing,
@@ -683,6 +691,10 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
 
     /// Forces an immediate widget write + timeline reload (used on backgrounding / manual refresh).
     func flushReload() {
+        guard shouldPublish() else {
+            clearSnapshot(reloadWidgets: true)
+            return
+        }
         write()
         reloadImmediately()
     }
@@ -721,7 +733,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
                   let data = image.jpegData(compressionQuality: 0.92) else { return }
             // Checked before the file is touched: after a quick skip an older cover can arrive
             // after the newer one, and must not overwrite the single shared file under it.
-            guard let self, self.lastArtworkURL == raw, var snapshot = self.lastWritten else { return }
+            guard let self, self.shouldPublish(), self.lastArtworkURL == raw, var snapshot = self.lastWritten else { return }
             let file = container.appending(path: NowPlayingSnapshot.artworkFileName)
             guard (try? data.write(to: file, options: .atomic)) != nil else { return }
             self.savedArtworkURL = raw
@@ -755,6 +767,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     }
 
     func playback(progress song: Song, positionMs: Int64, durationMs: Int64, isPlaying: Bool) {
+        guard shouldPublish() else { return }
         let now = Date()
         guard let player, var snapshot = Self.snapshot(
             of: player,
@@ -788,7 +801,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
     }
 
     func playbackDidStop() {
-        write()
+        clearSnapshot(reloadWidgets: true)
     }
 }
 
