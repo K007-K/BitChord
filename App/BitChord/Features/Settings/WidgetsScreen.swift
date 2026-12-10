@@ -557,19 +557,6 @@ struct WidgetsScreen: View {
         selectedStyle.savePreferred()
         selectedLockStyle.savePreferred()
         app.refreshWidgets()
-        let kinds = [
-            "com.music.bitchord.widget.square",
-            "com.music.bitchord.widget.wide",
-            "com.music.bitchord.widget.pill",
-            "com.music.bitchord.widget.large",
-            "com.music.bitchord.widget.lock.circular",
-            "com.music.bitchord.widget.lock.rectangular",
-            "com.music.bitchord.widget.lock.inline",
-        ]
-        for kind in kinds {
-            WidgetCenter.shared.reloadTimelines(ofKind: kind)
-        }
-        WidgetCenter.shared.reloadAllTimelines()
         loadLiveSnapshot()
         refreshNotice = reason
     }

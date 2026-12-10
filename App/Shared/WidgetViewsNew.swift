@@ -11,29 +11,45 @@ struct GlassBackground: View {
     var art: WidgetArt?
 
     var body: some View {
-        Color.clear
-            .overlay {
-                if let art {
-                    Image(uiImage: art.body)
-                        .resizable()
-                        .widgetAccentedArt()
-                        .scaledToFill()
-                } else {
-                    WidgetPlaceholderArt()
-                }
-            }
-            .overlay {
+        ZStack {
+            if let art {
                 LinearGradient(
                     colors: [
-                        Color.black.opacity(0.28),
-                        Color.black.opacity(0.42),
+                        Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue).opacity(0.42),
+                        Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue).opacity(0.32),
                     ],
-                    startPoint: .top,
-                    endPoint: .bottom
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                Image(uiImage: art.body)
+                    .resizable()
+                    .widgetAccentedArt()
+                    .scaledToFill()
+                    .opacity(0.58)
+            } else {
+                RadialGradient(
+                    colors: [
+                        WidgetPalette.crimson.opacity(0.18),
+                        .clear,
+                    ],
+                    center: .topTrailing,
+                    startRadius: 8,
+                    endRadius: 180
                 )
             }
-            .clipped()
-            .accessibilityHidden(true)
+
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.20),
+                    Color.white.opacity(0.06),
+                    Color.black.opacity(art == nil ? 0.10 : 0.22),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
+        .clipped()
+        .accessibilityHidden(true)
     }
 }
 
@@ -104,7 +120,9 @@ extension View {
             case .artwork:
                 self.widgetBackground(canvas) { WidgetCoverBackdrop(art: art, band: band) }
             case .glass:
-                self.widgetBackground(canvas, borderOpacity: 0.12) { GlassBackground(art: art) }
+                self.widgetBackground(canvas, borderOpacity: 0.24, useGlassContainer: true) {
+                    GlassBackground(art: art)
+                }
             case .vinyl:
                 if platterForLargeVinyl {
                     self.widgetBackground(canvas, borderOpacity: 0.10) { VinylPlatterBackground() }
@@ -133,9 +151,13 @@ extension View {
             }
         } else {
             switch style {
-            case .artwork, .glass:
+            case .artwork:
                 self.widgetBackground(canvas, borderOpacity: 0.10) {
                     WidgetPillBackdrop(art: art, trackKey: trackKey, animateTransitions: animateTransitions)
+                }
+            case .glass:
+                self.widgetBackground(canvas, borderOpacity: 0.24, useGlassContainer: true) {
+                    GlassBackground(art: art)
                 }
             case .vinyl:
                 self.widgetBackground(canvas, borderOpacity: 0.09) { VinylSleeveBackground() }
@@ -188,8 +210,56 @@ struct StyledCompactContent: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 6)
 
-        case .glass, .minimal:
-            let isMinimal = style == .minimal
+        case .glass:
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    ArtThumbnail(art: art, size: 50, corner: 12, translucentEmpty: true)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
+                        }
+                        .shadow(color: .black.opacity(0.32), radius: 6, y: 3)
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 4)
+                Text(face.title)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                if face.hasTrack, let artist = face.artist {
+                    Text(artist)
+                        .font(.system(size: 11.5, weight: .regular))
+                        .foregroundStyle(.white.opacity(0.76))
+                        .lineLimit(1)
+                }
+                WidgetProgressBar(
+                    progress: face.hasTrack ? face.progress : 0,
+                    tint: .white.opacity(0.92),
+                    height: 2.5
+                )
+                .padding(.top, 4)
+                Spacer(minLength: 4)
+                HStack {
+                    WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill",
+                                  label: SharedStrings.widgetPrevious,
+                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 14, height: 32, fillsWidth: false)
+                    Spacer(minLength: 0)
+                    WidgetPlayControl(
+                        face: face,
+                        appearance: .frostedCircle(size: 32),
+                        glyphSize: 13
+                    )
+                    Spacer(minLength: 0)
+                    WidgetControl(intent: NextTrackIntent(), symbol: "forward.fill",
+                                  label: SharedStrings.widgetNext,
+                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 14, height: 32, fillsWidth: false)
+                }
+            }
+            .padding(13)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+
+        case .minimal:
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     ArtThumbnail(art: art, size: 50, corner: 11, translucentEmpty: !face.hasTrack)
@@ -197,7 +267,7 @@ struct StyledCompactContent: View {
                     Spacer(minLength: 0)
                     Image(systemName: "waveform")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(isMinimal ? WidgetPalette.crimson : .white.opacity(0.86))
+                        .foregroundStyle(WidgetPalette.crimson)
                 }
                 Spacer(minLength: 4)
                 Text(face.title)
@@ -219,7 +289,7 @@ struct StyledCompactContent: View {
                     Spacer(minLength: 0)
                     WidgetPlayControl(
                         face: face,
-                        appearance: isMinimal ? .minimalCapsule(width: 44, height: 28) : .frostedCircle(size: 32),
+                        appearance: .minimalCapsule(width: 44, height: 28),
                         glyphSize: 13
                     )
                     Spacer(minLength: 0)
@@ -743,7 +813,7 @@ struct LargeWidgetView: View {
                     }
                     WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.92), height: 3)
                         .padding(.top, 2)
-                    fiveButtonTransport(face: face, likeTint: likeTint, playAppearance: .solidWhiteCircle(size: 42), playGlyph: 17)
+                    fiveButtonTransport(face: face, likeTint: likeTint, playAppearance: .frostedCircle(size: 42), playGlyph: 17)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 14)
@@ -768,7 +838,7 @@ struct LargeWidgetView: View {
                     }
                     .multilineTextAlignment(.center)
                     WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.92), height: 3)
-                    fiveButtonTransport(face: face, likeTint: likeTint, playAppearance: .solidWhiteCircle(size: 42), playGlyph: 17)
+                    fiveButtonTransport(face: face, likeTint: likeTint, playAppearance: .frostedCircle(size: 42), playGlyph: 17)
                 }
                 .padding(16)
 

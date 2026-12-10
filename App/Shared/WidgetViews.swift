@@ -377,29 +377,55 @@ struct WidgetPlayControl: View {
 
 extension View {
     /// Draws widget backgrounds directly behind foreground content over an opaque `.black` containerBackground on WidgetKit
-    /// so iOS Liquid Glass wallpaper bleed-through never washes out album artwork colors.
+    /// unless `useGlassContainer` is true, in which case the background renders inside a frosted `.ultraThinMaterial`
+    /// `containerBackground` with a subtle specular rim.
     @ViewBuilder
     func widgetBackground<Background: View>(
         _ canvas: WidgetCanvas,
         borderOpacity: Double = 0,
+        useGlassContainer: Bool = false,
         @ViewBuilder _ background: () -> Background
     ) -> some View {
         switch canvas {
         case .widgetKit:
-            ZStack {
-                background()
-                self
-            }
-            .containerBackground(Color.black, for: .widget)
-        case .inline:
-            self.background { background() }
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay {
-                    if borderOpacity > 0 {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .strokeBorder(.white.opacity(borderOpacity), lineWidth: 1)
+            if useGlassContainer {
+                self.containerBackground(for: .widget) {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        background()
+                    }
+                    .overlay {
+                        if borderOpacity > 0 {
+                            ContainerRelativeShape()
+                                .strokeBorder(.white.opacity(borderOpacity), lineWidth: 1)
+                        }
                     }
                 }
+            } else {
+                ZStack {
+                    background()
+                    self
+                }
+                .containerBackground(Color.black, for: .widget)
+            }
+        case .inline:
+            self.background {
+                if useGlassContainer {
+                    ZStack {
+                        Rectangle().fill(.ultraThinMaterial)
+                        background()
+                    }
+                } else {
+                    background()
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                if borderOpacity > 0 {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(.white.opacity(borderOpacity), lineWidth: 1)
+                }
+            }
         }
     }
 }
