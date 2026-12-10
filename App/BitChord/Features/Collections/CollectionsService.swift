@@ -186,7 +186,7 @@ final class LiveCollectionsService: CollectionsService {
     func localSongs(_ browseId: String) -> [Song]? {
         switch browseId {
         case LocalBrowseID.downloads: return downloadLibrary().songs(includeImported: false)
-        case LocalBrowseID.all: return downloadLibrary().songs(includeImported: true)
+        case LocalBrowseID.all: return downloadLibrary().importedSongs()
         default: return downloadedPlaylistSongs(browseId)
         }
     }

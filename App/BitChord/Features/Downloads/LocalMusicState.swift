@@ -17,6 +17,10 @@ enum DownloadsText {
     static var offlineBackup: String { tr("offline_backup") }
     static var offlineBackupSubtitle: String { tr("offline_backup_subtitle") }
     static var offlineBackupEmpty: String { tr("offline_backup_empty") }
+    static var sortQualityDesc: String { tr("sort_quality_desc") }
+    static var viewQuality: String { tr("view_quality") }
+    static var importAudioFiles: String { tr("import_audio_files") }
+    static var importShort: String { tr("import_short") }
 }
 
 /// What one LocalMusicScreen page is showing and what is selected on it.
@@ -207,17 +211,20 @@ struct LocalMusicListing: Equatable {
         var collections: [DownloadedCollection]
         var sort: LocalMusicSort
         var query: String
+        var qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]
     }
 
-    init(songs all: [Song], collections: [DownloadedCollection], sort: LocalMusicSort, query: String) {
-        sorted = LocalLibraryListing.sorted(all, by: sort)
+    init(songs all: [Song], collections: [DownloadedCollection], sort: LocalMusicSort, query: String,
+         qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]) {
+        sorted = LocalLibraryListing.sorted(all, by: sort, qualityOverrides: qualityOverrides)
         songs = LocalLibraryListing.songs(sorted, matching: query)
         artists = LocalLibraryListing.artists(in: sorted, matching: query)
         albums = LocalLibraryListing.albums(in: sorted, collections: collections, matching: query)
     }
 
     init(_ input: Input) {
-        self.init(songs: input.songs, collections: input.collections, sort: input.sort, query: input.query)
+        self.init(songs: input.songs, collections: input.collections, sort: input.sort,
+                  query: input.query, qualityOverrides: input.qualityOverrides)
     }
 }
 
@@ -229,6 +236,7 @@ extension LocalMusicSort {
         case .titleDesc: return L10n.sortTitleDescending
         case .dateAdded: return L10n.sortDateAdded
         case .dateModified: return L10n.sortDateModified
+        case .qualityDesc: return DownloadsText.sortQualityDesc
         }
     }
 }

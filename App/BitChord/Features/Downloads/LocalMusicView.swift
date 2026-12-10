@@ -1,20 +1,20 @@
 import BitChordCore
 import Downloads
+import OSLog
 import PlaybackQueue
 import SwiftUI
 
-/// Ports ui/screens/LocalMusicScreen.kt, with the callbacks MainActivity.kt handed it.
-///
-/// The Downloads folder, the Local Music folder and the SMB/WebDAV libraries are all this one page:
-/// a flat list of tracks with Songs, Artists and Albums tabs, a filter and a sort above them. What
-/// differs is where the list came from, what to say when it is empty, and — for the Downloads
-/// folder only — that holding a row selects it, so the selection bar can delete or upload.
-///
-/// Tapping an artist or album slides its songs in inline, so the tab row stays and Back returns to
-/// the grid rather than leaving the page.
+private let localMusicViewLog = Logger(subsystem: "com.music.bitchord", category: "LocalMusicView")
+
+/// Ports ui/screens/LocalFolder.kt & DetailScreen.kt (release layout for Downloads & Local Music):
+/// a centered hero icon card, title/subtitle/duration meta, Play & Shuffle pills,
+/// PillSegmentedControl tabs (Songs / Artists / Albums), collapsible top-bar search, sort/view menu,
+/// View Quality sheet, and vertically aligned song rows.
 struct LocalMusicView: View {
     /// The page's title, which is also what "Playing from" says.
     let title: String
+    /// Subtitle shown under the hero title ("Downloaded songs", "Audio files on device", …).
+    var subtitle: String? = nil
     let browseId: String
     let songs: [Song]
     var collections: [DownloadedCollection] = []
@@ -26,24 +26,33 @@ struct LocalMusicView: View {
     var onDelete: (([Song]) -> Void)?
     /// Copies the selected rows to WebDAV; nil (no server) hides the action.
     var onUpload: (([Song]) -> Void)?
+    /// Opens Files importer on Local Music (`local:all`).
+    var onImport: (() -> Void)? = nil
     var isDownloaded: (String) -> Bool = { _ in false }
 
     @State private var state: LocalMusicState
     @State private var showingQuality = false
-    /// The three tabs, kept until the songs, the sort or the filter change: a selection toggled or
-    /// the playing row moving on re-runs the body, and must not sort and group the folder again.
+    @State private var searching = false
+    @State private var showNavTitle = false
+    @State private var qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]
+    @FocusState private var searchFocused: Bool
+    /// The three tabs, kept until the songs, the sort, measured quality or the filter change.
     @State private var listings = ViewMemo<LocalMusicListing.Input, LocalMusicListing>()
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(title: String, browseId: String, songs: [Song], collections: [DownloadedCollection] = [],
-         isDownloads: Bool, emptyMessage: String? = nil, isLoading: Bool = false,
-         onDelete: (([Song]) -> Void)? = nil, onUpload: (([Song]) -> Void)? = nil,
+    init(title: String, subtitle: String? = nil, browseId: String, songs: [Song],
+         collections: [DownloadedCollection] = [], isDownloads: Bool, emptyMessage: String? = nil,
+         isLoading: Bool = false, onDelete: (([Song]) -> Void)? = nil,
+         onUpload: (([Song]) -> Void)? = nil, onImport: (() -> Void)? = nil,
          isDownloaded: @escaping (String) -> Bool = { _ in false }) {
         self.title = title
+        self.subtitle = subtitle
         self.browseId = browseId
         self.songs = songs
         self.collections = collections
@@ -51,6 +60,7 @@ struct LocalMusicView: View {
         self.isLoading = isLoading
         self.onDelete = onDelete
         self.onUpload = onUpload
+        self.onImport = onImport
         self.isDownloaded = isDownloaded
         _state = State(initialValue: LocalMusicState(isDownloads: isDownloads))
     }
@@ -63,34 +73,50 @@ struct LocalMusicView: View {
         state.isDownloads ? settings.downloadedMusicViewType : settings.localMusicViewType
     }
 
+    private var qualityTaskKey: String {
+        guard sort == .qualityDesc else { return "" }
+        return songs.map(\.videoId).joined(separator: ",")
+    }
+
     var body: some View {
-        let listing = listings.value(for: LocalMusicListing.Input(songs: songs, collections: collections, sort: sort,
-                                                                  query: state.query),
-                                     LocalMusicListing.init(_:))
-        VStack(spacing: 0) {
-            Group {
-                if state.isSelecting {
-                    selectionBar(listing)
-                } else {
-                    searchBar
+        let listing = listings.value(
+            for: LocalMusicListing.Input(
+                songs: songs,
+                collections: collections,
+                sort: sort,
+                query: state.query,
+                qualityOverrides: qualityOverrides
+            ),
+            LocalMusicListing.init(_:)
+        )
+        Group {
+            if let drill = state.drillDown {
+                drillDownList(drill)
+                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                            removal: .move(edge: .trailing).combined(with: .opacity)))
+            } else {
+                GeometryReader { proxy in
+                    VStack(spacing: 0) {
+                        if state.isSelecting {
+                            selectionBar(listing)
+                                .padding(.horizontal, AppTheme.gutter)
+                                .padding(.vertical, 8)
+                        }
+                        mainScrollContent(listing, containerSize: proxy.size)
+                    }
+                    .coordinateSpace(name: "localFolderScroll")
                 }
             }
-            .padding(.horizontal, AppTheme.gutter)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
-            LocalTabRow(selection: state.tab) { tab in
-                if tab != state.tab { Haptics.shared.play(.select) }
-                withAnimation(.snappy(duration: 0.3)) { state.select(tab) }
-            }
-            content(listing)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
         }
         .animation(.snappy(duration: 0.25), value: state.isSelecting)
         .background(Color(.systemBackground))
+        .navigationTitle(showNavTitle || state.isSelecting || state.inDrillDown ? title : "")
         #if DEBUG
         .task(id: songs.count) { applyDebugTargets(listing) }
         #endif
+        .task(id: qualityTaskKey) {
+            await inspectQualityRanksIfNeeded()
+        }
         // Android's BackHandlers: Back clears a selection, then leaves a drill-down, before it
         // leaves the page. The system back button can't be intercepted, so it is swapped for one
         // that asks the page first while there is something to undo.
@@ -108,18 +134,99 @@ struct LocalMusicView: View {
                     .accessibilityIdentifier("downloads.back")
                 }
             }
-            if !listing.songs.isEmpty && !state.isSelecting {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Haptics.shared.play(.tap)
-                        showingQuality = true
-                    } label: {
-                        Label("Quality", systemImage: "waveform")
-                            .labelStyle(.titleAndIcon)
-                            .font(.subheadline.weight(.medium))
+            if !state.isSelecting && !state.inDrillDown {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if !songs.isEmpty {
+                        Button {
+                            Haptics.shared.play(.select)
+                            withAnimation(reduceMotion ? .linear(duration: 0.14) : .spring(response: 0.34, dampingFraction: 0.86)) {
+                                if searching {
+                                    searching = false
+                                    state.query = ""
+                                    searchFocused = false
+                                } else {
+                                    searching = true
+                                }
+                            }
+                        } label: {
+                            Image(systemName: searching ? AppSymbol.close : AppSymbol.search)
+                        }
+                        .accessibilityLabel(searching ? L10n.closeSearch : L10n.searchThisFolder)
+                        .accessibilityIdentifier("downloads.searchToggle")
                     }
-                    .accessibilityLabel("View Quality")
-                    .accessibilityIdentifier("downloads.viewQuality")
+                    Menu {
+                        Section {
+                            ForEach(LocalMusicSort.allCases, id: \.self) { option in
+                                Button {
+                                    if state.isDownloads {
+                                        settings.downloadedMusicSort = option
+                                    } else {
+                                        settings.localMusicSort = option
+                                    }
+                                } label: {
+                                    if option == sort {
+                                        Label(option.label, systemImage: AppSymbol.check)
+                                    } else {
+                                        Text(option.label)
+                                    }
+                                }
+                            }
+                        }
+                        Section {
+                            Button {
+                                Haptics.shared.play(.select)
+                                let next: LibraryViewType = viewType == .grid ? .list : .grid
+                                withAnimation(.snappy(duration: 0.3)) {
+                                    if state.isDownloads {
+                                        settings.downloadedMusicViewType = next
+                                    } else {
+                                        settings.localMusicViewType = next
+                                    }
+                                }
+                            } label: {
+                                Label(
+                                    viewType == .grid ? L10n.switchToListView : L10n.switchToGridView,
+                                    systemImage: viewType == .grid ? AppSymbol.listView : AppSymbol.gridView
+                                )
+                            }
+                            .accessibilityIdentifier("downloads.viewType")
+                            if !listing.songs.isEmpty {
+                                Button {
+                                    Haptics.shared.play(.tap)
+                                    showingQuality = true
+                                } label: {
+                                    Label(DownloadsText.viewQuality, systemImage: "waveform")
+                                }
+                                .accessibilityIdentifier("downloads.viewQuality")
+                            }
+                            if let onImport {
+                                Button {
+                                    Haptics.shared.play(.tap)
+                                    onImport()
+                                } label: {
+                                    Label(DownloadsText.importAudioFiles, systemImage: "folder.badge.plus")
+                                }
+                                .accessibilityIdentifier("downloads.importMenu")
+                            }
+                            if state.isDownloads, !listing.songs.isEmpty {
+                                Button {
+                                    Haptics.shared.play(.select)
+                                    if let first = listing.songs.first {
+                                        withAnimation(.snappy(duration: 0.25)) {
+                                            _ = state.hold(first, fromDrillDown: false)
+                                        }
+                                    }
+                                } label: {
+                                    Label(L10n.selectAll, systemImage: "checkmark.circle")
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "line.3.horizontal.decrease")
+                    }
+                    .accessibilityLabel(L10n.sortMusic)
+                    .accessibilityIdentifier("downloads.sort")
+                    TopBarAccountButton()
                 }
             }
         }
@@ -165,68 +272,80 @@ struct LocalMusicView: View {
 
     // MARK: - Search and selection
 
-    /// LocalSearchField: live filter, view toggle and sort menu in one pill.
-    private var searchBar: some View {
-        HStack(spacing: 8) {
+    /// Inspects files on disk when sorted by Quality (High to Low) so imported files and downloads
+    /// sort strictly by measured codec, bit depth, sample rate, and bitrate.
+    @MainActor
+    private func inspectQualityRanksIfNeeded() async {
+        guard sort == .qualityDesc, !songs.isEmpty else { return }
+        var resolved: [String: LocalLibraryListing.QualityRank] = [:]
+        for song in songs {
+            if Task.isCancelled { return }
+            let url = model.downloadLibrary.savedFileURL(for: song.videoId)
+                ?? song.localPath.map { URL(fileURLWithPath: $0) }
+                ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
+            guard let url, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+                continue
+            }
+            do {
+                let specs = await DownloadedAudioInspector.shared.inspect(song, fileURL: url)
+                try Task.checkCancellation()
+                resolved[song.videoId] = LocalLibraryListing.QualityRank(
+                    tier: specs.tier.sortOrder,
+                    bitDepth: specs.bitDepth ?? 0,
+                    sampleRateHz: specs.sampleRateHz ?? 0,
+                    kbps: specs.effectiveKbps ?? 0
+                )
+            } catch is CancellationError {
+                return
+            } catch {
+                localMusicViewLog.error("Quality rank inspection failed for \(song.videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        guard !Task.isCancelled else { return }
+        qualityOverrides = resolved
+    }
+
+    // MARK: - Search & Selection Bar
+
+    /// Inline filter pill expanded under the hero actions when the top-bar Search button is tapped.
+    private var inlineSearchField: some View {
+        HStack(spacing: 10) {
             Image(systemName: AppSymbol.search)
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField(L10n.searchThisFolder, text: $state.query)
+                .font(CollectionsType.body)
+                .focused($searchFocused)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .accessibilityIdentifier("downloads.search")
-            if !state.query.isEmpty {
-                Button {
-                    state.query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.clearSearch)
-            }
             Button {
-                Haptics.shared.play(.select)
-                let next: LibraryViewType = viewType == .grid ? .list : .grid
-                withAnimation(.snappy(duration: 0.3)) {
-                    if state.isDownloads { settings.downloadedMusicViewType = next } else { settings.localMusicViewType = next }
+                if state.query.isEmpty {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        searching = false
+                        searchFocused = false
+                    }
+                } else {
+                    state.query = ""
                 }
             } label: {
-                Image(systemName: viewType == .grid ? AppSymbol.listView : AppSymbol.gridView)
+                Image(systemName: AppSymbol.close)
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
+                    .frame(width: 30, height: 30)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(viewType == .grid ? L10n.switchToListView : L10n.switchToGridView)
-            .accessibilityIdentifier("downloads.viewType")
-            Menu {
-                ForEach(LocalMusicSort.allCases, id: \.self) { option in
-                    Button {
-                        if state.isDownloads { settings.downloadedMusicSort = option } else { settings.localMusicSort = option }
-                    } label: {
-                        if option == sort {
-                            Label(option.label, systemImage: AppSymbol.check)
-                        } else {
-                            Text(option.label)
-                        }
-                    }
-                }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .tint(.secondary)
-            .accessibilityLabel(L10n.sortMusic)
-            .accessibilityIdentifier("downloads.sort")
+            .accessibilityLabel(state.query.isEmpty ? L10n.closeSearch : L10n.clearSearch)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
-        .frame(minHeight: 44)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .padding(.horizontal, 12)
+        .frame(height: 46)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+        .padding(.horizontal, AppTheme.gutter)
+        .padding(.top, 14)
     }
 
     /// DownloadSelectionBar: the Downloads folder's replacement for the search field.
@@ -291,30 +410,167 @@ struct LocalMusicView: View {
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
-    // MARK: - Content
+    // MARK: - Unified Hero + Tabs + Content
 
-    @ViewBuilder
-    private func content(_ listing: LocalMusicListing) -> some View {
-        Group {
-            if isLoading {
-                // Android drew "0 songs" until the listing arrived; placeholder rows say "loading"
-                // without claiming the folder is empty.
-                ScrollView { ListSkeleton(rows: 10).padding(.top, 8) }
-                    .scrollDisabled(true)
-            } else if listing.sorted.isEmpty, let emptyMessage {
-                // The tab row stays put rather than being swapped out, so the page still reads as
-                // itself while it says why it's empty.
-                ScrollView { LocalMessageState(message: emptyMessage) }
-            } else if let drill = state.drillDown {
-                drillDownList(drill)
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
-                                            removal: .move(edge: .trailing).combined(with: .opacity)))
-            } else {
-                switch state.tab {
-                case .songs: songsTab(listing.songs)
-                case .artists: artistsTab(listing.artists)
-                case .albums: albumsTab(listing.albums)
+    private var heroSymbol: String {
+        switch browseId {
+        case LocalBrowseID.downloads: return "arrow.down.to.line"
+        case LocalBrowseID.all: return "folder.fill"
+        case LocalBrowseID.webDAV: return "server.rack"
+        case LocalBrowseID.smb: return "externaldrive.fill"
+        default: return "music.note.list"
+        }
+    }
+
+    private func heroSleeveSize(for size: CGSize) -> CGFloat {
+        let widthCap = size.width * 0.72
+        let heightCap = size.height * 0.34
+        return max(180, min(280, min(widthCap, heightCap)))
+    }
+
+    private func heroHeader(listing: LocalMusicListing, containerSize: CGSize) -> some View {
+        let sleeveSize = heroSleeveSize(for: containerSize)
+        let cardFill = colorScheme == .dark ? Color(white: 0.14) : Color(.secondarySystemGroupedBackground)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let queue = listing.songs.isEmpty ? listing.sorted : listing.songs
+        let playtime = listing.sorted.playtime
+        let countText = L10n.trackCountPlural(listing.sorted.count)
+        let meta = [countText, playtime].compactMap { $0 }.joined(separator: " · ")
+
+        return VStack(spacing: 0) {
+            ZStack {
+                shape.fill(cardFill)
+                Image(systemName: heroSymbol)
+                    .font(.system(size: sleeveSize * 0.33, weight: .bold))
+                    .foregroundStyle(Color.secondary.opacity(0.68))
+            }
+            .frame(width: sleeveSize, height: sleeveSize)
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65))
+            .shadow(color: .black.opacity(0.32), radius: 16, y: 8)
+            .padding(.top, 8)
+            .accessibilityHidden(true)
+
+            Text(title)
+                .font(CollectionsType.headline)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .padding(.top, 18)
+                .padding(.horizontal, CollectionsMetrics.headerGutter)
+                .accessibilityAddTraits(.isHeader)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("localFolderScroll")).maxY } action: { maxY in
+                    let shouldShow = maxY < 16
+                    if showNavTitle != shouldShow { showNavTitle = shouldShow }
                 }
+
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 17))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+                    .padding(.horizontal, CollectionsMetrics.headerGutter)
+            }
+
+            if !listing.sorted.isEmpty {
+                Text(meta)
+                    .font(CollectionsType.labelSmall)
+                    .tracking(0.3)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.top, 4)
+                    .padding(.horizontal, CollectionsMetrics.headerGutter)
+            }
+
+            if !queue.isEmpty, !state.isSelecting {
+                HStack(spacing: 12) {
+                    PlayPill(expanded: true, size: 48) {
+                        play(queue, at: 0)
+                    }
+                    DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 48, identifier: "downloads.shuffle") {
+                        shuffle(queue)
+                    }
+                }
+                .frame(maxWidth: 420)
+                .padding(.horizontal, AppTheme.gutter)
+                .padding(.top, 18)
+            } else if listing.sorted.isEmpty, !isLoading, let onImport {
+                Button {
+                    Haptics.shared.play(.tap)
+                    onImport()
+                } label: {
+                    Label(DownloadsText.importAudioFiles, systemImage: "folder.badge.plus")
+                        .font(CollectionsType.title)
+                        .foregroundStyle(Color(.systemBackground))
+                        .padding(.horizontal, 24)
+                        .frame(height: 46)
+                        .background(Color.primary, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 18)
+                .accessibilityIdentifier("downloads.importPrimary")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func mainScrollContent(_ listing: LocalMusicListing, containerSize: CGSize) -> some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 0) {
+                    heroHeader(listing: listing, containerSize: containerSize)
+                    if searching, !state.isSelecting {
+                        inlineSearchField
+                            .id("localSearch")
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .move(edge: .top)),
+                                removal: .opacity.combined(with: .move(edge: .top))
+                            ))
+                    }
+                    if isLoading {
+                        ListSkeleton(rows: 8)
+                            .padding(.top, 16)
+                    } else if listing.sorted.isEmpty {
+                        if let emptyMessage {
+                            LocalMessageState(message: emptyMessage)
+                        }
+                    } else {
+                        PillSegmentedControl(
+                            options: LocalMusicState.Tab.allCases.map {
+                                PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "downloads.tab.\($0)")
+                            },
+                            selection: state.tab
+                        ) { tab in
+                            if tab != state.tab { Haptics.shared.play(.select) }
+                            withAnimation(.snappy(duration: 0.25)) { state.select(tab) }
+                        }
+                        .padding(.horizontal, AppTheme.gutter)
+                        .padding(.top, 18)
+                        .padding(.bottom, 10)
+
+                        switch state.tab {
+                        case .songs: songsTab(listing.songs)
+                        case .artists: artistsTab(listing.artists)
+                        case .albums: albumsTab(listing.albums)
+                        }
+                    }
+                }
+            }
+            .collectionsListBottomInset()
+            .scrollDismissesKeyboard(.interactively)
+            .task(id: searching) {
+                guard searching else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(60))
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, searching else { return }
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    reader.scrollTo("localSearch", anchor: .top)
+                }
+                searchFocused = true
             }
         }
     }
@@ -328,18 +584,40 @@ struct LocalMusicView: View {
     private func songsHeader(count: Int) -> some View {
         HStack(spacing: 8) {
             LocalSectionHeader(symbol: "music.note.list", title: L10n.songCountPlural(count))
-            Spacer()
+            Spacer(minLength: 8)
+            if let onImport {
+                Button {
+                    Haptics.shared.play(.tap)
+                    onImport()
+                } label: {
+                    Label(DownloadsText.importShort, systemImage: "plus")
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(DownloadsText.importAudioFiles)
+                .accessibilityIdentifier("downloads.importButton")
+            }
             if count > 0 {
                 Button {
                     Haptics.shared.play(.tap)
                     showingQuality = true
                 } label: {
-                    Label("View Quality", systemImage: "waveform")
+                    Label(DownloadsText.viewQuality, systemImage: "waveform")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.accentColor.opacity(0.14), in: Capsule())
+                        .padding(.vertical, 6)
+                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("downloads.viewQualityButton")
@@ -347,105 +625,108 @@ struct LocalMusicView: View {
         }
     }
 
+    @ViewBuilder
     private func songsTab(_ rows: [Song]) -> some View {
-        ScrollView {
-            if isGrid {
-                VStack(spacing: 0) {
-                    songsHeader(count: rows.count)
-                        .padding(.vertical, 10)
-                    LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
-                        ForEach(IndexedSong.list(rows)) { row in
-                            let index = row.index, song = row.song
-                            songCard(song, in: rows, at: index, fromDrillDown: false)
-                                .prefetchingCovers(after: index, in: rows, pixels: ArtworkSize.card, covers: Self.cover)
-                        }
-                    }
-                }
-                .padding(.horizontal, AppTheme.gutter)
-                .padding(.top, 6)
-                .padding(.bottom, 8)
-            } else {
-                LazyVStack(spacing: 0) {
-                    songsHeader(count: rows.count)
-                        .padding(.horizontal, AppTheme.gutter)
-                        .padding(.vertical, 12)
+        if rows.isEmpty, !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            LocalMessageState(message: L10n.nothingMatches(state.query))
+        } else if isGrid {
+            VStack(spacing: 0) {
+                songsHeader(count: rows.count)
+                    .padding(.vertical, 10)
+                LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                     ForEach(IndexedSong.list(rows)) { row in
                         let index = row.index, song = row.song
-                        songRow(song, in: rows, at: index, number: nil, fromDrillDown: false)
-                            .prefetchingCovers(after: index, in: rows, covers: Self.cover)
-                        if index < rows.count - 1 { LocalRowDivider() }
+                        songCard(song, in: rows, at: index, fromDrillDown: false)
+                            .prefetchingCovers(after: index, in: rows, pixels: ArtworkSize.card, covers: Self.cover)
                     }
                 }
             }
+            .padding(.horizontal, AppTheme.gutter)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("downloads.songs")
+        } else {
+            LazyVStack(spacing: 0) {
+                songsHeader(count: rows.count)
+                    .padding(.horizontal, AppTheme.gutter)
+                    .padding(.vertical, 10)
+                ForEach(IndexedSong.list(rows)) { row in
+                    let index = row.index, song = row.song
+                    songRow(song, in: rows, at: index, number: nil, fromDrillDown: false)
+                        .prefetchingCovers(after: index, in: rows, covers: Self.cover)
+                    if index < rows.count - 1 { LocalRowDivider() }
+                }
+            }
+            .accessibilityIdentifier("downloads.songs")
         }
-        .scrollDismissesKeyboard(.immediately)
-        .accessibilityIdentifier("downloads.songs")
     }
 
+    @ViewBuilder
     private func artistsTab(_ artists: [LocalArtistGroup]) -> some View {
-        ScrollView {
-            if isGrid {
-                VStack(spacing: 0) {
-                    LocalSectionHeader(symbol: "person.fill", title: L10n.artistCount(artists.count))
-                        .padding(.vertical, 10)
-                    LazyVGrid(columns: grid(minimum: 130), spacing: 16) {
-                        ForEach(artists) { artist in
-                            LocalArtistCard(artist: artist, onTap: { open(artist) }, onHold: { openMenu(artist.name, artist.songs) })
-                        }
-                    }
-                }
-                .padding(.horizontal, AppTheme.gutter)
-                .padding(.top, 6)
-                .padding(.bottom, 8)
-            } else {
-                LazyVStack(spacing: 0) {
-                    LocalSectionHeader(symbol: "person.fill", title: L10n.artistCount(artists.count))
-                        .padding(.horizontal, AppTheme.gutter)
-                        .padding(.vertical, 14)
+        if artists.isEmpty, !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            LocalMessageState(message: L10n.nothingMatches(state.query))
+        } else if isGrid {
+            VStack(spacing: 0) {
+                LocalSectionHeader(symbol: "person.fill", title: L10n.artistCount(artists.count))
+                    .padding(.vertical, 10)
+                LazyVGrid(columns: grid(minimum: 130), spacing: 16) {
                     ForEach(artists) { artist in
-                        LocalArtistRow(artist: artist, onTap: { open(artist) }, onHold: { openMenu(artist.name, artist.songs) })
-                        LocalRowDivider()
+                        LocalArtistCard(artist: artist, onTap: { open(artist) }, onHold: { openMenu(artist.name, artist.songs) })
                     }
                 }
             }
+            .padding(.horizontal, AppTheme.gutter)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("downloads.artists")
+        } else {
+            LazyVStack(spacing: 0) {
+                LocalSectionHeader(symbol: "person.fill", title: L10n.artistCount(artists.count))
+                    .padding(.horizontal, AppTheme.gutter)
+                    .padding(.vertical, 12)
+                ForEach(artists) { artist in
+                    LocalArtistRow(artist: artist, onTap: { open(artist) }, onHold: { openMenu(artist.name, artist.songs) })
+                    LocalRowDivider()
+                }
+            }
+            .accessibilityIdentifier("downloads.artists")
         }
-        .scrollDismissesKeyboard(.immediately)
-        .accessibilityIdentifier("downloads.artists")
     }
 
+    @ViewBuilder
     private func albumsTab(_ albums: [LocalAlbumGroup]) -> some View {
-        ScrollView {
-            if isGrid {
-                VStack(spacing: 0) {
-                    LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
-                        .padding(.vertical, 10)
-                    if albums.isEmpty { LocalMessageState(message: L10n.noLocalAlbums) }
-                    LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
-                        ForEach(albums) { album in
-                            LocalAlbumCard(album: album, selected: state.isSelected(album),
-                                           onTap: { tap(album) }, onHold: { hold(album) })
-                        }
-                    }
-                }
-                .padding(.horizontal, AppTheme.gutter)
-                .padding(.top, 6)
-                .padding(.bottom, 8)
-            } else {
-                LazyVStack(spacing: 0) {
-                    LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
-                        .padding(.horizontal, AppTheme.gutter)
-                        .padding(.vertical, 14)
-                    if albums.isEmpty { LocalMessageState(message: L10n.noLocalAlbums) }
+        if albums.isEmpty {
+            LocalMessageState(message: state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                              ? L10n.noLocalAlbums
+                              : L10n.nothingMatches(state.query))
+        } else if isGrid {
+            VStack(spacing: 0) {
+                LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
+                    .padding(.vertical, 10)
+                LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                     ForEach(albums) { album in
-                        LocalAlbumRow(album: album, selected: state.isSelected(album),
-                                      onTap: { tap(album) }, onHold: { hold(album) })
-                        LocalRowDivider()
+                        LocalAlbumCard(album: album, selected: state.isSelected(album),
+                                       onTap: { tap(album) }, onHold: { hold(album) })
                     }
                 }
             }
+            .padding(.horizontal, AppTheme.gutter)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("downloads.albums")
+        } else {
+            LazyVStack(spacing: 0) {
+                LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
+                    .padding(.horizontal, AppTheme.gutter)
+                    .padding(.vertical, 12)
+                ForEach(albums) { album in
+                    LocalAlbumRow(album: album, selected: state.isSelected(album),
+                                  onTap: { tap(album) }, onHold: { hold(album) })
+                    LocalRowDivider()
+                }
+            }
+            .accessibilityIdentifier("downloads.albums")
         }
-        .scrollDismissesKeyboard(.immediately)
-        .accessibilityIdentifier("downloads.albums")
     }
 
     private func drillDownList(_ drill: LocalMusicState.DrillDown) -> some View {

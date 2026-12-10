@@ -31,6 +31,7 @@ struct DownloadsScreen: View {
         let isDownloads = folder == .downloads
         LocalMusicView(
             title: folder.title,
+            subtitle: isDownloads ? L10n.downloadedSongs : L10n.audioFilesOnDevice,
             browseId: folder.browseId,
             songs: songs,
             collections: collections,
@@ -39,9 +40,9 @@ struct DownloadsScreen: View {
             isLoading: !loaded,
             onDelete: isDownloads ? { chosen in service.delete(chosen.map(\.videoId)) } : nil,
             onUpload: isDownloads && service.canUploadToWebDAV ? { chosen in Task { await context.upload(chosen) } } : nil,
-            isDownloaded: { service.isDownloaded($0) }
+            onImport: isDownloads ? nil : { importing = true },
+            isDownloaded: { _ in false }
         )
-        .navigationTitle(folder.title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: service.libraryVersion) {
             let listed = await service.songs(in: folder)

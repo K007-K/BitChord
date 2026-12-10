@@ -12,6 +12,8 @@ import UIKit
 @Observable
 final class AppRouter {
     var selectedTab: AppTab = .home
+    /// Last non-Search tab so tapping Back from an empty Search returns the user where they came from.
+    private(set) var previousNonSearchTab: AppTab = .home
     /// Each tab's pushed pages. Kept per tab so switching tabs and back keeps your place.
     var paths: [AppTab: [AppRoute]] = [:]
     var sheet: AppSheet?
@@ -69,6 +71,9 @@ final class AppRouter {
     /// The tab bar: selects `tab`. Tapping the tab already showing pops it to its root, as iOS
     /// does; tapping Search always resets and focuses its field.
     func select(_ tab: AppTab) {
+        if tab != selectedTab, selectedTab != .search {
+            previousNonSearchTab = selectedTab
+        }
         // Search always starts fresh, as Android's tab handler does: a page pushed over the last
         // search is not where tapping Search should land you.
         if tab == selectedTab || tab == .search {
@@ -77,6 +82,14 @@ final class AppRouter {
         selectedTab = tab
         detailSearchingBrowseId = nil
         if tab == .search { searchFocusRequest += 1 }
+    }
+
+    /// Leaves the Search tab back to whichever non-Search tab was active before it.
+    func leaveSearch() {
+        let target = previousNonSearchTab == .search ? .home : previousNonSearchTab
+        paths[.search] = []
+        detailSearchingBrowseId = nil
+        selectedTab = target
     }
 
     /// Pushes `route` on the current tab.

@@ -38,7 +38,7 @@ final class FakeDownloadsService: DownloadsService {
 
     func songs(in folder: LocalFolder) -> [Song] {
         folderReads.append(folder)
-        return library.songs(includeImported: true)
+        return folder == .downloads ? library.songs(includeImported: false) : library.importedSongs()
     }
     func collections(among songs: [Song]) -> [DownloadedCollection] { library.collectionsAmong(songs) }
     func isDownloaded(_ videoId: String) -> Bool { library.isDownloaded(videoId) }

@@ -116,17 +116,20 @@ struct SearchScreen: View {
         .navigationTitle(L10n.search)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if fieldFocused {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        fieldFocused = false
-                    } label: {
-                        Image(systemName: "chevron.backward")
-                            .fontWeight(.semibold)
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    fieldFocused = false
+                    if !search.query.isEmpty || search.results != nil || search.addonResults != nil {
+                        search.onQueryChange("")
+                    } else {
+                        model.router.leaveSearch()
                     }
-                    .accessibilityLabel(L10n.back)
-                    .accessibilityIdentifier("search.dismissKeyboard")
+                } label: {
+                    Image(systemName: "chevron.backward")
+                        .fontWeight(.semibold)
                 }
+                .accessibilityLabel(L10n.back)
+                .accessibilityIdentifier("search.dismissKeyboard")
             }
         }
         .onAppear {

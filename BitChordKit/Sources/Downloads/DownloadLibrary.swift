@@ -198,6 +198,14 @@ public final class DownloadLibrary {
         return listing(files)
     }
 
+    /// Only files imported into Local Music (`origin == .imported`), checked off the main actor.
+    public func listImportedSongs() async -> [Song] {
+        let records = listedRecords(includeImported: true).filter { $0.origin == .imported }
+        let store = store
+        let files = await Task.detached(priority: .userInitiated) { Self.inspect(records, store: store) }.value
+        return listing(files)
+    }
+
     /// What a listing found on disk for one record.
     private struct ListedFile: Sendable {
         var record: SavedTrackRecord

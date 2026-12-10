@@ -173,8 +173,8 @@ struct LocalSongRow: View {
             trailing
         }
         .padding(.horizontal, AppTheme.gutter)
-        .padding(.vertical, 4)
-        .background((isCurrent || selected) ? Color.accentColor.opacity(0.14) : .clear)
+        .padding(.vertical, 6)
+        .background((isCurrent || selected) ? Color.accentColor.opacity(0.12) : .clear)
         .animation(.easeOut(duration: 0.2), value: selected)
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .modifier(SwipeToQueue(enabled: true, playNext: settings.swipeToPlayNext, action: onSwipe))
@@ -205,21 +205,11 @@ struct LocalSongRow: View {
 
     @ViewBuilder
     private var subtitleRow: some View {
-        let specs = effectiveSpecs
-        let badge = specs.shortBadge
-        if !song.artist.isEmpty || badge != nil {
-            HStack(spacing: 6) {
-                if !song.artist.isEmpty {
-                    Text(song.artist)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                if let badge {
-                    QualityTierBadge(tier: specs.tier, label: badge)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-            }
+        if !song.artist.isEmpty {
+            Text(song.artist)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
@@ -257,45 +247,63 @@ struct LocalSongRow: View {
             }
             .frame(width: 52, height: 52)
         } else {
-            LocalArtwork(song: song)
-                .frame(width: 52, height: 52)
+            ZStack {
+                LocalArtwork(song: song)
+                if isCurrent {
+                    RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                    NowPlayingGlyph(isPlaying: isPlaying, size: 18)
+                }
+            }
+            .frame(width: 52, height: 52)
         }
     }
 
     @ViewBuilder
     private var trailing: some View {
-        if isDownloaded {
-            Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityLabel(L10n.downloaded)
+        HStack(spacing: 8) {
+            let specs = effectiveSpecs
+            if let badge = specs.shortBadge {
+                QualityTierBadge(tier: specs.tier, label: badge)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .layoutPriority(2)
+            }
+            if isDownloaded {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel(L10n.downloaded)
+            }
+            if selected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityLabel(L10n.selected)
+            }
+            Group {
+                if let duration = song.durationText, !duration.isEmpty {
+                    Text(duration)
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: 42, alignment: .trailing)
+            MenuAnchorButton(showsPreviewCard: false) {
+                Haptics.shared.play(.tap)
+                onMore()
+            } label: {
+                Image(systemName: AppSymbol.more)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.more)
         }
-        if selected {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityLabel(L10n.selected)
-        }
-        if isCurrent, trackNumber == nil {
-            NowPlayingGlyph(isPlaying: isPlaying)
-        }
-        if let duration = song.durationText, !duration.isEmpty {
-            Text(duration)
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        MenuAnchorButton(showsPreviewCard: false) {
-            Haptics.shared.play(.tap)
-            onMore()
-        } label: {
-            Image(systemName: AppSymbol.more)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 36, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(L10n.more)
     }
 }
 

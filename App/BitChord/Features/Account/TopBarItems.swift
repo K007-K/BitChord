@@ -68,10 +68,18 @@ struct TopBarPlacement: Equatable {
 
     var isReleaseDetail: Bool { releaseBrowseId != nil }
 
+    private var isLocalFolderRoute: Bool {
+        switch route {
+        case .folder, .networkLibrary: return true
+        default: return false
+        }
+    }
+
     /// Android leaves the profile avatar off album/playlist detail pages (already crowded by
-    /// Search / Sort / More), matching Apple Music's release top bar.
+    /// Search / Sort / More), and `LocalMusicView` places the account button itself at the
+    /// trailing end of `[Search | Sort | Account]` matching Android's folder top bar.
     var showsAccountButton: Bool {
-        showsItems && !isReleaseDetail
+        showsItems && !isReleaseDetail && !isLocalFolderRoute
     }
 }
 

@@ -32,8 +32,24 @@ public struct LocalAlbumGroup: Hashable, Sendable, Identifiable {
 /// Sorting, searching and grouping the Downloads page's songs into its Songs / Artists / Albums tabs.
 public enum LocalLibraryListing {
     /// `songs` in the order the sort menu asks for. Date orders are newest first, with the title
+    /// Comparable quality tuple `(tier, bitDepth, sampleRateHz, kbps)` where lower `tier` means higher audio quality.
+    public struct QualityRank: Equatable, Hashable, Sendable {
+        public var tier: Int
+        public var bitDepth: Int
+        public var sampleRateHz: Int
+        public var kbps: Int
+
+        public init(tier: Int, bitDepth: Int, sampleRateHz: Int, kbps: Int) {
+            self.tier = tier
+            self.bitDepth = bitDepth
+            self.sampleRateHz = sampleRateHz
+            self.kbps = kbps
+        }
+    }
+
     /// breaking ties; a track with no date sorts last.
-    public static func sorted(_ songs: [Song], by order: LocalMusicSort) -> [Song] {
+    public static func sorted(_ songs: [Song], by order: LocalMusicSort,
+                              qualityOverrides: [String: QualityRank] = [:]) -> [Song] {
         let indexed = Array(songs.enumerated())
         func titleAscending(_ a: Song, _ b: Song) -> Bool? {
             let result = a.title.compare(b.title, options: .caseInsensitive)
@@ -59,8 +75,94 @@ public enum LocalLibraryListing {
                 if a != b { return a > b }
                 return titleAscending(lhs.element, rhs.element) ?? (lhs.offset < rhs.offset)
             }
+        case .qualityDesc:
+            let keys = songs.map { song -> QualityRank in
+                if let measured = qualityOverrides[song.videoId] { return measured }
+                let parsed = qualitySortKey(for: song)
+                return QualityRank(tier: parsed.tier, bitDepth: parsed.bitDepth,
+                                   sampleRateHz: parsed.sampleRateHz, kbps: parsed.kbps)
+            }
+            ordered = indexed.sorted { lhs, rhs in
+                let a = keys[lhs.offset], b = keys[rhs.offset]
+                if a.tier != b.tier { return a.tier < b.tier }
+                if a.bitDepth != b.bitDepth { return a.bitDepth > b.bitDepth }
+                if a.sampleRateHz != b.sampleRateHz { return a.sampleRateHz > b.sampleRateHz }
+                if a.kbps != b.kbps { return a.kbps > b.kbps }
+                return titleAscending(lhs.element, rhs.element) ?? (lhs.offset < rhs.offset)
+            }
         }
         return ordered.map(\.element)
+    }
+
+    /// Sort key `(tier, bitDepth, sampleRateHz, kbps)` parsed from `downloadFormat`, `sourceQuality`,
+    /// or file extension so quality sorting works deterministically across downloads and local files.
+    public static func qualitySortKey(for song: Song) -> (tier: Int, bitDepth: Int, sampleRateHz: Int, kbps: Int) {
+        let format = song.downloadFormat?.uppercased() ?? ""
+        let pathExt = (song.localPath ?? song.localUri ?? "")
+            .split(separator: ".")
+            .last?
+            .lowercased() ?? ""
+
+        let isLosslessFormat = format.contains("FLAC") || format.contains("ALAC")
+            || format.contains("WAV") || format.contains("PCM") || format.contains("LOSSLESS")
+            || ["flac", "alac", "wav", "aiff", "aif"].contains(pathExt)
+        let isDolby = song.sourceQuality == .dolby
+            || format.contains("DOLBY") || format.contains("ATMOS")
+            || format.contains("EC-3") || format.contains("E-AC-3") || format.contains("AC-4")
+
+        var bitDepth = 0
+        var sampleRateHz = 0
+        var kbps = 0
+
+        let tokens = format.replacingOccurrences(of: "·", with: " ")
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+        for (idx, token) in tokens.enumerated() {
+            if token.contains("/") {
+                let parts = token.split(separator: "/")
+                if parts.count == 2, let bits = Int(parts[0]), let khz = Double(parts[1]) {
+                    bitDepth = max(bitDepth, bits)
+                    sampleRateHz = max(sampleRateHz, Int((khz * 1_000.0).rounded()))
+                }
+            }
+            if token.hasSuffix("-BIT"), let bits = Int(token.dropLast(4)) {
+                bitDepth = max(bitDepth, bits)
+            } else if token == "BIT", idx > 0, let bits = Int(tokens[idx - 1]) {
+                bitDepth = max(bitDepth, bits)
+            } else if token == "KHZ", idx > 0, let khz = Double(tokens[idx - 1]) {
+                sampleRateHz = max(sampleRateHz, Int((khz * 1_000.0).rounded()))
+            } else if token.hasSuffix("KHZ"), let khz = Double(token.dropLast(3)) {
+                sampleRateHz = max(sampleRateHz, Int((khz * 1_000.0).rounded()))
+            } else if token == "KBPS", idx > 0, let rate = Int(tokens[idx - 1]) {
+                kbps = max(kbps, rate)
+            } else if token.hasSuffix("KBPS"), let rate = Int(token.dropLast(4)) {
+                kbps = max(kbps, rate)
+            } else if let plainNumber = Int(token), idx > 0,
+                      ["AAC", "OPUS", "MP3", "M4A", "VORBIS"].contains(tokens[idx - 1]) {
+                kbps = max(kbps, plainNumber)
+            }
+        }
+
+        let isHiRes = song.sourceQuality == .hiRes
+            || format.contains("HI-RES")
+            || (isLosslessFormat && (bitDepth > 16 || sampleRateHz > 48_000))
+
+        let tier: Int
+        if isDolby {
+            tier = 2
+        } else if isHiRes {
+            tier = 0
+        } else if song.sourceQuality == .lossless || isLosslessFormat {
+            tier = 1
+        } else if song.sourceQuality == .high || kbps >= 220 {
+            tier = 3
+        } else if song.sourceQuality == .low || kbps > 0 || !format.isEmpty
+            || ["aac", "m4a", "mp3", "opus", "ogg"].contains(pathExt) {
+            tier = 4
+        } else {
+            tier = 5
+        }
+        return (tier, bitDepth, sampleRateHz, kbps)
     }
 
     /// Whether `song` is a hit for a query typed into the search field: title, artist or album,

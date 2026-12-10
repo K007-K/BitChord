@@ -431,6 +431,11 @@ struct RootTabView: View {
                         router.present(.songActions(sample), showsPreviewCard: true)
                     }
                 }
+            } else if DownloadsDemoService.isRequested, !DownloadsDemoService.openTargets.isEmpty {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                router.selectedTab = .library
+                router.open(.downloads)
             }
         }
     }

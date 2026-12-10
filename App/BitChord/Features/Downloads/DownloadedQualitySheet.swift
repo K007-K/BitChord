@@ -56,10 +56,18 @@ struct DownloadedQualitySheet: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(L10n.done) {
+            Button {
+                Haptics.shared.play(.tap)
                 dismiss()
+            } label: {
+                Text(L10n.done)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Color(.tertiarySystemFill), in: Capsule())
             }
-            .fontWeight(.semibold)
+            .buttonStyle(.plain)
             .accessibilityIdentifier("downloadedQuality.done")
         }
         .padding(.horizontal, 20)
@@ -91,10 +99,16 @@ struct DownloadedQualitySheet: View {
         } label: {
             Text(label)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(active ? Color.white : Color.primary)
+                .foregroundStyle(active ? AppTheme.onAccent : Color.primary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
-                .background(active ? Color.accentColor : Color(.tertiarySystemFill), in: Capsule())
+                .background(active ? Color.accentColor : Color.secondary.opacity(0.16), in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(
+                        active ? Color.clear : Color.primary.opacity(0.08),
+                        lineWidth: 0.5
+                    )
+                )
         }
         .buttonStyle(.plain)
     }
@@ -183,10 +197,10 @@ struct DownloadedQualitySheet: View {
                 } label: {
                     Label(L10n.play, systemImage: AppSymbol.play)
                         .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(Color.accentColor.opacity(0.16), in: Capsule())
-                        .foregroundStyle(Color.accentColor)
+                        .background(Color.accentColor, in: Capsule())
+                        .foregroundStyle(AppTheme.onAccent)
                 }
                 .buttonStyle(.plain)
 
@@ -372,27 +386,51 @@ struct QualityTierBadge: View {
         Text(label)
             .font(.caption2.weight(.semibold).monospacedDigit())
             .lineLimit(1)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3.5)
             .foregroundStyle(foregroundColor)
             .background(backgroundColor, in: Capsule())
+            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 0.5))
     }
 
     private var foregroundColor: Color {
         switch tier {
-        case .hiResLossless, .lossless, .dolbyAtmos:
-            return Color.accentColor
-        case .high, .standard, .unknown:
+        case .hiResLossless:
+            return Color(red: 0.96, green: 0.76, blue: 0.26)
+        case .lossless:
+            return Color.primary
+        case .dolbyAtmos:
+            return Color(red: 0.38, green: 0.76, blue: 0.98)
+        case .high:
+            return .primary.opacity(0.85)
+        case .standard, .unknown:
             return .secondary
         }
     }
 
     private var backgroundColor: Color {
         switch tier {
-        case .hiResLossless, .lossless, .dolbyAtmos:
-            return Color.accentColor.opacity(0.15)
+        case .hiResLossless:
+            return Color(red: 0.96, green: 0.76, blue: 0.26).opacity(0.15)
+        case .lossless:
+            return Color.primary.opacity(0.12)
+        case .dolbyAtmos:
+            return Color(red: 0.38, green: 0.76, blue: 0.98).opacity(0.15)
         case .high, .standard, .unknown:
             return Color(.tertiarySystemFill)
+        }
+    }
+
+    private var borderColor: Color {
+        switch tier {
+        case .hiResLossless:
+            return Color(red: 0.96, green: 0.76, blue: 0.26).opacity(0.35)
+        case .lossless:
+            return Color.primary.opacity(0.18)
+        case .dolbyAtmos:
+            return Color(red: 0.38, green: 0.76, blue: 0.98).opacity(0.32)
+        case .high, .standard, .unknown:
+            return Color.primary.opacity(0.08)
         }
     }
 }

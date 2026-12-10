@@ -93,9 +93,9 @@ struct LibraryScreen: View {
         }
     }
 
-    /// The one shelf that can be written to: it leads with the tile that creates a playlist.
+    /// The one shelf that can be written to: puts the tile that creates a playlist at the end.
     private func playlistShelf(_ shelf: HomeShelf, pinned: [String]) -> some View {
-        LibraryGridShelf(shelf: shelf, pinned: pinned, onOpen: open, onLongPress: longPress, leading: {
+        LibraryGridShelf(shelf: shelf, pinned: pinned, onOpen: open, onLongPress: longPress, trailing: {
             NewShelfCard(label: L10n.newPlaylist, subtitle: L10n.savedToYoutubeMusic) {
                 model.router.present(.playlistPicker([]))
             }
@@ -161,34 +161,33 @@ enum LibraryShelves {
 }
 
 /// A Library shelf (LibraryScreen.kt's LibraryGridShelf): the heading with "Show all" when more
-/// than five slots' worth is there, and a sideways row of at most five cards — a leading card
+/// than five slots' worth is there, and a sideways row of at most five cards — a trailing card
 /// counting against the cap.
-struct LibraryGridShelf<Leading: View>: View {
+struct LibraryGridShelf<Trailing: View>: View {
     let shelf: HomeShelf
     var pinned: [String] = []
     let onOpen: (ShelfItem) -> Void
     let onLongPress: (ShelfItem) -> Void
-    let leading: Leading?
+    let trailing: Trailing?
     let onShowAll: () -> Void
 
     init(shelf: HomeShelf, pinned: [String] = [], onOpen: @escaping (ShelfItem) -> Void, onLongPress: @escaping (ShelfItem) -> Void,
-         @ViewBuilder leading: () -> Leading, onShowAll: @escaping () -> Void) {
+         @ViewBuilder trailing: () -> Trailing, onShowAll: @escaping () -> Void) {
         self.shelf = shelf
         self.pinned = pinned
         self.onOpen = onOpen
         self.onLongPress = onLongPress
-        self.leading = leading()
+        self.trailing = trailing()
         self.onShowAll = onShowAll
     }
 
     var body: some View {
-        let row = shelf.libraryRow(hasLeadingCard: leading != nil)
+        let row = shelf.libraryRow(hasLeadingCard: trailing != nil)
         VStack(alignment: .leading, spacing: 0) {
             CollectionsSectionHeader(title: localizedLibraryShelfTitle(shelf.title), subtitle: shelf.subtitle,
                                      onShowAll: row.showsShowAll ? onShowAll : nil)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
-                    if let leading { leading }
                     ForEach(Array(row.items.enumerated()), id: \.offset) { _, item in
                         LibraryShelfCard(item: item, isPinned: item.browseId.map(pinned.contains) ?? false)
                             .heldContextTrigger(
@@ -199,6 +198,7 @@ struct LibraryGridShelf<Leading: View>: View {
                             .accessibilityAddTraits(.isButton)
                             .accessibilityIdentifier("libraryCard")
                     }
+                    if let trailing { trailing }
                 }
                 .padding(.horizontal, CollectionsMetrics.gutter)
             }
@@ -211,19 +211,19 @@ struct LibraryGridShelf<Leading: View>: View {
     }
 }
 
-extension LibraryGridShelf where Leading == EmptyView {
+extension LibraryGridShelf where Trailing == EmptyView {
     init(shelf: HomeShelf, pinned: [String] = [], onOpen: @escaping (ShelfItem) -> Void, onLongPress: @escaping (ShelfItem) -> Void,
          onShowAll: @escaping () -> Void) {
         self.shelf = shelf
         self.pinned = pinned
         self.onOpen = onOpen
         self.onLongPress = onLongPress
-        self.leading = nil
+        self.trailing = nil
         self.onShowAll = onShowAll
     }
 }
 
-/// Clean Apple Music / Android-style Library rows for Downloads, Local Music, Offline Backup, and configured network shares.
+/// Clean Apple Music / Android-style Library rows for Downloads, Local Music, and configured network shares.
 private struct LibraryOnDeviceList: View {
     let settings: AppSettings
     let onOpenRoute: (AppRoute) -> Void
@@ -239,7 +239,6 @@ private struct LibraryOnDeviceList: View {
         var list: [RowItem] = [
             RowItem(id: "downloads", symbol: "arrow.down.to.line", title: L10n.downloads, route: .downloads),
             RowItem(id: "localMusic", symbol: "folder.fill", title: L10n.localMusic, route: .localMusic),
-            RowItem(id: "offlineBackup", symbol: "icloud.slash", title: DownloadsText.offlineBackup, route: .offlineBackup),
         ]
         if !settings.webdavUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             list.append(RowItem(id: "webdav", symbol: "server.rack", title: L10n.webdav, route: .networkLibrary(.webDAV)))

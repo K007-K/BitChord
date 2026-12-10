@@ -172,6 +172,7 @@ public enum LocalMusicSort: String, Codable, Hashable, Sendable, CaseIterable {
     case titleDesc = "TITLE_DESC"
     case dateAdded = "DATE_ADDED"
     case dateModified = "DATE_MODIFIED"
+    case qualityDesc = "QUALITY_DESC"
 }
 
 /// Ordering for a Library "Show all" grid (playlists or albums). A card only carries a title, so

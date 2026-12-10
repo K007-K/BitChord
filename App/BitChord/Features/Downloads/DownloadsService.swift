@@ -45,6 +45,14 @@ enum LocalFolder: String, Hashable, CaseIterable {
         }
     }
 
+    /// Hero subtitle under the title, matching Android (`Downloaded songs` / `Audio files on device`).
+    var subtitle: String {
+        switch self {
+        case .downloads: return L10n.downloadedSongs
+        case .localMusic: return L10n.audioFilesOnDevice
+        }
+    }
+
     /// What the page says when it has no tracks (MainViewModel's `UiState.Error` for the folder).
     var emptyMessage: String {
         switch self {
@@ -169,7 +177,12 @@ final class LiveDownloadsService: DownloadsService {
     }
 
     func songs(in folder: LocalFolder) async -> [Song] {
-        await library.listSongs(includeImported: folder == .localMusic)
+        switch folder {
+        case .downloads:
+            return await library.listSongs(includeImported: false)
+        case .localMusic:
+            return await library.listImportedSongs()
+        }
     }
 
     func collections(among songs: [Song]) -> [DownloadedCollection] { library.collectionsAmong(songs) }

@@ -57,17 +57,17 @@ struct LibraryShowAllScreen: View {
                 case .success(let loaded):
                     let sorted = loaded.pinnedFirst(settings.pinnedPlaylists).sortedForLibrary(settings.librarySort)
                     LazyVGrid(columns: columns, spacing: 20) {
-                        if isPlaylists {
-                            NewShelfCard(label: L10n.newPlaylist, subtitle: L10n.savedToYoutubeMusic, width: nil) {
-                                model.router.present(.playlistPicker([]))
-                            }
-                        }
                         ForEach(Array(sorted.items.enumerated()), id: \.offset) { index, item in
                             LibraryShelfCard(item: item, width: nil, isPinned: item.browseId.map(settings.pinnedPlaylists.contains) ?? false)
                                 .heldContextTrigger(enabled: item.hasCardMenu, onTap: { open(item) }, onHold: { longPress(item) })
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("libraryCard")
                                 .prefetchingCovers(after: index, in: sorted.items, pixels: ArtworkSize.card) { [$0.thumbnailUrl] }
+                        }
+                        if isPlaylists {
+                            NewShelfCard(label: L10n.newPlaylist, subtitle: L10n.savedToYoutubeMusic, width: nil) {
+                                model.router.present(.playlistPicker([]))
+                            }
                         }
                     }
                     .padding(.horizontal, CollectionsMetrics.gutter)
