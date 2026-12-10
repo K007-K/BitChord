@@ -280,17 +280,13 @@ struct LocalSongRow: View {
                     .foregroundStyle(Color.accentColor)
                     .accessibilityLabel(L10n.selected)
             }
-            Group {
-                if let duration = song.durationText, !duration.isEmpty {
-                    Text(duration)
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    Color.clear
-                }
+            if let duration = (song.durationText.flatMap { $0.isEmpty ? nil : $0 } ?? specs.formattedDuration) {
+                Text(duration)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(minWidth: 40, alignment: .trailing)
             }
-            .frame(width: 42, alignment: .trailing)
             MenuAnchorButton(showsPreviewCard: false) {
                 Haptics.shared.play(.tap)
                 onMore()

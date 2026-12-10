@@ -307,7 +307,7 @@ struct PlayerSheetGlassBackdrop: View {
     }
 }
 
-/// Reusable Liquid Glass surface with a top-lit specular rim highlight for buttons, pills, and cards.
+/// Reusable frosted dark/light glass surface with a subtle rim highlight for buttons, pills, and cards.
 private struct LiquidGlassSurface<S: InsettableShape>: ViewModifier {
     let shape: S
     let interactive: Bool
@@ -325,14 +325,16 @@ private struct LiquidGlassSurface<S: InsettableShape>: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         let dark = colorScheme == .dark
-        let fallbackFill = tint ?? (dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06))
+        let fallbackFill = tint ?? (dark ? Color(white: 0.13).opacity(0.92) : Color.black.opacity(0.06))
+        let baseDarkFill = tint ?? Color(white: 0.10).opacity(0.72)
+        let baseLightFill = tint ?? Color.white.opacity(0.55)
         let rimGradient = LinearGradient(
             stops: dark ? [
-                .init(color: Color.white.opacity(0.32), location: 0),
-                .init(color: Color.white.opacity(0.10), location: 0.45),
-                .init(color: Color.white.opacity(0.16), location: 1),
+                .init(color: Color.white.opacity(0.16), location: 0),
+                .init(color: Color.white.opacity(0.07), location: 0.50),
+                .init(color: Color.white.opacity(0.10), location: 1),
             ] : [
-                .init(color: Color.white.opacity(0.75), location: 0),
+                .init(color: Color.white.opacity(0.70), location: 0),
                 .init(color: Color.black.opacity(0.08), location: 0.55),
                 .init(color: Color.black.opacity(0.12), location: 1),
             ],
@@ -343,25 +345,23 @@ private struct LiquidGlassSurface<S: InsettableShape>: ViewModifier {
         if reduceBlur {
             content
                 .background(fallbackFill, in: shape)
-                .overlay(shape.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.6))
+                .overlay(shape.strokeBorder(dark ? Color.white.opacity(0.12) : AppTheme.glassEdgeColor, lineWidth: 0.6))
         } else if #available(iOS 26.0, *) {
+            let glassTint = dark ? Color.black.opacity(0.45) : Color.white.opacity(0.28)
             content
                 .background {
-                    if let tint {
-                        shape.fill(tint)
-                    } else {
-                        shape.fill(dark ? Color.white.opacity(0.04) : Color.white.opacity(0.24))
-                    }
+                    shape.fill(dark ? baseDarkFill : baseLightFill)
                 }
-                .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+                .glassEffect(
+                    (interactive ? Glass.clear.interactive() : .clear).tint(glassTint),
+                    in: shape
+                )
                 .overlay(shape.strokeBorder(rimGradient, lineWidth: 0.65))
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
                 .background {
-                    if let tint {
-                        shape.fill(tint)
-                    }
+                    shape.fill(dark ? baseDarkFill : baseLightFill)
                 }
                 .overlay(shape.strokeBorder(rimGradient, lineWidth: 0.65))
         }

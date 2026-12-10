@@ -41,9 +41,8 @@ struct DownloadedQualitySheet: View {
 
     @ViewBuilder
     private var sheetBackdrop: some View {
-        let tintWash = Color(red: 0.30, green: 0.42, blue: 0.68)
         if colorScheme == .dark {
-            PlayerSheetGlassBackdrop(tintWash: tintWash)
+            PlayerSheetGlassBackdrop(tintWash: nil)
         } else {
             Rectangle().fill(.regularMaterial)
         }

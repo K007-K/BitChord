@@ -63,6 +63,7 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
     let bitDepth: Int?
     let bitrateKbps: Int?
     let channels: Int?
+    let durationSeconds: Int?
     let fileSizeBytes: Int64?
     let recordedBadge: String?
 
@@ -198,6 +199,11 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
         return ByteCountFormatter.string(fromByteCount: fileSizeBytes, countStyle: .file)
     }
 
+    var formattedDuration: String? {
+        guard let durationSeconds, durationSeconds > 0 else { return nil }
+        return DurationText.format(seconds: durationSeconds)
+    }
+
     static func kilohertzString(_ hz: Int) -> String {
         let formatted = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(hz) / 1_000.0)
         return formatted.hasSuffix(".0") ? String(formatted.dropLast(2)) : formatted
@@ -244,6 +250,7 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
             bitDepth: nil,
             bitrateKbps: song.downloadFormat.flatMap(parseKbps(from:)),
             channels: nil,
+            durationSeconds: nil,
             fileSizeBytes: fileSize,
             recordedBadge: song.downloadFormat
         )
@@ -317,6 +324,7 @@ actor DownloadedAudioInspector {
         var bitDepth: Int?
         var channels: Int?
         var bitrateKbps: Int?
+        var durationSeconds: Int?
 
         if let url, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
             if ext == "flac", let flac = Self.parseFLACStreamInfo(at: url) {
@@ -324,8 +332,11 @@ actor DownloadedAudioInspector {
                 sampleRateHz = flac.sampleRateHz
                 bitDepth = flac.bitDepth
                 channels = flac.channels
-                if let durationSec = flac.durationSeconds, durationSec > 0, let fileSize, fileSize > 0 {
-                    bitrateKbps = Int((Double(fileSize) * 8.0 / durationSec / 1_000.0).rounded())
+                if let durationSec = flac.durationSeconds, durationSec > 0 {
+                    durationSeconds = Int(durationSec.rounded())
+                    if let fileSize, fileSize > 0 {
+                        bitrateKbps = Int((Double(fileSize) * 8.0 / durationSec / 1_000.0).rounded())
+                    }
                 }
             }
 
@@ -355,12 +366,17 @@ actor DownloadedAudioInspector {
                 inspectorLog.error("AVURLAsset track read failed for \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
 
-            if bitrateKbps == nil, let fileSize, fileSize > 0 {
+            if durationSeconds == nil || (bitrateKbps == nil && fileSize != nil) {
                 do {
                     let duration = try await asset.load(.duration)
                     let seconds = CMTimeGetSeconds(duration)
                     if seconds.isFinite && seconds > 0 {
-                        bitrateKbps = Int((Double(fileSize) * 8.0 / seconds / 1_000.0).rounded())
+                        if durationSeconds == nil {
+                            durationSeconds = Int(seconds.rounded())
+                        }
+                        if bitrateKbps == nil, let fileSize, fileSize > 0 {
+                            bitrateKbps = Int((Double(fileSize) * 8.0 / seconds / 1_000.0).rounded())
+                        }
                     }
                 } catch {
                     inspectorLog.error("Duration read failed for \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
@@ -382,6 +398,7 @@ actor DownloadedAudioInspector {
             bitDepth: bitDepth,
             bitrateKbps: bitrateKbps,
             channels: channels,
+            durationSeconds: durationSeconds,
             fileSizeBytes: fileSize,
             recordedBadge: recordedBadge
         )

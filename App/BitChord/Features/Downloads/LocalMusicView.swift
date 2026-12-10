@@ -417,47 +417,44 @@ struct LocalMusicView: View {
         )
     }
 
-    // MARK: - Ambient Backdrop & Hero + Tabs + Content
+    // MARK: - Monochrome Black & White Gradient Backdrop + Hero + Tabs + Content
 
-    private var backdropArtworkUrl: String? {
-        if let current = player.currentSong,
-           songs.contains(where: { $0.isSameTrackAs(current) }),
-           let art = current.thumbnailUrl, !art.isEmpty {
-            return art
-        }
-        return songs.first { ($0.thumbnailUrl ?? "").isEmpty == false }?.thumbnailUrl
-    }
-
+    /// Stable monochrome black-and-white gradient so folder pages never wash out or shift colors.
     @ViewBuilder
     private var localBackdrop: some View {
         let dark = colorScheme == .dark
-        let fallbackTop = dark
-            ? Color(red: 0.21, green: 0.27, blue: 0.42).opacity(0.72)
-            : Color(red: 0.72, green: 0.79, blue: 0.94).opacity(0.68)
-        let floor = dark ? Color(red: 0.04, green: 0.04, blue: 0.06) : Color(.systemGroupedBackground)
-
-        ArtworkPaletteReader(artwork: backdropArtworkUrl) { palette in
-            ZStack {
-                if let artworkUrl = backdropArtworkUrl {
-                    ReleaseBlurBackdrop(artwork: artworkUrl, palette: palette, reduceBlur: settings.reduceDynamicBlur)
-                } else {
-                    floor
-                }
-                GeometryReader { proxy in
-                    RadialGradient(
-                        stops: [
-                            .init(color: backdropArtworkUrl == nil ? fallbackTop : Color.white.opacity(dark ? 0.07 : 0.16), location: 0),
-                            .init(color: .clear, location: 1),
-                        ],
-                        center: UnitPoint(x: 0.5, y: 0.16),
-                        startRadius: 10,
-                        endRadius: max(260, proxy.size.width * 0.78)
-                    )
-                    .frame(width: proxy.size.width, height: max(360, proxy.size.height * 0.56))
-                }
+        ZStack {
+            LinearGradient(
+                stops: dark ? [
+                    .init(color: Color(white: 0.14), location: 0),
+                    .init(color: Color(white: 0.08), location: 0.28),
+                    .init(color: Color(white: 0.03), location: 0.56),
+                    .init(color: Color.black, location: 0.82),
+                ] : [
+                    .init(color: Color(white: 0.90), location: 0),
+                    .init(color: Color(white: 0.96), location: 0.34),
+                    .init(color: Color.white, location: 0.78),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            GeometryReader { proxy in
+                RadialGradient(
+                    stops: dark ? [
+                        .init(color: Color.white.opacity(0.06), location: 0),
+                        .init(color: Color.clear, location: 1),
+                    ] : [
+                        .init(color: Color.white.opacity(0.65), location: 0),
+                        .init(color: Color.clear, location: 1),
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.18),
+                    startRadius: 12,
+                    endRadius: max(240, proxy.size.width * 0.72)
+                )
+                .frame(width: proxy.size.width, height: max(320, proxy.size.height * 0.52))
             }
-            .ignoresSafeArea()
         }
+        .ignoresSafeArea()
     }
 
     private var heroSymbol: String {
@@ -479,7 +476,7 @@ struct LocalMusicView: View {
     private func heroHeader(listing: LocalMusicListing, containerSize: CGSize) -> some View {
         let sleeveSize = heroSleeveSize(for: containerSize)
         let dark = colorScheme == .dark
-        let cardTint = dark ? Color.white.opacity(0.06) : Color.white.opacity(0.45)
+        let cardTint = dark ? Color(white: 0.08).opacity(0.84) : Color.white.opacity(0.65)
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let queue = listing.songs.isEmpty ? listing.sorted : listing.songs
         let playtime = listing.sorted.playtime
@@ -490,11 +487,11 @@ struct LocalMusicView: View {
             ZStack {
                 Image(systemName: heroSymbol)
                     .font(.system(size: sleeveSize * 0.34, weight: .bold))
-                    .foregroundStyle(Color.primary.opacity(dark ? 0.56 : 0.45))
+                    .foregroundStyle(Color.secondary.opacity(dark ? 0.78 : 0.65))
             }
             .frame(width: sleeveSize, height: sleeveSize)
             .liquidGlassSurface(in: shape, interactive: false, tint: cardTint, reduceBlur: settings.reduceDynamicBlur)
-            .shadow(color: .black.opacity(dark ? 0.38 : 0.12), radius: 18, y: 10)
+            .shadow(color: .black.opacity(dark ? 0.48 : 0.10), radius: 18, y: 10)
             .padding(.top, 8)
             .accessibilityHidden(true)
 

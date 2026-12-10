@@ -47,13 +47,14 @@ struct PillSegmentedControl<Value: Hashable>: View {
     }
 
     private var trackColor: Color {
-        Color(red: 0x76 / 255, green: 0x76 / 255, blue: 0x80 / 255)
-            .opacity(colorScheme == .dark ? 0.24 : 0.12)
+        colorScheme == .dark
+            ? Color(white: 0.08).opacity(0.84)
+            : Color(red: 0x76 / 255, green: 0x76 / 255, blue: 0x80 / 255).opacity(0.12)
     }
 
     private var pillColor: Color {
         colorScheme == .dark
-            ? Color(red: 0x63 / 255, green: 0x63 / 255, blue: 0x66 / 255)
+            ? Color(white: 0.22).opacity(0.88)
             : .white
     }
 
@@ -155,15 +156,15 @@ struct PillSegmentedControl<Value: Hashable>: View {
                     if selected {
                         let selectedShape = Capsule(style: .continuous)
                         selectedShape
-                            .fill(colorScheme == .dark ? Color.white.opacity(0.18) : pillColor.opacity(0.92))
+                            .fill(pillColor)
                             .overlay(
                                 selectedShape.strokeBorder(
-                                    colorScheme == .dark ? Color.white.opacity(0.28) : Color.black.opacity(0.08),
+                                    colorScheme == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.08),
                                     lineWidth: 0.65
                                 )
                             )
                             .shadow(
-                                color: colorScheme == .light ? Color.black.opacity(0.08) : .black.opacity(0.25),
+                                color: colorScheme == .light ? Color.black.opacity(0.08) : .black.opacity(0.32),
                                 radius: 3,
                                 y: 1
                             )

@@ -343,7 +343,7 @@ struct DetailSecondaryPill: View {
 
     var body: some View {
         let dark = colorScheme == .dark
-        let tint = dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04)
+        let tint = dark ? Color(white: 0.09).opacity(0.78) : Color.black.opacity(0.05)
         Button {
             Haptics.shared.play(haptic)
             action()
