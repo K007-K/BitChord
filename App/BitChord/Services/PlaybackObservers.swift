@@ -26,6 +26,8 @@ final class ScrobblingObserver: PlaybackEventObserver {
     private var networkTask: Task<Void, Never>?
     private var startedAtMs: Int64 = 0
     private var pendingStart: (song: Song, durationMs: Int64)?
+    private var currentDurationMs: Int64 = 0
+    private var armedDurationTrackID: String?
 
     init(
         settings: AppSettings,
@@ -158,6 +160,9 @@ final class ScrobblingObserver: PlaybackEventObserver {
             submitListenBrainzFinished(previous, endMs: previousPositionMs)
         }
         pendingStart = nil
+        let initialDurationMs = durationMs > 0 ? durationMs : ScrobbleTiming.parseDurationMs(song.durationText)
+        currentDurationMs = initialDurationMs
+        armedDurationTrackID = initialDurationMs > 0 ? song.queueEntryId : nil
         guard anyEnabled else { return }
         startedAtMs = Int64(Date().timeIntervalSince1970 * 1_000)
         Task { await tracker.updateConfiguration(configuration) }
@@ -171,29 +176,63 @@ final class ScrobblingObserver: PlaybackEventObserver {
             Task { await Self.flushPending(queue: queue, gate: gate, lastFM: lastFM, listenBrainz: listenBrainz) }
         }
         if isPlaying {
-            Task { await tracker.noteStarted(song: song, durationMs: durationMs > 0 ? durationMs : nil) }
+            Task { await tracker.noteStarted(song: song, durationMs: initialDurationMs > 0 ? initialDurationMs : nil) }
             submitListenBrainzPlayingNow(song)
         } else {
-            pendingStart = (song, durationMs)
+            pendingStart = (song, initialDurationMs)
         }
     }
 
     func playback(didChangePlaying isPlaying: Bool, song: Song, positionMs: Int64, durationMs: Int64) {
+        if durationMs > currentDurationMs { currentDurationMs = durationMs }
         guard anyEnabled else { return }
         let tracker = self.tracker
         if isPlaying, let pending = pendingStart, pending.song.videoId == song.videoId {
             pendingStart = nil
+            let effectiveDurationMs = durationMs > 0 ? durationMs : pending.durationMs
+            if effectiveDurationMs > currentDurationMs { currentDurationMs = effectiveDurationMs }
+            if effectiveDurationMs > 0 { armedDurationTrackID = song.queueEntryId }
             // The listen starts when it's heard, not when the row was restored paused (Android
             // stamps listenBrainzStartMs on the first play too).
             startedAtMs = Int64(Date().timeIntervalSince1970 * 1_000)
-            Task { await tracker.noteStarted(song: song, durationMs: durationMs > 0 ? durationMs : nil) }
+            Task { await tracker.noteStarted(song: song, durationMs: effectiveDurationMs > 0 ? effectiveDurationMs : nil) }
             submitListenBrainzPlayingNow(song)
             return
         }
-        Task { await tracker.notePlayingChanged(isPlaying: isPlaying, song: song, durationMs: durationMs > 0 ? durationMs : nil) }
+        let needsDurationArm = durationMs > 0 && armedDurationTrackID != song.queueEntryId
+        if needsDurationArm { armedDurationTrackID = song.queueEntryId }
+        Task {
+            await tracker.notePlayingChanged(isPlaying: isPlaying, song: song, durationMs: durationMs > 0 ? durationMs : nil)
+            if needsDurationArm {
+                await tracker.updateDurationIfUnknown(
+                    song: song,
+                    durationMs: durationMs,
+                    isPlaying: isPlaying,
+                    positionMs: positionMs
+                )
+            }
+        }
+    }
+
+    func playback(progress song: Song, positionMs: Int64, durationMs: Int64, isPlaying: Bool) {
+        if durationMs > currentDurationMs { currentDurationMs = durationMs }
+        guard anyEnabled, pendingStart == nil, durationMs > 0, armedDurationTrackID != song.queueEntryId else { return }
+        armedDurationTrackID = song.queueEntryId
+        let tracker = self.tracker
+        Task {
+            await tracker.updateDurationIfUnknown(
+                song: song,
+                durationMs: durationMs,
+                isPlaying: isPlaying,
+                positionMs: positionMs
+            )
+        }
     }
 
     func playbackDidStop() {
+        pendingStart = nil
+        currentDurationMs = 0
+        armedDurationTrackID = nil
         let tracker = self.tracker
         Task { await tracker.noteStopped() }
     }
@@ -217,7 +256,9 @@ final class ScrobblingObserver: PlaybackEventObserver {
         let start = startedAtMs
         let end = start + max(endMs, 0)
         let parsedDuration = ScrobbleTiming.parseDurationSeconds(song.durationText)
-        let durationSeconds = parsedDuration > 0 ? parsedDuration : nil
+        let decodedDuration = currentDurationMs > 0 ? Int(currentDurationMs / 1_000) : 0
+        let resolvedDuration = parsedDuration > 0 ? parsedDuration : decodedDuration
+        let durationSeconds = resolvedDuration > 0 ? resolvedDuration : nil
         let timestamp = max(start / 1_000, Int64(Date().timeIntervalSince1970) - 60)
         Task {
             let outcome = await client.submitFinishedOutcome(

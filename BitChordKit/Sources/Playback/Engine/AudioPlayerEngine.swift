@@ -213,7 +213,7 @@ public final class AudioPlayerEngine {
     #endif
     @ObservationIgnored var resumeAfterInterruption = false
 
-    @ObservationIgnored var isLoadingItem = false
+    @ObservationIgnored public internal(set) var isLoadingItem = false
     /// The item opened last and when it was asked for, until its first audio is logged: the one
     /// figure a slow start or a swap's silence is measured by.
     @ObservationIgnored var awaitingFirstAudio: (itemID: String, since: ContinuousClock.Instant)?

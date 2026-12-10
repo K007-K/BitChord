@@ -98,8 +98,36 @@ final class PlaybackSourceFactory {
     /// plain reopen. The tag makes the engine item new (the engine reuses an opened asset by id)
     /// and keys the cache entry apart, so an upgrade's bytes never land inside the copy it replaces.
     private var renditions: [String: (tag: String, stream: ResolvedStream?)] = [:]
-    /// The URL each upgrade slot (`<id>#hifi`) was last emptied for and filled from this session.
-    private var upgradeSlotOrigins: [AudioCacheKey: URL] = [:]
+    private struct UpgradeSlotOrigin: Equatable {
+        let url: URL
+        let origin: StreamOrigin
+        let mimeType: String?
+        let format: StreamFormat
+        let headers: [String: String]
+        let contentLength: Int64?
+        let expiresAt: Date?
+        let durationSeconds: Int?
+        let sourceConfigId: String?
+        let playlistText: String?
+
+        init(stream: ResolvedStream) {
+            url = stream.url
+            origin = stream.origin
+            mimeType = stream.mimeType
+            format = stream.format
+            headers = stream.headers
+            contentLength = stream.contentLength
+            expiresAt = stream.expiresAt
+            durationSeconds = stream.durationSeconds
+            sourceConfigId = stream.sourceConfigId
+            playlistText = SourcePlaylistLoader.handles(stream.url)
+                ? SourceManifestFiles.standard.playlistText(for: stream.url)
+                : nil
+        }
+    }
+
+    /// The stream identity each upgrade slot (`<id>#hifi`) was last emptied for and filled from this session.
+    private var upgradeSlotOrigins: [AudioCacheKey: UpgradeSlotOrigin] = [:]
     /// The cache key each video id's playing copy was last opened under, for Automix's
     /// `cacheKey(of:)`. Written from the asset factories, read from the analyzer's queue.
     let playingKeys = PlayingCacheKeys()
@@ -411,15 +439,17 @@ final class PlaybackSourceFactory {
     /// whose bytes are the copy's own and would be paid for twice; and the entry the row is playing.
     func emptyUpgradeSlot(for song: Song, stream: ResolvedStream, tag: String) async {
         let key = AudioCacheKey(trackID: song.videoId, rendition: tag)
-        guard let cache, upgradeSlotOrigins[key] != stream.url, playingKeys.key(for: song.videoId) != key.rawValue else { return }
+        let origin = UpgradeSlotOrigin(stream: stream)
+        guard let cache, upgradeSlotOrigins[key] != origin, playingKeys.key(for: song.videoId) != key.rawValue else { return }
         await cache.discardRendition(key)
-        upgradeSlotOrigins[key] = stream.url
+        upgradeSlotOrigins[key] = origin
     }
 
-    /// The upgrade slot this session filled from `stream`'s URL, if any: where a shelved copy's
-    /// bytes already are, so proving it again reads them instead of fetching them into the other slot.
+    /// The upgrade slot this session filled from `stream`, if any: where a shelved copy's bytes
+    /// already are, so proving it again reads them instead of fetching them into the other slot.
     func upgradeSlot(holding stream: ResolvedStream, for song: Song) -> AudioCacheKey? {
-        upgradeSlotOrigins.first { $0.key.trackID == song.videoId && $0.value == stream.url }?.key
+        let origin = UpgradeSlotOrigin(stream: stream)
+        return upgradeSlotOrigins.first { $0.key.trackID == song.videoId && $0.value == origin }?.key
     }
 
     /// The upgrade rendition's header, pulled onto disk before the proof and the swap. Android warms

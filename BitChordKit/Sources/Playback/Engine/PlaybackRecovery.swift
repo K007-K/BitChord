@@ -23,12 +23,15 @@ public struct PlaybackError: Error, Hashable, Sendable, CustomStringConvertible 
     public var isPermanent: Bool
     /// How many times this item has failed since it became current.
     public var attempt: Int
+    /// Whether the engine is about to retry this item automatically.
+    public var willRetry: Bool
 
-    public init(itemID: String, message: String, isPermanent: Bool = false, attempt: Int = 1) {
+    public init(itemID: String, message: String, isPermanent: Bool = false, attempt: Int = 1, willRetry: Bool = false) {
         self.itemID = itemID
         self.message = message
         self.isPermanent = isPermanent
         self.attempt = attempt
+        self.willRetry = willRetry
     }
 
     public var description: String { message }

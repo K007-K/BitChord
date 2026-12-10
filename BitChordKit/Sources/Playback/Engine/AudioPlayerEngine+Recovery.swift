@@ -65,7 +65,7 @@ extension AudioPlayerEngine {
         preloadTask?.cancel()
         guard let wait = recovery.recordReset() else {
             PlaybackLog.warning("media services are still down; \(item.id) waits for them or for play", about: item.trackID)
-            lastError = PlaybackError(itemID: item.id, message: "Playback failed: \(Self.describe(error))", attempt: recovery.attemptCount(for: item.id))
+            lastError = PlaybackError(itemID: item.id, message: "Playback failed: \(Self.describe(error))", attempt: recovery.attemptCount(for: item.id), willRetry: false)
             delegate?.audioPlayerEngine(self, didFail: lastError!, willRetry: false)
             isLoadingItem = false
             updatePlayingState()
@@ -88,7 +88,7 @@ extension AudioPlayerEngine {
         let message = "Playback failed: \(verdict ?? Self.describe(error))"
         switch decision {
         case .retry(let attempt):
-            lastError = PlaybackError(itemID: item.id, message: message, isPermanent: false, attempt: attempt)
+            lastError = PlaybackError(itemID: item.id, message: message, isPermanent: false, attempt: attempt, willRetry: true)
             delegate?.audioPlayerEngine(self, didFail: lastError!, willRetry: true)
             let sourceRecovery = self.sourceRecovery
             let generation = loadGeneration
@@ -111,7 +111,7 @@ extension AudioPlayerEngine {
                 self.openItem(reopened, at: position, reason: nil)
             }
         case .giveUp(let skipReason, let attempt):
-            lastError = PlaybackError(itemID: item.id, message: message, isPermanent: verdict != nil, attempt: attempt)
+            lastError = PlaybackError(itemID: item.id, message: message, isPermanent: verdict != nil, attempt: attempt, willRetry: false)
             delegate?.audioPlayerEngine(self, didFail: lastError!, willRetry: false)
             if let verdict {
                 PlaybackLog.warning("\(item.id) cannot be played: \(verdict)", about: item.trackID)
