@@ -99,6 +99,7 @@ extension AudioPlayerEngine: CrossfadeHost {
             active.rate = rate
             standby.rate = rate
         }
+        syncBackgroundLoops()
     }
 
     func mixInProgressChanged(_ inProgress: Bool) {

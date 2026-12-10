@@ -521,7 +521,11 @@ final class PlaybackDeck: TransitionDeck {
         if hasEnded {
             hasEnded = false
             seek(to: 0)
+            return
         }
+        // If a seek is already in flight (for instance `PlayerController.playNow()` seeking back to 0
+        // from an ended state), `seekFinished(_:)` starts playback once the seek lands.
+        guard pendingSeek == nil else { return }
         startPlayer()
     }
 
@@ -556,6 +560,7 @@ final class PlaybackDeck: TransitionDeck {
     }
 
     func seek(to time: TimeInterval, completion: (@MainActor (Bool) -> Void)? = nil) {
+        currentItemChanged()
         guard let entry = current else { return }
         hasEnded = false
         pendingSeek = time
@@ -583,6 +588,9 @@ final class PlaybackDeck: TransitionDeck {
         attemptPreroll()
         startIfBuffered()
         resumeIfBytesArrived()
+        if wantsToPlay, !isHeldForBytes, failure == nil, player.timeControlStatus == .paused {
+            startPlayer()
+        }
     }
 
     // MARK: - Bytes still arriving
@@ -742,15 +750,17 @@ final class PlaybackDeck: TransitionDeck {
                     }
                 }
             },
-            // Bytes arriving while the player waits are what lets it start (see `startIfBuffered`).
+            // Bytes arriving while the player waits are what lets it start (see `startIfBuffered`),
+            // and what ends a byte hold.
             entry.playerItem.observe(\.loadedTimeRanges, options: [.new]) { [weak self] _, _ in
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.startIfBuffered() } }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        self?.startIfBuffered()
+                        self?.resumeIfBytesArrived()
+                    }
+                }
             },
         ]
-        // Bytes arriving are what ends a hold.
-        itemObservations[key]?.append(entry.playerItem.observe(\.loadedTimeRanges, options: [.new]) { [weak self] _, _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.resumeIfBytesArrived() } }
-        })
         let center = NotificationCenter.default
         itemNotifications[key] = [
             center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: entry.playerItem, queue: .main) { [weak self, weak entry] _ in

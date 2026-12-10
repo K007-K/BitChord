@@ -1344,6 +1344,10 @@ extension PlayerController: AudioPlayerEngineDelegate {
         observers.values.forEach { $0.playback(progress: song, positionMs: positionMs, durationMs: durationMs, isPlaying: checkpoint.isPlaying) }
     }
 
+    func audioPlayerEngineDidCancelSleepTimer(_ engine: AudioPlayerEngine) {
+        queue.sleepTimer?.cancel()
+    }
+
     /// Lock screen, Control Center, AirPods, CarPlay. Next/previous go through the queue; the heart
     /// rates the track; transport is held while a Listen Together host has control.
     func handleRemoteCommand(_ command: RemoteCommand) -> RemoteCommandResult {

@@ -125,12 +125,21 @@ public final class AudioPlayerEngine {
     /// Crossfade length in seconds, 0 (off) to 12.
     public var crossfadeDuration: TimeInterval {
         get { storedCrossfade }
-        set { storedCrossfade = min(max(newValue, Self.crossfadeRange.lowerBound), Self.crossfadeRange.upperBound) }
+        set {
+            storedCrossfade = min(max(newValue, Self.crossfadeRange.lowerBound), Self.crossfadeRange.upperBound)
+            syncBackgroundLoops()
+        }
     }
 
     /// Let ``transitionPlanner`` time each transition. Independent of ``crossfadeDuration``, which it
     /// only uses as the fallback length.
-    public var automixEnabled = false
+    public var automixEnabled = false {
+        didSet {
+            guard automixEnabled != oldValue else { return }
+            if !automixEnabled { transitionWindow = nil }
+            syncBackgroundLoops()
+        }
+    }
 
     /// Skip silent intros, outros and gaps of a second or more.
     public var skipSilence: Bool {
@@ -212,6 +221,9 @@ public final class AudioPlayerEngine {
     @ObservationIgnored var clockWatch: (entry: DeckEntry, from: TimeInterval, since: ContinuousClock.Instant, after: String)?
     @ObservationIgnored var loadGeneration = 0
     @ObservationIgnored var loadTask: Task<Void, Never>?
+    /// A failure on an incoming gaplessly-advanced item captured while `itemEnded(_:)`'s async
+    /// cache check is still deciding whether the previous item ended genuinely.
+    @ObservationIgnored var pendingAdvancedFailure: (itemID: String, generation: Int, error: Error)?
     /// The ``loadTask`` waiting to reopen after a media-services reset an item reported, which the
     /// other items reporting the same reset don't start again.
     @ObservationIgnored var resetWait: Task<Void, Never>?
@@ -275,8 +287,7 @@ public final class AudioPlayerEngine {
             audioSession = AudioSessionController { [weak self] event in self?.handleAudioSessionEvent(event) }
         }
         #endif
-        startTicker()
-        startSampler()
+        syncBackgroundLoops()
     }
 
     /// Stops playback and releases the players, the system registrations and every background task.
@@ -286,6 +297,9 @@ public final class AudioPlayerEngine {
         cancelSwap()
         crossfade.release()
         [loadTask, preloadTask, armTask, statsTask, sleepTask, tickerTask, samplerTask].forEach { $0?.cancel() }
+        tickerTask = nil
+        samplerTask = nil
+        pendingAdvancedFailure = nil
         silenceScans.values.forEach { $0.cancel() }
         silenceScans.removeAll()
         deckA.invalidate()
@@ -303,13 +317,34 @@ public final class AudioPlayerEngine {
         }
     }
 
+    private var shouldRunTicker: Bool {
+        playWhenReady || isPlaying || crossfade.isTransitioning
+    }
+
+    /// Starts or cancels background polling tasks to match active playback / transition work so
+    /// paused and idle states do not wake every 0.25 s or 5 s.
+    func syncBackgroundLoops() {
+        if shouldRunTicker {
+            if tickerTask == nil { startTicker() }
+        } else {
+            tickerTask?.cancel()
+            tickerTask = nil
+        }
+        if isPlaying {
+            if samplerTask == nil { startSampler() }
+        } else {
+            samplerTask?.cancel()
+            samplerTask = nil
+        }
+    }
+
     /// The crossfade controller's clock: its phase decides how soon it wants to be asked again.
     private func startTicker() {
         tickerTask = Task { [weak self] in
             while !Task.isCancelled {
                 let step: TimeInterval
                 do {
-                    guard let engine = self else { return }
+                    guard let engine = self, engine.shouldRunTicker else { return }
                     step = engine.crossfade.tick()
                 }
                 try? await Task.sleep(for: .seconds(step))
@@ -324,7 +359,7 @@ public final class AudioPlayerEngine {
         samplerTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(interval))
-                guard let engine = self else { return }
+                guard !Task.isCancelled, let engine = self else { return }
                 guard engine.isPlaying else { continue }
                 engine.checkpoint()
                 engine.sampleStats()
@@ -343,6 +378,7 @@ public final class AudioPlayerEngine {
         crossfade.onSkipRequested()
         if let play { setPlayWhenReady(play) }
         hasEnded = false
+        pendingAdvancedFailure = nil
         if start <= 0, active.current?.item.id == currentItem?.id, let queued = active.queued, queued.item.id == item.id,
            let entry = active.advanceToQueued() {
             if playWhenReady {
@@ -452,6 +488,7 @@ public final class AudioPlayerEngine {
         crossfade.onSkipRequested()
         crossfade.release()
         loadGeneration += 1
+        pendingAdvancedFailure = nil
         [loadTask, preloadTask, armTask, statsTask].forEach { $0?.cancel() }
         active.pause()
         active.clear()
@@ -512,11 +549,13 @@ public final class AudioPlayerEngine {
     }
 
     public func cancelSleepTimer() {
+        let hadTimer = sleepTimer != nil
         sleepTask?.cancel()
         sleepTask = nil
         sleepTimer = nil
         updateAdvancePolicy()
         crossfade.onSleepTimerCleared()
+        if hadTimer { delegate?.audioPlayerEngineDidCancelSleepTimer(self) }
     }
 
     /// How long until the sleep timer pauses playback; nil when none is set or it waits for the
@@ -563,6 +602,7 @@ public final class AudioPlayerEngine {
         #if os(iOS)
         if value { audioSession?.activate() }
         #endif
+        syncBackgroundLoops()
     }
 
     func pausePlayback() {
@@ -600,6 +640,7 @@ public final class AudioPlayerEngine {
         }
         let waitingOnItem = active.isWaiting || status == .unknown
         isBuffering = currentItem != nil && (isLoadingItem || (playWhenReady && !hasEnded && waitingOnItem))
+        syncBackgroundLoops()
     }
 
     func checkpoint() {

@@ -149,10 +149,13 @@ final class AudioSessionController {
     private func observe() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { [weak self] note in
-            guard let event = Self.interruptionEvent(note.userInfo) else { return }
+            let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
+            let event = Self.interruptionEvent(note.userInfo)
+            guard began || event != nil else { return }
             MainActor.assumeIsolated {
-                if case .interruptionBegan = event { self?.isActive = false }
-                self?.onEvent(event)
+                // Any interruption start — including `.appWasSuspended` — leaves the session inactive.
+                if began { self?.isActive = false }
+                if let event { self?.onEvent(event) }
             }
         })
         observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) { [weak self] note in
