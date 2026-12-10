@@ -40,6 +40,8 @@
 		<string>sidestore</string>
 		<string>apple-magnifier</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

@@ -1,5 +1,8 @@
 // Widgets settings screen: live visual previews of Artwork, Glass, Vinyl, Minimal, and Lock Screen widgets with App Group diagnostics.
 
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 import BitChordCore
 import os
 import PhotosUI
@@ -15,6 +18,8 @@ struct WidgetsScreen: View {
 
     @State private var selectedStyle: WidgetStyle = WidgetStyle.loadPreferred()
     @State private var selectedLockStyle: LockWidgetStyle = LockWidgetStyle.loadPreferred()
+    @State private var liveActivityEnabled: Bool = AppSettings.shared.liveActivityEnabled
+    @State private var systemLiveActivitiesAllowed: Bool = true
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
     @State private var refreshNotice: String?
@@ -62,6 +67,9 @@ struct WidgetsScreen: View {
             } else {
                 connectionStatusSection
             }
+
+            // MARK: - Live Activity & Dynamic Island
+            liveActivitySection
 
             // MARK: - Transparent Idle Background
             transparentIdleSection
@@ -243,10 +251,17 @@ struct WidgetsScreen: View {
         .onAppear {
             selectedStyle = WidgetStyle.loadPreferred()
             selectedLockStyle = LockWidgetStyle.loadPreferred()
+            liveActivityEnabled = AppSettings.shared.liveActivityEnabled
+            #if canImport(ActivityKit)
+            systemLiveActivitiesAllowed = ActivityAuthorizationInfo().areActivitiesEnabled
+            #endif
             wallpaperConfig = WidgetWallpaperConfig.load()
             hasWallpaper = WidgetWallpaperStore.hasWallpaper
             loadLiveSnapshot()
             refreshWallpaperPreviews()
+        }
+        .onChange(of: liveActivityEnabled) { _, next in
+            AppSettings.shared.liveActivityEnabled = next
         }
         .onChange(of: selectedStyle) { _, next in
             next.savePreferred()
@@ -268,6 +283,36 @@ struct WidgetsScreen: View {
     }
 
     // MARK: - Sections
+
+    private var liveActivitySection: some View {
+        Section {
+            Toggle("Dynamic Island & Live Activity", isOn: $liveActivityEnabled)
+                .tint(AppTheme.switchTint)
+            if liveActivityEnabled && !systemLiveActivitiesAllowed {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Live Activities are disabled for BitChord in iOS Settings.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            Link("Open iOS Settings", destination: url)
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        } header: {
+            Label("Live Activity", systemImage: "platter.filled.top.and.arrow.up.iphone")
+                .textCase(nil)
+                .font(.subheadline.weight(.semibold))
+        } footer: {
+            Text("Shows playback controls, live progress, and cover art in the Dynamic Island and on your Lock Screen while listening.")
+                .font(.footnote)
+        }
+    }
 
     private var transparentIdleSection: some View {
         Section {

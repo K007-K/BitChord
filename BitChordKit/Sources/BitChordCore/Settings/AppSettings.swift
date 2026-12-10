@@ -343,6 +343,11 @@ public final class AppSettings {
         didSet { write(.lastPlayerScreen, lastPlayerScreen.rawValue) }
     }
 
+    /// Shows the playing track and controls in Dynamic Island and Lock Screen Live Activities.
+    public var liveActivityEnabled: Bool = true {
+        didSet { write(.liveActivityEnabled, liveActivityEnabled) }
+    }
+
     // MARK: Canvas
 
     /// A looping video behind the cover when one is published for the track.
@@ -997,6 +1002,7 @@ public final class AppSettings {
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
+        liveActivityEnabled = readBool(.liveActivityEnabled, default: true)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
         canvasOverCellular = readBool(.canvasOverCellular, default: false)

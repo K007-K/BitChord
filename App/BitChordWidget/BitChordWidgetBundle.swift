@@ -14,6 +14,10 @@ struct BitChordWidgetBundle: WidgetBundle {
         NowPlayingLockInlineWidget()
         NowPlayingLockCircularWidget()
         NowPlayingLockRectangularWidget()
+        // --- Live Activity (Dynamic Island + Lock Screen Now Playing Banner) ---
+        #if canImport(ActivityKit)
+        PlaybackLiveActivity()
+        #endif
     }
 }
 

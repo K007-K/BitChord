@@ -262,6 +262,7 @@ final class AppModel {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var observers: [PlaybackEventObserver] = []
     @ObservationIgnored private var widgetObserver: WidgetSnapshotObserver?
+    @ObservationIgnored private var liveActivityController: LiveActivityController?
     @ObservationIgnored private var trackers: [ChangeTracker] = []
     @ObservationIgnored private var outputRouteTask: Task<Void, Never>?
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
@@ -512,8 +513,20 @@ final class AppModel {
             artworkWarmer.schedule(PlayerArtworkWarmer.neighbours(in: player.queueState))
         })
 
+        let liveActivity = LiveActivityController(settings: settings)
+        self.liveActivityController = liveActivity
         let widgetSnapshotObserver = WidgetSnapshotObserver(player: player)
+        widgetSnapshotObserver.onSnapshotUpdated = { snapshot, hasVerified, justSaved in
+            liveActivity.sync(snapshot: snapshot, hasVerifiedArtwork: hasVerified, artworkJustSaved: justSaved)
+        }
         self.widgetObserver = widgetSnapshotObserver
+        trackers.append(ChangeTracker.track({ [settings] in settings.liveActivityEnabled }, initial: false) { [weak self] enabled in
+            if enabled {
+                self?.widgetObserver?.flushReload()
+            } else {
+                self?.liveActivityController?.end()
+            }
+        })
         let observers: [PlaybackEventObserver] = [
             ScrobblingObserver(settings: settings, network: network),
             DiscordPresenceObserver(

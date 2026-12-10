@@ -62,6 +62,7 @@ extension AppSettings {
         case fullBleedArtwork = "full_bleed_artwork"
         case legacyMeshGradient = "legacy_mesh_gradient"
         case lastPlayerScreen = "last_player_screen"
+        case liveActivityEnabled = "live_activity_enabled"
 
         // Canvas
         case animatedCanvas = "animated_canvas"
