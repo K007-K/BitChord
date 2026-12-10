@@ -6,50 +6,44 @@ import WidgetKit
 
 // MARK: - Style background helpers
 
-/// Translucent album-tinted frost backdrop used by the Liquid Glass style.
+/// Translucent album-tinted smoked glass backdrop used by the Liquid Glass style.
 struct GlassBackground: View {
     var art: WidgetArt?
 
     var body: some View {
-        ZStack {
-            if let art {
+        Color.clear
+            .overlay {
+                if let art {
+                    ZStack {
+                        LinearGradient(
+                            colors: [
+                                Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue).opacity(0.40),
+                                Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue).opacity(0.30),
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        Image(uiImage: art.body)
+                            .resizable()
+                            .widgetAccentedArt()
+                            .scaledToFill()
+                            .opacity(0.46)
+                    }
+                }
+            }
+            .overlay {
                 LinearGradient(
                     colors: [
-                        Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue).opacity(0.42),
-                        Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue).opacity(0.32),
+                        Color.white.opacity(0.11),
+                        Color.white.opacity(0.03),
+                        Color.black.opacity(art == nil ? 0.22 : 0.30),
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
-                Image(uiImage: art.body)
-                    .resizable()
-                    .widgetAccentedArt()
-                    .scaledToFill()
-                    .opacity(0.58)
-            } else {
-                RadialGradient(
-                    colors: [
-                        WidgetPalette.crimson.opacity(0.18),
-                        .clear,
-                    ],
-                    center: .topTrailing,
-                    startRadius: 8,
-                    endRadius: 180
-                )
             }
-
-            LinearGradient(
-                colors: [
-                    Color.white.opacity(0.20),
-                    Color.white.opacity(0.06),
-                    Color.black.opacity(art == nil ? 0.10 : 0.22),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-        .clipped()
-        .accessibilityHidden(true)
+            .clipped()
+            .accessibilityHidden(true)
     }
 }
 
@@ -213,23 +207,19 @@ struct StyledCompactContent: View {
         case .glass:
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
-                    ArtThumbnail(art: art, size: 50, corner: 12, translucentEmpty: true)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(.white.opacity(0.22), lineWidth: 0.75)
-                        }
-                        .shadow(color: .black.opacity(0.32), radius: 6, y: 3)
+                    ArtThumbnail(art: art, size: 44, corner: 11, translucentEmpty: true)
+                        .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
                     Spacer(minLength: 0)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
                 Text(face.title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 if face.hasTrack, let artist = face.artist {
                     Text(artist)
-                        .font(.system(size: 11.5, weight: .regular))
+                        .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(.white.opacity(0.76))
                         .lineLimit(1)
                 }
@@ -239,66 +229,66 @@ struct StyledCompactContent: View {
                     height: 2.5
                 )
                 .padding(.top, 4)
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
                 HStack {
                     WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill",
                                   label: SharedStrings.widgetPrevious,
-                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 14, height: 32, fillsWidth: false)
+                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 13.5, height: 30, fillsWidth: false)
                     Spacer(minLength: 0)
                     WidgetPlayControl(
                         face: face,
-                        appearance: .frostedCircle(size: 32),
-                        glyphSize: 13
+                        appearance: .frostedCircle(size: 30),
+                        glyphSize: 12.5
                     )
                     Spacer(minLength: 0)
                     WidgetControl(intent: NextTrackIntent(), symbol: "forward.fill",
                                   label: SharedStrings.widgetNext,
-                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 14, height: 32, fillsWidth: false)
+                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 13.5, height: 30, fillsWidth: false)
                 }
             }
-            .padding(13)
+            .padding(11)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
         case .minimal:
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
-                    ArtThumbnail(art: art, size: 50, corner: 11, translucentEmpty: !face.hasTrack)
+                    ArtThumbnail(art: art, size: 44, corner: 10, translucentEmpty: !face.hasTrack)
                         .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
                     Spacer(minLength: 0)
                     Image(systemName: "waveform")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(WidgetPalette.crimson)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
                 Text(face.title)
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 13.5, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 if face.hasTrack, let artist = face.artist {
                     Text(artist)
-                        .font(.system(size: 11.5, weight: .regular))
+                        .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(.white.opacity(0.68))
                         .lineLimit(1)
                 }
-                Spacer(minLength: 4)
+                Spacer(minLength: 2)
                 HStack {
                     WidgetControl(intent: PreviousTrackIntent(), symbol: "backward.fill",
                                   label: SharedStrings.widgetPrevious,
-                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 14, height: 32, fillsWidth: false)
+                                  opacity: face.opacity(.previous), isLive: face.hasTrack, glyph: 13.5, height: 30, fillsWidth: false)
                     Spacer(minLength: 0)
                     WidgetPlayControl(
                         face: face,
-                        appearance: .minimalCapsule(width: 44, height: 28),
-                        glyphSize: 13
+                        appearance: .minimalCapsule(width: 42, height: 28),
+                        glyphSize: 12.5
                     )
                     Spacer(minLength: 0)
                     WidgetControl(intent: NextTrackIntent(), symbol: "forward.fill",
                                   label: SharedStrings.widgetNext,
-                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 14, height: 32, fillsWidth: false)
+                                  opacity: face.opacity(.next), isLive: face.hasTrack, glyph: 13.5, height: 30, fillsWidth: false)
                 }
             }
-            .padding(13)
+            .padding(11)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
 
         case .vinyl:
@@ -397,6 +387,9 @@ struct StyledWideContent: View {
                             Text("BitChord")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.60))
+                        }
+                        if !face.hasTrack {
+                            Spacer(minLength: 0)
                         }
                     } else {
                         Spacer(minLength: 0)
@@ -783,13 +776,14 @@ struct LargeWidgetView: View {
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var entryDate: Date = .now
     var idleWallpaper: UIImage? = nil
     var idleDimOpacity: Double = 0.16
 
     static let artworkBand: CGFloat = 114
 
     var body: some View {
-        let face = WidgetFace(snapshot)
+        let face = WidgetFace(snapshot, at: entryDate)
         let likeTint = (face.hasTrack && face.isLiked) ? WidgetPalette.crimson : .white
 
         Group {
@@ -813,7 +807,7 @@ struct LargeWidgetView: View {
                     }
                     WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.92), height: 3)
                         .padding(.top, 2)
-                    fiveButtonTransport(face: face, likeTint: likeTint, playAppearance: .frostedCircle(size: 42), playGlyph: 17)
+                    fiveButtonTransport(face: face, likeTint: likeTint, playAppearance: .solidWhiteCircle(size: 42), playGlyph: 17)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 14)
@@ -1450,24 +1444,14 @@ private struct LockProgressTrack: View {
     var canvas: WidgetCanvas
 
     var body: some View {
-        if canvas == .widgetKit, let interval = face.timerInterval {
-            ProgressView(timerInterval: interval, countsDown: false) {
-                EmptyView()
-            } currentValueLabel: {
-                EmptyView()
-            }
-            .progressViewStyle(.linear)
-            .labelsHidden()
-            .tint(.white)
-            .scaleEffect(x: 1, y: max(0.75, height / 4.0), anchor: .center)
-            .frame(height: height)
-            .clipShape(Capsule())
-            .widgetAccentable()
-            .accessibilityHidden(true)
-        } else {
-            WidgetProgressBar(progress: face.hasTrack ? face.progress : 0, tint: .white.opacity(0.96), height: height, trackOpacity: 0.28)
-                .widgetAccentable()
-        }
+        // Avoid ProgressView(timerInterval:) inside WidgetRenderer scenes due to SwiftUI LinearProgressViewStyle NaN origin crashes.
+        WidgetProgressBar(
+            progress: face.hasTrack ? face.progress : 0,
+            tint: .white.opacity(0.96),
+            height: height,
+            trackOpacity: 0.28
+        )
+        .widgetAccentable()
     }
 }
 

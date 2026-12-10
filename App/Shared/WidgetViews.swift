@@ -377,8 +377,8 @@ struct WidgetPlayControl: View {
 
 extension View {
     /// Draws widget backgrounds directly behind foreground content over an opaque `.black` containerBackground on WidgetKit
-    /// unless `useGlassContainer` is true, in which case the background renders inside a frosted `.ultraThinMaterial`
-    /// `containerBackground` with a subtle specular rim.
+    /// unless `useGlassContainer` is true, in which case the background renders inside a dark-forced `.ultraThinMaterial`
+    /// `containerBackground` so Liquid Glass never turns blinding white in iOS Light Mode.
     @ViewBuilder
     func widgetBackground<Background: View>(
         _ canvas: WidgetCanvas,
@@ -391,13 +391,22 @@ extension View {
             if useGlassContainer {
                 self.containerBackground(for: .widget) {
                     ZStack {
+                        Color.black.opacity(0.38)
                         Rectangle().fill(.ultraThinMaterial)
                         background()
                     }
+                    .environment(\.colorScheme, .dark)
                     .overlay {
                         if borderOpacity > 0 {
                             ContainerRelativeShape()
-                                .strokeBorder(.white.opacity(borderOpacity), lineWidth: 1)
+                                .strokeBorder(
+                                    LinearGradient(
+                                        colors: [.white.opacity(borderOpacity), .white.opacity(borderOpacity * 0.22)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    lineWidth: 1
+                                )
                         }
                     }
                 }
@@ -412,9 +421,11 @@ extension View {
             self.background {
                 if useGlassContainer {
                     ZStack {
+                        Color.black.opacity(0.38)
                         Rectangle().fill(.ultraThinMaterial)
                         background()
                     }
+                    .environment(\.colorScheme, .dark)
                 } else {
                     background()
                 }
@@ -423,7 +434,20 @@ extension View {
             .overlay {
                 if borderOpacity > 0 {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(.white.opacity(borderOpacity), lineWidth: 1)
+                        .strokeBorder(
+                            useGlassContainer
+                                ? LinearGradient(
+                                    colors: [.white.opacity(borderOpacity), .white.opacity(borderOpacity * 0.22)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                                : LinearGradient(
+                                    colors: [.white.opacity(borderOpacity), .white.opacity(borderOpacity)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                            lineWidth: 1
+                        )
                 }
             }
         }
@@ -475,13 +499,14 @@ struct CompactWidgetView: View {
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var entryDate: Date = .now
     var idleWallpaper: UIImage? = nil
     var idleDimOpacity: Double = 0.16
 
     static let band: CGFloat = 72
 
     var body: some View {
-        let face = WidgetFace(snapshot)
+        let face = WidgetFace(snapshot, at: entryDate)
         StyledCompactContent(face: face, art: art, style: style)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .styleBackground(
@@ -502,13 +527,14 @@ struct WideWidgetView: View {
     var art: WidgetArt?
     var style: WidgetStyle = .artwork
     var canvas: WidgetCanvas = .widgetKit
+    var entryDate: Date = .now
     var idleWallpaper: UIImage? = nil
     var idleDimOpacity: Double = 0.16
 
     static let band: CGFloat = 64
 
     var body: some View {
-        let face = WidgetFace(snapshot)
+        let face = WidgetFace(snapshot, at: entryDate)
         StyledWideContent(face: face, art: art, style: style)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .styleBackground(

@@ -15,6 +15,7 @@ import WidgetKit
 struct WidgetsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
+    @Environment(PlayerController.self) private var player
 
     @State private var selectedStyle: WidgetStyle = WidgetStyle.loadPreferred()
     @State private var selectedLockStyle: LockWidgetStyle = LockWidgetStyle.loadPreferred()
@@ -22,6 +23,8 @@ struct WidgetsScreen: View {
     @State private var systemLiveActivitiesAllowed: Bool = true
     @State private var liveSnapshot: NowPlayingSnapshot?
     @State private var liveArt: WidgetArt?
+    @State private var playerSnapshot: NowPlayingSnapshot?
+    @State private var playerArt: WidgetArt?
     @State private var refreshNotice: String?
     @State private var wallpaperConfig: WidgetWallpaperConfig = WidgetWallpaperConfig.load()
     @State private var hasWallpaper: Bool = WidgetWallpaperStore.hasWallpaper
@@ -31,7 +34,7 @@ struct WidgetsScreen: View {
 
     private static let logger = Logger(subsystem: "com.music.bitchord", category: "WidgetsScreen")
 
-    private static let fallbackArt: WidgetArt? = WidgetArt.makeSampleArt()
+    private static let fallbackArt: WidgetArt? = WidgetArt.sharedSampleArt
 
     private static var fallbackSnapshot: NowPlayingSnapshot {
         NowPlayingSnapshot(
@@ -51,12 +54,32 @@ struct WidgetsScreen: View {
         )
     }
 
+    private var activePreviewSnapshot: NowPlayingSnapshot? {
+        liveSnapshot ?? WidgetSnapshotObserver.snapshot(of: player) ?? playerSnapshot
+    }
+
     private var previewSnapshot: NowPlayingSnapshot {
-        liveSnapshot ?? Self.fallbackSnapshot
+        activePreviewSnapshot ?? Self.fallbackSnapshot
     }
 
     private var previewArt: WidgetArt? {
-        liveSnapshot != nil ? (liveArt ?? Self.fallbackArt) : Self.fallbackArt
+        guard activePreviewSnapshot != nil else { return Self.fallbackArt }
+        if liveSnapshot != nil {
+            return liveArt ?? playerArt ?? Self.fallbackArt
+        }
+        return playerArt ?? Self.fallbackArt
+    }
+
+    private var previewHeaderTitle: String {
+        if liveSnapshot != nil { return "Live Track Preview" }
+        if playerSnapshot != nil { return "Loaded Track Preview" }
+        return "Studio Sample Preview"
+    }
+
+    private var previewHeaderDetail: String {
+        if liveSnapshot != nil { return previewSnapshot.title }
+        if playerSnapshot != nil { return "\(previewSnapshot.title) · Press Play to sync Home Screen" }
+        return "Play any song to preview with your active cover art"
     }
 
     var body: some View {
@@ -86,10 +109,8 @@ struct WidgetsScreen: View {
 
                 VStack(spacing: 18) {
                     previewLabel(
-                        title: liveSnapshot == nil ? "Studio Sample Preview" : "Live Track Preview",
-                        detail: liveSnapshot == nil
-                            ? "Play any song to preview with your active cover art"
-                            : previewSnapshot.title
+                        title: previewHeaderTitle,
+                        detail: previewHeaderDetail
                     )
 
                     HStack(spacing: 12) {
@@ -276,9 +297,19 @@ struct WidgetsScreen: View {
             refreshWallpaperPreviews()
             syncAndReloadWidgets(reason: "Updated transparent idle background")
         }
+        .onChange(of: player.isPlaying) { _, _ in
+            loadLiveSnapshot()
+        }
+        .onChange(of: player.shuffleEnabled) { _, _ in
+            loadLiveSnapshot()
+        }
         .task(id: selectedPhotoItem) {
             guard let item = selectedPhotoItem else { return }
             await importWallpaperScreenshot(from: item)
+        }
+        .task(id: player.currentSong?.videoId) {
+            loadLiveSnapshot()
+            await refreshPlayerPreviewArt()
         }
     }
 
@@ -551,6 +582,25 @@ struct WidgetsScreen: View {
         let snapshot = NowPlayingSnapshot.load()
         liveSnapshot = snapshot
         liveArt = WidgetArt.load(for: snapshot)
+        playerSnapshot = WidgetSnapshotObserver.snapshot(of: player)
+    }
+
+    private func refreshPlayerPreviewArt() async {
+        guard let song = player.currentSong else {
+            playerArt = nil
+            return
+        }
+        if let urlString = song.artworkAt(ArtworkSize.player),
+           let url = URL(string: urlString),
+           let fetched = await ArtworkImageCache.shared.image(for: url),
+           !Task.isCancelled,
+           let baked = WidgetArt.make(from: fetched) {
+            playerArt = baked
+            return
+        }
+        if !Task.isCancelled {
+            playerArt = WidgetArt.load(for: NowPlayingSnapshot.load())
+        }
     }
 
     private func syncAndReloadWidgets(reason: String) {

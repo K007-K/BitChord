@@ -1,5 +1,6 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import ImageIO
 import UIKit
 
 /// The pictures a widget draws, baked once per track (ports widget/MediaWidgetArt.kt).
@@ -30,33 +31,88 @@ struct WidgetArt {
     /// Perceived brightness (0...1) used to adapt contrast overlay opacity automatically.
     var luminance: Double
 
-    /// Longest side kept for widget snapshot rendering.
-    static let maxPixels: CGFloat = 960
+    /// Longest side kept for widget snapshot rendering (kept compact to respect WidgetKit's ~30 MB limit).
+    static let maxPixels: CGFloat = 540
     /// Lightweight cover budget for Lock Screen widgets (avoids CoreImage blur overhead inside tight WidgetKit memory limits).
     static let compactPixels: CGFloat = 160
+    /// Extension blur canvas longest side: Gaussian blur looks identical while cutting CI surface memory by >10x.
+    static let extensionBlurPixels: CGFloat = 144
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let sharedCache: NSCache<NSString, CachedArtBox> = {
+        let cache = NSCache<NSString, CachedArtBox>()
+        cache.countLimit = 4
+        return cache
+    }()
 
-    /// Loads and bakes the art for a snapshot; nil without a saved cover (the view draws the
-    /// placeholder gradient then).
+    private final class CachedArtBox: NSObject {
+        let art: WidgetArt
+        init(_ art: WidgetArt) { self.art = art }
+    }
+
+    private static func cachedFileKey(for url: URL, variant: String) -> NSString {
+        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let mtime = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
+        let bytes = values?.fileSize ?? 0
+        return "\(variant)|\(url.path)|\(mtime)|\(bytes)" as NSString
+    }
+
+    /// Loads and bakes the art for a snapshot using downsampled ImageIO decoding and an in-process cache
+    /// so concurrent WidgetKit timeline/snapshot calls stay well within the ~30 MB extension Jetsam budget.
     static func load(for snapshot: NowPlayingSnapshot?) -> WidgetArt? {
-        guard let url = snapshot?.artworkFileURL, let data = try? Data(contentsOf: url), let image = UIImage(data: data) else {
+        guard let url = snapshot?.artworkFileURL else { return nil }
+        let key = cachedFileKey(for: url, variant: "home")
+        if let cached = sharedCache.object(forKey: key) {
+            return cached.art
+        }
+        guard let cover = downsampleFromDisk(url: url, maxPixels: maxPixels) else {
             return nil
         }
-        return make(from: image)
+        guard let art = makeExtensionArt(fromCover: cover) else { return nil }
+        sharedCache.setObject(CachedArtBox(art), forKey: key)
+        return art
     }
 
     /// Loads a low-memory compact art payload for Lock Screen widgets without CoreImage blur/mesh passes.
     static func loadCompact(for snapshot: NowPlayingSnapshot?, maxPixels: CGFloat = compactPixels) -> WidgetArt? {
-        guard let url = snapshot?.artworkFileURL, let data = try? Data(contentsOf: url), let image = UIImage(data: data) else {
+        guard let url = snapshot?.artworkFileURL else { return nil }
+        let key = cachedFileKey(for: url, variant: "compact-\(Int(maxPixels))")
+        if let cached = sharedCache.object(forKey: key) {
+            return cached.art
+        }
+        guard let cover = downsampleFromDisk(url: url, maxPixels: maxPixels) else {
             return nil
         }
-        return makeCompact(from: image, maxPixels: maxPixels)
+        guard let art = makeCompactFromCover(cover) else { return nil }
+        sharedCache.setObject(CachedArtBox(art), forKey: key)
+        return art
+    }
+
+    /// Hardware/ImageIO downsampler that decodes straight to `maxPixels` without inflating full-res bitmaps into extension RAM.
+    private static func downsampleFromDisk(url: URL, maxPixels: CGFloat) -> UIImage? {
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
+            return nil
+        }
+        let thumbOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(64, maxPixels),
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions as CFDictionary) else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
     }
 
     /// Builds a memory-lightweight `WidgetArt` retaining crisp downscaled cover & extracted palette colors.
     static func makeCompact(from image: UIImage, maxPixels: CGFloat = compactPixels) -> WidgetArt? {
         guard let cover = downscaled(image, maxPixels: maxPixels) else { return nil }
+        return makeCompactFromCover(cover)
+    }
+
+    private static func makeCompactFromCover(_ cover: UIImage) -> WidgetArt? {
         let palette = extractPalette(from: cover)
         return WidgetArt(
             cover: cover,
@@ -74,20 +130,46 @@ struct WidgetArt {
         )
     }
 
+    /// Builds extension-budgeted `WidgetArt` from an already-downsampled cover (`~1–2 MB` peak instead of multi-pass full-res CI).
+    private static func makeExtensionArt(fromCover cover: UIImage) -> WidgetArt? {
+        let tinyBody: UIImage
+        if let thumb = downscaled(cover, maxPixels: extensionBlurPixels),
+           let ci = CIImage(image: thumb),
+           let blurredThumb = blurred(ci, radius: 10, darken: 0) {
+            tinyBody = blurredThumb
+        } else {
+            tinyBody = cover
+        }
+        let pillMesh = meshBackdrop(from: tinyBody) ?? tinyBody
+        let palette = extractPalette(from: cover)
+        return WidgetArt(
+            cover: cover,
+            softened: cover,
+            body: tinyBody,
+            softPillBody: cover,
+            pillDistorted: pillMesh,
+            accentRed: palette.primary.r,
+            accentGreen: palette.primary.g,
+            accentBlue: palette.primary.b,
+            secondaryRed: palette.secondary.r,
+            secondaryGreen: palette.secondary.g,
+            secondaryBlue: palette.secondary.b,
+            luminance: palette.luminance
+        )
+    }
+
     static func make(from image: UIImage) -> WidgetArt? {
         guard let cover = downscaled(image), let input = CIImage(image: cover) else { return nil }
         let extent = input.extent
         let side = max(extent.width, extent.height)
-        guard let softened = blurred(input, radius: side * 0.024, darken: 0),
-              let body = blurred(input, radius: side * 0.036, darken: 0) else { return nil }
-        let pillTop = cover
+        guard let body = blurred(input, radius: side * 0.036, darken: 0) else { return nil }
         let pillMesh = meshBackdrop(from: cover) ?? body
         let palette = extractPalette(from: cover)
         return WidgetArt(
             cover: cover,
-            softened: softened,
+            softened: cover,
             body: body,
-            softPillBody: pillTop,
+            softPillBody: cover,
             pillDistorted: pillMesh,
             accentRed: palette.primary.r,
             accentGreen: palette.primary.g,
@@ -364,8 +446,8 @@ struct WidgetArt {
                 intent: .defaultIntent
               ) else { return nil }
 
-        // Draw smoothstep texture into widget-proportioned canvas and apply ArtworkMeshBackdropStyle gaussian polish.
-        let canvas = CGSize(width: 480, height: 240)
+        // Draw smoothstep texture into compact widget-proportioned canvas and apply ArtworkMeshBackdropStyle gaussian polish.
+        let canvas = CGSize(width: 240, height: 120)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -375,6 +457,6 @@ struct WidgetArt {
             rc.cgContext.draw(texCG, in: CGRect(origin: .zero, size: canvas))
         }
         guard let ci = CIImage(image: scaled) else { return scaled }
-        return blurred(ci, radius: 34, darken: 0) ?? scaled
+        return blurred(ci, radius: 17, darken: 0) ?? scaled
     }
 }

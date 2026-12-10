@@ -730,7 +730,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
         }
         Task { [weak self] in
             guard let image = await ArtworkImageCache.shared.image(for: url),
-                  let data = image.jpegData(compressionQuality: 0.92) else { return }
+                  let data = Self.encodedWidgetArtworkData(from: image) else { return }
             // Checked before the file is touched: after a quick skip an older cover can arrive
             // after the newer one, and must not overwrite the single shared file under it.
             guard let self, self.shouldPublish(), self.lastArtworkURL == raw, var snapshot = self.lastWritten else { return }
@@ -744,6 +744,27 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             self.reloadImmediately()
             self.preloadNextArtwork()
         }
+    }
+
+    private static func encodedWidgetArtworkData(from image: UIImage, maxPixels: CGFloat = 600) -> Data? {
+        let w = image.size.width * image.scale
+        let h = image.size.height * image.scale
+        let longest = max(w, h)
+        let sized: UIImage
+        if longest > maxPixels, w > 0, h > 0 {
+            let ratio = maxPixels / longest
+            let target = CGSize(width: (w * ratio).rounded(), height: (h * ratio).rounded())
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            format.preferredRange = .standard
+            sized = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: target))
+            }
+        } else {
+            sized = image
+        }
+        return sized.jpegData(compressionQuality: 0.88)
     }
 
     /// Pre-warms the next queued track's full-res cover into ArtworkImageCache so skips switch seamlessly.

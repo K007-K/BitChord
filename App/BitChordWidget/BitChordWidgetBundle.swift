@@ -33,6 +33,7 @@ struct NowPlayingSquareWidget: Widget {
                 snapshot: entry.snapshot,
                 art: entry.art,
                 style: entry.style,
+                entryDate: entry.date,
                 idleWallpaper: entry.idleWallpaper,
                 idleDimOpacity: entry.idleDimOpacity
             )
@@ -55,6 +56,7 @@ struct NowPlayingWideWidget: Widget {
                 snapshot: entry.snapshot,
                 art: entry.art,
                 style: entry.style,
+                entryDate: entry.date,
                 idleWallpaper: entry.idleWallpaper,
                 idleDimOpacity: entry.idleDimOpacity
             )
@@ -100,6 +102,7 @@ struct NowPlayingLargeWidget: Widget {
                 snapshot: entry.snapshot,
                 art: entry.art,
                 style: entry.style,
+                entryDate: entry.date,
                 idleWallpaper: entry.idleWallpaper,
                 idleDimOpacity: entry.idleDimOpacity
             )
@@ -166,23 +169,45 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Entry = NowPlayingIntentEntry
 
     func placeholder(in context: Context) -> NowPlayingIntentEntry {
-        let loaded = NowPlayingSnapshot.load()
-        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
-        return NowPlayingIntentEntry(
-            snapshot: live ?? WidgetFace.previewSnapshot,
-            art: WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt(),
+        // Keep placeholder instant with zero disk I/O or CoreImage work so WidgetKit never stalls or hits Jetsam.
+        NowPlayingIntentEntry(
+            snapshot: WidgetFace.previewSnapshot,
+            art: nil,
             style: WidgetStyle.loadPreferred()
         )
     }
 
     func snapshot(for configuration: WidgetStyleIntent, in context: Context) async -> NowPlayingIntentEntry {
-        if context.isPreview {
-            return placeholder(in: context)
-        }
+        let style = configuration.resolvedStyle
         let loaded = NowPlayingSnapshot.load()
         let live = (loaded?.isPausedExpired() == true) ? nil : loaded
+        if context.isPreview {
+            let previewArt = WidgetArt.load(for: live) ?? (live == nil ? WidgetArt.sharedSampleArt : nil)
+            return NowPlayingIntentEntry(
+                snapshot: live ?? WidgetFace.previewSnapshot,
+                art: previewArt,
+                style: style
+            )
+        }
         let art = WidgetArt.load(for: live)
-        return NowPlayingIntentEntry(snapshot: live, art: art, style: configuration.resolvedStyle)
+        let wallpaperConfig = WidgetWallpaperConfig.load()
+        let idleCrop: UIImage? = if live == nil {
+            WidgetWallpaperStore.loadCroppedWallpaper(
+                size: Self.wallpaperSize(for: context.family),
+                overrideRow: configuration.idlePosition?.row,
+                overrideColumn: configuration.idlePosition?.column,
+                config: wallpaperConfig
+            )
+        } else {
+            nil
+        }
+        return NowPlayingIntentEntry(
+            snapshot: live,
+            art: art,
+            style: style,
+            idleWallpaper: live == nil ? idleCrop : nil,
+            idleDimOpacity: wallpaperConfig.dimOpacity
+        )
     }
 
     func timeline(for configuration: WidgetStyleIntent, in context: Context) async -> Timeline<NowPlayingIntentEntry> {
@@ -193,7 +218,7 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
         let style = configuration.resolvedStyle
 
         let wallpaperConfig = WidgetWallpaperConfig.load()
-        let idleCrop: UIImage? = if liveSnapshot == nil || liveSnapshot?.isPlaying == false {
+        let idleCrop: UIImage? = if liveSnapshot == nil {
             WidgetWallpaperStore.loadCroppedWallpaper(
                 size: Self.wallpaperSize(for: context.family),
                 overrideRow: configuration.idlePosition?.row,
@@ -204,15 +229,15 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
             nil
         }
 
-        // Emit dense 2s entries with .atEnd renewal while playing so elapsed bar and wave advance continuously.
+        // Emit compact 8s timeline steps (capped at 12 entries) to keep archive size and Jetsam memory tiny.
         let status = liveSnapshot?.playbackStatus
         let activelyPlaying = (status != "resolving" && status != "buffering" && status != "failed" && status != "ended")
         if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0, activelyPlaying {
             let elapsedAtNow = max(0, Double(snap.positionMs) / 1_000 + max(0, now.timeIntervalSince(snap.updatedAt)))
             let remainingSeconds = max(0, Double(snap.durationMs) / 1_000 - elapsedAtNow)
-            let stepSeconds: TimeInterval = 2
+            let stepSeconds: TimeInterval = 8
             let stepsNeeded = max(1, Int(ceil(remainingSeconds / stepSeconds)) + 1)
-            let count = min(45, stepsNeeded)
+            let count = min(12, stepsNeeded)
             let entries = (0..<count).map { step in
                 NowPlayingIntentEntry(
                     date: now.addingTimeInterval(TimeInterval(step) * stepSeconds),
@@ -271,24 +296,25 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Entry = LockNowPlayingIntentEntry
 
     func placeholder(in context: Context) -> LockNowPlayingIntentEntry {
-        let loaded = NowPlayingSnapshot.load()
-        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
-        let art = context.family == .accessoryInline ? nil : (WidgetArt.loadCompact(for: live) ?? WidgetArt.makeSampleArt())
-        return LockNowPlayingIntentEntry(
-            snapshot: live ?? WidgetFace.previewSnapshot,
-            art: art,
+        LockNowPlayingIntentEntry(
+            snapshot: WidgetFace.previewSnapshot,
+            art: nil,
             lockStyle: LockWidgetStyle.loadPreferred()
         )
     }
 
     func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
-        if context.isPreview {
-            return placeholder(in: context)
-        }
+        let lockStyle = configuration.resolvedStyle
         let loaded = NowPlayingSnapshot.load()
         let live = (loaded?.isPausedExpired() == true) ? nil : loaded
+        if context.isPreview {
+            let art = context.family == .accessoryInline
+                ? nil
+                : (WidgetArt.loadCompact(for: live) ?? (live == nil ? WidgetArt.sharedSampleArt : nil))
+            return LockNowPlayingIntentEntry(snapshot: live ?? WidgetFace.previewSnapshot, art: art, lockStyle: lockStyle)
+        }
         let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: live)
-        return LockNowPlayingIntentEntry(snapshot: live, art: art, lockStyle: configuration.resolvedStyle)
+        return LockNowPlayingIntentEntry(snapshot: live, art: art, lockStyle: lockStyle)
     }
 
     func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {
@@ -298,15 +324,15 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
         let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: liveSnapshot)
         let lockStyle = configuration.resolvedStyle
 
-        // Emit stepped entries while actively playing so circular rings advance smoothly and linear timers stay aligned.
+        // Emit compact stepped entries while actively playing so Lock Screen rings and bars advance cleanly.
         let status = liveSnapshot?.playbackStatus
         let activelyPlaying = (status != "resolving" && status != "buffering" && status != "failed" && status != "ended")
         if let snap = liveSnapshot, snap.isPlaying, snap.durationMs > 0, activelyPlaying {
             let elapsedAtNow = max(0, Double(snap.positionMs) / 1_000 + max(0, now.timeIntervalSince(snap.updatedAt)))
             let remainingSeconds = max(0, Double(snap.durationMs) / 1_000 - elapsedAtNow)
-            let stepSeconds: TimeInterval = 8
+            let stepSeconds: TimeInterval = 10
             let stepsNeeded = max(1, Int(ceil(remainingSeconds / stepSeconds)) + 1)
-            let count = min(24, stepsNeeded)
+            let count = min(12, stepsNeeded)
             let entries = (0..<count).map { step in
                 LockNowPlayingIntentEntry(
                     date: now.addingTimeInterval(TimeInterval(step) * stepSeconds),

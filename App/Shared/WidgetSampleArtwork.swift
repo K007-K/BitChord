@@ -3,10 +3,17 @@
 import UIKit
 
 extension WidgetArt {
-    /// Generates a dark, moody studio neon cover used when no live track artwork is cached yet.
+    /// Cached studio sample artwork so concurrent Widget Gallery calls share a single bitmap set.
+    static let sharedSampleArt: WidgetArt? = makeSampleArt()
+
+    /// Generates a dark, moody studio cover used when no live track artwork is cached yet.
     static func makeSampleArt() -> WidgetArt? {
         let size = CGSize(width: 480, height: 480)
-        let image = UIGraphicsImageRenderer(size: size).image { context in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
             let cg = context.cgContext
             let space = CGColorSpaceCreateDeviceRGB()
 
@@ -15,35 +22,35 @@ extension WidgetArt {
                 colorsSpace: space,
                 colors: [
                     UIColor(red: 0.08, green: 0.11, blue: 0.22, alpha: 1).cgColor,
-                    UIColor(red: 0.14, green: 0.06, blue: 0.14, alpha: 1).cgColor,
-                    UIColor(red: 0.03, green: 0.04, blue: 0.08, alpha: 1).cgColor,
+                    UIColor(red: 0.15, green: 0.07, blue: 0.16, alpha: 1).cgColor,
+                    UIColor(red: 0.03, green: 0.04, blue: 0.09, alpha: 1).cgColor,
                 ] as CFArray,
                 locations: [0, 0.55, 1]
             ) {
                 cg.drawLinearGradient(baseGradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
             }
 
-            // Warm crimson spotlight glow upper-center-right.
+            // Warm crimson spotlight glow upper-right.
             if let crimsonGlow = CGGradient(
                 colorsSpace: space,
                 colors: [
-                    UIColor(red: 0.96, green: 0.18, blue: 0.30, alpha: 0.65).cgColor,
-                    UIColor(red: 0.55, green: 0.08, blue: 0.22, alpha: 0.22).cgColor,
+                    UIColor(red: 0.94, green: 0.18, blue: 0.32, alpha: 0.62).cgColor,
+                    UIColor(red: 0.52, green: 0.08, blue: 0.24, alpha: 0.22).cgColor,
                     UIColor.clear.cgColor,
                 ] as CFArray,
                 locations: [0, 0.45, 1]
             ) {
                 cg.drawRadialGradient(
                     crimsonGlow,
-                    startCenter: CGPoint(x: 310, y: 155),
+                    startCenter: CGPoint(x: 325, y: 150),
                     startRadius: 10,
-                    endCenter: CGPoint(x: 310, y: 155),
-                    endRadius: 260,
+                    endCenter: CGPoint(x: 325, y: 150),
+                    endRadius: 270,
                     options: []
                 )
             }
 
-            // Cool electric sapphire counter-glow lower-left.
+            // Cool sapphire counter-glow lower-left.
             if let blueGlow = CGGradient(
                 colorsSpace: space,
                 colors: [
@@ -54,39 +61,21 @@ extension WidgetArt {
             ) {
                 cg.drawRadialGradient(
                     blueGlow,
-                    startCenter: CGPoint(x: 130, y: 310),
+                    startCenter: CGPoint(x: 125, y: 315),
                     startRadius: 8,
-                    endCenter: CGPoint(x: 130, y: 310),
-                    endRadius: 230,
+                    endCenter: CGPoint(x: 125, y: 315),
+                    endRadius: 235,
                     options: []
                 )
             }
 
-            // Subtle architectural acoustic arcs (clean geometric abstraction).
+            // Subtle translucent vinyl-inspired arcs (no foreground glyph collision with widget text or buttons).
             cg.saveGState()
-            cg.setStrokeColor(UIColor(white: 1, alpha: 0.10).cgColor)
-            cg.setLineWidth(1.5)
-            for radius in stride(from: CGFloat(72), through: CGFloat(192), by: 28) {
+            cg.setStrokeColor(UIColor(white: 1, alpha: 0.075).cgColor)
+            cg.setLineWidth(1.2)
+            for radius in stride(from: CGFloat(64), through: CGFloat(210), by: 28) {
                 let rect = CGRect(x: 240 - radius, y: 215 - radius, width: radius * 2, height: radius * 2)
                 cg.strokeEllipse(in: rect)
-            }
-            cg.restoreGState()
-
-            // Crisp BitChord emblem (three layered tilted soundwaves centered cleanly).
-            let pathColor = UIColor(white: 1, alpha: 0.92).cgColor
-            cg.saveGState()
-            cg.translateBy(x: 240, y: 215)
-            cg.setStrokeColor(pathColor)
-            cg.setLineCap(.round)
-            for (index, width) in [18.0, 16.0, 14.0].enumerated() {
-                cg.setLineWidth(width)
-                let yOffset = CGFloat(index - 1) * 32
-                let halfSpan = CGFloat(66 - index * 8)
-                let wave = UIBezierPath()
-                wave.move(to: CGPoint(x: -halfSpan, y: yOffset - 8))
-                wave.addQuadCurve(to: CGPoint(x: halfSpan, y: yOffset + 6), controlPoint: CGPoint(x: 0, y: yOffset + 22))
-                cg.addPath(wave.cgPath)
-                cg.strokePath()
             }
             cg.restoreGState()
         }
