@@ -306,3 +306,76 @@ struct PlayerSheetGlassBackdrop: View {
         .accessibilityHidden(true)
     }
 }
+
+/// Reusable Liquid Glass surface with a top-lit specular rim highlight for buttons, pills, and cards.
+private struct LiquidGlassSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let interactive: Bool
+    let tint: Color?
+    let reduceBlurOverride: Bool?
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(AppSettings.self) private var settings: AppSettings?
+
+    private var reduceBlur: Bool {
+        (reduceBlurOverride ?? settings?.reduceDynamicBlur ?? false) || reduceTransparency
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        let fallbackFill = tint ?? (dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06))
+        let rimGradient = LinearGradient(
+            stops: dark ? [
+                .init(color: Color.white.opacity(0.32), location: 0),
+                .init(color: Color.white.opacity(0.10), location: 0.45),
+                .init(color: Color.white.opacity(0.16), location: 1),
+            ] : [
+                .init(color: Color.white.opacity(0.75), location: 0),
+                .init(color: Color.black.opacity(0.08), location: 0.55),
+                .init(color: Color.black.opacity(0.12), location: 1),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+
+        if reduceBlur {
+            content
+                .background(fallbackFill, in: shape)
+                .overlay(shape.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.6))
+        } else if #available(iOS 26.0, *) {
+            content
+                .background {
+                    if let tint {
+                        shape.fill(tint)
+                    } else {
+                        shape.fill(dark ? Color.white.opacity(0.04) : Color.white.opacity(0.24))
+                    }
+                }
+                .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+                .overlay(shape.strokeBorder(rimGradient, lineWidth: 0.65))
+        } else {
+            content
+                .background(.ultraThinMaterial, in: shape)
+                .background {
+                    if let tint {
+                        shape.fill(tint)
+                    }
+                }
+                .overlay(shape.strokeBorder(rimGradient, lineWidth: 0.65))
+        }
+    }
+}
+
+extension View {
+    /// Applies interactive iOS Liquid Glass styling with specular rim highlight and material fallback.
+    func liquidGlassSurface<S: InsettableShape>(
+        in shape: S,
+        interactive: Bool = true,
+        tint: Color? = nil,
+        reduceBlur: Bool? = nil
+    ) -> some View {
+        modifier(LiquidGlassSurface(shape: shape, interactive: interactive, tint: tint, reduceBlurOverride: reduceBlur))
+    }
+}

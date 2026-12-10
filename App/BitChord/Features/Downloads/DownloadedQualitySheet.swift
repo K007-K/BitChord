@@ -13,6 +13,8 @@ struct DownloadedQualitySheet: View {
     let onOpenActions: (Song) -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(AppSettings.self) private var settings: AppSettings?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     @State private var specsById: [String: DownloadedAudioSpecs] = [:]
@@ -29,10 +31,21 @@ struct DownloadedQualitySheet: View {
         }
         .padding(.top, 20)
         .presentationDragIndicator(.visible)
+        .presentationBackground { sheetBackdrop }
         .environment(\.layoutDirection, LanguageBundle.layoutDirection)
         .accessibilityIdentifier("sheet.downloadedQuality")
         .task(id: songs.map(\.videoId)) {
             await scanSongs()
+        }
+    }
+
+    @ViewBuilder
+    private var sheetBackdrop: some View {
+        let tintWash = Color(red: 0.30, green: 0.42, blue: 0.68)
+        if colorScheme == .dark {
+            PlayerSheetGlassBackdrop(tintWash: tintWash)
+        } else {
+            Rectangle().fill(.regularMaterial)
         }
     }
 
@@ -65,7 +78,7 @@ struct DownloadedQualitySheet: View {
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
-                    .background(Color(.tertiarySystemFill), in: Capsule())
+                    .liquidGlassSurface(in: Capsule(style: .continuous), interactive: true, reduceBlur: settings?.reduceDynamicBlur)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("downloadedQuality.done")
@@ -93,22 +106,26 @@ struct DownloadedQualitySheet: View {
     }
 
     private func filterChip(label: String, active: Bool, action: @escaping () -> Void) -> some View {
-        Button {
+        let shape = Capsule(style: .continuous)
+        return Button {
             Haptics.shared.play(.select)
             withAnimation(.snappy(duration: 0.2)) { action() }
         } label: {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(active ? AppTheme.onAccent : Color.primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(active ? Color.accentColor : Color.secondary.opacity(0.16), in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(
-                        active ? Color.clear : Color.primary.opacity(0.08),
-                        lineWidth: 0.5
-                    )
-                )
+            if active {
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.onAccent)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.accentColor, in: shape)
+            } else {
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .liquidGlassSurface(in: shape, interactive: true, reduceBlur: settings?.reduceDynamicBlur)
+            }
         }
         .buttonStyle(.plain)
     }

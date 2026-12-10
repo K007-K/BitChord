@@ -330,7 +330,7 @@ struct PlayPill: View {
     }
 }
 
-/// Translucent secondary action pill for on-device releases (`Play` white pill alongside `Shuffle` pill).
+/// Translucent Liquid Glass secondary action pill for on-device releases (`Play` white pill alongside `Shuffle` pill).
 struct DetailSecondaryPill: View {
     let symbol: String
     let label: String
@@ -343,8 +343,7 @@ struct DetailSecondaryPill: View {
 
     var body: some View {
         let dark = colorScheme == .dark
-        let fill = dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06)
-        let stroke = dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12)
+        let tint = dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04)
         Button {
             Haptics.shared.play(haptic)
             action()
@@ -358,9 +357,8 @@ struct DetailSecondaryPill: View {
             .frame(height: size)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 18)
-            .background(fill, in: Capsule())
-            .overlay(Capsule().strokeBorder(stroke, lineWidth: 0.75))
-            .contentShape(Capsule())
+            .liquidGlassSurface(in: Capsule(style: .continuous), interactive: true, tint: tint)
+            .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

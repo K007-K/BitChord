@@ -79,7 +79,7 @@ struct PillSegmentedControl<Value: Hashable>: View {
                 equalWidthRow
             }
         }
-        .background(trackColor, in: Capsule(style: .continuous))
+        .liquidGlassSurface(in: Capsule(style: .continuous), interactive: false, tint: trackColor)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             containerWidth = width
         }
@@ -153,11 +153,18 @@ struct PillSegmentedControl<Value: Hashable>: View {
                 .frame(maxWidth: equalWidth ? .infinity : nil)
                 .background {
                     if selected {
-                        Capsule(style: .continuous)
-                            .fill(pillColor)
+                        let selectedShape = Capsule(style: .continuous)
+                        selectedShape
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.18) : pillColor.opacity(0.92))
+                            .overlay(
+                                selectedShape.strokeBorder(
+                                    colorScheme == .dark ? Color.white.opacity(0.28) : Color.black.opacity(0.08),
+                                    lineWidth: 0.65
+                                )
+                            )
                             .shadow(
-                                color: colorScheme == .light ? Color.black.opacity(0.08) : .clear,
-                                radius: 2,
+                                color: colorScheme == .light ? Color.black.opacity(0.08) : .black.opacity(0.25),
+                                radius: 3,
                                 y: 1
                             )
                             .matchedGeometryEffect(id: "pill", in: pillNamespace)

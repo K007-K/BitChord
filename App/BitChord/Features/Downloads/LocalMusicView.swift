@@ -109,7 +109,7 @@ struct LocalMusicView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: state.isSelecting)
-        .background(Color(.systemBackground))
+        .background { localBackdrop }
         .navigationTitle(showNavTitle || state.isSelecting || state.inDrillDown ? title : "")
         #if DEBUG
         .task(id: songs.count) { applyDebugTargets(listing) }
@@ -342,8 +342,11 @@ struct LocalMusicView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 46)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+        .liquidGlassSurface(
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+            interactive: false,
+            reduceBlur: settings.reduceDynamicBlur
+        )
         .padding(.horizontal, AppTheme.gutter)
         .padding(.top, 14)
     }
@@ -407,10 +410,55 @@ struct LocalMusicView: View {
         }
         .padding(.horizontal, 4)
         .frame(minHeight: 44)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .liquidGlassSurface(
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+            interactive: false,
+            reduceBlur: settings.reduceDynamicBlur
+        )
     }
 
-    // MARK: - Unified Hero + Tabs + Content
+    // MARK: - Ambient Backdrop & Hero + Tabs + Content
+
+    private var backdropArtworkUrl: String? {
+        if let current = player.currentSong,
+           songs.contains(where: { $0.isSameTrackAs(current) }),
+           let art = current.thumbnailUrl, !art.isEmpty {
+            return art
+        }
+        return songs.first { ($0.thumbnailUrl ?? "").isEmpty == false }?.thumbnailUrl
+    }
+
+    @ViewBuilder
+    private var localBackdrop: some View {
+        let dark = colorScheme == .dark
+        let fallbackTop = dark
+            ? Color(red: 0.21, green: 0.27, blue: 0.42).opacity(0.72)
+            : Color(red: 0.72, green: 0.79, blue: 0.94).opacity(0.68)
+        let floor = dark ? Color(red: 0.04, green: 0.04, blue: 0.06) : Color(.systemGroupedBackground)
+
+        ArtworkPaletteReader(artwork: backdropArtworkUrl) { palette in
+            ZStack {
+                if let artworkUrl = backdropArtworkUrl {
+                    ReleaseBlurBackdrop(artwork: artworkUrl, palette: palette, reduceBlur: settings.reduceDynamicBlur)
+                } else {
+                    floor
+                }
+                GeometryReader { proxy in
+                    RadialGradient(
+                        stops: [
+                            .init(color: backdropArtworkUrl == nil ? fallbackTop : Color.white.opacity(dark ? 0.07 : 0.16), location: 0),
+                            .init(color: .clear, location: 1),
+                        ],
+                        center: UnitPoint(x: 0.5, y: 0.16),
+                        startRadius: 10,
+                        endRadius: max(260, proxy.size.width * 0.78)
+                    )
+                    .frame(width: proxy.size.width, height: max(360, proxy.size.height * 0.56))
+                }
+            }
+            .ignoresSafeArea()
+        }
+    }
 
     private var heroSymbol: String {
         switch browseId {
@@ -430,8 +478,9 @@ struct LocalMusicView: View {
 
     private func heroHeader(listing: LocalMusicListing, containerSize: CGSize) -> some View {
         let sleeveSize = heroSleeveSize(for: containerSize)
-        let cardFill = colorScheme == .dark ? Color(white: 0.14) : Color(.secondarySystemGroupedBackground)
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let dark = colorScheme == .dark
+        let cardTint = dark ? Color.white.opacity(0.06) : Color.white.opacity(0.45)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let queue = listing.songs.isEmpty ? listing.sorted : listing.songs
         let playtime = listing.sorted.playtime
         let countText = L10n.trackCountPlural(listing.sorted.count)
@@ -439,14 +488,13 @@ struct LocalMusicView: View {
 
         return VStack(spacing: 0) {
             ZStack {
-                shape.fill(cardFill)
                 Image(systemName: heroSymbol)
-                    .font(.system(size: sleeveSize * 0.33, weight: .bold))
-                    .foregroundStyle(Color.secondary.opacity(0.68))
+                    .font(.system(size: sleeveSize * 0.34, weight: .bold))
+                    .foregroundStyle(Color.primary.opacity(dark ? 0.56 : 0.45))
             }
             .frame(width: sleeveSize, height: sleeveSize)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.65))
-            .shadow(color: .black.opacity(0.32), radius: 16, y: 8)
+            .liquidGlassSurface(in: shape, interactive: false, tint: cardTint, reduceBlur: settings.reduceDynamicBlur)
+            .shadow(color: .black.opacity(dark ? 0.38 : 0.12), radius: 18, y: 10)
             .padding(.top, 8)
             .accessibilityHidden(true)
 
@@ -595,10 +643,13 @@ struct LocalMusicView: View {
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(.primary)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 11)
                         .padding(.vertical, 6)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                        .liquidGlassSurface(
+                            in: Capsule(style: .continuous),
+                            interactive: true,
+                            reduceBlur: settings.reduceDynamicBlur
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(DownloadsText.importAudioFiles)
@@ -614,10 +665,13 @@ struct LocalMusicView: View {
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(.primary)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 11)
                         .padding(.vertical, 6)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                        .liquidGlassSurface(
+                            in: Capsule(style: .continuous),
+                            interactive: true,
+                            reduceBlur: settings.reduceDynamicBlur
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("downloads.viewQualityButton")
