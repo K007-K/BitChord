@@ -12,7 +12,7 @@ struct PlaybackLiveActivity: Widget {
         ActivityConfiguration(for: PlaybackLiveActivityAttributes.self) { context in
             PlaybackLockScreenLiveActivityView(state: context.state)
                 .widgetURL(SharedConstants.openPlayerURL)
-                .activityBackgroundTint(WidgetPalette.minimalSurface.opacity(0.92))
+                .activityBackgroundTint(.black.opacity(0.45))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let state = context.state
@@ -23,29 +23,29 @@ struct PlaybackLiveActivity: Widget {
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 50, corner: 11)
+                    LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 50, corner: 12)
                         .padding(.leading, 4)
                         .padding(.top, 2)
                 }
 
                 DynamicIslandExpandedRegion(.trailing) {
-                    HStack(spacing: 6) {
-                        Image(systemName: outputSymbol(for: face.outputLabel))
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.76))
-                            .frame(width: 26, height: 26)
-                            .background(.white.opacity(0.10), in: Circle())
-                            .accessibilityHidden(true)
-
+                    HStack(spacing: 8) {
                         Button(intent: ToggleLikeIntent()) {
                             Image(systemName: face.likeSymbol)
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(face.isLiked ? WidgetPalette.crimson : .white.opacity(0.80))
+                                .foregroundStyle(face.isLiked ? .white : .white.opacity(0.75))
                                 .frame(width: 28, height: 28)
-                                .background(.white.opacity(0.10), in: Circle())
+                                .background(.white.opacity(face.isLiked ? 0.22 : 0.12), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(face.likeLabel)
+
+                        Image(systemName: outputSymbol(for: face.outputLabel))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.76))
+                            .frame(width: 28, height: 28)
+                            .background(.white.opacity(0.12), in: Circle())
+                            .accessibilityHidden(true)
                     }
                     .padding(.trailing, 4)
                     .padding(.top, 2)
@@ -60,7 +60,7 @@ struct PlaybackLiveActivity: Widget {
                         if let subtitle {
                             Text(subtitle)
                                 .font(.caption)
-                                .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(0.72))
+                                .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(0.66))
                                 .lineLimit(1)
                         }
                     }
@@ -69,12 +69,13 @@ struct PlaybackLiveActivity: Widget {
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 8) {
-                        LiveActivityProgressRow(face: face, barHeight: 4, tint: WidgetPalette.crimson)
-                        LiveActivityTransportRow(face: face, buttonSize: 32, playSize: 36, compact: true)
+                    VStack(spacing: 10) {
+                        LiveActivityProgressRow(face: face, barHeight: 3.5, tint: .white.opacity(0.92))
+                        LiveActivityTransportRow(face: face, compact: true)
                     }
                     .padding(.horizontal, 6)
                     .padding(.top, 4)
+                    .padding(.bottom, 2)
                 }
             } compactLeading: {
                 LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 22, corner: 6)
@@ -84,7 +85,7 @@ struct PlaybackLiveActivity: Widget {
                 LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 20, corner: 5)
             }
             .widgetURL(SharedConstants.openPlayerURL)
-            .keylineTint(WidgetPalette.crimson)
+            .keylineTint(.white.opacity(0.32))
         }
     }
 }
@@ -102,28 +103,23 @@ private struct PlaybackLockScreenLiveActivityView: View {
         let subtitle = liveSubtitle(for: face)
 
         ZStack {
-            WidgetPalette.minimalSurface
             if let art {
                 LinearGradient(
                     colors: [
-                        Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue).opacity(0.42),
-                        Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue).opacity(0.22),
+                        Color(red: art.accentRed, green: art.accentGreen, blue: art.accentBlue).opacity(0.34),
+                        Color(red: art.secondaryRed, green: art.secondaryGreen, blue: art.secondaryBlue).opacity(0.18),
                         Color.black.opacity(0.28),
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             } else {
-                LinearGradient(
-                    colors: [WidgetPalette.crimson.opacity(0.20), Color.clear],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                Color.black.opacity(0.30)
             }
 
-            VStack(spacing: 11) {
+            VStack(spacing: 12) {
                 HStack(spacing: 12) {
-                    LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 48, corner: 10)
+                    LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 50, corner: 11)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(face.title)
@@ -133,44 +129,38 @@ private struct PlaybackLockScreenLiveActivityView: View {
                         if let subtitle {
                             Text(subtitle)
                                 .font(.caption)
-                                .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(0.75))
+                                .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(0.68))
                                 .lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    HStack(spacing: 6) {
-                        HStack(spacing: 4) {
-                            Image(systemName: outputSymbol(for: face.outputLabel))
-                                .font(.system(size: 10.5, weight: .semibold))
-                            Text(face.outputLabel)
-                                .font(.caption2.weight(.medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(.white.opacity(0.72))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
-                        .background(.white.opacity(0.10), in: Capsule())
-                        .frame(maxWidth: 106, alignment: .trailing)
-
+                    HStack(spacing: 8) {
                         Button(intent: ToggleLikeIntent()) {
                             Image(systemName: face.likeSymbol)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(face.isLiked ? WidgetPalette.crimson : .white.opacity(0.78))
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(face.isLiked ? .white : .white.opacity(0.82))
                                 .frame(width: 30, height: 30)
-                                .background(.white.opacity(0.10), in: Circle())
+                                .background(.white.opacity(face.isLiked ? 0.22 : 0.12), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(face.likeLabel)
+
+                        Image(systemName: outputSymbol(for: face.outputLabel))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.76))
+                            .frame(width: 30, height: 30)
+                            .background(.white.opacity(0.12), in: Circle())
+                            .accessibilityLabel(face.outputLabel)
                     }
                 }
 
-                LiveActivityProgressRow(face: face, barHeight: 4.5, tint: WidgetPalette.crimson)
+                LiveActivityProgressRow(face: face, barHeight: 4, tint: .white.opacity(0.92))
 
-                LiveActivityTransportRow(face: face, buttonSize: 34, playSize: 38, compact: false)
+                LiveActivityTransportRow(face: face, compact: false)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 13)
+            .padding(.vertical, 14)
         }
     }
 }
@@ -233,11 +223,11 @@ private struct LiveActivityCompactStatus: View {
                 if face.isPlaying {
                     Image(systemName: "waveform")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(WidgetPalette.crimson)
+                        .foregroundStyle(.white.opacity(0.92))
                 } else {
                     Image(systemName: "pause.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(.white.opacity(0.68))
                 }
             }
         }
@@ -254,44 +244,22 @@ private struct LiveActivityProgressRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            elapsedText
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+            // Static synced timestamps avoid DynamicIslandExpandedRegion(.bottom) collapsing during Text(timerInterval:) updates.
+            Text(face.elapsedText)
+                .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.78))
+                .foregroundStyle(.white.opacity(0.68))
                 .lineLimit(1)
-                .fixedSize()
 
-            progressTrack
+            LiveActivityProgressBar(progress: face.progress, tint: tint, height: barHeight)
                 .frame(maxWidth: .infinity)
 
             Text(face.durationText)
-                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(.white.opacity(0.58))
+                .foregroundStyle(.white.opacity(0.54))
                 .lineLimit(1)
-                .fixedSize()
         }
-    }
-
-    @ViewBuilder
-    private var elapsedText: some View {
-        if let interval = face.timerInterval {
-            Text(
-                timerInterval: interval,
-                pauseTime: nil,
-                countsDown: false,
-                showsHours: interval.upperBound.timeIntervalSince(interval.lowerBound) >= 3_600
-            )
-        } else {
-            Text(face.elapsedText)
-        }
-    }
-
-    @ViewBuilder
-    private var progressTrack: some View {
-        // Avoid ProgressView(timerInterval:) and GeometryReader inside ActivityKit scenes:
-        // SwiftUI's LinearProgressViewStyle evaluates a NaN origin inside WidgetRenderer_Activities.
-        LiveActivityProgressBar(progress: face.progress, tint: tint, height: barHeight)
     }
 }
 
@@ -347,17 +315,18 @@ private struct LiveActivityFillLayout: Layout {
 @available(iOS 17.0, *)
 private struct LiveActivityTransportRow: View {
     let face: WidgetFace
-    let buttonSize: CGFloat
-    let playSize: CGFloat
     let compact: Bool
 
     var body: some View {
-        HStack(spacing: compact ? 22 : 28) {
+        let sideSize: CGFloat = compact ? 34 : 36
+        let centerSize: CGFloat = compact ? 38 : 42
+
+        HStack(spacing: compact ? 30 : 36) {
             Button(intent: PreviousTrackIntent()) {
                 Image(systemName: "backward.fill")
-                    .font(.system(size: compact ? 15 : 17, weight: .semibold))
+                    .font(.system(size: compact ? 16 : 18, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: buttonSize, height: buttonSize)
+                    .frame(width: sideSize, height: sideSize)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -367,19 +336,19 @@ private struct LiveActivityTransportRow: View {
 
             Button(intent: TogglePlaybackIntent()) {
                 Image(systemName: face.toggleSymbol)
-                    .font(.system(size: compact ? 15 : 17, weight: .bold))
+                    .font(.system(size: compact ? 22 : 24, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: playSize, height: playSize)
-                    .background(WidgetPalette.crimson, in: Circle())
+                    .frame(width: centerSize, height: centerSize)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(face.toggleLabel)
 
             Button(intent: NextTrackIntent()) {
                 Image(systemName: "forward.fill")
-                    .font(.system(size: compact ? 15 : 17, weight: .semibold))
+                    .font(.system(size: compact ? 16 : 18, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: buttonSize, height: buttonSize)
+                    .frame(width: sideSize, height: sideSize)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)

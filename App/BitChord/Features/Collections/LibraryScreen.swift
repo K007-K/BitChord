@@ -26,14 +26,18 @@ struct LibraryScreen: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ReplayEntry(cards: store.replayCards, holder: store.service.accountName,
                             memberSince: store.replayMemberSince) { _ in
-                    // Android opens Replay at the tapped card's chart (the banner: the intro). The
-                    // shell's route carries no landing page yet — requested change in the
-                    // Collections report: `.replay(landing: page)`.
                     model.router.open(.replay)
                 }
-                let onDevice = LibraryShelves.onDevice(settings: settings, downloadedPlaylists: store.service.downloadedPlaylists)
-                LibraryGridShelf(shelf: onDevice, onOpen: open, onLongPress: longPress) {
-                    showAll(onDevice)
+                LibraryOnDeviceList(
+                    settings: settings,
+                    onOpenRoute: { model.router.open($0) }
+                )
+                .padding(.bottom, 18)
+                if !store.service.downloadedPlaylists.isEmpty {
+                    let downloadedShelf = LibraryShelves.downloadedPlaylists(store.service.downloadedPlaylists)
+                    LibraryGridShelf(shelf: downloadedShelf, onOpen: open, onLongPress: longPress) {
+                        showAll(downloadedShelf)
+                    }
                 }
                 if !store.service.isSignedIn {
                     MessageState(message: L10n.librarySignInDescription, actionLabel: L10n.signIn) {
@@ -124,6 +128,14 @@ enum LibraryShelves {
 
     static func key(for shelf: HomeShelf) -> String { keyPrefix + shelf.title }
 
+    static func downloadedPlaylists(_ downloadedPlaylists: [SavedCollection]) -> HomeShelf {
+        let playlists = downloadedPlaylists.map { playlist in
+            ShelfItem(title: playlist.title, subtitle: playlist.subtitle.isEmpty ? L10n.downloadedPlaylist : playlist.subtitle,
+                      thumbnailUrl: playlist.thumbnailUrl, videoId: nil, browseId: LocalBrowseID.playlistPrefix + playlist.id)
+        }
+        return HomeShelf(title: L10n.downloadedPlaylist, items: playlists)
+    }
+
     /// The On device shelf (LibraryScreen.kt): the two device folders, the two network shares
     /// (saying whether they are set up), then each playlist downloaded whole — billed with the
     /// credit it was downloaded with, which is also what its page reads its header from.
@@ -208,5 +220,71 @@ extension LibraryGridShelf where Leading == EmptyView {
         self.onLongPress = onLongPress
         self.leading = nil
         self.onShowAll = onShowAll
+    }
+}
+
+/// Clean Apple Music / Android-style Library rows for Downloads, Local Music, Offline Backup, and configured network shares.
+private struct LibraryOnDeviceList: View {
+    let settings: AppSettings
+    let onOpenRoute: (AppRoute) -> Void
+
+    private struct RowItem: Identifiable {
+        let id: String
+        let symbol: String
+        let title: String
+        let route: AppRoute
+    }
+
+    private var rows: [RowItem] {
+        var list: [RowItem] = [
+            RowItem(id: "downloads", symbol: "arrow.down.to.line", title: L10n.downloads, route: .downloads),
+            RowItem(id: "localMusic", symbol: "folder.fill", title: L10n.localMusic, route: .localMusic),
+            RowItem(id: "offlineBackup", symbol: "icloud.slash", title: DownloadsText.offlineBackup, route: .offlineBackup),
+        ]
+        if !settings.webdavUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            list.append(RowItem(id: "webdav", symbol: "server.rack", title: L10n.webdav, route: .networkLibrary(.webDAV)))
+        }
+        if !settings.smbHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !settings.smbShare.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            list.append(RowItem(id: "smb", symbol: "externaldrive.fill", title: L10n.smb, route: .networkLibrary(.smb)))
+        }
+        return list
+    }
+
+    var body: some View {
+        let items = rows
+        VStack(spacing: 0) {
+            ForEach(items) { row in
+                Button {
+                    Haptics.shared.play(.tap)
+                    onOpenRoute(row.route)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: row.symbol)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 26, alignment: .center)
+                        Text(row.title)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, CollectionsMetrics.gutter)
+                    .frame(minHeight: 50)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("library.row.\(row.id)")
+                if row.id != items.last?.id {
+                    Divider()
+                        .padding(.leading, CollectionsMetrics.gutter + 40)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("library.onDeviceRows")
     }
 }

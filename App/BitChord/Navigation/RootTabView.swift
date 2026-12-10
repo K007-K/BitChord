@@ -565,6 +565,8 @@ struct RouteDestination: View {
             OfflineBackupScreen()
         case .folder(let folder):
             DownloadsScreen(folder: folder)
+        case .downloadQueue:
+            DownloadManagerScreen()
         case .networkLibrary(let kind):
             NetworkLibraryScreen(kind: kind)
         case .settings:

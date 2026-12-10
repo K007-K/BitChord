@@ -101,9 +101,13 @@ protocol DownloadsService: AnyObject {
     /// A drawable cover for a track on an SMB share or WebDAV server (sidecar picture behind auth,
     /// or the picture embedded in the file), or nil.
     func remoteArtwork(for song: Song) async -> URL?
+    /// Format/quality metadata for a completed download row.
+    func downloadSpecs(for song: Song) -> DownloadedAudioSpecs?
 }
 
 extension DownloadsService {
+    func downloadSpecs(for song: Song) -> DownloadedAudioSpecs? { nil }
+
     func retryAllFailedDownloads() {
         let failed = session.state.items
             .filter { if case .failed = $0.progress { return true }; return false }
@@ -170,6 +174,15 @@ final class LiveDownloadsService: DownloadsService {
 
     func collections(among songs: [Song]) -> [DownloadedCollection] { library.collectionsAmong(songs) }
     func isDownloaded(_ videoId: String) -> Bool { library.isDownloaded(videoId) }
+
+    func downloadSpecs(for song: Song) -> DownloadedAudioSpecs? {
+        guard let record = library.records[song.videoId] else { return nil }
+        let fileURL = library.savedFileURL(for: song.videoId)
+        var annotated = song
+        annotated.downloadFormat = record.downloadFormat ?? song.downloadFormat
+        annotated.localPath = fileURL?.path(percentEncoded: false) ?? song.localPath
+        return DownloadedAudioSpecs.fallback(for: annotated, fileURL: fileURL)
+    }
     func delete(_ videoIds: [String]) -> DownloadDeletion { library.delete(videoIds) }
 
     func importFiles(at urls: [URL]) async -> LocalImportResult {

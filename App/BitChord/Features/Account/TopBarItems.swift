@@ -27,6 +27,10 @@ struct TopBarPlacement: Equatable {
         !path.contains(where: \.isSettingsOrAccount)
     }
 
+    var showsDownloadButton: Bool {
+        showsItems && route != .downloadQueue
+    }
+
     /// History sits left of the photo, and only on Library itself: a history is a record of what
     /// was played, which reads as that tab's business rather than every tab's.
     var showsHistory: Bool {
@@ -126,7 +130,7 @@ private struct AppTopBarItems: ViewModifier {
                         if let releaseId = placement.releaseBrowseId {
                             DetailTopBarMoreButton(browseId: releaseId)
                         }
-                        if placement.showsItems {
+                        if placement.showsDownloadButton {
                             TopBarDownloadButton()
                         }
                     }
@@ -392,7 +396,7 @@ struct TopBarDownloadButton: View {
         if downloadsReady {
             DownloadBatchIndicator(state: model.downloads.session.state) {
                 Haptics.shared.play(.select)
-                router.present(.downloadManager)
+                router.open(.downloadQueue)
             }
         }
     }

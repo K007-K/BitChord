@@ -29,6 +29,13 @@ final class LiveActivityController {
 
     init(settings: AppSettings) {
         self.settings = settings
+        #if canImport(ActivityKit)
+        if !settings.liveActivityEnabled {
+            Task { @MainActor [weak self] in
+                self?.end()
+            }
+        }
+        #endif
     }
 
     /// Synchronizes the Live Activity with the latest widget snapshot (or ends it if nil/disabled).
@@ -116,7 +123,7 @@ final class LiveActivityController {
             return true
         }
         let elapsed = previous.isPlaying ? max(0, next.updatedAt.timeIntervalSince(previous.updatedAt)) : 0
-        if next.isPlaying, elapsed >= 3.0 {
+        if next.isPlaying, elapsed >= 2.0 {
             return true
         }
         let expectedMs = min(previous.durationMs, max(0, previous.positionMs + Int64(elapsed * 1_000)))

@@ -75,7 +75,7 @@ struct DownloadsScreen: View {
     private func openDebugTargets() {
         guard folder == .downloads else { return }
         let router = model.router
-        if DownloadsDemoService.take("manager") { router.present(.downloadManager) }
+        if DownloadsDemoService.take("manager") { router.open(.downloadQueue) }
         if DownloadsDemoService.take("smb") { router.open(.networkLibrary(.smb)) }
         if DownloadsDemoService.take("webdav") { router.open(.networkLibrary(.webDAV)) }
         if DownloadsDemoService.take("local") { router.open(AppRoute.browse(LocalBrowseID.all)) }

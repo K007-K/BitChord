@@ -343,8 +343,9 @@ public final class AppSettings {
         didSet { write(.lastPlayerScreen, lastPlayerScreen.rawValue) }
     }
 
-    /// Shows the playing track and controls in Dynamic Island and Lock Screen Live Activities.
-    public var liveActivityEnabled: Bool = true {
+    /// Opt-in custom ActivityKit playback card for Dynamic Island and Lock Screen.
+    /// Off by default so iOS uses Apple's built-in system Now Playing experience.
+    public var liveActivityEnabled: Bool = false {
         didSet { write(.liveActivityEnabled, liveActivityEnabled) }
     }
 
@@ -1002,7 +1003,7 @@ public final class AppSettings {
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
-        liveActivityEnabled = readBool(.liveActivityEnabled, default: true)
+        liveActivityEnabled = readBool(.liveActivityEnabled, default: false)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
         canvasOverCellular = readBool(.canvasOverCellular, default: false)

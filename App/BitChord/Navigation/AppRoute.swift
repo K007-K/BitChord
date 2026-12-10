@@ -83,6 +83,7 @@ enum AppRoute: Hashable {
     /// (`LocalFolder.browseId`) instead of two that drift — which is how the Local music card
     /// opened Downloads.
     case folder(LocalFolder)
+    case downloadQueue
     case networkLibrary(NetworkLibraryKind)
     case settings
     case settingsCategory(SettingsCategory)

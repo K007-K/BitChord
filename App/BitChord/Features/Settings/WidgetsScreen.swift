@@ -286,7 +286,7 @@ struct WidgetsScreen: View {
 
     private var liveActivitySection: some View {
         Section {
-            Toggle("Dynamic Island & Live Activity", isOn: $liveActivityEnabled)
+            Toggle("Custom Playback Live Activity", isOn: $liveActivityEnabled)
                 .tint(AppTheme.switchTint)
             if liveActivityEnabled && !systemLiveActivitiesAllowed {
                 HStack(alignment: .top, spacing: 10) {
@@ -305,11 +305,11 @@ struct WidgetsScreen: View {
                 .padding(.vertical, 2)
             }
         } header: {
-            Label("Live Activity", systemImage: "platter.filled.top.and.arrow.up.iphone")
+            Label("Dynamic Island & Live Activity", systemImage: "platter.filled.top.and.arrow.up.iphone")
                 .textCase(nil)
                 .font(.subheadline.weight(.semibold))
         } footer: {
-            Text("Shows playback controls, live progress, and cover art in the Dynamic Island and on your Lock Screen while listening.")
+            Text("Off by default so iOS uses Apple's built-in Dynamic Island and Lock Screen player. Turn on to show BitChord's custom card with quick Like control.")
                 .font(.footnote)
         }
     }
