@@ -18,6 +18,8 @@ enum DownloadsText {
     static var offlineBackupSubtitle: String { tr("offline_backup_subtitle") }
     static var offlineBackupEmpty: String { tr("offline_backup_empty") }
     static var sortQualityDesc: String { tr("sort_quality_desc") }
+    static var sortCustom: String { tr("sort_custom") }
+    static var customReorder: String { tr("custom_reorder") }
     static var viewQuality: String { tr("view_quality") }
     static var importAudioFiles: String { tr("import_audio_files") }
     static var importShort: String { tr("import_short") }
@@ -212,11 +214,14 @@ struct LocalMusicListing: Equatable {
         var sort: LocalMusicSort
         var query: String
         var qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]
+        var customOrder: [String] = []
     }
 
     init(songs all: [Song], collections: [DownloadedCollection], sort: LocalMusicSort, query: String,
-         qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]) {
-        sorted = LocalLibraryListing.sorted(all, by: sort, qualityOverrides: qualityOverrides)
+         qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:],
+         customOrder: [String] = []) {
+        sorted = LocalLibraryListing.sorted(all, by: sort, qualityOverrides: qualityOverrides,
+                                            customOrder: customOrder)
         songs = LocalLibraryListing.songs(sorted, matching: query)
         artists = LocalLibraryListing.artists(in: sorted, matching: query)
         albums = LocalLibraryListing.albums(in: sorted, collections: collections, matching: query)
@@ -224,7 +229,8 @@ struct LocalMusicListing: Equatable {
 
     init(_ input: Input) {
         self.init(songs: input.songs, collections: input.collections, sort: input.sort,
-                  query: input.query, qualityOverrides: input.qualityOverrides)
+                  query: input.query, qualityOverrides: input.qualityOverrides,
+                  customOrder: input.customOrder)
     }
 }
 
@@ -237,6 +243,7 @@ extension LocalMusicSort {
         case .dateAdded: return L10n.sortDateAdded
         case .dateModified: return L10n.sortDateModified
         case .qualityDesc: return DownloadsText.sortQualityDesc
+        case .custom: return DownloadsText.sortCustom
         }
     }
 }

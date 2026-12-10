@@ -49,7 +49,8 @@ public enum LocalLibraryListing {
 
     /// breaking ties; a track with no date sorts last.
     public static func sorted(_ songs: [Song], by order: LocalMusicSort,
-                              qualityOverrides: [String: QualityRank] = [:]) -> [Song] {
+                              qualityOverrides: [String: QualityRank] = [:],
+                              customOrder: [String] = []) -> [Song] {
         let indexed = Array(songs.enumerated())
         func titleAscending(_ a: Song, _ b: Song) -> Bool? {
             let result = a.title.compare(b.title, options: .caseInsensitive)
@@ -89,6 +90,24 @@ public enum LocalLibraryListing {
                 if a.sampleRateHz != b.sampleRateHz { return a.sampleRateHz > b.sampleRateHz }
                 if a.kbps != b.kbps { return a.kbps > b.kbps }
                 return titleAscending(lhs.element, rhs.element) ?? (lhs.offset < rhs.offset)
+            }
+        case .custom:
+            var rankById: [String: Int] = [:]
+            rankById.reserveCapacity(customOrder.count)
+            for id in customOrder where rankById[id] == nil {
+                rankById[id] = rankById.count
+            }
+            ordered = indexed.sorted { lhs, rhs in
+                switch (rankById[lhs.element.videoId], rankById[rhs.element.videoId]) {
+                case let (leftRank?, rightRank?):
+                    return leftRank != rightRank ? leftRank < rightRank : lhs.offset < rhs.offset
+                case (_?, nil):
+                    return true
+                case (nil, _?):
+                    return false
+                case (nil, nil):
+                    return titleAscending(lhs.element, rhs.element) ?? (lhs.offset < rhs.offset)
+                }
             }
         }
         return ordered.map(\.element)

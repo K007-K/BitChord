@@ -84,6 +84,8 @@ extension AppSettings {
         case replayGenres = "replay_genres"
         case localMusicSort = "local_music_sort"
         case downloadedMusicSort = "downloaded_music_sort"
+        case localMusicOrder = "local_music_order"
+        case downloadedMusicOrder = "downloaded_music_order"
         case librarySort = "library_sort"
         case detailSongSorts = "detail_song_sorts"
         case localMusicViewType = "local_music_view_type"
@@ -152,7 +154,8 @@ extension AppSettings {
             case .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
                  .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
-                 .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .librarySort,
+                 .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
+                 .downloadedMusicOrder, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
                  .addonSearchHistory, .webdavUrl,

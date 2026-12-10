@@ -1,5 +1,8 @@
 import Foundation
+import OSLog
 import Observation
+
+private let appSettingsLog = Logger(subsystem: "com.music.bitchord", category: "AppSettings")
 
 // Ports data/settings/AppSettings.kt.
 //
@@ -450,6 +453,16 @@ public final class AppSettings {
         didSet { write(.downloadedMusicSort, downloadedMusicSort.rawValue) }
     }
 
+    /// Saved custom track ID sequence for Local Music when `localMusicSort == .custom`.
+    public var localMusicOrder: [String] = [] {
+        didSet { write(.localMusicOrder, Self.encodeStringList(localMusicOrder)) }
+    }
+
+    /// Saved custom track ID sequence for Downloads when `downloadedMusicSort == .custom`.
+    public var downloadedMusicOrder: [String] = [] {
+        didSet { write(.downloadedMusicOrder, Self.encodeStringList(downloadedMusicOrder)) }
+    }
+
     public var localMusicViewType: LibraryViewType = .list {
         didSet { write(.localMusicViewType, localMusicViewType.rawValue) }
     }
@@ -778,6 +791,18 @@ public final class AppSettings {
         detailSongSorts[browseId] = sort
     }
 
+    public func localMusicOrder(isDownloads: Bool) -> [String] {
+        isDownloads ? downloadedMusicOrder : localMusicOrder
+    }
+
+    public func setLocalMusicOrder(_ videoIds: [String], isDownloads: Bool) {
+        if isDownloads {
+            downloadedMusicOrder = videoIds
+        } else {
+            localMusicOrder = videoIds
+        }
+    }
+
     /// Pins or unpins `browseId`; returns whether it is pinned afterwards. Pinning past
     /// ``maxPinnedPlaylists`` is refused rather than evicting the oldest pin — a playlist pinned on
     /// purpose must not vanish because a sixth was pinned. Unpinning always succeeds.
@@ -1022,6 +1047,8 @@ public final class AppSettings {
         replayGenres = readBool(.replayGenres, default: true)
         localMusicSort = readEnum(.localMusicSort, default: .titleAsc)
         downloadedMusicSort = readEnum(.downloadedMusicSort, default: .titleAsc)
+        localMusicOrder = Self.decodeStringList(readString(.localMusicOrder))
+        downloadedMusicOrder = Self.decodeStringList(readString(.downloadedMusicOrder))
         localMusicViewType = readEnum(.localMusicViewType, default: .list)
         downloadedMusicViewType = readEnum(.downloadedMusicViewType, default: .list)
         homeRecentsViewType = readEnum(.homeRecentsViewType, default: .list)
@@ -1124,6 +1151,33 @@ public final class AppSettings {
             out[id] = sort
         }
         return out
+    }
+
+    private static func encodeStringList(_ list: [String]) -> String {
+        do {
+            let data = try JSONEncoder().encode(list)
+            return String(decoding: data, as: UTF8.self)
+        } catch {
+            appSettingsLog.error("Failed to encode string list: \(error.localizedDescription, privacy: .public)")
+            return ""
+        }
+    }
+
+    private static func decodeStringList(_ raw: String?) -> [String] {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return []
+        }
+        if trimmed.hasPrefix("["), let data = trimmed.data(using: .utf8) {
+            do {
+                return try JSONDecoder().decode([String].self, from: data)
+            } catch {
+                appSettingsLog.error("Failed to decode string list JSON: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        return trimmed
+            .split(separator: ",")
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 
     private func readBool(_ key: Key, default fallback: Bool) -> Bool {

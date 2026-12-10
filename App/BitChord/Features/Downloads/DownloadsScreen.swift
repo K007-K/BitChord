@@ -23,7 +23,6 @@ struct DownloadsScreen: View {
     @State private var collections: [DownloadedCollection] = []
     @State private var loaded = false
     @State private var importing = false
-    @State private var askedToImport = false
 
     var body: some View {
         let context = DownloadsContext.shared(for: model)
@@ -53,13 +52,6 @@ struct DownloadsScreen: View {
             // asked for, so there is nothing on record about how they were grouped.
             collections = isDownloads ? service.collections(among: listed) : []
             loaded = true
-            // Android asked for the storage permission when Local Music was opened without it. The
-            // iOS equivalent of "let the app see your music" is picking it in Files, so an empty
-            // Local Music folder opens the picker once per visit.
-            if folder == .localMusic, listed.isEmpty, !askedToImport {
-                askedToImport = true
-                importing = true
-            }
             #if DEBUG
             openDebugTargets()
             #endif

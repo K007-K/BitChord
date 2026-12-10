@@ -32,6 +32,7 @@ struct LocalMusicView: View {
 
     @State private var state: LocalMusicState
     @State private var showingQuality = false
+    @State private var showingReorder = false
     @State private var searching = false
     @State private var showNavTitle = false
     @State private var qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]
@@ -73,6 +74,10 @@ struct LocalMusicView: View {
         state.isDownloads ? settings.downloadedMusicViewType : settings.localMusicViewType
     }
 
+    private var customOrder: [String] {
+        settings.localMusicOrder(isDownloads: state.isDownloads)
+    }
+
     private var qualityTaskKey: String {
         guard sort == .qualityDesc else { return "" }
         return songs.map(\.videoId).joined(separator: ",")
@@ -85,7 +90,8 @@ struct LocalMusicView: View {
                 collections: collections,
                 sort: sort,
                 query: state.query,
-                qualityOverrides: qualityOverrides
+                qualityOverrides: qualityOverrides,
+                customOrder: customOrder
             ),
             LocalMusicListing.init(_:)
         )
@@ -190,14 +196,19 @@ struct LocalMusicView: View {
                                 )
                             }
                             .accessibilityIdentifier("downloads.viewType")
-                            if !listing.songs.isEmpty {
+                            if !listing.sorted.isEmpty {
                                 Button {
                                     Haptics.shared.play(.tap)
-                                    showingQuality = true
+                                    if state.isDownloads {
+                                        settings.downloadedMusicSort = .custom
+                                    } else {
+                                        settings.localMusicSort = .custom
+                                    }
+                                    showingReorder = true
                                 } label: {
-                                    Label(DownloadsText.viewQuality, systemImage: "waveform")
+                                    Label(DownloadsText.customReorder, systemImage: "arrow.up.and.down.text.horizontal")
                                 }
-                                .accessibilityIdentifier("downloads.viewQuality")
+                                .accessibilityIdentifier("downloads.customReorder")
                             }
                             if let onImport {
                                 Button {
@@ -244,6 +255,14 @@ struct LocalMusicView: View {
                 onOpenActions: { song in
                     router.present(.songActions(song))
                 }
+            )
+        }
+        .sheet(isPresented: $showingReorder) {
+            LocalMusicReorderSheet(
+                title: title,
+                isDownloads: state.isDownloads,
+                songs: listing.sorted,
+                symbol: state.isDownloads ? "arrow.down.to.line" : "folder.fill"
             )
         }
     }

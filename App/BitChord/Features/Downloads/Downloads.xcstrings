@@ -21,6 +21,14 @@
       "comment" : "Sort option: highest audio quality first.",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quality (High to Low)" } } }
     },
+    "sort_custom" : {
+      "comment" : "Sort option: user-defined custom song order.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom" } } }
+    },
+    "custom_reorder" : {
+      "comment" : "Menu action to open the drag-to-reorder sheet for Downloads or Local Music.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom reorder" } } }
+    },
     "view_quality" : {
       "comment" : "Button to inspect downloaded or local audio quality.",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "View Quality" } } }
