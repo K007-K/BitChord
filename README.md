@@ -2,14 +2,14 @@
 
 <img src=".github/assets/icon.png" alt="BitChord app icon" width="112" height="112">
 
-# BitChord for iPhone
+# BitChord iOS (iPhone & iPad)
 
-**Native iPhone client for [BitChord](https://github.com/kushagrasinghx/BitChord), developed & maintained on iOS by [Karthik (K007-K)](https://github.com/K007-K).**<br>
+**Native iOS client for [BitChord](https://github.com/kushagrasinghx/BitChord) (iPhone &amp; iPad), developed & maintained on iOS by [Karthik (K007-K)](https://github.com/K007-K).**<br>
 Open-source YouTube Music client · Hi-Res Lossless add-ons · Home &amp; Lock Screen widgets · Google Drive backup · Automix · Listen Together.
 
 <br>
 
-[![Website](https://img.shields.io/badge/website-bitchord--jade.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://bitchord-jade.vercel.app)
+[![Website](https://img.shields.io/badge/website-bitchord--ios.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://bitchord-ios.vercel.app)
 [![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/pDdKfrdHY6)
 [![Release](https://img.shields.io/github/v/release/K007-K/BitChord?style=for-the-badge&label=release&color=2F81F7)](https://github.com/K007-K/BitChord/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0-E8743B?style=for-the-badge)](LICENSE)
@@ -19,7 +19,7 @@ Open-source YouTube Music client · Hi-Res Lossless add-ons · Home &amp; Lock S
 [![WidgetKit](https://img.shields.io/badge/WidgetKit-0071E3?logo=apple&logoColor=white)](App/BitChordWidget)
 [![AppIntents](https://img.shields.io/badge/AppIntents-34C759?logo=apple&logoColor=white)](App/BitChord/Intents)
 
-**[Website](https://bitchord-jade.vercel.app)** · **[Discord](https://discord.gg/pDdKfrdHY6)** · **[Download](#download)** · **[Features](#features)** · **[Install](#install)** · **[Build from source](#build-from-source)** · **[Contributing](#contributing)** · **[Disclaimer](#disclaimer--legal-notice)**
+**[Website](https://bitchord-ios.vercel.app)** · **[Discord](https://discord.gg/pDdKfrdHY6)** · **[Download](#download)** · **[Features](#features)** · **[Install](#install)** · **[Build from source](#build-from-source)** · **[Contributing](#contributing)** · **[Disclaimer](#disclaimer--legal-notice)**
 
 <br>
 
