@@ -505,6 +505,9 @@ public final class AudioPlayerEngine {
         signalPath = nil
         lastError = nil
         if sleepTimer != nil { cancelSleepTimer() }
+        #if os(iOS)
+        audioSession?.deactivate()
+        #endif
         publishNowPlaying()
     }
 

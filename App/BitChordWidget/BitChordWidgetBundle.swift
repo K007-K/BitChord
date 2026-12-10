@@ -166,7 +166,8 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Entry = NowPlayingIntentEntry
 
     func placeholder(in context: Context) -> NowPlayingIntentEntry {
-        let live = NowPlayingSnapshot.load()
+        let loaded = NowPlayingSnapshot.load()
+        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
         return NowPlayingIntentEntry(
             snapshot: live ?? WidgetFace.previewSnapshot,
             art: WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt(),
@@ -175,20 +176,22 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: WidgetStyleIntent, in context: Context) async -> NowPlayingIntentEntry {
-        let live = NowPlayingSnapshot.load()
+        let loaded = NowPlayingSnapshot.load()
+        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
         let snapshot = live ?? WidgetFace.previewSnapshot
         let art = WidgetArt.load(for: live) ?? WidgetArt.makeSampleArt()
         return NowPlayingIntentEntry(snapshot: snapshot, art: art, style: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: WidgetStyleIntent, in context: Context) async -> Timeline<NowPlayingIntentEntry> {
-        let liveSnapshot = NowPlayingSnapshot.load()
+        let now = Date()
+        let loaded = NowPlayingSnapshot.load()
+        let liveSnapshot = (loaded?.isPausedExpired(at: now) == true) ? nil : loaded
         let art = WidgetArt.load(for: liveSnapshot)
         let style = configuration.resolvedStyle
-        let now = Date()
 
         let wallpaperConfig = WidgetWallpaperConfig.load()
-        let idleCrop: UIImage? = if liveSnapshot == nil {
+        let idleCrop: UIImage? = if liveSnapshot == nil || liveSnapshot?.isPlaying == false {
             WidgetWallpaperStore.loadCroppedWallpaper(
                 size: Self.wallpaperSize(for: context.family),
                 overrideRow: configuration.idlePosition?.row,
@@ -224,9 +227,20 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
             snapshot: liveSnapshot,
             art: art,
             style: style,
-            idleWallpaper: idleCrop,
+            idleWallpaper: liveSnapshot == nil ? idleCrop : nil,
             idleDimOpacity: wallpaperConfig.dimOpacity
         )
+        if let snap = liveSnapshot, let expiry = snap.pauseIdleExpiryDate() {
+            let idleEntry = NowPlayingIntentEntry(
+                date: expiry,
+                snapshot: nil,
+                art: nil,
+                style: style,
+                idleWallpaper: idleCrop,
+                idleDimOpacity: wallpaperConfig.dimOpacity
+            )
+            return Timeline(entries: [entry, idleEntry], policy: .after(expiry))
+        }
         return Timeline(entries: [entry], policy: .never)
     }
 
@@ -255,7 +269,8 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
     typealias Entry = LockNowPlayingIntentEntry
 
     func placeholder(in context: Context) -> LockNowPlayingIntentEntry {
-        let live = NowPlayingSnapshot.load()
+        let loaded = NowPlayingSnapshot.load()
+        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
         let art = context.family == .accessoryInline ? nil : (WidgetArt.loadCompact(for: live) ?? WidgetArt.makeSampleArt())
         return LockNowPlayingIntentEntry(
             snapshot: live ?? WidgetFace.previewSnapshot,
@@ -265,17 +280,19 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
-        let live = NowPlayingSnapshot.load()
+        let loaded = NowPlayingSnapshot.load()
+        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
         let snapshot = live ?? WidgetFace.previewSnapshot
         let art = context.family == .accessoryInline ? nil : (WidgetArt.loadCompact(for: live) ?? WidgetArt.makeSampleArt())
         return LockNowPlayingIntentEntry(snapshot: snapshot, art: art, lockStyle: configuration.resolvedStyle)
     }
 
     func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {
-        let liveSnapshot = NowPlayingSnapshot.load()
+        let now = Date()
+        let loaded = NowPlayingSnapshot.load()
+        let liveSnapshot = (loaded?.isPausedExpired(at: now) == true) ? nil : loaded
         let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: liveSnapshot)
         let lockStyle = configuration.resolvedStyle
-        let now = Date()
 
         // Emit stepped entries while actively playing so circular rings advance smoothly and linear timers stay aligned.
         let status = liveSnapshot?.playbackStatus
@@ -298,6 +315,10 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
         }
 
         let entry = LockNowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, lockStyle: lockStyle)
+        if let snap = liveSnapshot, let expiry = snap.pauseIdleExpiryDate() {
+            let idleEntry = LockNowPlayingIntentEntry(date: expiry, snapshot: nil, art: nil, lockStyle: lockStyle)
+            return Timeline(entries: [entry, idleEntry], policy: .after(expiry))
+        }
         return Timeline(entries: [entry], policy: .never)
     }
 }

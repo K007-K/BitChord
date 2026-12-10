@@ -931,6 +931,23 @@ final class PlayerController {
         queue.flushPersistence(positionMs: Int64(engine.position * 1_000), isPlaying: engine.isPlaying)
     }
 
+    /// Stops active playback, deactivates the audio session, and clears current engine state while preserving the saved queue.
+    func stopPlaybackForIdle() {
+        musicOnlyHold = nil
+        transportGeneration &+= 1
+        flushPersistence()
+        if let song = lastStartedSong ?? currentSong {
+            qualityUpgrades?.forget(song)
+        }
+        lastStartedSong = nil
+        lastReportedPlaying = false
+        currentStream = nil
+        heldStreams.removeAll()
+        heldStreamOrder.removeAll()
+        engine.stop()
+        observers.values.forEach { $0.playbackDidStop() }
+    }
+
     func addObserver(_ observer: PlaybackEventObserver) {
         observers[ObjectIdentifier(observer)] = observer
     }

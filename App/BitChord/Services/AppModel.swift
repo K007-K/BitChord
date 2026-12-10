@@ -266,6 +266,9 @@ final class AppModel {
     @ObservationIgnored private var trackers: [ChangeTracker] = []
     @ObservationIgnored private var outputRouteTask: Task<Void, Never>?
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
+    @ObservationIgnored private var hasActiveWidgetSession = false
+    @ObservationIgnored private var pausedIdleDeadline: Date?
+    @ObservationIgnored private var pausedIdleTask: Task<Void, Never>?
 
     init(
         settings: AppSettings,
@@ -551,10 +554,15 @@ final class AppModel {
         self.observers = observers
 
         if launch.restoresQueue {
-            if player.restore() {
-                widgetSnapshotObserver.write()
-            }
+            _ = player.restore()
         }
+        // Keep widgets in their idle state after a cold launch/termination until playback starts.
+        if NowPlayingSnapshot.load() != nil {
+            widgetSnapshotObserver.clearSnapshot()
+        }
+        trackers.append(ChangeTracker.track({ [player] in player.playWhenReady }, initial: false) { [weak self] playing in
+            self?.playbackIntentChanged(playing)
+        })
         Task { [weak self] in
             guard let self else { return }
             await self.accounts.restore()
@@ -571,17 +579,80 @@ final class AppModel {
     /// The app went to the background: write the restart snapshot and refresh widgets now.
     func didEnterBackground() {
         player.flushPersistence()
-        widgetObserver?.flushReload()
+        if hasActiveWidgetSession {
+            widgetObserver?.flushReload()
+        }
+        updatePausedIdleTimer()
     }
 
     /// Writes the latest player state into the App Group and requests an immediate widget reload.
     func refreshWidgets() {
+        guard hasActiveWidgetSession else {
+            widgetObserver?.clearSnapshot()
+            return
+        }
         widgetObserver?.flushReload()
+    }
+
+    /// Stops playback, deactivates the audio session, and returns widgets/Live Activities to idle when the app is terminated.
+    func handleTermination() {
+        cancelPausedIdleTimer()
+        hasActiveWidgetSession = false
+        player.stopPlaybackForIdle()
+        widgetObserver?.clearSnapshot()
+        liveActivityController?.end()
+    }
+
+    private func playbackIntentChanged(_ playing: Bool) {
+        if playing {
+            hasActiveWidgetSession = true
+            cancelPausedIdleTimer()
+        } else {
+            updatePausedIdleTimer()
+        }
+    }
+
+    private func updatePausedIdleTimer() {
+        guard !isInForeground, hasActiveWidgetSession, !player.playWhenReady else {
+            if player.playWhenReady { cancelPausedIdleTimer() }
+            return
+        }
+        guard pausedIdleTask == nil else { return }
+        let timeout = NowPlayingSnapshot.pausedIdleTimeout
+        pausedIdleDeadline = Date().addingTimeInterval(timeout)
+        pausedIdleTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(timeout))
+            } catch {
+                return
+            }
+            guard let self, !self.player.playWhenReady, !self.isInForeground else { return }
+            self.stopPausedSessionForInactivity()
+        }
+    }
+
+    private func cancelPausedIdleTimer() {
+        pausedIdleTask?.cancel()
+        pausedIdleTask = nil
+        pausedIdleDeadline = nil
+    }
+
+    private func stopPausedSessionForInactivity() {
+        cancelPausedIdleTimer()
+        hasActiveWidgetSession = false
+        player.stopPlaybackForIdle()
+        widgetObserver?.clearSnapshot()
+        liveActivityController?.end()
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .active {
+            if let deadline = pausedIdleDeadline, Date() >= deadline, !player.playWhenReady, hasActiveWidgetSession {
+                stopPausedSessionForInactivity()
+            } else {
+                cancelPausedIdleTimer()
+            }
             if downloadsInitialized {
                 downloads.appDidBecomeActive()
             }

@@ -633,15 +633,7 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             positionMsOverride: positionMsOverride,
             durationMsOverride: durationMsOverride
         ) else {
-            NowPlayingSnapshot.clear(from: defaults)
-            if reloadsWidgets {
-                NowPlayingSnapshot.clearArtwork()
-            }
-            lastArtworkURL = nil
-            savedArtworkURL = nil
-            lastWritten = nil
-            onSnapshotUpdated?(nil, false, false)
-            reloadImmediately()
+            clearSnapshot(reloadWidgets: true)
             return
         }
         let artworkChanged: Bool
@@ -669,6 +661,23 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             } else {
                 reloadImmediately()
             }
+        }
+    }
+
+    /// Clears any published widget snapshot and artwork so widgets return to their idle state.
+    func clearSnapshot(reloadWidgets: Bool = true) {
+        pendingReloadTask?.cancel()
+        pendingReloadTask = nil
+        NowPlayingSnapshot.clear(from: defaults)
+        if reloadsWidgets {
+            NowPlayingSnapshot.clearArtwork()
+        }
+        lastArtworkURL = nil
+        savedArtworkURL = nil
+        lastWritten = nil
+        onSnapshotUpdated?(nil, false, false)
+        if reloadWidgets {
+            reloadImmediately()
         }
     }
 

@@ -32,6 +32,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             model.downloads.handleBackgroundEvents(identifier: identifier) { done.value() }
         }
     }
+
+    /// Stops playback and resets widgets to idle when the user removes the app from the App Switcher.
+    func applicationWillTerminate(_ application: UIApplication) {
+        MainActor.assumeIsolated {
+            AppModel.current?.handleTermination()
+        }
+    }
 }
 
 /// Carries a non-Sendable closure UIKit hands over across an isolation boundary it doesn't cross.

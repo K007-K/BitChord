@@ -210,7 +210,7 @@ final class LiveActivityController {
             let remaining = max(0, Double(state.durationMs - state.positionMs) / 1_000)
             return state.updatedAt.addingTimeInterval(max(60, remaining + 30))
         }
-        return state.updatedAt.addingTimeInterval(3_600)
+        return state.updatedAt.addingTimeInterval(NowPlayingSnapshot.pausedIdleTimeout)
     }
     #endif
 }

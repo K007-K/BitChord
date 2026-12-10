@@ -25,15 +25,23 @@ struct NowPlayingProvider: TimelineProvider {
             completion(placeholder(in: context))
             return
         }
-        let liveSnapshot = NowPlayingSnapshot.load()
+        let loaded = NowPlayingSnapshot.load()
+        let liveSnapshot = (loaded?.isPausedExpired() == true) ? nil : loaded
         let art = WidgetArt.load(for: liveSnapshot)
         completion(NowPlayingEntry(date: .now, snapshot: liveSnapshot, art: art))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NowPlayingEntry>) -> Void) {
-        let liveSnapshot = NowPlayingSnapshot.load()
+        let now = Date()
+        let loaded = NowPlayingSnapshot.load()
+        let liveSnapshot = (loaded?.isPausedExpired(at: now) == true) ? nil : loaded
         let art = WidgetArt.load(for: liveSnapshot)
-        let entry = NowPlayingEntry(date: .now, snapshot: liveSnapshot, art: art)
+        let entry = NowPlayingEntry(date: now, snapshot: liveSnapshot, art: art)
+        if let snap = liveSnapshot, let expiry = snap.pauseIdleExpiryDate() {
+            let idleEntry = NowPlayingEntry(date: expiry, snapshot: nil, art: nil)
+            completion(Timeline(entries: [entry, idleEntry], policy: .after(expiry)))
+            return
+        }
         completion(Timeline(entries: [entry], policy: .never))
     }
 }
