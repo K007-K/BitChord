@@ -268,8 +268,6 @@ final class AppModel {
     @ObservationIgnored private var outputRouteTask: Task<Void, Never>?
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
     @ObservationIgnored private var hasActiveWidgetSession = false
-    @ObservationIgnored private var pausedIdleDeadline: Date?
-    @ObservationIgnored private var pausedIdleTask: Task<Void, Never>?
     @ObservationIgnored private var sceneDisconnectObserver: NSObjectProtocol?
     @ObservationIgnored private var appTerminateObserver: NSObjectProtocol?
 
@@ -624,7 +622,6 @@ final class AppModel {
         if hasActiveWidgetSession {
             widgetObserver?.flushReload()
         }
-        updatePausedIdleTimer()
     }
 
     /// Writes the latest player state into the App Group and requests an immediate widget reload.
@@ -654,7 +651,6 @@ final class AppModel {
 
     /// Stops playback, deactivates the audio session, and returns widgets/Live Activities to idle when the app is terminated.
     func handleTermination() {
-        cancelPausedIdleTimer()
         let needsWidgetReset = hasActiveWidgetSession || NowPlayingSnapshot.load() != nil
         hasActiveWidgetSession = false
         player.stopPlaybackForIdle()
@@ -678,56 +674,15 @@ final class AppModel {
         if playing {
             let becameActive = !hasActiveWidgetSession
             hasActiveWidgetSession = true
-            cancelPausedIdleTimer()
             if becameActive {
                 widgetObserver?.flushReload()
             }
-        } else {
-            updatePausedIdleTimer()
         }
-    }
-
-    private func updatePausedIdleTimer() {
-        guard !isInForeground, hasActiveWidgetSession, !player.playWhenReady else {
-            if player.playWhenReady { cancelPausedIdleTimer() }
-            return
-        }
-        guard pausedIdleTask == nil else { return }
-        let timeout = NowPlayingSnapshot.pausedIdleTimeout
-        pausedIdleDeadline = Date().addingTimeInterval(timeout)
-        pausedIdleTask = Task { @MainActor [weak self] in
-            do {
-                try await Task.sleep(for: .seconds(timeout))
-            } catch {
-                return
-            }
-            guard let self, !self.player.playWhenReady, !self.isInForeground else { return }
-            self.stopPausedSessionForInactivity()
-        }
-    }
-
-    private func cancelPausedIdleTimer() {
-        pausedIdleTask?.cancel()
-        pausedIdleTask = nil
-        pausedIdleDeadline = nil
-    }
-
-    private func stopPausedSessionForInactivity() {
-        cancelPausedIdleTimer()
-        hasActiveWidgetSession = false
-        player.stopPlaybackForIdle()
-        widgetObserver?.clearSnapshot()
-        liveActivityController?.end()
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .active {
-            if let deadline = pausedIdleDeadline, Date() >= deadline, !player.playWhenReady, hasActiveWidgetSession {
-                stopPausedSessionForInactivity()
-            } else {
-                cancelPausedIdleTimer()
-            }
             if downloadsInitialized {
                 downloads.appDidBecomeActive()
             }

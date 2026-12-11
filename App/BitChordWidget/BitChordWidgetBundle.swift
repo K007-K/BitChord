@@ -179,8 +179,7 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: WidgetStyleIntent, in context: Context) async -> NowPlayingIntentEntry {
         let style = configuration.resolvedStyle
-        let loaded = NowPlayingSnapshot.load()
-        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
+        let live = NowPlayingSnapshot.load()
         if context.isPreview {
             let previewArt = WidgetArt.load(for: live) ?? (live == nil ? WidgetArt.sharedSampleArt : nil)
             return NowPlayingIntentEntry(
@@ -212,8 +211,7 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: WidgetStyleIntent, in context: Context) async -> Timeline<NowPlayingIntentEntry> {
         let now = Date()
-        let loaded = NowPlayingSnapshot.load()
-        let liveSnapshot = (loaded?.isPausedExpired(at: now) == true) ? nil : loaded
+        let liveSnapshot = NowPlayingSnapshot.load()
         let art = WidgetArt.load(for: liveSnapshot)
         let style = configuration.resolvedStyle
 
@@ -257,17 +255,6 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
             idleWallpaper: liveSnapshot == nil ? idleCrop : nil,
             idleDimOpacity: wallpaperConfig.dimOpacity
         )
-        if let snap = liveSnapshot, let expiry = snap.pauseIdleExpiryDate() {
-            let idleEntry = NowPlayingIntentEntry(
-                date: expiry,
-                snapshot: nil,
-                art: nil,
-                style: style,
-                idleWallpaper: idleCrop,
-                idleDimOpacity: wallpaperConfig.dimOpacity
-            )
-            return Timeline(entries: [entry, idleEntry], policy: .after(expiry))
-        }
         return Timeline(entries: [entry], policy: .never)
     }
 
@@ -305,8 +292,7 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
 
     func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
         let lockStyle = configuration.resolvedStyle
-        let loaded = NowPlayingSnapshot.load()
-        let live = (loaded?.isPausedExpired() == true) ? nil : loaded
+        let live = NowPlayingSnapshot.load()
         if context.isPreview {
             let art = context.family == .accessoryInline
                 ? nil
@@ -319,8 +305,7 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {
         let now = Date()
-        let loaded = NowPlayingSnapshot.load()
-        let liveSnapshot = (loaded?.isPausedExpired(at: now) == true) ? nil : loaded
+        let liveSnapshot = NowPlayingSnapshot.load()
         let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: liveSnapshot)
         let lockStyle = configuration.resolvedStyle
 
@@ -345,10 +330,6 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
         }
 
         let entry = LockNowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, lockStyle: lockStyle)
-        if let snap = liveSnapshot, let expiry = snap.pauseIdleExpiryDate() {
-            let idleEntry = LockNowPlayingIntentEntry(date: expiry, snapshot: nil, art: nil, lockStyle: lockStyle)
-            return Timeline(entries: [entry, idleEntry], policy: .after(expiry))
-        }
         return Timeline(entries: [entry], policy: .never)
     }
 }

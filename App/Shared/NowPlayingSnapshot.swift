@@ -38,9 +38,6 @@ struct NowPlayingSnapshot: Codable, Hashable {
     /// Optional human-readable error/unavailable message when `playbackStatus == "failed"`.
     var statusMessage: String? = nil
 
-    /// Duration after which a paused session expires to idle on widgets and background playback.
-    static let pausedIdleTimeout: TimeInterval = 15 * 60
-
     /// Where snapshots live: the App Group's defaults.
     static let defaultsKey = "now_playing_snapshot"
     static let artworkFileName = "now_playing_artwork.jpg"
@@ -49,18 +46,6 @@ struct NowPlayingSnapshot: Codable, Hashable {
 
     static var containerURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedConstants.appGroup)
-    }
-
-    /// Timestamp when a paused snapshot should automatically expire to idle, or nil while playing.
-    func pauseIdleExpiryDate(timeout: TimeInterval = NowPlayingSnapshot.pausedIdleTimeout) -> Date? {
-        guard !isPlaying else { return nil }
-        return updatedAt.addingTimeInterval(timeout)
-    }
-
-    /// True once a paused snapshot has exceeded ``pausedIdleTimeout``.
-    func isPausedExpired(at now: Date = .now, timeout: TimeInterval = NowPlayingSnapshot.pausedIdleTimeout) -> Bool {
-        guard let expiry = pauseIdleExpiryDate(timeout: timeout) else { return false }
-        return now >= expiry
     }
 
     /// The snapshot last written, or nil (nothing played yet, or an unknown version).

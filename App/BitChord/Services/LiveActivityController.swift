@@ -221,12 +221,12 @@ final class LiveActivityController {
     }
 
     @available(iOS 17.0, *)
-    private func staleDeadline(for state: PlaybackLiveActivityAttributes.ContentState) -> Date {
+    private func staleDeadline(for state: PlaybackLiveActivityAttributes.ContentState) -> Date? {
         if state.isPlaying, state.durationMs > 0 {
             let remaining = max(0, Double(state.durationMs - state.positionMs) / 1_000)
             return state.updatedAt.addingTimeInterval(max(60, remaining + 30))
         }
-        return state.updatedAt.addingTimeInterval(NowPlayingSnapshot.pausedIdleTimeout)
+        return nil
     }
     #endif
 }
