@@ -190,13 +190,11 @@ struct LocalSongRow: View {
     }
 
     private var resolvedURL: URL? {
-        fileURL
-            ?? song.localPath.map { URL(fileURLWithPath: $0) }
-            ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
+        fileURL ?? PlaybackSourceFactory.inspectableAudioURL(for: song)
     }
 
     private var inspectionKey: String {
-        "\(song.videoId)|\(resolvedURL?.path(percentEncoded: false) ?? "")|\(song.downloadFormat ?? "")"
+        "\(song.videoId)|\(resolvedURL?.absoluteString ?? "")|\(song.downloadFormat ?? "")"
     }
 
     private var effectiveSpecs: DownloadedAudioSpecs {
@@ -218,7 +216,7 @@ struct LocalSongRow: View {
         do {
             try Task.checkCancellation()
             guard let url = resolvedURL,
-                  FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+                  (!url.isFileURL || FileManager.default.fileExists(atPath: url.path(percentEncoded: false))) else {
                 return
             }
             let inspected = await DownloadedAudioInspector.shared.inspect(song, fileURL: url)

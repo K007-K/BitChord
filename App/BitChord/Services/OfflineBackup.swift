@@ -48,7 +48,7 @@ final class OfflineBackup {
 
     /// The cache's name for `song`'s recording, or nil for a file on this device (never cached).
     static func trackID(of song: Song) -> String? {
-        if PlaybackSourceFactory.localFileURL(of: song) != nil { return nil }
+        if PlaybackSourceFactory.isLocalDeviceTrack(song) { return nil }
         if let key = SourceRegistry.parseTrackKey(song.videoId) { return AudioCacheKey.source(key.configId, track: key.trackId).trackID }
         return song.videoId.isEmpty ? nil : song.videoId
     }

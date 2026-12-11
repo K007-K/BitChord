@@ -266,10 +266,13 @@ actor DownloadedAudioInspector {
     func inspect(_ song: Song, fileURL: URL?) async -> DownloadedAudioSpecs {
         do {
             try Task.checkCancellation()
-            let resolvedURL = fileURL ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
+            let resolvedURL = fileURL ?? song.localUri.flatMap(URL.init(string:)).flatMap {
+                ($0.isFileURL || $0.scheme?.lowercased() == "ipod-library") ? $0 : nil
+            }
             let ext = resolvedURL?.pathExtension.lowercased().nilIfEmpty
             let attrs = resolvedURL.flatMap { url -> (size: Int64, modified: TimeInterval)? in
-                guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)),
+                guard url.isFileURL,
+                      FileManager.default.fileExists(atPath: url.path(percentEncoded: false)),
                       let info = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)) else {
                     return nil
                 }
@@ -277,7 +280,7 @@ actor DownloadedAudioInspector {
                 let mtime = (info[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
                 return (size, mtime)
             }
-            let cacheKey = "\(song.videoId)|\(resolvedURL?.path(percentEncoded: false) ?? "")|\(attrs?.modified ?? 0)|\(song.downloadFormat ?? "")"
+            let cacheKey = "\(song.videoId)|\(resolvedURL?.absoluteString ?? "")|\(attrs?.modified ?? 0)|\(song.downloadFormat ?? "")"
             if let cached = cache[cacheKey] {
                 return cached
             }
@@ -326,8 +329,8 @@ actor DownloadedAudioInspector {
         var bitrateKbps: Int?
         var durationSeconds: Int?
 
-        if let url, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
-            if ext == "flac", let flac = Self.parseFLACStreamInfo(at: url) {
+        if let url, (url.scheme?.lowercased() == "ipod-library" || FileManager.default.fileExists(atPath: url.path(percentEncoded: false))) {
+            if url.isFileURL, ext == "flac", let flac = Self.parseFLACStreamInfo(at: url) {
                 codec = "flac"
                 sampleRateHz = flac.sampleRateHz
                 bitDepth = flac.bitDepth

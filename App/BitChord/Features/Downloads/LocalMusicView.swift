@@ -28,6 +28,10 @@ struct LocalMusicView: View {
     var onUpload: (([Song]) -> Void)?
     /// Opens Files importer on Local Music (`local:all`).
     var onImport: (() -> Void)? = nil
+    var onLinkFolder: (() -> Void)? = nil
+    var onSyncLinkedFolder: (() -> Void)? = nil
+    var onUnlinkFolder: (() -> Void)? = nil
+    var onToggleMediaLibrary: (() -> Void)? = nil
     var isDownloaded: (String) -> Bool = { _ in false }
 
     @State private var state: LocalMusicState
@@ -51,6 +55,8 @@ struct LocalMusicView: View {
          collections: [DownloadedCollection] = [], isDownloads: Bool, emptyMessage: String? = nil,
          isLoading: Bool = false, onDelete: (([Song]) -> Void)? = nil,
          onUpload: (([Song]) -> Void)? = nil, onImport: (() -> Void)? = nil,
+         onLinkFolder: (() -> Void)? = nil, onSyncLinkedFolder: (() -> Void)? = nil,
+         onUnlinkFolder: (() -> Void)? = nil, onToggleMediaLibrary: (() -> Void)? = nil,
          isDownloaded: @escaping (String) -> Bool = { _ in false }) {
         self.title = title
         self.subtitle = subtitle
@@ -62,6 +68,10 @@ struct LocalMusicView: View {
         self.onDelete = onDelete
         self.onUpload = onUpload
         self.onImport = onImport
+        self.onLinkFolder = onLinkFolder
+        self.onSyncLinkedFolder = onSyncLinkedFolder
+        self.onUnlinkFolder = onUnlinkFolder
+        self.onToggleMediaLibrary = onToggleMediaLibrary
         self.isDownloaded = isDownloaded
         _state = State(initialValue: LocalMusicState(isDownloads: isDownloads))
     }
@@ -219,6 +229,58 @@ struct LocalMusicView: View {
                                 }
                                 .accessibilityIdentifier("downloads.importMenu")
                             }
+                            if !state.isDownloads {
+                                if let onLinkFolder {
+                                    if settings.isLocalMusicFolderLinked {
+                                        Menu {
+                                            if let onSyncLinkedFolder {
+                                                Button {
+                                                    Haptics.shared.play(.tap)
+                                                    onSyncLinkedFolder()
+                                                } label: {
+                                                    Label(DownloadsText.syncLinkedFolder, systemImage: "arrow.triangle.2.circlepath")
+                                                }
+                                            }
+                                            Button {
+                                                Haptics.shared.play(.tap)
+                                                onLinkFolder()
+                                            } label: {
+                                                Label(DownloadsText.changeLinkedFolder, systemImage: "folder.badge.plus")
+                                            }
+                                            if let onUnlinkFolder {
+                                                Button(role: .destructive) {
+                                                    Haptics.shared.play(.tap)
+                                                    onUnlinkFolder()
+                                                } label: {
+                                                    Label(DownloadsText.unlinkFolder, systemImage: "trash")
+                                                }
+                                            }
+                                        } label: {
+                                            Label(DownloadsText.linkedFolderTitle(settings.localMusicFolderName), systemImage: "folder.fill.badge.gearshape")
+                                        }
+                                    } else {
+                                        Button {
+                                            Haptics.shared.play(.tap)
+                                            onLinkFolder()
+                                        } label: {
+                                            Label(DownloadsText.linkFolder, systemImage: "folder.badge.plus")
+                                        }
+                                        .accessibilityIdentifier("downloads.linkFolderMenu")
+                                    }
+                                }
+                                if let onToggleMediaLibrary {
+                                    Button {
+                                        Haptics.shared.play(.select)
+                                        onToggleMediaLibrary()
+                                    } label: {
+                                        Label(
+                                            DownloadsText.appleMusicLibrary,
+                                            systemImage: settings.localMusicMediaLibraryEnabled ? AppSymbol.check : "music.note.house"
+                                        )
+                                    }
+                                    .accessibilityIdentifier("downloads.mediaLibraryToggle")
+                                }
+                            }
                             if state.isDownloads, !listing.songs.isEmpty {
                                 Button {
                                     Haptics.shared.play(.select)
@@ -299,10 +361,12 @@ struct LocalMusicView: View {
         var resolved: [String: LocalLibraryListing.QualityRank] = [:]
         for song in songs {
             if Task.isCancelled { return }
-            let url = model.downloadLibrary.savedFileURL(for: song.videoId)
-                ?? song.localPath.map { URL(fileURLWithPath: $0) }
-                ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
-            guard let url, FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+            let url = PlaybackSourceFactory.inspectableAudioURL(
+                for: song,
+                savedURL: model.downloadLibrary.savedFileURL(for: song.videoId)
+            )
+            guard let url,
+                  (!url.isFileURL || FileManager.default.fileExists(atPath: url.path(percentEncoded: false))) else {
                 continue
             }
             do {
@@ -560,20 +624,35 @@ struct LocalMusicView: View {
                 .padding(.horizontal, AppTheme.gutter)
                 .padding(.top, 18)
             } else if listing.sorted.isEmpty, !isLoading, let onImport {
-                Button {
-                    Haptics.shared.play(.tap)
-                    onImport()
-                } label: {
-                    Label(DownloadsText.importAudioFiles, systemImage: "folder.badge.plus")
-                        .font(CollectionsType.title)
-                        .foregroundStyle(Color(.systemBackground))
-                        .padding(.horizontal, 24)
-                        .frame(height: 46)
-                        .background(Color.primary, in: Capsule())
+                VStack(spacing: 10) {
+                    Button {
+                        Haptics.shared.play(.tap)
+                        onImport()
+                    } label: {
+                        Label(DownloadsText.importAudioFiles, systemImage: "folder.badge.plus")
+                            .font(CollectionsType.title)
+                            .foregroundStyle(Color(.systemBackground))
+                            .padding(.horizontal, 24)
+                            .frame(height: 46)
+                            .background(Color.primary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("downloads.importPrimary")
+
+                    if let onLinkFolder, !settings.isLocalMusicFolderLinked {
+                        Button {
+                            Haptics.shared.play(.tap)
+                            onLinkFolder()
+                        } label: {
+                            Label(DownloadsText.linkFolder, systemImage: "arrow.triangle.2.circlepath")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("downloads.linkFolderPrimary")
+                    }
                 }
-                .buttonStyle(.plain)
                 .padding(.top, 18)
-                .accessibilityIdentifier("downloads.importPrimary")
             }
         }
         .frame(maxWidth: .infinity)

@@ -48,6 +48,46 @@
     "import_short" : {
       "comment" : "Compact pill button to import local audio files.",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } } }
+    },
+    "link_folder" : {
+      "comment" : "Action to link a Files folder for automatic Local Music syncing.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Link folder" } } }
+    },
+    "change_linked_folder" : {
+      "comment" : "Action to choose a different linked folder for Local Music auto-sync.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Change folder" } } }
+    },
+    "sync_linked_folder" : {
+      "comment" : "Action to rescan the linked folder for newly added audio files.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rescan folder" } } }
+    },
+    "unlink_folder" : {
+      "comment" : "Action to stop auto-syncing the linked Files folder.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unlink folder" } } }
+    },
+    "local_folder_subtitle" : {
+      "comment" : "Subtitle describing folder auto-sync for Local Music.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Auto-sync new audio files from a Files folder" } } }
+    },
+    "apple_music_library" : {
+      "comment" : "Toggle to include local non-DRM songs from the Apple Music / Media Library.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Apple Music library" } } }
+    },
+    "apple_music_library_subtitle" : {
+      "comment" : "Subtitle for the Apple Music library sync toggle.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Include local tracks synced to the Music app" } } }
+    },
+    "media_library_denied" : {
+      "comment" : "Message when Media & Apple Music permission is denied in iOS Settings.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow Media & Apple Music access in iOS Settings to sync Music library songs." } } }
+    },
+    "local_sync_up_to_date" : {
+      "comment" : "Confirmation shown when a linked folder rescan finds no new tracks.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local music is up to date" } } }
+    },
+    "open_ios_settings" : {
+      "comment" : "Button label to open the app's iOS Settings page.",
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } } }
     }
   },
   "version" : "1.0"

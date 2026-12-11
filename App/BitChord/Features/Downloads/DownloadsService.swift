@@ -83,6 +83,14 @@ protocol DownloadsService: AnyObject {
     @discardableResult func delete(_ videoIds: [String]) -> DownloadDeletion
     /// Copies audio picked in Files into the library (the Local Music folder's source on iOS).
     func importFiles(at urls: [URL]) async -> LocalImportResult
+    /// Syncs a user-linked folder bookmark and/or enabled Apple Music Library songs into Local Music.
+    func syncLocalMusic(force: Bool) async -> Int
+    /// Links `folderURL` via a persistent security-scoped bookmark and imports its eligible tracks.
+    func linkLocalFolder(at folderURL: URL) async -> Int
+    /// Removes the linked Files folder bookmark and its scan index.
+    func unlinkLocalFolder()
+    /// Enables or disables optional Apple Music / Media Library syncing. Returns the resulting authorization state.
+    func setMediaLibrarySync(enabled: Bool) async -> MediaLibraryPermission
     func cancelDownload(_ videoId: String)
     func retryDownload(_ videoId: String)
     /// Re-queues every failed item in the sitting.
@@ -115,6 +123,10 @@ protocol DownloadsService: AnyObject {
 
 extension DownloadsService {
     func downloadSpecs(for song: Song) -> DownloadedAudioSpecs? { nil }
+    func syncLocalMusic(force: Bool) async -> Int { 0 }
+    func linkLocalFolder(at folderURL: URL) async -> Int { 0 }
+    func unlinkLocalFolder() {}
+    func setMediaLibrarySync(enabled: Bool) async -> MediaLibraryPermission { .unavailable }
 
     func retryAllFailedDownloads() {
         let failed = session.state.items
@@ -173,6 +185,9 @@ final class LiveDownloadsService: DownloadsService {
         hasher.combine(library.saved)
         hasher.combine(library.records.count)
         hasher.combine(library.collections.keys.sorted())
+        hasher.combine(model.localMusicSyncRevision)
+        hasher.combine(settings.localMusicMediaLibraryEnabled)
+        hasher.combine(settings.localMusicFolderName)
         return hasher.finalize()
     }
 
@@ -181,7 +196,15 @@ final class LiveDownloadsService: DownloadsService {
         case .downloads:
             return await library.listSongs(includeImported: false)
         case .localMusic:
-            return await library.listImportedSongs()
+            let imported = await library.listImportedSongs()
+            guard settings.localMusicMediaLibraryEnabled else {
+                LocalMediaLibrarySync.shared.clearCache()
+                return imported
+            }
+            let mediaSongs = await LocalMediaLibrarySync.shared.refreshIfAuthorized(store: library.store, force: false)
+            if mediaSongs.isEmpty { return imported }
+            var seen = Set(imported.map(\.videoId))
+            return imported + mediaSongs.filter { seen.insert($0.videoId).inserted }
         }
     }
 
@@ -200,6 +223,75 @@ final class LiveDownloadsService: DownloadsService {
 
     func importFiles(at urls: [URL]) async -> LocalImportResult {
         await LocalMusicImporter(library: library).importItems(at: urls)
+    }
+
+    func syncLocalMusic(force: Bool) async -> Int {
+        var added = 0
+        if let bookmark = settings.localMusicFolderBookmark {
+            let syncer = LocalFolderSync(library: library)
+            let outcome = await syncer.sync(bookmarkData: bookmark)
+            if let refreshed = outcome.refreshedBookmark {
+                settings.setLinkedLocalFolder(bookmark: refreshed, name: settings.localMusicFolderName)
+            }
+            added += outcome.importedCount
+        }
+        if settings.localMusicMediaLibraryEnabled {
+            let previousIds = Set(LocalMediaLibrarySync.shared.cachedSongs.map(\.videoId))
+            let songs = await LocalMediaLibrarySync.shared.refreshIfAuthorized(store: library.store, force: force)
+            let currentIds = Set(songs.map(\.videoId))
+            let newlyAdded = currentIds.subtracting(previousIds).count
+            added += newlyAdded
+            if added > 0 || currentIds != previousIds {
+                model.localMusicSyncRevision &+= 1
+            }
+        } else if added > 0 {
+            model.localMusicSyncRevision &+= 1
+        }
+        return added
+    }
+
+    func linkLocalFolder(at folderURL: URL) async -> Int {
+        let syncer = LocalFolderSync(library: library)
+        do {
+            let bookmark = try syncer.createBookmark(for: folderURL)
+            let name = folderURL.lastPathComponent.isEmpty ? L10n.localMusicFolder : folderURL.lastPathComponent
+            settings.setLinkedLocalFolder(bookmark: bookmark, name: name)
+            let outcome = await syncer.sync(bookmarkData: bookmark)
+            if let refreshed = outcome.refreshedBookmark {
+                settings.setLinkedLocalFolder(bookmark: refreshed, name: name)
+            }
+            model.localMusicSyncRevision &+= 1
+            return outcome.importedCount
+        } catch {
+            DebugLog.e("Downloads", "could not link local music folder \(folderURL.lastPathComponent)", error: error)
+            return -1
+        }
+    }
+
+    func unlinkLocalFolder() {
+        LocalFolderSync(library: library).clearIndex()
+        settings.setLinkedLocalFolder(bookmark: nil, name: "")
+        model.localMusicSyncRevision &+= 1
+    }
+
+    func setMediaLibrarySync(enabled: Bool) async -> MediaLibraryPermission {
+        guard enabled else {
+            settings.localMusicMediaLibraryEnabled = false
+            LocalMediaLibrarySync.shared.clearCache()
+            model.localMusicSyncRevision &+= 1
+            return LocalMediaLibrarySync.shared.permission
+        }
+        let status = await LocalMediaLibrarySync.shared.requestPermission()
+        if status == .authorized {
+            settings.localMusicMediaLibraryEnabled = true
+            _ = await LocalMediaLibrarySync.shared.refreshIfAuthorized(store: library.store, force: true)
+            model.localMusicSyncRevision &+= 1
+        } else {
+            settings.localMusicMediaLibraryEnabled = false
+            LocalMediaLibrarySync.shared.clearCache()
+            model.localMusicSyncRevision &+= 1
+        }
+        return status
     }
 
     func cancelDownload(_ videoId: String) { model.downloads.cancel(videoId) }
@@ -297,6 +389,63 @@ final class DownloadsContext {
     @ObservationIgnored private var pendingAnswer: CheckedContinuation<WebDavUploads.Resolution, Never>?
     /// The batch the next upload waits behind.
     @ObservationIgnored private var lastUpload: Task<Void, Never>?
+    /// Coalesces concurrent Local Music folder/media sync scans.
+    @ObservationIgnored private var localSyncTask: Task<Int, Never>?
+    @ObservationIgnored private var lastLocalAutoSyncAt: Date?
+
+    /// Runs a Local Music auto-sync scan (linked folder + enabled Media Library), coalescing overlapping calls.
+    func syncLocalMusic(force: Bool, notifyWhenEmpty: Bool = false) async {
+        if let running = localSyncTask {
+            _ = await running.value
+            return
+        }
+        if !force, let lastLocalAutoSyncAt, Date().timeIntervalSince(lastLocalAutoSyncAt) < 30 {
+            return
+        }
+        let task = Task { @MainActor [weak self] () -> Int in
+            guard let self else { return 0 }
+            return await self.service.syncLocalMusic(force: force)
+        }
+        localSyncTask = task
+        let added = await task.value
+        localSyncTask = nil
+        lastLocalAutoSyncAt = Date()
+        if added > 0 {
+            notify(DownloadsText.localSyncAdded(added), "arrow.triangle.2.circlepath")
+        } else if notifyWhenEmpty {
+            notify(DownloadsText.localSyncUpToDate, "checkmark.circle")
+        }
+    }
+
+    func linkLocalFolder(at folderURL: URL) async {
+        let added = await service.linkLocalFolder(at: folderURL)
+        lastLocalAutoSyncAt = Date()
+        if added < 0 {
+            notify(DownloadsText.linkedFolderUnreadable(folderURL.lastPathComponent), AppSymbol.error)
+        } else if added > 0 {
+            notify(DownloadsText.localSyncAdded(added), "folder.badge.plus")
+        } else {
+            notify(DownloadsText.localSyncUpToDate, "checkmark.circle")
+        }
+    }
+
+    func unlinkLocalFolder() {
+        service.unlinkLocalFolder()
+    }
+
+    func setMediaLibrarySync(enabled: Bool) async -> MediaLibraryPermission {
+        let status = await service.setMediaLibrarySync(enabled: enabled)
+        lastLocalAutoSyncAt = Date()
+        if enabled, status == .authorized {
+            let count = LocalMediaLibrarySync.shared.cachedSongs.count
+            if count > 0 {
+                notify(DownloadsText.localSyncAdded(count), "music.note.list")
+            } else {
+                notify(DownloadsText.localSyncUpToDate, "checkmark.circle")
+            }
+        }
+        return status
+    }
 
     init(service: DownloadsService) {
         self.service = service

@@ -2,6 +2,7 @@ import BitChordCore
 import Downloads
 import NetworkLibrary
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// The Downloads folder (and the Local Music folder): ports ui/screens/LocalMusicScreen.kt as
@@ -23,6 +24,8 @@ struct DownloadsScreen: View {
     @State private var collections: [DownloadedCollection] = []
     @State private var loaded = false
     @State private var importing = false
+    @State private var linkingFolder = false
+    @State private var mediaPermissionDenied = false
 
     var body: some View {
         let context = DownloadsContext.shared(for: model)
@@ -40,9 +43,27 @@ struct DownloadsScreen: View {
             onDelete: isDownloads ? { chosen in service.delete(chosen.map(\.videoId)) } : nil,
             onUpload: isDownloads && service.canUploadToWebDAV ? { chosen in Task { await context.upload(chosen) } } : nil,
             onImport: isDownloads ? nil : { importing = true },
+            onLinkFolder: isDownloads ? nil : { linkingFolder = true },
+            onSyncLinkedFolder: isDownloads ? nil : {
+                Task { await context.syncLocalMusic(force: true, notifyWhenEmpty: true) }
+            },
+            onUnlinkFolder: isDownloads ? nil : { context.unlinkLocalFolder() },
+            onToggleMediaLibrary: isDownloads ? nil : {
+                Task {
+                    let next = !model.settings.localMusicMediaLibraryEnabled
+                    let status = await context.setMediaLibrarySync(enabled: next)
+                    if next, status == .denied {
+                        mediaPermissionDenied = true
+                    }
+                }
+            },
             isDownloaded: { _ in false }
         )
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: folder) {
+            guard folder == .localMusic else { return }
+            await context.syncLocalMusic(force: false, notifyWhenEmpty: false)
+        }
         .task(id: service.libraryVersion) {
             let listed = await service.songs(in: folder)
             // A newer change has started its own listing; this one's rows are already stale.
@@ -57,6 +78,8 @@ struct DownloadsScreen: View {
             #endif
         }
         .localMusicFileImporter(isPresented: $importing)
+        .localMusicFolderLinker(isPresented: $linkingFolder)
+        .mediaLibraryPermissionAlert(isPresented: $mediaPermissionDenied)
         .webDavConflictPrompt(context)
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
@@ -83,9 +106,43 @@ extension View {
         modifier(LocalMusicFileImporter(isPresented: isPresented))
     }
 
+    /// Folder picker that stores a persistent security-scoped bookmark for Local Music auto-sync.
+    func localMusicFolderLinker(isPresented: Binding<Bool>) -> some View {
+        modifier(LocalMusicFolderLinker(isPresented: isPresented))
+    }
+
+    /// Prompts the user to grant Media & Apple Music access in iOS Settings when previously denied.
+    func mediaLibraryPermissionAlert(isPresented: Binding<Bool>) -> some View {
+        alert(DownloadsText.appleMusicLibrary, isPresented: isPresented) {
+            Button(DownloadsText.openIosSettings) {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button(L10n.cancel, role: .cancel) {}
+        } message: {
+            Text(DownloadsText.mediaLibraryDenied)
+        }
+    }
+
     /// Asks what to do when a WebDAV upload finds the name already taken (WebDavConflictAlert).
     func webDavConflictPrompt(_ context: DownloadsContext) -> some View {
         modifier(WebDavConflictPromptModifier(context: context))
+    }
+}
+
+private struct LocalMusicFolderLinker: ViewModifier {
+    @Binding var isPresented: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.fileImporter(isPresented: $isPresented, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
+            guard case .success(let urls) = result, let folderURL = urls.first else { return }
+            let context = DownloadsContext.shared(for: model)
+            Task {
+                await context.linkLocalFolder(at: folderURL)
+            }
+        }
     }
 }
 

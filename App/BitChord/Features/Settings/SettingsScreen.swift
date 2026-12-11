@@ -40,6 +40,9 @@ struct SettingsScreen: View {
     @State private var openingDriveBackup = false
     @State private var openingCachedSongs = false
     @State private var cachedSongCount: Int?
+    @State private var linkingLocalFolder = false
+    @State private var showingLinkedFolderActions = false
+    @State private var mediaLibraryDenied = false
     @State private var openingAbout = false
     // What the last export or import did, shown on the row that did it rather than as a toast: a
     // backup is the one action here whose outcome nobody can check by looking at the app
@@ -172,6 +175,25 @@ struct SettingsScreen: View {
         .fileImporter(isPresented: $showImporter, allowedContentTypes: SettingsBackupDocument.readableContentTypes) { result in
             guard case .success(let url) = result else { return }
             importStatus = SettingsBackup.importStatus(Result { try backup.restore(from: Self.read(url)) })
+        }
+        .localMusicFolderLinker(isPresented: $linkingLocalFolder)
+        .mediaLibraryPermissionAlert(isPresented: $mediaLibraryDenied)
+        .confirmationDialog(
+            DownloadsText.linkedFolderTitle(settings.localMusicFolderName),
+            isPresented: $showingLinkedFolderActions,
+            titleVisibility: .visible
+        ) {
+            Button(DownloadsText.syncLinkedFolder) {
+                let context = DownloadsContext.shared(for: app)
+                Task { await context.syncLocalMusic(force: true, notifyWhenEmpty: true) }
+            }
+            Button(DownloadsText.changeLinkedFolder) {
+                linkingLocalFolder = true
+            }
+            Button(DownloadsText.unlinkFolder, role: .destructive) {
+                DownloadsContext.shared(for: app).unlinkLocalFolder()
+            }
+            Button(L10n.cancel, role: .cancel) {}
         }
     }
 
@@ -430,6 +452,35 @@ struct SettingsScreen: View {
             SettingsToggleRow(symbol: "folder.fill", title: DownloadsText.showCacheFolder,
                               subtitle: DownloadsText.showCacheFolderSubtitle,
                               isOn: $settings.showCacheFolder)
+        case .localMusicFolder:
+            let folderSubtitle = settings.isLocalMusicFolderLinked
+                ? "\(DownloadsText.linkedFolderTitle(settings.localMusicFolderName)) · \(DownloadsText.localFolderSubtitle)"
+                : DownloadsText.localFolderSubtitle
+            SettingsRow(symbol: "folder.badge.plus", title: L10n.localMusicFolder, subtitle: folderSubtitle) {
+                if settings.isLocalMusicFolderLinked {
+                    showingLinkedFolderActions = true
+                } else {
+                    linkingLocalFolder = true
+                }
+            }
+        case .appleMusicLibrary:
+            SettingsToggleRow(
+                symbol: "music.note.house",
+                title: DownloadsText.appleMusicLibrary,
+                subtitle: DownloadsText.appleMusicLibrarySubtitle,
+                isOn: Binding(
+                    get: { settings.localMusicMediaLibraryEnabled },
+                    set: { enabled in
+                        let context = DownloadsContext.shared(for: app)
+                        Task {
+                            let status = await context.setMediaLibrarySync(enabled: enabled)
+                            if enabled, status == .denied {
+                                mediaLibraryDenied = true
+                            }
+                        }
+                    }
+                )
+            )
         case .songCacheLimit:
             // Read straight off the setting (as Android's slider is), so a restored backup or any
             // other writer moves the slider too.

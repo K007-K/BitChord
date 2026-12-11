@@ -106,16 +106,16 @@ public final class LocalMusicImporter {
             }
             if isDirectory.boolValue {
                 for file in Self.audioFiles(in: url) {
-                    await importFile(file, fromFolder: true, into: &result)
+                    _ = await importFile(file, fromFolder: true, into: &result)
                 }
             } else {
-                await importFile(url, fromFolder: false, into: &result)
+                _ = await importFile(url, fromFolder: false, into: &result)
             }
         }
         return result
     }
 
-    private static func audioFiles(in folder: URL) -> [URL] {
+    nonisolated static func audioFiles(in folder: URL) -> [URL] {
         guard let enumerator = FileManager.default.enumerator(
             at: folder,
             includingPropertiesForKeys: [.isRegularFileKey],
@@ -128,32 +128,33 @@ public final class LocalMusicImporter {
         return files.sorted { $0.path(percentEncoded: false) < $1.path(percentEncoded: false) }
     }
 
-    private func importFile(_ source: URL, fromFolder: Bool, into result: inout LocalImportResult) async {
+    @discardableResult
+    func importFile(_ source: URL, fromFolder: Bool, into result: inout LocalImportResult) async -> String? {
         let name = source.lastPathComponent
         guard LocalMediaFilter.isPlayableAudioFileName(name) else {
             if !fromFolder { result.skipped.append(.init(name: name, reason: "Can't be played on this device")) }
-            return
+            return nil
         }
         let size = DownloadStore.fileSize(source)
         guard size > 0 else {
             result.skipped.append(.init(name: name, reason: "The file is empty"))
-            return
+            return nil
         }
         let fingerprint = await Task.detached { Self.fingerprint(of: source) }.value
         if let fingerprint, let existing = library.importedRecord(where: { $0.videoId == Self.idPrefix + fingerprint }),
            library.store.exists(relativePath: existing.path) {
             result.skipped.append(.init(name: name, reason: "Already in your library"))
-            return
+            return existing.videoId
         }
 
         let tags = await EmbeddedTags.read(from: source)
         guard tags.isPlayable else {
             result.skipped.append(.init(name: name, reason: "Can't be played on this device"))
-            return
+            return nil
         }
         let durationMs = Int64((tags.durationSeconds ?? 0) * 1_000)
         if fromFolder, !LocalMediaFilter.isEligibleLocalMusic(durationMs: durationMs, displayName: name, path: source.path(percentEncoded: false)) {
-            return
+            return nil
         }
 
         let store = library.store
@@ -164,9 +165,9 @@ public final class LocalMusicImporter {
         } catch {
             DebugLog.w("Downloads", "could not import \(name)", error: error)
             result.skipped.append(.init(name: name, reason: "Couldn't be copied"))
-            return
+            return nil
         }
-        guard let path = store.relativePath(of: destination) else { return }
+        guard let path = store.relativePath(of: destination) else { return nil }
 
         var artworkPath: String?
         if let artwork = tags.artwork, let fingerprint {
@@ -192,6 +193,7 @@ public final class LocalMusicImporter {
         if let song = library.song(for: id) {
             result.imported.append(song)
         }
+        return id
     }
 
     /// A content hash, so importing the same file twice (from two folders, or twice from one) is

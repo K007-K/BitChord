@@ -275,7 +275,7 @@ final class QualityUpgradeController {
             guard player.sources.playingFromCache(for: song.videoId),
                   player.sources.playingCacheKey(for: song.videoId)?.rendition != "hifi-2",
                   SourceRegistry.parseTrackKey(song.videoId) == nil,
-                  PlaybackSourceFactory.localFileURL(of: song) == nil,
+                  !PlaybackSourceFactory.isLocalDeviceTrack(song),
                   player.sources.savedFile(song) == nil,
                   upgrade.couldStillUpgrade(song.videoId, uri: playbackURI(for: song)) else { return }
         }

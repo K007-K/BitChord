@@ -77,6 +77,8 @@ final class AppModel {
     /// Bumped after the in-app language changes (LanguageBundle.override), so the whole tree is
     /// rebuilt with the new strings and layout direction without a relaunch.
     var languageRevision = 0
+    /// Bumped when a linked Local Music folder or Apple Music library sync updates tracks.
+    var localMusicSyncRevision = 0
 
     // MARK: Services
 
@@ -610,6 +612,7 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(2))
             _ = self.downloads
             self.offlineSync.scheduleInitialSync()
+            await self.syncLocalMusicOnWake()
         }
         Task.detached(priority: .utility) { [streamResolver] in
             await streamResolver.prewarm()
@@ -686,6 +689,9 @@ final class AppModel {
             if downloadsInitialized {
                 downloads.appDidBecomeActive()
             }
+            Task { @MainActor [weak self] in
+                await self?.syncLocalMusicOnWake()
+            }
             // Activation diagnostics. One cheap line per activation so a user's pasted log can answer:
             // which build, which kind of in-app page was on top (for example the sign-in web view),
             // whether the app published anything to the system, and where the audio is
@@ -722,6 +728,13 @@ final class AppModel {
     func setLanguage(_ code: String?) {
         LanguageBundle.override = code
         languageRevision += 1
+    }
+
+    private func syncLocalMusicOnWake() async {
+        let hasFolder = settings.isLocalMusicFolderLinked
+        let hasMedia = settings.localMusicMediaLibraryEnabled && LocalMediaLibrarySync.shared.permission == .authorized
+        guard hasFolder || hasMedia else { return }
+        await DownloadsContext.shared(for: self).syncLocalMusic(force: false, notifyWhenEmpty: false)
     }
 
     // MARK: - Links

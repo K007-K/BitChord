@@ -25,6 +25,20 @@ enum DownloadsText {
     static var viewQuality: String { tr("view_quality") }
     static var importAudioFiles: String { tr("import_audio_files") }
     static var importShort: String { tr("import_short") }
+    static var linkFolder: String { tr("link_folder") }
+    static var changeLinkedFolder: String { tr("change_linked_folder") }
+    static var syncLinkedFolder: String { tr("sync_linked_folder") }
+    static var unlinkFolder: String { tr("unlink_folder") }
+    static var localFolderSubtitle: String { tr("local_folder_subtitle") }
+    static var appleMusicLibrary: String { tr("apple_music_library") }
+    static var appleMusicLibrarySubtitle: String { tr("apple_music_library_subtitle") }
+    static var mediaLibraryDenied: String { tr("media_library_denied") }
+    static var localSyncUpToDate: String { tr("local_sync_up_to_date") }
+    static var openIosSettings: String { tr("open_ios_settings") }
+
+    static func linkedFolderTitle(_ name: String) -> String { "Linked: \(name)" }
+    static func localSyncAdded(_ count: Int) -> String { "Added \(L10n.songCountPlural(count))" }
+    static func linkedFolderUnreadable(_ name: String) -> String { "Couldn't open \(name)" }
 }
 
 /// What one LocalMusicScreen page is showing and what is selected on it.

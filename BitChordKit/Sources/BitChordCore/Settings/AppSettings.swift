@@ -468,6 +468,27 @@ public final class AppSettings {
         didSet { write(.showCacheFolder, showCacheFolder) }
     }
 
+    /// Persistent security-scoped bookmark for the user-linked Files folder auto-synced into Local Music.
+    public private(set) var localMusicFolderBookmark: Data? = nil {
+        didSet {
+            if let localMusicFolderBookmark {
+                write(.localMusicFolderBookmark, localMusicFolderBookmark.base64EncodedString())
+            } else {
+                defaults.removeObject(forKey: Key.localMusicFolderBookmark.rawValue)
+            }
+        }
+    }
+
+    /// Display name of the linked Files folder shown in Local Music and Storage settings.
+    public private(set) var localMusicFolderName: String = "" {
+        didSet { write(.localMusicFolderName, localMusicFolderName) }
+    }
+
+    /// Whether optional Apple Music / Media Library (`MPMediaLibrary`) syncing is enabled for Local Music.
+    public var localMusicMediaLibraryEnabled: Bool = false {
+        didSet { write(.localMusicMediaLibraryEnabled, localMusicMediaLibraryEnabled) }
+    }
+
     public var localMusicViewType: LibraryViewType = .list {
         didSet { write(.localMusicViewType, localMusicViewType.rawValue) }
     }
@@ -772,6 +793,13 @@ public final class AppSettings {
 
     public var isWebDAVConfigured: Bool { !webdavUrl.isEmpty }
     public var isSMBConfigured: Bool { !smbHost.isEmpty && !smbShare.isEmpty }
+    public var isLocalMusicFolderLinked: Bool { localMusicFolderBookmark != nil && !localMusicFolderName.isEmpty }
+
+    /// Stores or clears the security-scoped bookmark and display name for the linked Local Music folder.
+    public func setLinkedLocalFolder(bookmark: Data?, name: String) {
+        localMusicFolderBookmark = bookmark
+        localMusicFolderName = bookmark == nil ? "" : name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     // MARK: Actions
 
@@ -1055,6 +1083,9 @@ public final class AppSettings {
         localMusicOrder = Self.decodeStringList(readString(.localMusicOrder))
         downloadedMusicOrder = Self.decodeStringList(readString(.downloadedMusicOrder))
         showCacheFolder = readBool(.showCacheFolder, default: false)
+        localMusicFolderBookmark = readString(.localMusicFolderBookmark).flatMap { Data(base64Encoded: $0) }
+        localMusicFolderName = readString(.localMusicFolderName) ?? ""
+        localMusicMediaLibraryEnabled = readBool(.localMusicMediaLibraryEnabled, default: false)
         localMusicViewType = readEnum(.localMusicViewType, default: .list)
         downloadedMusicViewType = readEnum(.downloadedMusicViewType, default: .list)
         homeRecentsViewType = readEnum(.homeRecentsViewType, default: .list)

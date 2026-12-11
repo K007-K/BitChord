@@ -668,7 +668,9 @@ struct SearchScreen: View {
             if store.playlists.isEmpty { await store.loadPlaylistsIfNeeded() }
         }
 
-        let localSongs = await localList
+        let localSongs = await localList + (model.settings.localMusicMediaLibraryEnabled
+            ? await LocalMediaLibrarySync.shared.refreshIfAuthorized(store: model.downloadLibrary.store, force: false)
+            : [])
         let cachedSongs = await cachedList
         let isOnline = model.network.status.isOnline
         let libraryPage = store.library.value

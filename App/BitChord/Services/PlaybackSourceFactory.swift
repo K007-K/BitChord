@@ -302,6 +302,9 @@ final class PlaybackSourceFactory {
         if let local = Self.localFileURL(of: song) {
             return .file(local)
         }
+        if let media = Self.mediaLibraryURL(of: song) {
+            return .file(media)
+        }
         if let remote = networkSource(song) {
             guard let cache else { return .asset { throw PlaybackSourceError.missingLocalFile(URL(fileURLWithPath: song.videoId)) } }
             let key = AudioCacheKey(trackID: song.videoId)
@@ -524,6 +527,26 @@ final class PlaybackSourceFactory {
             if raw == song.videoId || FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) { return url }
         }
         return nil
+    }
+
+    /// An Apple Music / Media Library asset URL (`ipod-library://`) when the track came from `MPMediaLibrary`.
+    static func mediaLibraryURL(of song: Song) -> URL? {
+        for raw in [song.localUri, song.videoId].compactMap({ $0 }) {
+            if raw.hasPrefix("ipod-library://"), let url = URL(string: raw) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    /// Whether `song` plays straight from a file on disk or a local `MPMediaLibrary` asset.
+    static func isLocalDeviceTrack(_ song: Song) -> Bool {
+        localFileURL(of: song) != nil || mediaLibraryURL(of: song) != nil
+    }
+
+    /// Best local file or `ipod-library://` asset URL for audio spec inspection.
+    static func inspectableAudioURL(for song: Song, savedURL: URL? = nil) -> URL? {
+        savedURL ?? localFileURL(of: song) ?? mediaLibraryURL(of: song)
     }
 
     /// The whole copy on disk a row plays without resolving, best first: the copy a quality upgrade
@@ -899,7 +922,7 @@ final class PlaybackSourceFactory {
         var isNext = true
         return songs.prefix(AudioStreamCache.queueDepth).compactMap { song in
             guard SourceRegistry.parseTrackKey(song.videoId) == nil,
-                  Self.localFileURL(of: song) == nil,
+                  !Self.isLocalDeviceTrack(song),
                   networkSource(song) == nil,
                   savedFile(song) == nil,
                   !isPinnedToOriginal(song.videoId) else { return nil }

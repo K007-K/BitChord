@@ -557,9 +557,7 @@ final class SongActionsLoader {
     var inCache = false
 
     func localAudioURL(for song: Song, downloadLibrary: DownloadLibrary) -> URL? {
-        downloadLibrary.savedFileURL(for: song.videoId)
-            ?? song.localPath.map { URL(fileURLWithPath: $0) }
-            ?? song.localUri.flatMap(URL.init(string:)).flatMap { $0.isFileURL ? $0 : nil }
+        PlaybackSourceFactory.inspectableAudioURL(for: song, savedURL: downloadLibrary.savedFileURL(for: song.videoId))
     }
 
     func hasAudioQualityInfo(for song: Song, downloadLibrary: DownloadLibrary) -> Bool {

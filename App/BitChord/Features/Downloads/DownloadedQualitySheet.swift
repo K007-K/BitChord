@@ -297,9 +297,7 @@ struct DownloadedQualitySheet: View {
             try Task.checkCancellation()
             let library = model.downloadLibrary
             let inputs = songs.map { song -> (song: Song, fileURL: URL?) in
-                let diskURL = library.savedFileURL(for: song.videoId)
-                    ?? song.localPath.map { URL(fileURLWithPath: $0) }
-                return (song, diskURL)
+                (song, PlaybackSourceFactory.inspectableAudioURL(for: song, savedURL: library.savedFileURL(for: song.videoId)))
             }
             let inspected = await DownloadedAudioInspector.shared.inspectAll(inputs)
             guard !Task.isCancelled else { return }

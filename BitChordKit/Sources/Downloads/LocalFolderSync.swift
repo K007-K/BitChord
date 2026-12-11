@@ -1,0 +1,179 @@
+// Syncs a user-linked Files folder bookmark into DownloadLibrary incrementally on launch and demand.
+import BitChordCore
+import Foundation
+
+/// Outcome of syncing a user-linked local folder into ``DownloadLibrary``.
+public struct LocalFolderSyncResult: Sendable {
+    public var importedCount: Int = 0
+    public var refreshedBookmark: Data?
+    public var bookmarkUnreadable: Bool = false
+
+    public init(importedCount: Int = 0, refreshedBookmark: Data? = nil, bookmarkUnreadable: Bool = false) {
+        self.importedCount = importedCount
+        self.refreshedBookmark = refreshedBookmark
+        self.bookmarkUnreadable = bookmarkUnreadable
+    }
+}
+
+/// Manages a security-scoped bookmark for a user-chosen Files folder and incrementally imports new tracks.
+@MainActor
+public final class LocalFolderSync {
+    private let library: DownloadLibrary
+    private static let indexFileName = "linked_folder_index.json"
+
+    private struct ScannedFile: Codable, Sendable {
+        var size: Int64
+        var modifiedMillis: Int64
+        var videoId: String
+    }
+
+    private struct DiscoveredFile: Sendable {
+        var url: URL
+        var relativeKey: String
+        var size: Int64
+        var modifiedMillis: Int64
+    }
+
+    public init(library: DownloadLibrary) {
+        self.library = library
+    }
+
+    /// Creates a persistent bookmark for `folderURL` and resets the scan cache for the newly linked root.
+    public func createBookmark(for folderURL: URL) throws -> Data {
+        let scoped = folderURL.startAccessingSecurityScopedResource()
+        defer { if scoped { folderURL.stopAccessingSecurityScopedResource() } }
+        clearIndex()
+        #if os(macOS)
+        let options: URL.BookmarkCreationOptions = .withSecurityScope
+        #else
+        let options: URL.BookmarkCreationOptions = .minimalBookmark
+        #endif
+        return try folderURL.bookmarkData(options: options, includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// Drops cached per-file scan timestamps (for example when unlinking or relinking a folder).
+    public func clearIndex() {
+        let url = library.store.records.url(for: Self.indexFileName)
+        do {
+            if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+                try FileManager.default.removeItem(at: url)
+            }
+        } catch {
+            DebugLog.w("Downloads", "could not remove linked folder scan index", error: error)
+        }
+    }
+
+    /// Resolves `bookmarkData`, scans eligible audio files, and imports any new or modified tracks.
+    public func sync(bookmarkData: Data) async -> LocalFolderSyncResult {
+        var stale = false
+        let folderURL: URL
+        do {
+            #if os(macOS)
+            let resolveOptions: URL.BookmarkResolutionOptions = .withSecurityScope
+            #else
+            let resolveOptions: URL.BookmarkResolutionOptions = []
+            #endif
+            folderURL = try URL(
+                resolvingBookmarkData: bookmarkData,
+                options: resolveOptions,
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            )
+        } catch {
+            DebugLog.e("Downloads", "could not resolve linked local folder bookmark", error: error)
+            return LocalFolderSyncResult(bookmarkUnreadable: true)
+        }
+
+        let scoped = folderURL.startAccessingSecurityScopedResource()
+        defer { if scoped { folderURL.stopAccessingSecurityScopedResource() } }
+
+        var result = LocalFolderSyncResult()
+        if stale {
+            do {
+                #if os(macOS)
+                let createOptions: URL.BookmarkCreationOptions = .withSecurityScope
+                #else
+                let createOptions: URL.BookmarkCreationOptions = .minimalBookmark
+                #endif
+                result.refreshedBookmark = try folderURL.bookmarkData(
+                    options: createOptions,
+                    includingResourceValuesForKeys: nil,
+                    relativeTo: nil
+                )
+            } catch {
+                DebugLog.w("Downloads", "could not refresh stale folder bookmark", error: error)
+            }
+        }
+
+        let discovered = await Task.detached(priority: .utility) {
+            Self.discoverFiles(in: folderURL)
+        }.value
+
+        var index = loadIndex()
+        var indexDirty = false
+        let importer = LocalMusicImporter(library: library)
+        var importOutcome = LocalImportResult()
+
+        for file in discovered {
+            if let known = index[file.relativeKey],
+               known.size == file.size,
+               known.modifiedMillis == file.modifiedMillis,
+               let path = library.saved[known.videoId],
+               library.store.exists(relativePath: path) {
+                continue
+            }
+
+            let importedId = await importer.importFile(file.url, fromFolder: true, into: &importOutcome)
+            if let importedId {
+                index[file.relativeKey] = ScannedFile(
+                    size: file.size,
+                    modifiedMillis: file.modifiedMillis,
+                    videoId: importedId
+                )
+                indexDirty = true
+            }
+        }
+
+        if indexDirty {
+            saveIndex(index)
+        }
+        result.importedCount = importOutcome.imported.count
+        return result
+    }
+
+    private nonisolated static func discoverFiles(in folderURL: URL) -> [DiscoveredFile] {
+        var isDirectory: ObjCBool = false
+        let rootPath = folderURL.path(percentEncoded: false)
+        guard FileManager.default.fileExists(atPath: rootPath, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return []
+        }
+        let normalizedRoot = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        return LocalMusicImporter.audioFiles(in: folderURL).compactMap { fileURL in
+            let fullPath = fileURL.path(percentEncoded: false)
+            let relative = fullPath.hasPrefix(normalizedRoot)
+                ? String(fullPath.dropFirst(normalizedRoot.count))
+                : fileURL.lastPathComponent
+            let size = DownloadStore.fileSize(fileURL)
+            guard size > 0 else { return nil }
+            let mtime = DownloadStore.modificationMillis(fileURL) ?? 0
+            return DiscoveredFile(url: fileURL, relativeKey: relative, size: size, modifiedMillis: mtime)
+        }
+    }
+
+    private func loadIndex() -> [String: ScannedFile] {
+        do {
+            return try library.store.records.load([String: ScannedFile].self, from: Self.indexFileName) ?? [:]
+        } catch {
+            DebugLog.w("Downloads", "linked folder index unreadable; rebuilding", error: error)
+            return [:]
+        }
+    }
+
+    private func saveIndex(_ index: [String: ScannedFile]) {
+        do {
+            try library.store.records.save(index, to: Self.indexFileName)
+        } catch {
+            DebugLog.e("Downloads", "could not save linked folder index", error: error)
+        }
+    }
+}

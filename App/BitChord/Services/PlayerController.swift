@@ -287,7 +287,7 @@ final class PlayerController {
 
     private var isLocalItem: Bool {
         guard let song = currentSong else { return false }
-        return PlaybackSourceFactory.localFileURL(of: song) != nil || sources.savedFile(song) != nil
+        return PlaybackSourceFactory.isLocalDeviceTrack(song) || sources.savedFile(song) != nil
     }
 
     /// The like status of `song` (the current track by default), as this device last knew it.

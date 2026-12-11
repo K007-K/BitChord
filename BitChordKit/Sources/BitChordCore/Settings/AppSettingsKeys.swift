@@ -137,6 +137,9 @@ extension AppSettings {
         // Device-local
         case lastVersionCode = "last_version_code"
         case keepDiagnosticLog = "keep_diagnostic_log"
+        case localMusicFolderBookmark = "local_music_folder_bookmark"
+        case localMusicFolderName = "local_music_folder_name"
+        case localMusicMediaLibraryEnabled = "local_music_media_library_enabled"
 
         enum Kind {
             case bool, int, long, float, string
@@ -163,7 +166,7 @@ extension AppSettings {
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,
-                 .discordButton2Text:
+                 .discordButton2Text, .localMusicFolderBookmark, .localMusicFolderName:
                 return .string
             default:
                 return .bool
@@ -172,7 +175,15 @@ extension AppSettings {
 
         /// Describes *this device* rather than the configuration, so it is neither exported nor
         /// overwritten by an import (Android's `DEVICE_LOCAL`).
-        var isDeviceLocal: Bool { self == .lastVersionCode || self == .keepDiagnosticLog }
+        var isDeviceLocal: Bool {
+            switch self {
+            case .lastVersionCode, .keepDiagnosticLog,
+                 .localMusicFolderBookmark, .localMusicFolderName, .localMusicMediaLibraryEnabled:
+                return true
+            default:
+                return false
+            }
+        }
     }
 
     /// Credentials: kept in the Keychain (``CredentialStoring``), never in `UserDefaults`, and so
