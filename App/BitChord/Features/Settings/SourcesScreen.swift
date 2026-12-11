@@ -62,6 +62,7 @@ struct SourcesList: View {
     @Binding var confirmJioSaavn: Bool
     let tester: RemoteLibraryTester
     @Environment(AppSettings.self) private var settings
+    @State private var editMode: EditMode = .inactive
 
     var body: some View {
         @Bindable var settings = settings
@@ -83,6 +84,28 @@ struct SourcesList: View {
                                 Label(L10n.removeSource, systemImage: "trash")
                             }
                         }
+                        .contextMenu {
+                            if SourcesModel.isEditable(config) {
+                                Button {
+                                    editing = config
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                            }
+                            Button(role: .destructive) {
+                                Haptics.shared.play(.toggleOff)
+                                model.removeAddon(config)
+                            } label: {
+                                Label(L10n.removeSource, systemImage: "trash")
+                            }
+                        }
+                }
+                .onDelete { offsets in
+                    Haptics.shared.play(.toggleOff)
+                    let targets = offsets.compactMap { addons.indices.contains($0) ? addons[$0] : nil }
+                    for target in targets {
+                        model.removeAddon(target)
+                    }
                 }
                 .onMove { from, to in
                     Haptics.shared.play(.select)
@@ -92,9 +115,11 @@ struct SourcesList: View {
                 ForEach(Array(fixed.enumerated()), id: \.element.id) { index, config in
                     row(config, position: addons.count + index + 1, ceiling: ceiling)
                         .moveDisabled(true)
+                        .deleteDisabled(true)
                 }
                 AddSourceRow { editing = SourceConfig(kind: .addon) }
                     .moveDisabled(true)
+                    .deleteDisabled(true)
             }
 
             // Personal libraries rather than catalogues: they hold the listener's own files and
@@ -116,8 +141,23 @@ struct SourcesList: View {
             }
         }
         .settingsGroupList()
-        // Dragging a row only works in edit mode, which also draws the grips.
-        .environment(\.editMode, .constant(.active))
+        .environment(\.editMode, $editMode)
+        .toolbar {
+            if !addons.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(editMode == .active ? L10n.done : "Edit") {
+                        withAnimation(.snappy(duration: 0.25)) {
+                            editMode = (editMode == .active) ? .inactive : .active
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: addons.isEmpty) { _, empty in
+            if empty && editMode == .active {
+                editMode = .inactive
+            }
+        }
     }
 
     private func row(_ config: SourceConfig, position: Int, ceiling: AudioQuality) -> some View {
@@ -148,9 +188,11 @@ private struct SourceRow: View {
     let isOn: Binding<Bool>?
     let onEdit: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.editMode) private var editMode
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
+        let isEditing = editMode?.wrappedValue == .active
         HStack(spacing: 0) {
             HStack(spacing: 0) {
                 Text("\(position)")
@@ -163,9 +205,16 @@ private struct SourceRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     // Android's 1 + 2 lines, relaxed at accessibility sizes where they would
                     // truncate to a word.
-                    Text(config.displayName)
-                        .foregroundStyle(.primary)
-                        .lineLimit(large ? 3 : 1)
+                    HStack(spacing: 5) {
+                        Text(config.displayName)
+                            .foregroundStyle(.primary)
+                            .lineLimit(large ? 3 : 1)
+                        if onEdit != nil && !isEditing {
+                            Image(systemName: "chevron.forward")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
                     Text(status)
                         .font(.subheadline)
                         .foregroundStyle(statusIsError ? Color.red : Color.secondary)
