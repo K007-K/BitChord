@@ -20,6 +20,7 @@ struct WidgetFace: Equatable {
     var pillTitle: String
     var isPlaying: Bool
     var isLiked: Bool
+    var isExplicit: Bool
     var shuffleEnabled: Bool
     /// Dimmed at the ends of the queue, as the media notification does.
     var previousEnabled: Bool
@@ -65,6 +66,7 @@ struct WidgetFace: Equatable {
         }
         isPlaying = snapshot?.isPlaying ?? false
         isLiked = snapshot?.isLiked ?? false
+        isExplicit = snapshot?.isExplicit ?? false
         shuffleEnabled = snapshot?.shuffleEnabled ?? false
         previousEnabled = snapshot?.hasPrevious ?? false
         nextEnabled = snapshot?.hasNext ?? false
@@ -139,6 +141,7 @@ struct WidgetFace: Equatable {
     var toggleSymbol: String { isPlaying ? "pause.fill" : "play.fill" }
     var toggleLabel: String { isPlaying ? SharedStrings.widgetPause : SharedStrings.widgetPlay }
     var likeSymbol: String { isLiked ? "heart.fill" : "heart" }
+    var explicitSymbol: String { "e.square.fill" }
     var likeLabel: String { isLiked ? SharedStrings.removeFromLiked : SharedStrings.like }
     var shuffleLabel: String { shuffleEnabled ? SharedStrings.shuffleOn : SharedStrings.shuffleOff }
 

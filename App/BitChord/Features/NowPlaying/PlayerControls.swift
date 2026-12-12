@@ -888,7 +888,6 @@ struct PlayerMarqueeText: View {
             .font(font)
             .lineLimit(1)
             .hidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 HStack(spacing: Self.gap) {
                     line

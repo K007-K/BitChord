@@ -52,18 +52,12 @@ struct PlaybackLiveActivity: Widget {
                 }
 
                 DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 2) {
-                        Text(face.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        if let subtitle {
-                            Text(subtitle)
-                                .font(.caption)
-                                .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(0.66))
-                                .lineLimit(1)
-                        }
-                    }
+                    LiveActivityTrackLabels(
+                        face: face,
+                        subtitle: subtitle,
+                        alignment: .center,
+                        subtitleOpacity: 0.66
+                    )
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 6)
                 }
@@ -121,18 +115,12 @@ private struct PlaybackLockScreenLiveActivityView: View {
                 HStack(spacing: 12) {
                     LiveActivityArtworkView(art: art, revision: state.artworkRevision, size: 50, corner: 11)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(face.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        if let subtitle {
-                            Text(subtitle)
-                                .font(.caption)
-                                .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(0.68))
-                                .lineLimit(1)
-                        }
-                    }
+                    LiveActivityTrackLabels(
+                        face: face,
+                        subtitle: subtitle,
+                        alignment: .leading,
+                        subtitleOpacity: 0.68
+                    )
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     HStack(spacing: 8) {
@@ -357,6 +345,37 @@ private struct LiveActivityTransportRow: View {
             .accessibilityLabel(SharedStrings.widgetNext)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct LiveActivityTrackLabels: View {
+    let face: WidgetFace
+    let subtitle: String?
+    let alignment: HorizontalAlignment
+    let subtitleOpacity: Double
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 2) {
+            HStack(spacing: 4) {
+                Text(face.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if face.isExplicit {
+                    Image(systemName: face.explicitSymbol)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.78))
+                        .fixedSize()
+                        .accessibilityLabel("Explicit")
+                }
+            }
+            if let subtitle {
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(face.statusKind == .failed ? Color.orange : .white.opacity(subtitleOpacity))
+                    .lineLimit(1)
+            }
+        }
     }
 }
 

@@ -107,6 +107,7 @@ struct PlayerCredits: View {
                         Image(systemName: AppSymbol.explicit)
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.8))
+                            .fixedSize()
                             .accessibilityHidden(true)
                     }
                 }
@@ -121,6 +122,7 @@ struct PlayerCredits: View {
                     .accessibilityAddTraits(song.artistId == nil ? [] : .isLink)
                     .accessibilityIdentifier("nowPlaying.artist")
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .id("\(song.title)\u{1F}\(song.artist)")
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.3), value: "\(song.title)\u{1F}\(song.artist)")

@@ -25,6 +25,7 @@ struct PlaybackLiveActivityAttributes: ActivityAttributes {
         var outputName: String?
         var playbackStatus: String?
         var statusMessage: String?
+        var isExplicit: Bool? = nil
 
         /// Projects into ``NowPlayingSnapshot`` so Live Activity views reuse ``WidgetFace`` and ``WidgetArt``.
         func asSnapshot(artworkURL: String? = nil) -> NowPlayingSnapshot {
@@ -46,7 +47,8 @@ struct PlaybackLiveActivityAttributes: ActivityAttributes {
                 updatedAt: updatedAt,
                 outputName: outputName,
                 playbackStatus: playbackStatus,
-                statusMessage: statusMessage
+                statusMessage: statusMessage,
+                isExplicit: isExplicit
             )
         }
     }

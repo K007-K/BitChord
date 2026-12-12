@@ -81,7 +81,8 @@ final class LiveActivityController {
             updatedAt: snapshot.updatedAt,
             outputName: snapshot.outputName,
             playbackStatus: snapshot.playbackStatus,
-            statusMessage: snapshot.statusMessage
+            statusMessage: snapshot.statusMessage,
+            isExplicit: snapshot.isExplicit
         )
 
         if let previous = lastPushedState, !shouldPush(next: candidate, over: previous), alreadyActive {
@@ -135,7 +136,8 @@ final class LiveActivityController {
             || next.durationMs != previous.durationMs
             || next.outputName != previous.outputName
             || next.playbackStatus != previous.playbackStatus
-            || next.statusMessage != previous.statusMessage {
+            || next.statusMessage != previous.statusMessage
+            || next.isExplicit != previous.isExplicit {
             return true
         }
         let elapsed = previous.isPlaying ? max(0, next.updatedAt.timeIntervalSince(previous.updatedAt)) : 0

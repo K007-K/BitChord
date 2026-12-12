@@ -623,7 +623,8 @@ final class WidgetSnapshotObserver: PlaybackEventObserver {
             updatedAt: now,
             outputName: outputName,
             playbackStatus: statusString,
-            statusMessage: statusMessage
+            statusMessage: statusMessage,
+            isExplicit: song.isExplicit
         )
     }
 
@@ -830,8 +831,9 @@ private extension NowPlayingSnapshot {
     /// Whether two snapshots draw the same widget (position aside).
     func sameFace(as other: NowPlayingSnapshot) -> Bool {
         videoId == other.videoId && isPlaying == other.isPlaying && isLiked == other.isLiked
-            && artworkFileName == other.artworkFileName && shuffleEnabled == other.shuffleEnabled
-            && repeatMode == other.repeatMode && hasNext == other.hasNext && hasPrevious == other.hasPrevious
+            && isExplicit == other.isExplicit && artworkFileName == other.artworkFileName
+            && shuffleEnabled == other.shuffleEnabled && repeatMode == other.repeatMode
+            && hasNext == other.hasNext && hasPrevious == other.hasPrevious
             && playbackStatus == other.playbackStatus && outputName == other.outputName
     }
 }

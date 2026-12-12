@@ -37,6 +37,8 @@ struct NowPlayingSnapshot: Codable, Hashable {
     var playbackStatus: String? = nil
     /// Optional human-readable error/unavailable message when `playbackStatus == "failed"`.
     var statusMessage: String? = nil
+    /// Whether the active track carries an explicit advisory label.
+    var isExplicit: Bool? = nil
 
     /// Where snapshots live: the App Group's defaults.
     static let defaultsKey = "now_playing_snapshot"
