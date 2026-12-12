@@ -298,6 +298,9 @@ struct UpdaterScreen: View {
         .navigationBarTitleDisplayMode(.large)
         .task {
             updater.dismissToast()
+            if case .idle = state, let cached = updater.availableUpdate {
+                state = .updateAvailable(release: cached.release, asset: cached.asset)
+            }
             await checkForUpdates()
         }
         .onDisappear { downloadController.cancel() }

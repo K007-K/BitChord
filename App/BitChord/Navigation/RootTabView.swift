@@ -41,9 +41,11 @@ struct RootTabView: View {
         .overlay(alignment: .bottom) {
             if #available(iOS 26.1, *), !router.nowPlaying.isPresented {
                 VStack(spacing: 8) {
-                    UpdateToastOverlay(bottomPadding: 0) {
-                        openUpdaterFromToast()
-                    }
+                    UpdateToastOverlay(
+                        bottomPadding: 0,
+                        onRemindLater: { dismissUpdateToast() },
+                        onInstall: { openUpdaterFromToast() }
+                    )
                     QueueNoticeOverlay(bottomPadding: 0)
                 }
                 .padding(.bottom, player.currentSong != nil ? 132 : 82)
@@ -124,7 +126,7 @@ struct RootTabView: View {
             downloadsReady = true
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-previewUpdateToast") {
-                AppUpdateService.shared.activeToastVersion = "1.3.3"
+                AppUpdateService.shared.activeToastVersion = "1.3.5"
                 return
             }
             #endif
@@ -144,6 +146,11 @@ struct RootTabView: View {
         .task { await openAccountDebugTarget() }
         .dockProbe()
         #endif
+    }
+
+    private func dismissUpdateToast() {
+        Haptics.shared.play(.tap)
+        AppUpdateService.shared.dismissToast()
     }
 
     private func openUpdaterFromToast() {
@@ -549,11 +556,18 @@ private struct BottomAccessory: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            UpdateToastOverlay(bottomPadding: 0) {
-                Haptics.shared.play(.select)
-                updater.dismissToast()
-                router.openUpdater()
-            }
+            UpdateToastOverlay(
+                bottomPadding: 0,
+                onRemindLater: {
+                    Haptics.shared.play(.tap)
+                    updater.dismissToast()
+                },
+                onInstall: {
+                    Haptics.shared.play(.select)
+                    updater.dismissToast()
+                    router.openUpdater()
+                }
+            )
             QueueNoticeOverlay(bottomPadding: 0)
             if player.currentSong != nil {
                 MiniPlayer(tab: tab)

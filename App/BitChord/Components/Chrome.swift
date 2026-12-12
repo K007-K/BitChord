@@ -99,27 +99,27 @@ struct SearchField: View {
     }
 }
 
-private struct ToastCapsuleModifier: ViewModifier {
+private struct ToastSurfaceModifier<SurfaceShape: InsettableShape>: ViewModifier {
+    let shape: SurfaceShape
     var reduceBlur: Bool = false
 
     func body(content: Content) -> some View {
-        let pill = Capsule(style: .continuous)
         content
             .background {
                 if reduceBlur {
-                    pill.fill(Color(.secondarySystemBackground))
+                    shape.fill(Color(.secondarySystemBackground))
                 } else if #available(iOS 26.0, *) {
-                    pill.fill(Color.clear)
-                        .glassEffect(.regular, in: pill)
+                    shape.fill(Color.clear)
+                        .glassEffect(.regular, in: shape)
                 } else {
-                    pill.fill(.thinMaterial)
+                    shape.fill(.thinMaterial)
                 }
             }
             .overlay {
                 if reduceBlur {
-                    pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
+                    shape.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
                 } else if #unavailable(iOS 26.0) {
-                    pill.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
+                    shape.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
                 }
             }
     }
@@ -142,45 +142,93 @@ struct QueueNoticeView: View {
         .font(AppTheme.Typeface.bodySmall.weight(.semibold))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .modifier(ToastCapsuleModifier(reduceBlur: reduceBlur))
+        .modifier(ToastSurfaceModifier(shape: Capsule(style: .continuous), reduceBlur: reduceBlur))
         .accessibilityIdentifier("queueNotice")
     }
 }
 
-/// Tappable floating toast notifying the user when a newer BitChord release is available.
+/// Squared frosted card toast notifying the user when a newer BitChord release is available.
 struct UpdateToastView: View {
     let version: String
     var reduceBlur: Bool = false
-    let onTap: () -> Void
+    let onRemindLater: () -> Void
+    let onInstall: () -> Void
+
+    private static let cardCorner: CGFloat = 20
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                Text("New update v\(version)")
-                    .lineLimit(1)
-                Text("Update")
-                    .font(AppTheme.Typeface.labelSmall.weight(.bold))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3.5)
-                    .background(Color.primary.opacity(0.14), in: Capsule(style: .continuous))
+        let cardShape = RoundedRectangle(cornerRadius: Self.cardCorner, style: .continuous)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Color.primary.opacity(0.10))
+                        .frame(width: 42, height: 42)
+                    Image(systemName: "arrow.down.app.fill")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(.primary)
+                }
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Update Available")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text("BitChord v\(version) is ready to install")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(AppTheme.Typeface.bodySmall.weight(.semibold))
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .modifier(ToastCapsuleModifier(reduceBlur: reduceBlur))
+
+            HStack(spacing: 10) {
+                Button(action: onRemindLater) {
+                    Text(L10n.remindMeLater)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(
+                            Color.primary.opacity(0.11),
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("updateToast.remindLater")
+
+                Button(action: onInstall) {
+                    Text("Install")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color(.systemBackground))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(
+                            Color.primary,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("updateToast.install")
+            }
         }
-        .buttonStyle(.plain)
+        .padding(16)
+        .frame(maxWidth: 344)
+        .modifier(ToastSurfaceModifier(shape: cardShape, reduceBlur: reduceBlur))
+        .shadow(color: .black.opacity(0.24), radius: 18, y: 8)
+        .padding(.horizontal, 16)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("updateNoticeToast")
     }
 }
 
-/// Floating auto-dismissing toast for new GitHub releases; tapping opens Check for Updates.
+/// Floating update prompt card displayed above the mini player until dismissed or installed.
 struct UpdateToastOverlay: View {
     let bottomPadding: CGFloat
-    let onTap: () -> Void
+    let onRemindLater: () -> Void
+    let onInstall: () -> Void
     @Environment(AppSettings.self) private var settings
 
     private let updater = AppUpdateService.shared
@@ -188,20 +236,14 @@ struct UpdateToastOverlay: View {
     var body: some View {
         Group {
             if let version = updater.activeToastVersion {
-                UpdateToastView(version: version, reduceBlur: settings.reduceDynamicBlur, onTap: onTap)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .padding(.bottom, bottomPadding)
-                    .task(id: version) {
-                        do {
-                            try await Task.sleep(for: .seconds(5.0))
-                        } catch {
-                            return
-                        }
-                        guard !Task.isCancelled, updater.activeToastVersion == version else { return }
-                        withAnimation(.easeOut(duration: 0.25)) {
-                            updater.dismissToast()
-                        }
-                    }
+                UpdateToastView(
+                    version: version,
+                    reduceBlur: settings.reduceDynamicBlur,
+                    onRemindLater: onRemindLater,
+                    onInstall: onInstall
+                )
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.bottom, bottomPadding)
             }
         }
         .animation(.spring(duration: 0.3), value: updater.activeToastVersion)
