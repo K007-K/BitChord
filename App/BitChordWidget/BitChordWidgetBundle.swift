@@ -1,4 +1,4 @@
-// Widget bundle: home-screen (2×2, 4×2, 4×1, 4×4) + lock-screen (circular, rectangular) with style intents.
+// Widget bundle: home-screen (2×2, 4×2, 4×1, 4×4) + lock-screen (inline, circular, rectangular) using StaticConfiguration.
 import SwiftUI
 import WidgetKit
 
@@ -23,12 +23,12 @@ struct BitChordWidgetBundle: WidgetBundle {
 
 // MARK: - Home Screen Widgets
 
-/// "Now playing 2×2" – small, style-customisable.
+/// "Now playing 2×2" – small, style configured in Settings → Widgets.
 struct NowPlayingSquareWidget: Widget {
     static let kind = "com.music.bitchord.widget.square"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: NowPlayingStaticProvider()) { entry in
             CompactWidgetView(
                 snapshot: entry.snapshot,
                 art: entry.art,
@@ -46,12 +46,12 @@ struct NowPlayingSquareWidget: Widget {
     }
 }
 
-/// "Now playing 4×2" – medium wide, style-customisable.
+/// "Now playing 4×2" – medium wide, style configured in Settings → Widgets.
 struct NowPlayingWideWidget: Widget {
     static let kind = "com.music.bitchord.widget.wide"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: NowPlayingStaticProvider()) { entry in
             WideWidgetView(
                 snapshot: entry.snapshot,
                 art: entry.art,
@@ -69,12 +69,12 @@ struct NowPlayingWideWidget: Widget {
     }
 }
 
-/// "Now playing 4×1" – medium pill, style-customisable.
+/// "Now playing 4×1" – medium pill, style configured in Settings → Widgets.
 struct NowPlayingPillWidget: Widget {
     static let kind = "com.music.bitchord.widget.pill"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: NowPlayingStaticProvider()) { entry in
             PillWidgetView(
                 snapshot: entry.snapshot,
                 art: entry.art,
@@ -92,12 +92,12 @@ struct NowPlayingPillWidget: Widget {
     }
 }
 
-/// "Now playing 4×4" – large, style-customisable.
+/// "Now playing 4×4" – large, style configured in Settings → Widgets.
 struct NowPlayingLargeWidget: Widget {
     static let kind = "com.music.bitchord.widget.large"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: WidgetStyleIntent.self, provider: NowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: NowPlayingStaticProvider()) { entry in
             LargeWidgetView(
                 snapshot: entry.snapshot,
                 art: entry.art,
@@ -122,7 +122,7 @@ struct NowPlayingLockInlineWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.inline"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: LockNowPlayingStaticProvider()) { entry in
             LockInlineWidgetView(snapshot: entry.snapshot, lockStyle: entry.lockStyle, entryDate: entry.date)
         }
         .configurationDisplayName(SharedStrings.widgetLockInlineLabel)
@@ -136,7 +136,7 @@ struct NowPlayingLockCircularWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.circular"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: LockNowPlayingStaticProvider()) { entry in
             LockCircularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle, entryDate: entry.date)
         }
         .configurationDisplayName(SharedStrings.widgetLockCircularLabel)
@@ -151,7 +151,7 @@ struct NowPlayingLockRectangularWidget: Widget {
     static let kind = "com.music.bitchord.widget.lock.rectangular"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: Self.kind, intent: LockWidgetStyleIntent.self, provider: LockNowPlayingIntentProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: LockNowPlayingStaticProvider()) { entry in
             LockRectangularWidgetView(snapshot: entry.snapshot, art: entry.art, lockStyle: entry.lockStyle, entryDate: entry.date)
         }
         .configurationDisplayName(SharedStrings.widgetLockRectangularLabel)
@@ -161,66 +161,62 @@ struct NowPlayingLockRectangularWidget: Widget {
     }
 }
 
-// MARK: - Intent Providers
+// MARK: - Static Timeline Providers
 
-/// Timeline provider wired to `WidgetStyleIntent`.
-struct NowPlayingIntentProvider: AppIntentTimelineProvider {
-    typealias Intent = WidgetStyleIntent
-    typealias Entry = NowPlayingIntentEntry
+/// Static timeline provider reading the active style and idle wallpaper slot from App Group preferences.
+struct NowPlayingStaticProvider: TimelineProvider {
+    typealias Entry = NowPlayingStyleEntry
 
-    func placeholder(in context: Context) -> NowPlayingIntentEntry {
+    func placeholder(in context: Context) -> NowPlayingStyleEntry {
         // Keep placeholder instant with zero disk I/O or CoreImage work so WidgetKit never stalls or hits Jetsam.
-        NowPlayingIntentEntry(
+        NowPlayingStyleEntry(
             snapshot: WidgetFace.previewSnapshot,
             art: nil,
             style: WidgetStyle.loadPreferred()
         )
     }
 
-    func snapshot(for configuration: WidgetStyleIntent, in context: Context) async -> NowPlayingIntentEntry {
-        let style = configuration.resolvedStyle
+    func getSnapshot(in context: Context, completion: @escaping (NowPlayingStyleEntry) -> Void) {
+        let style = WidgetStyle.loadPreferred()
         let live = NowPlayingSnapshot.load()
         if context.isPreview {
             let previewArt = WidgetArt.load(for: live) ?? (live == nil ? WidgetArt.sharedSampleArt : nil)
-            return NowPlayingIntentEntry(
+            completion(NowPlayingStyleEntry(
                 snapshot: live ?? WidgetFace.previewSnapshot,
                 art: previewArt,
                 style: style
-            )
+            ))
+            return
         }
         let art = WidgetArt.load(for: live)
         let wallpaperConfig = WidgetWallpaperConfig.load()
         let idleCrop: UIImage? = if live == nil {
             WidgetWallpaperStore.loadCroppedWallpaper(
                 size: Self.wallpaperSize(for: context.family),
-                overrideRow: configuration.idlePosition?.row,
-                overrideColumn: configuration.idlePosition?.column,
                 config: wallpaperConfig
             )
         } else {
             nil
         }
-        return NowPlayingIntentEntry(
+        completion(NowPlayingStyleEntry(
             snapshot: live,
             art: art,
             style: style,
             idleWallpaper: live == nil ? idleCrop : nil,
             idleDimOpacity: wallpaperConfig.dimOpacity
-        )
+        ))
     }
 
-    func timeline(for configuration: WidgetStyleIntent, in context: Context) async -> Timeline<NowPlayingIntentEntry> {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<NowPlayingStyleEntry>) -> Void) {
         let now = Date()
         let liveSnapshot = NowPlayingSnapshot.load()
         let art = WidgetArt.load(for: liveSnapshot)
-        let style = configuration.resolvedStyle
+        let style = WidgetStyle.loadPreferred()
 
         let wallpaperConfig = WidgetWallpaperConfig.load()
         let idleCrop: UIImage? = if liveSnapshot == nil {
             WidgetWallpaperStore.loadCroppedWallpaper(
                 size: Self.wallpaperSize(for: context.family),
-                overrideRow: configuration.idlePosition?.row,
-                overrideColumn: configuration.idlePosition?.column,
                 config: wallpaperConfig
             )
         } else {
@@ -237,17 +233,18 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
             let stepsNeeded = max(1, Int(ceil(remainingSeconds / stepSeconds)) + 1)
             let count = min(12, stepsNeeded)
             let entries = (0..<count).map { step in
-                NowPlayingIntentEntry(
+                NowPlayingStyleEntry(
                     date: now.addingTimeInterval(TimeInterval(step) * stepSeconds),
                     snapshot: snap,
                     art: art,
                     style: style
                 )
             }
-            return Timeline(entries: entries, policy: .atEnd)
+            completion(Timeline(entries: entries, policy: .atEnd))
+            return
         }
 
-        let entry = NowPlayingIntentEntry(
+        let entry = NowPlayingStyleEntry(
             date: now,
             snapshot: liveSnapshot,
             art: art,
@@ -255,7 +252,7 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
             idleWallpaper: liveSnapshot == nil ? idleCrop : nil,
             idleDimOpacity: wallpaperConfig.dimOpacity
         )
-        return Timeline(entries: [entry], policy: .never)
+        completion(Timeline(entries: [entry], policy: .never))
     }
 
     private static func wallpaperSize(for family: WidgetFamily) -> WidgetWallpaperSize {
@@ -268,7 +265,7 @@ struct NowPlayingIntentProvider: AppIntentTimelineProvider {
 }
 
 /// Timeline entry carrying both the now-playing snapshot and chosen Home Screen style.
-struct NowPlayingIntentEntry: TimelineEntry {
+struct NowPlayingStyleEntry: TimelineEntry {
     var date: Date = .now
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?
@@ -277,37 +274,37 @@ struct NowPlayingIntentEntry: TimelineEntry {
     var idleDimOpacity: Double = 0.16
 }
 
-/// Timeline provider wired to `LockWidgetStyleIntent`.
-struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
-    typealias Intent = LockWidgetStyleIntent
-    typealias Entry = LockNowPlayingIntentEntry
+/// Static timeline provider reading the active Lock Screen widget layout style from App Group preferences.
+struct LockNowPlayingStaticProvider: TimelineProvider {
+    typealias Entry = LockNowPlayingStyleEntry
 
-    func placeholder(in context: Context) -> LockNowPlayingIntentEntry {
-        LockNowPlayingIntentEntry(
+    func placeholder(in context: Context) -> LockNowPlayingStyleEntry {
+        LockNowPlayingStyleEntry(
             snapshot: WidgetFace.previewSnapshot,
             art: nil,
             lockStyle: LockWidgetStyle.loadPreferred()
         )
     }
 
-    func snapshot(for configuration: LockWidgetStyleIntent, in context: Context) async -> LockNowPlayingIntentEntry {
-        let lockStyle = configuration.resolvedStyle
+    func getSnapshot(in context: Context, completion: @escaping (LockNowPlayingStyleEntry) -> Void) {
+        let lockStyle = LockWidgetStyle.loadPreferred()
         let live = NowPlayingSnapshot.load()
         if context.isPreview {
             let art = context.family == .accessoryInline
                 ? nil
                 : (WidgetArt.loadCompact(for: live) ?? (live == nil ? WidgetArt.sharedSampleArt : nil))
-            return LockNowPlayingIntentEntry(snapshot: live ?? WidgetFace.previewSnapshot, art: art, lockStyle: lockStyle)
+            completion(LockNowPlayingStyleEntry(snapshot: live ?? WidgetFace.previewSnapshot, art: art, lockStyle: lockStyle))
+            return
         }
         let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: live)
-        return LockNowPlayingIntentEntry(snapshot: live, art: art, lockStyle: lockStyle)
+        completion(LockNowPlayingStyleEntry(snapshot: live, art: art, lockStyle: lockStyle))
     }
 
-    func timeline(for configuration: LockWidgetStyleIntent, in context: Context) async -> Timeline<LockNowPlayingIntentEntry> {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LockNowPlayingStyleEntry>) -> Void) {
         let now = Date()
         let liveSnapshot = NowPlayingSnapshot.load()
         let art = context.family == .accessoryInline ? nil : WidgetArt.loadCompact(for: liveSnapshot)
-        let lockStyle = configuration.resolvedStyle
+        let lockStyle = LockWidgetStyle.loadPreferred()
 
         // Emit compact stepped entries while actively playing so Lock Screen rings and bars advance cleanly.
         let status = liveSnapshot?.playbackStatus
@@ -319,23 +316,24 @@ struct LockNowPlayingIntentProvider: AppIntentTimelineProvider {
             let stepsNeeded = max(1, Int(ceil(remainingSeconds / stepSeconds)) + 1)
             let count = min(12, stepsNeeded)
             let entries = (0..<count).map { step in
-                LockNowPlayingIntentEntry(
+                LockNowPlayingStyleEntry(
                     date: now.addingTimeInterval(TimeInterval(step) * stepSeconds),
                     snapshot: snap,
                     art: art,
                     lockStyle: lockStyle
                 )
             }
-            return Timeline(entries: entries, policy: .atEnd)
+            completion(Timeline(entries: entries, policy: .atEnd))
+            return
         }
 
-        let entry = LockNowPlayingIntentEntry(date: now, snapshot: liveSnapshot, art: art, lockStyle: lockStyle)
-        return Timeline(entries: [entry], policy: .never)
+        let entry = LockNowPlayingStyleEntry(date: now, snapshot: liveSnapshot, art: art, lockStyle: lockStyle)
+        completion(Timeline(entries: [entry], policy: .never))
     }
 }
 
 /// Timeline entry carrying the now-playing snapshot and Lock Screen layout style.
-struct LockNowPlayingIntentEntry: TimelineEntry {
+struct LockNowPlayingStyleEntry: TimelineEntry {
     var date: Date = .now
     var snapshot: NowPlayingSnapshot?
     var art: WidgetArt?

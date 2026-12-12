@@ -170,7 +170,7 @@ struct WidgetsScreen: View {
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
-                Text("Selecting a style above updates all Home Screen widgets set to **Match App Setting**. You can also long-press any widget and tap **Edit Widget** to override it per-widget.")
+                Text("Selecting a style above updates all Home Screen BitChord widgets automatically.")
                     .font(.footnote)
             }
 
@@ -242,7 +242,7 @@ struct WidgetsScreen: View {
                     .textCase(nil)
                     .font(.subheadline.weight(.semibold))
             } footer: {
-                Text("Long-press your Lock Screen → **Customize** → tap above the clock for **Inline**, or below the clock for **Circular** & **Bar**. Tap any widget while customizing to override its style per-widget.")
+                Text("Long-press your Lock Screen → **Customize** → tap above the clock for **Inline**, or below the clock for **Circular** & **Bar**. Selecting a style above updates all Lock Screen BitChord widgets.")
                     .font(.footnote)
             }
 
@@ -453,7 +453,7 @@ struct WidgetsScreen: View {
                 .textCase(nil)
                 .font(.subheadline.weight(.semibold))
         } footer: {
-            Text("Long-press your Home Screen until apps jiggle, swipe to an empty page, take a screenshot, and upload it here. Idle widgets automatically blend into your wallpaper; long-press a widget → **Edit Widget** → **Transparent Position** to match each slot.")
+            Text("Long-press your Home Screen until apps jiggle, swipe to an empty page, take a screenshot, and upload it here. Idle widgets automatically blend into your wallpaper using the row and column selected above.")
                 .font(.footnote)
         }
     }
