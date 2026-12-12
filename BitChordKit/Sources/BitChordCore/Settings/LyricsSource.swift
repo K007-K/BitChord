@@ -56,7 +56,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .youtubeMusic: return "Plain lyrics from the playing video's Lyrics tab"
         case .megalobiz: return "Community-made, whole-line LRC"
         case .kuGou: return "Whole lines, strong outside the English catalogue"
-        case .lrcLib: return "Whole lines only, and always up"
+        case .lrcLib: return "Word and line timings, and always up"
         case .genius: return "Plain text fallback, massive web catalogue"
         }
     }
@@ -64,9 +64,9 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
     /// Whether it can return per-word timings, or only whole lines.
     public var wordSynced: Bool {
         switch self {
-        case .biniLyrics, .betterLyrics, .betterLyricsPortato, .lyricsPlus, .simpMusic, .unison:
+        case .biniLyrics, .betterLyrics, .betterLyricsPortato, .lyricsPlus, .simpMusic, .unison, .lrcLib:
             return true
-        case .youtubeTranscript, .youtubeMusic, .megalobiz, .kuGou, .lrcLib, .genius:
+        case .youtubeTranscript, .youtubeMusic, .megalobiz, .kuGou, .genius:
             return false
         }
     }
