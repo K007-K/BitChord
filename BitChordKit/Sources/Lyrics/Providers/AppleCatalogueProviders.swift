@@ -123,7 +123,8 @@ public final class BiniLyricsProvider: LyricsProvider, LyricsRecordingIdentifier
     /// The document a search already found, fetched and parsed.
     private func lyrics(for hit: Hit) async -> LyricsProviderAnswer? {
         guard let document = hit.lyricsURL, !document.kIsBlank,
-              let ttml = await http.get(URL(string: document)),
+              let documentURL = URL(string: document),
+              let ttml = await LyricsSharedDocuments.fetch(documentURL, using: http),
               let lines = TTMLLyrics.parse(ttml).nonEmpty
         else { return nil }
         return LyricsProviderAnswer(lines: lines, isrc: hit.isrc.flatMap { $0.kIsBlank ? nil : $0 })

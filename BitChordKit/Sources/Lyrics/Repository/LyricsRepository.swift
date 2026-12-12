@@ -4,7 +4,8 @@ import os
 
 /// Where the player gets its lyrics.
 ///
-/// Twelve sources (`LyricsSource`), tried in the user's priority order:
+/// Thirteen sources (`LyricsSource`), tried in the user's priority order:
+///  - lrc.red — Apple Music TTML directly by ISRC or search, word-synced without a middleman.
 ///  - BiniLyrics and BetterLyrics — Apple Music TTML, per-syllable, from
 ///    independent hosts so one having a bad day doesn't cost the timing.
 ///  - LyricsPlus — the YouLy+ backend; finest timing of the lot, flakiest hosting.
@@ -72,6 +73,7 @@ public final class LyricsRepository: Sendable {
         let innerTube = innerTube ?? LyricsWebRemixClient(session: session)
         let bini = BiniLyricsProvider(session: session)
         var providers: [LyricsSource: any LyricsProvider] = [
+            .lrcRed: LrcRedProvider(session: session),
             .biniLyrics: bini,
             .betterLyrics: BetterLyricsProvider(endpoint: .apple, session: session),
             .betterLyricsPortato: BetterLyricsProvider(endpoint: .portato, session: session),
@@ -167,43 +169,47 @@ public final class LyricsRepository: Sendable {
             }
         }
 
-        let bag = LyricsTaskBag()
-        let started = request
-        let launch: @Sendable (LyricsSource) -> Task<LyricsResult?, Never> = { [self] source in
-            Task { await self.attempt(source, request: started, onEvent: onEvent) }
-        }
-        // Genius is a plain text web scraper. To preserve bandwidth and avoid rate limits, it
-        // starts lazily and is only contacted if every higher-priority source missed.
-        for source in sequence where source != .genius {
-            bag.insert(source, launch(source))
-        }
-
-        return await withTaskCancellationHandler {
-            var lineSynced: LyricsResult?
-            var winner: LyricsResult?
-            for source in sequence {
-                if Task.isCancelled { break }
-                // Already holding a line-synced (or plain) answer: Genius has nothing to add.
-                if lineSynced != nil && source == .genius { continue }
-                let task = bag.task(for: source) ?? bag.insert(source, launch(source))
-                guard let found = await task.value else { continue }
-                if found.isWordSynced {
-                    winner = found
-                    break
-                }
-                if !prioritizeSyllableSync && found.isTimed {
-                    winner = found
-                    break
-                }
-                // A plain answer held as the fallback gives way to a timed one behind it.
-                if lineSynced == nil || (found.isTimed && lineSynced?.isTimed == false) { lineSynced = found }
+        let sharedDocs = LyricsSharedDocuments()
+        return await LyricsSharedDocuments.$current.withValue(sharedDocs) {
+            let bag = LyricsTaskBag()
+            let started = request
+            let launch: @Sendable (LyricsSource) -> Task<LyricsResult?, Never> = { [self] source in
+                Task { await self.attempt(source, request: started, onEvent: onEvent) }
             }
-            // Whoever lost the race is no longer worth waiting on — but is waited for, so
-            // their cancellation is reported before this returns.
-            await bag.cancelAndDrain()
-            return winner ?? lineSynced
-        } onCancel: {
-            bag.cancelAll()
+            // Genius is a plain text web scraper. To preserve bandwidth and avoid rate limits, it
+            // starts lazily and is only contacted if every higher-priority source missed.
+            for source in sequence where source != .genius {
+                bag.insert(source, launch(source))
+            }
+
+            return await withTaskCancellationHandler {
+                var lineSynced: LyricsResult?
+                var winner: LyricsResult?
+                for source in sequence {
+                    if Task.isCancelled { break }
+                    // Already holding a line-synced (or plain) answer: Genius has nothing to add.
+                    if lineSynced != nil && source == .genius { continue }
+                    let task = bag.task(for: source) ?? bag.insert(source, launch(source))
+                    guard let found = await task.value else { continue }
+                    if found.isWordSynced {
+                        winner = found
+                        break
+                    }
+                    if !prioritizeSyllableSync && found.isTimed {
+                        winner = found
+                        break
+                    }
+                    // A plain answer held as the fallback gives way to a timed one behind it.
+                    if lineSynced == nil || (found.isTimed && lineSynced?.isTimed == false) { lineSynced = found }
+                }
+                // Whoever lost the race is no longer worth waiting on — but is waited for, so
+                // their cancellation is reported before this returns.
+                await bag.cancelAndDrain()
+                return winner ?? lineSynced
+            } onCancel: {
+                bag.cancelAll()
+                sharedDocs.cancelAll()
+            }
         }
     }
 
@@ -317,5 +323,31 @@ private final class LyricsTaskBag: Sendable {
         let all = tasks.withLock { list in list.map(\.1) }
         all.forEach { $0.cancel() }
         for task in all { _ = await task.value }
+    }
+}
+
+/// Coalesces identical lyric document fetches (`lrc.red` + `BiniLyrics`) within one lookup.
+final class LyricsSharedDocuments: Sendable {
+    @TaskLocal static var current: LyricsSharedDocuments?
+    private let tasks = OSAllocatedUnfairLock<[URL: Task<String?, Never>]>(initialState: [:])
+
+    static func fetch(_ url: URL, using http: LyricsHTTP) async -> String? {
+        guard let current else { return await http.get(url) }
+        return await current.get(url, using: http)
+    }
+
+    private func get(_ url: URL, using http: LyricsHTTP) async -> String? {
+        let task = tasks.withLock { store in
+            if let existing = store[url] { return existing }
+            let spawned = Task { await http.get(url) }
+            store[url] = spawned
+            return spawned
+        }
+        return await task.value
+    }
+
+    func cancelAll() {
+        let all = tasks.withLock { Array($0.values) }
+        all.forEach { $0.cancel() }
     }
 }
