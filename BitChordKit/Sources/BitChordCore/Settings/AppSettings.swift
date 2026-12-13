@@ -359,6 +359,11 @@ public final class AppSettings {
         didSet { write(.fullBleedArtwork, fullBleedArtwork) }
     }
 
+    /// Show the full song length at the trailing end of the Now Playing progress bar.
+    public var showTotalDuration: Bool = false {
+        didSet { write(.showTotalDuration, showTotalDuration) }
+    }
+
     /// v1.5's backdrop: four quantised blobs drifting behind the player. Off by default (a mostly
     /// black cover with a red stripe quantises to a red screen, and drifting blobs are a full-screen
     /// blur redrawn while they move); kept because people asked for the old look.
@@ -1117,6 +1122,7 @@ public final class AppSettings {
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
+        showTotalDuration = readBool(.showTotalDuration, default: false)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
         liveActivityEnabled = readBool(.liveActivityEnabled, default: false)

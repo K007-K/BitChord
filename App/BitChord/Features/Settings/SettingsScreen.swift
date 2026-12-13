@@ -409,6 +409,9 @@ struct SettingsScreen: View {
         case .fullScreenCoverArt:
             SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenCoverArt,
                               subtitle: L10n.fullScreenCoverArtSubtitle, isOn: $settings.fullBleedArtwork)
+        case .showTotalDuration:
+            SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
+                              subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
         case .legacyMeshGradient:
             SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
                               subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)

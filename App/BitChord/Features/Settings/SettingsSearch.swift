@@ -51,7 +51,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, sleepTimerFadeOut, spatialAudio, equalizer
     // Appearance
-    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
+    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
          syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Storage
@@ -218,6 +218,8 @@ enum SettingsCatalog {
             appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
         }
         appearance += [
+            row(.showTotalDuration, L10n.showTotalDuration, L10n.showTotalDurationSubtitle,
+                "player", "progress bar", "seek bar", "remaining time", "duration", "song length"),
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
             row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
             // Carries the keywords of the rows that only appear once it is on, so searching

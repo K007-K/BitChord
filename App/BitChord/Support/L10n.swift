@@ -1266,6 +1266,11 @@ enum L10n {
     static var playback: String { tr("playback") }
     /// Now playing
     static var playbackChannelName: String { tr("playback_channel_name") }
+    /// VoiceOver progress with the time remaining or the full track duration.
+    static func playbackProgress(elapsed: String, trailing: String, showTotal: Bool) -> String {
+        let format = tr(showTotal ? "playback_progress_total" : "playback_progress_remaining")
+        return String(format: format, locale: LanguageBundle.locale, elapsed, trailing)
+    }
     /// Playback speed
     static var playbackSpeed: String { tr("playback_speed") }
     /// Played by %1$s
@@ -1620,6 +1625,10 @@ enum L10n {
     static var showNerdStatsSubtitle: String { tr("show_nerd_stats_subtitle") }
     /// Show original lyrics
     static var showOriginalLyrics: String { tr("show_original_lyrics") }
+    /// Show total duration
+    static var showTotalDuration: String { tr("show_total_duration") }
+    /// Shows the song's full length instead of the time remaining
+    static var showTotalDurationSubtitle: String { tr("show_total_duration_subtitle") }
     /// Show what I am playing
     static var showWhatPlaying: String { tr("show_what_playing") }
     /// Shuffle
