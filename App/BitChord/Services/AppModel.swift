@@ -918,7 +918,8 @@ extension LyricsPreferences {
             prioritizeSyllableSync: settings.prioritizeSyllableSync,
             offsetMs: settings.lyricsOffsetMs,
             translationLanguage: settings.translationLanguage,
-            blurUnfocusedLines: settings.lyricsBlur
+            blurUnfocusedLines: settings.lyricsBlur,
+            spicyLyricsApiKey: settings.spicyLyricsApiKey
         )
     }
 }

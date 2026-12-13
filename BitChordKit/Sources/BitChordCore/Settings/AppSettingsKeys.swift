@@ -198,6 +198,7 @@ extension AppSettings {
         case listenBrainzToken = "listenbrainz_token"
         case spotifySpdcToken = "spotify_spdc_token"
         case paxSenixApiKey = "paxsenix_api_key"
+        case spicyLyricsApiKey = "spicy_lyrics_api_key"
         case discordToken = "discord_token"
         case webdavPassword = "webdav_password"
         case smbPassword = "smb_password"

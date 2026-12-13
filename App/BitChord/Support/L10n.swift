@@ -1734,6 +1734,14 @@ enum L10n {
     static var spatialAudioSubtitle: String { tr("spatial_audio_subtitle") }
     /// sp_dc token
     static var spdcToken: String { tr("spdc_token") }
+    /// SpicyLyrics API key
+    static var spicyLyricsApiKey: String { tr("spicy_lyrics_api_key") }
+    /// Configured
+    static var spicyLyricsApiKeyConfigured: String { tr("spicy_lyrics_api_key_configured") }
+    /// Optional — add key for SpicyLyrics
+    static var spicyLyricsApiKeyOptional: String { tr("spicy_lyrics_api_key_optional") }
+    /// Paste API key
+    static var spicyLyricsApiKeyPlaceholder: String { tr("spicy_lyrics_api_key_placeholder") }
     /// Auto-hide player controls
     static var spotifyCanvasAutoHide: String { tr("spotify_canvas_auto_hide") }
     /// Collapse the half-player after 5 seconds while Spotify Canvas is playing

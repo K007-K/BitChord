@@ -90299,6 +90299,50 @@
         }
       }
     },
+    "spicy_lyrics_api_key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpicyLyrics API key"
+          }
+        }
+      }
+    },
+    "spicy_lyrics_api_key_configured": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configured"
+          }
+        }
+      }
+    },
+    "spicy_lyrics_api_key_optional": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional — add key to enable requests"
+          }
+        }
+      }
+    },
+    "spicy_lyrics_api_key_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste API key"
+          }
+        }
+      }
+    },
     "spotify_canvas_setup": {
       "extractionState": "manual",
       "localizations": {
