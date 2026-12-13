@@ -52,8 +52,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          spatialAudio, equalizer
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
-         hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, syncedLyrics, lyricsBlur,
-         lyricsSources, translationLanguage
+         hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
+         syncedLyrics, lyricsBlur, lyricsSources, translationLanguage
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -218,6 +218,7 @@ enum SettingsCatalog {
             appearance += [
                 row(.animatedCoverCellular, L10n.animatedCoverCellular, "canvas", "cellular", sub: true),
                 row(.spotifyCanvas, L10n.integrateSpotifyCanvas, "spotify", "canvas", sub: true),
+                row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
         }
         appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib"))

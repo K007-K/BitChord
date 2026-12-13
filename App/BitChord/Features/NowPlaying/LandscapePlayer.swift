@@ -35,6 +35,16 @@ struct LandscapePlayer: View {
         ZStack(alignment: .top) {
             PlayerArtworkBlurBackdrop(url: PlayerArtworkLoader.url(for: song), palettes: app.palettes)
                 .dockFade()
+            if model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
+                PlayerCanvasBlurBackdrop(
+                    canvas: canvas,
+                    isPlaying: player.isPlaying,
+                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                    blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
+                )
+                .dockFade()
+                .transition(.opacity.animation(.easeInOut(duration: 0.36)))
+            }
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     GeometryReader { geo in

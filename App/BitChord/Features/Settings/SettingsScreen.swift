@@ -424,6 +424,19 @@ struct SettingsScreen: View {
             }
             .buttonStyle(SettingsRowButtonStyle())
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
+        case .lyricsCanvasBlur:
+            SettingsSliderRow(
+                symbol: "sparkles.tv",
+                title: L10n.lyricsCanvasBlur,
+                subtitle: L10n.lyricsCanvasBlurSubtitle,
+                value: settings.lyricsCanvasBlurRadius == 0 ? L10n.off : "\(settings.lyricsCanvasBlurRadius) pt",
+                sliderValue: Binding(
+                    get: { Double(settings.lyricsCanvasBlurRadius) },
+                    set: { settings.lyricsCanvasBlurRadius = Int($0.rounded()) }
+                ),
+                range: Double(AppSettings.lyricsCanvasBlurRange.lowerBound)...Double(AppSettings.lyricsCanvasBlurRange.upperBound),
+                step: 4
+            )
         case .syncedLyrics:
             SettingsToggleRow(symbol: "text.alignleft", title: L10n.syncedLyrics,
                               subtitle: L10n.syncedLyricsSubtitle, isOn: $settings.syncedLyrics)

@@ -41,6 +41,9 @@ public final class AppSettings {
     nonisolated public static let upgradeLengthSlackRange: ClosedRange<Int> = 0...10
     /// PORTING: crossfade 0–12 s.
     nonisolated public static let crossfadeRange: ClosedRange<Int> = 0...12
+    /// Blur radius (in points) for live looping Canvas artwork behind fullscreen lyrics.
+    nonisolated public static let defaultLyricsCanvasBlurRadius = 28
+    nonisolated public static let lyricsCanvasBlurRange: ClosedRange<Int> = 0...60
     /// PORTING Q10: 0.5×–2×.
     nonisolated public static let playbackSpeedRange: ClosedRange<Float> = 0.5...2.0
     /// How many playlists ``pinnedPlaylists`` can hold.
@@ -398,6 +401,15 @@ public final class AppSettings {
     /// Blurs unfocused lyric lines, keeping the active line sharp.
     public var lyricsBlur: Bool = true {
         didSet { write(.lyricsBlur, lyricsBlur) }
+    }
+
+    /// Blur radius (in points) for live looping Canvas artwork behind fullscreen lyrics.
+    public var lyricsCanvasBlurRadius: Int = AppSettings.defaultLyricsCanvasBlurRadius {
+        didSet {
+            let clamped = lyricsCanvasBlurRadius.clamped(to: Self.lyricsCanvasBlurRange)
+            if clamped != lyricsCanvasBlurRadius { lyricsCanvasBlurRadius = clamped; return }
+            write(.lyricsCanvasBlurRadius, lyricsCanvasBlurRadius)
+        }
     }
 
     /// Positive values delay synced lyrics, negative bring them forward. Clamped to ±5 s.
@@ -1084,6 +1096,7 @@ public final class AppSettings {
 
         syncedLyrics = readBool(.syncedLyrics, default: true)
         lyricsBlur = readBool(.lyricsBlur, default: true)
+        lyricsCanvasBlurRadius = readInt(.lyricsCanvasBlurRadius, default: Self.defaultLyricsCanvasBlurRadius)
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)
         translationLanguage = readString(.translationLanguage) ?? ""
         lyricsSources = readLyricsSources()

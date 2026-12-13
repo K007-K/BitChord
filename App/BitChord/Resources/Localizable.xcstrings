@@ -49939,6 +49939,28 @@
         }
       }
     },
+    "lyrics_canvas_blur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyrics canvas blur"
+          }
+        }
+      }
+    },
+    "lyrics_canvas_blur_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blur applied to live Canvas behind fullscreen lyrics"
+          }
+        }
+      }
+    },
     "lyrics_offset": {
       "extractionState": "manual",
       "localizations": {

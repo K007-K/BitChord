@@ -496,6 +496,16 @@ private struct PortraitPlayer: View {
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
                 .opacity(main ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
+
+            if !main, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
+                PlayerCanvasBlurBackdrop(
+                    canvas: canvas,
+                    isPlaying: player.isPlaying,
+                    pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
+                    blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
+                )
+                .transition(.opacity.animation(.easeInOut(duration: 0.36)))
+            }
         }
     }
 

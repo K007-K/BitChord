@@ -966,6 +966,10 @@ enum L10n {
     static var lyricsAlreadyRomanized: String { tr("lyrics_already_romanized") }
     /// Lyrics by %1$s
     static func lyricsBy(_ a1: String) -> String { String(format: tr("lyrics_by"), locale: LanguageBundle.locale, a1) }
+    /// Lyrics canvas blur
+    static var lyricsCanvasBlur: String { tr("lyrics_canvas_blur") }
+    /// Blur applied to live Canvas behind fullscreen lyrics
+    static var lyricsCanvasBlurSubtitle: String { tr("lyrics_canvas_blur_subtitle") }
     /// Lyrics debug logs
     static var lyricsDebugLogs: String { tr("lyrics_debug_logs") }
     /// Show live API queries and scraper activity in the lyrics panel

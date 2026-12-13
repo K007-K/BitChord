@@ -76,6 +76,7 @@ extension AppSettings {
         // Lyrics
         case syncedLyrics = "synced_lyrics"
         case lyricsBlur = "lyrics_blur"
+        case lyricsCanvasBlurRadius = "lyrics_canvas_blur_radius"
         case lyricsOffsetMs = "lyrics_offset_ms"
         case translationLanguage = "translation_language"
         case lyricsSources = "lyrics_sources"
@@ -150,7 +151,7 @@ extension AppSettings {
         var kind: Kind {
             switch self {
             case .upgradeLengthSlackSeconds, .crossfadeSeconds, .repeatMode, .equalizerToneX,
-                 .equalizerToneY, .lyricsOffsetMs, .scrobbleMinDuration, .scrobbleDelaySeconds,
+                 .equalizerToneY, .lyricsCanvasBlurRadius, .lyricsOffsetMs, .scrobbleMinDuration, .scrobbleDelaySeconds,
                  .lastVersionCode:
                 return .int
             case .audioCacheLimitBytes:
