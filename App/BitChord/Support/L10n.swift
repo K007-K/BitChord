@@ -1248,6 +1248,8 @@ enum L10n {
     static var playback: String { tr("playback") }
     /// Now playing
     static var playbackChannelName: String { tr("playback_channel_name") }
+    /// Playback speed
+    static var playbackSpeed: String { tr("playback_speed") }
     /// Played by %1$s
     static func playedBy(_ a1: String) -> String { String(format: tr("played_by"), locale: LanguageBundle.locale, a1) }
     /// Playing from %1$s
@@ -1400,6 +1402,8 @@ enum L10n {
     static var replaySubtitle: String { tr("replay_subtitle") }
     /// Your listening had a 
     static var replaySummaryStart: String { tr("replay_summary_start") }
+    /// Reset
+    static var reset: String { tr("reset") }
     /// Reset to default
     static var resetToDefault: String { tr("reset_to_default") }
     /// Retry
