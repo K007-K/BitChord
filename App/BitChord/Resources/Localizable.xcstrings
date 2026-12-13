@@ -17363,6 +17363,208 @@
         }
       }
     },
+    "disable_spotify_canvas": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotify Canvas deaktivieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable Spotify Canvas"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar Spotify Canvas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver Spotify Canvas"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השבתת Spotify Canvas"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotify Canvas बंद करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nonaktifkan Spotify Canvas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva Spotify Canvas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotify Canvasを無効にする"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłącz Spotify Canvas"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar Spotify Canvas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключить Spotify Canvas"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ปิดใช้ Spotify Canvas"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotify Canvas’ı devre dışı bırak"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tắt Spotify Canvas"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停用 Spotify Canvas"
+          }
+        }
+      }
+    },
+    "disable_spotify_canvas_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animierte Cover von Apple Music, Tidal und der Community verwenden. Deine Spotify-Anmeldedaten bleiben gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use animated artwork from Apple Music, Tidal and the community. Your Spotify login stays saved."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa portadas animadas de Apple Music, Tidal y la comunidad. Se conservarán tus datos de acceso a Spotify."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez les pochettes animées d’Apple Music, de Tidal et de la communauté. Vos identifiants Spotify restent enregistrés."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שימוש בעטיפות מונפשות מ-Apple Music, מ-Tidal ומהקהילה. פרטי הכניסה ל-Spotify יישמרו."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music, Tidal और समुदाय से ऐनिमेटेड कवर इस्तेमाल करें। आपकी Spotify लॉगिन जानकारी सेव रहेगी।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan sampul animasi dari Apple Music, Tidal, dan komunitas. Informasi masuk Spotify tetap tersimpan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa le copertine animate di Apple Music, Tidal e della community. I dati di accesso a Spotify restano salvati."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music、Tidal、コミュニティのアニメーションアートワークを使用します。Spotifyのログイン情報は保持されます。"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Używaj animowanych okładek z Apple Music, Tidal i od społeczności. Dane logowania do Spotify pozostaną zapisane."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use capas animadas do Apple Music, do Tidal e da comunidade. Seus dados de acesso ao Spotify continuarão salvos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать анимированные обложки из Apple Music, Tidal и от сообщества. Данные для входа в Spotify сохранятся."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้ภาพปกเคลื่อนไหวจาก Apple Music, Tidal และชุมชน ข้อมูลเข้าสู่ระบบ Spotify ของคุณจะยังคงถูกบันทึกไว้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music, Tidal ve topluluktan hareketli kapaklar kullanın. Spotify giriş bilgileriniz kayıtlı kalır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng ảnh bìa động từ Apple Music, Tidal và cộng đồng. Thông tin đăng nhập Spotify của bạn vẫn được lưu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用来自 Apple Music、Tidal 和社区的动态封面。已保存的 Spotify 登录信息将会保留。"
+          }
+        }
+      }
+    },
     "disconnect": {
       "extractionState": "manual",
       "localizations": {

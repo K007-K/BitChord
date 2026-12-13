@@ -133,6 +133,7 @@ struct NowPlayingScreen: View {
                 for: player.currentSong,
                 allowed: canvasAllowed,
                 spotifyFirst: settings.prioritizeSpotifyCanvas,
+                spotifyDisabled: settings.disableSpotifyCanvas,
                 lookup: app.canvas
             )
         }
@@ -273,7 +274,7 @@ struct NowPlayingScreen: View {
 
     private var canvasKey: String {
         let song = player.currentSong
-        return "\(song?.videoId ?? "")|\(song?.albumName ?? "")|\(canvasAllowed)|\(settings.prioritizeSpotifyCanvas)"
+        return "\(song?.videoId ?? "")|\(song?.albumName ?? "")|\(canvasAllowed)|\(settings.prioritizeSpotifyCanvas)|\(settings.disableSpotifyCanvas)"
     }
 
     private var bestPartKey: String {

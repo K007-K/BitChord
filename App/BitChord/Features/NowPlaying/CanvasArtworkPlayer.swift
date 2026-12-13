@@ -23,7 +23,7 @@ protocol PlayerCanvasLookup: Sendable {
 
 extension CanvasRepository: PlayerCanvasLookup {
     func cachedCanvas(for song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
-        cached(song, spotifyFirst: spotifyFirst)
+        await cached(song, spotifyFirst: spotifyFirst)
     }
 
     func lookUpCanvas(for song: Song, spotifyFirst: Bool) async -> CanvasArtwork? {
@@ -60,13 +60,14 @@ final class PlayerCanvasModel {
     /// policy inputs.
     ///
     /// - Parameter allowed: the switch and the Wi-Fi-only rule (``CanvasPolicy``) together.
-    func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, lookup: PlayerCanvasLookup) async {
+    func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false, lookup: PlayerCanvasLookup) async {
         guard let song, allowed, song.localUri == nil else {
             setCanvas(nil)
             identity = nil
             return
         }
-        let key = "\(song.title)\u{1F}\(song.artist)"
+        // A provider change must also discard any companion clip carried over for the same song.
+        let key = "\(song.title)\u{1F}\(song.artist)\u{1F}\(spotifyDisabled)"
         if key != identity {
             identity = key
             setCanvas(nil)
@@ -84,8 +85,14 @@ final class PlayerCanvasModel {
         // searches match. Give it that moment; if it arrives the task restarts, and a track with
         // no album still gets its search a beat later.
         if canvas == nil, song.albumName == nil, albumSettle > 0 {
-            try? await Task.sleep(for: .seconds(albumSettle))
-            guard !Task.isCancelled else { return }
+            do {
+                try await Task.sleep(for: .seconds(albumSettle))
+            } catch is CancellationError {
+                return
+            } catch {
+                DebugLog.w("CanvasArtworkPlayer", "Could not wait for album metadata", error: error)
+                return
+            }
         }
         let found = await lookup.lookUpCanvas(for: song, spotifyFirst: spotifyFirst)
         guard !Task.isCancelled, identity == key else { return }

@@ -218,12 +218,13 @@ enum SettingsCatalog {
             row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
-            row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify"),
+            row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),
         ]
         if v.animatedCanvas {
             appearance += [
                 row(.animatedCoverCellular, L10n.animatedCoverCellular, "canvas", "cellular", sub: true),
-                row(.spotifyCanvas, L10n.integrateSpotifyCanvas, "spotify", "canvas", sub: true),
+                row(.spotifyCanvas, L10n.integrateSpotifyCanvas, "spotify", "canvas", L10n.disableSpotifyCanvas,
+                    L10n.spotifyCanvasAutoHide, L10n.prioritizeSpotifyCanvas, sub: true),
                 row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
         }

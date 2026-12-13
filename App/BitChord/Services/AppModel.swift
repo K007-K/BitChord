@@ -209,6 +209,7 @@ final class AppModel {
         session: BitChordHTTP.session,
         tokens: CanvasSpotifyTokenStore(
             session: BitChordHTTP.session,
+            isEnabled: { [settings] in await !settings.disableSpotifyCanvas },
             cookie: { [settings] in await settings.spotifySpdcToken },
             harvester: SpotifyTokenHarvester()))
 

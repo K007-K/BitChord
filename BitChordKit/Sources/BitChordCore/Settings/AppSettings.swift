@@ -390,6 +390,11 @@ public final class AppSettings {
         didSet { write(.prioritizeSpotifyCanvas, prioritizeSpotifyCanvas) }
     }
 
+    /// Keep the saved Spotify session and preferences while using other artwork providers.
+    public var disableSpotifyCanvas: Bool = false {
+        didSet { write(.disableSpotifyCanvas, disableSpotifyCanvas) }
+    }
+
     // MARK: Lyrics
 
     /// Time-synced lyrics on the player. Reaches third-party databases for every track, so it stays
@@ -1103,6 +1108,7 @@ public final class AppSettings {
         canvasOverCellular = readBool(.canvasOverCellular, default: false)
         spotifyCanvasAutoHide = readBool(.spotifyCanvasAutoHide, default: true)
         prioritizeSpotifyCanvas = readBool(.prioritizeSpotifyCanvas, default: false)
+        disableSpotifyCanvas = readBool(.disableSpotifyCanvas, default: false)
 
         syncedLyrics = readBool(.syncedLyrics, default: true)
         lyricsBlur = readBool(.lyricsBlur, default: true)

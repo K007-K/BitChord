@@ -72,6 +72,7 @@ extension AppSettings {
         case canvasOverCellular = "canvas_over_cellular"
         case spotifyCanvasAutoHide = "spotify_canvas_auto_hide"
         case prioritizeSpotifyCanvas = "prioritize_spotify_canvas"
+        case disableSpotifyCanvas = "disable_spotify_canvas"
 
         // Lyrics
         case syncedLyrics = "synced_lyrics"

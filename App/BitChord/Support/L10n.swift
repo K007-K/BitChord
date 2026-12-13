@@ -358,6 +358,10 @@ enum L10n {
     static var directSourceStreamQueueOnlySubtitle: String { tr("direct_source_stream_queue_only_subtitle") }
     /// Start on a higher priority source; YouTube remains the fallback.
     static var directSourceStreamSubtitle: String { tr("direct_source_stream_subtitle") }
+    /// Disable Spotify Canvas
+    static var disableSpotifyCanvas: String { tr("disable_spotify_canvas") }
+    /// Use animated artwork from Apple Music, Tidal and the community. Your Spotify login stays saved.
+    static var disableSpotifyCanvasSubtitle: String { tr("disable_spotify_canvas_subtitle") }
     /// Disconnect
     static var disconnect: String { tr("disconnect") }
     /// Discord
