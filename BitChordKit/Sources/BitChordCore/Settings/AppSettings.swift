@@ -152,6 +152,11 @@ public final class AppSettings {
         didSet { write(.skipSilence, skipSilence) }
     }
 
+    /// Fade the player during the final ten seconds of a timed sleep countdown.
+    public var sleepTimerFadeOut: Bool = true {
+        didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
+    }
+
     /// Level every track to the same loudness using YouTube's per-track loudness figure
     /// (``ResolvedStream/loudnessDb``). On by default: a queue drawn from several sources spans
     /// mastering eras fifteen decibels apart. It is still a gain, so the audio pipeline readout
@@ -1071,6 +1076,7 @@ public final class AppSettings {
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
+        sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         loudnessOffOnSpeaker = readBool(.loudnessOffOnSpeaker, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)

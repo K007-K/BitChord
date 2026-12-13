@@ -482,12 +482,7 @@ private struct PlayerSongMenuOverlay: View {
         ) {
             withAnimation(.snappy(duration: 0.24)) { subPanel = .playbackSpeed }
         }
-        FrostedMenuRow(
-            symbol: AppSymbol.sleepTimer,
-            label: L10n.sleepTimer,
-            value: SongMenuActions.sleepTimerStatus(player: player),
-            identifier: "songActions.sleepTimer"
-        ) {
+        SleepTimerMenuRow {
             withAnimation(.snappy(duration: 0.24)) { subPanel = .sleepTimer }
         }
         FrostedMenuRow(symbol: "slider.horizontal.3", label: L10n.lyricsOffset, identifier: "songActions.lyricsOffset") {

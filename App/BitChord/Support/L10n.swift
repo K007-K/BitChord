@@ -1650,6 +1650,12 @@ enum L10n {
     static var skipSilenceSubtitle: String { tr("skip_silence_subtitle") }
     /// Sleep timer
     static var sleepTimer: String { tr("sleep_timer") }
+    /// Custom
+    static var sleepTimerCustom: String { tr("sleep_timer_custom") }
+    /// Fade out before pausing
+    static var sleepTimerFadeOut: String { tr("sleep_timer_fade_out") }
+    /// Lower playback volume during the last 10 seconds of the sleep timer.
+    static var sleepTimerFadeOutSubtitle: String { tr("sleep_timer_fade_out_subtitle") }
     /// Smart audio alignment
     static var smartVersionAlignment: String { tr("smart_version_alignment") }
     /// Analyze audio waveforms to match the exact corresponding playback moment
@@ -1782,6 +1788,8 @@ enum L10n {
     static var standard: String { tr("standard") }
     /// Start radio
     static var startRadio: String { tr("start_radio") }
+    /// Start timer
+    static var startSleepTimer: String { tr("start_sleep_timer") }
     /// Starting
     static var starting: String { tr("starting") }
     /// Status

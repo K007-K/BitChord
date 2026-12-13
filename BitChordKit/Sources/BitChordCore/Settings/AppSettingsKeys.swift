@@ -24,6 +24,7 @@ extension AppSettings {
         case smartFadeEnabled = "smart_fade_enabled"
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"
+        case sleepTimerFadeOut = "sleep_timer_fade_out"
         case loudnessNormalization = "loudness_normalization"
         case loudnessOffOnSpeaker = "loudness_off_on_speaker"
         case dolbyAtmos = "dolby_atmos"
