@@ -1711,6 +1711,10 @@ enum L10n {
     static var songCacheLimit: String { tr("song_cache_limit") }
     /// Keeps downloaded audio on disk for instant seeking and replays
     static var songCacheLimitSubtitle: String { tr("song_cache_limit_subtitle") }
+    /// Unlimited
+    static var songCacheUnlimited: String { tr("song_cache_unlimited") }
+    /// No fixed limit. BitChord aims to keep 1 GB free.
+    static var songCacheUnlimitedSubtitle: String { tr("song_cache_unlimited_subtitle") }
     /// %1$d song
     static func songCount(_ a1: Int) -> String { String(format: tr("song_count"), locale: LanguageBundle.locale, a1) }
     /// %1$s, %2$s

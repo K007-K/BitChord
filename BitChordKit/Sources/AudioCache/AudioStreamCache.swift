@@ -59,9 +59,8 @@ public final class AudioStreamCache: Sendable {
         /// (Android keeps it in `noBackupFilesDir` for the same reason). Eviction already keeps it
         /// clear of the last ``minimumFreeBytes``.
         public var directory: URL
-        /// The disk budget (``AppSettings/audioCacheLimitBytes``: 512 MB by default, up to 10 GB).
-        /// Least-recently-used spans are dropped past it, so it's a ceiling rather than something
-        /// the listener has to manage.
+        /// The fixed disk budget (512 MB by default, up to 10 GB), or `Int64.max` for Unlimited.
+        /// The store still applies its free-space reserve when the user removes the fixed limit.
         public var limitBytes: Int64
         /// Free space the cache never eats into, whatever the limit says: a 10 GB limit on a phone
         /// with 3 GB free must not fill it.
@@ -574,7 +573,7 @@ public struct AudioCacheUsage: Hashable, Sendable {
     /// clearing frees.
     public var diskBytes: Int64
     public var entryCount: Int
-    /// The user's limit.
+    /// The user's limit, or `Int64.max` when only the free-space reserve limits growth.
     public var limitBytes: Int64
     /// The limit after free-space awareness: what eviction is working to right now.
     public var ceilingBytes: Int64

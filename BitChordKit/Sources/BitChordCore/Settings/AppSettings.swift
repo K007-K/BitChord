@@ -35,7 +35,9 @@ public final class AppSettings {
     // MARK: Constants
 
     nonisolated public static let defaultAudioCacheLimitBytes: Int64 = 512 * 1_024 * 1_024
+    /// Largest fixed budget. Unlimited uses the same stored value as Android's Long.MAX_VALUE.
     nonisolated public static let maxAudioCacheLimitBytes: Int64 = 10 * 1_024 * 1_024 * 1_024
+    nonisolated public static let unlimitedAudioCacheLimitBytes: Int64 = .max
     nonisolated public static let lyricsOffsetRangeMs: ClosedRange<Int> = -5_000...5_000
     nonisolated public static let defaultUpgradeLengthSlackSeconds = 3
     nonisolated public static let upgradeLengthSlackRange: ClosedRange<Int> = 0...10
@@ -240,11 +242,14 @@ public final class AppSettings {
         didSet { write(.showBestPart, showBestPart) }
     }
 
-    /// Disk budget for cached audio, clamped to default…10 GB (the floor is the default, not zero).
+    /// Disk budget for cached audio. Only the explicit Unlimited value skips the fixed range.
     public var audioCacheLimitBytes: Int64 = AppSettings.defaultAudioCacheLimitBytes {
         didSet {
-            let clamped = audioCacheLimitBytes.clamped(to: Self.defaultAudioCacheLimitBytes...Self.maxAudioCacheLimitBytes)
-            if clamped != audioCacheLimitBytes { audioCacheLimitBytes = clamped; return }
+            if audioCacheLimitBytes != Self.unlimitedAudioCacheLimitBytes {
+                let range = Self.defaultAudioCacheLimitBytes...Self.maxAudioCacheLimitBytes
+                let clamped = audioCacheLimitBytes.clamped(to: range)
+                if clamped != audioCacheLimitBytes { audioCacheLimitBytes = clamped; return }
+            }
             write(.audioCacheLimitBytes, audioCacheLimitBytes)
         }
     }

@@ -524,7 +524,7 @@ struct SettingsScreen: View {
                               value: SongCacheLimit.format(megabytes: mb),
                               sliderValue: Binding(get: { Double(SongCacheLimit.megabytes(ofBytes: settings.audioCacheLimitBytes)) },
                                                    set: { settings.audioCacheLimitBytes = SongCacheLimit.bytes(ofMegabytes: Int($0.rounded())) }),
-                              range: Double(SongCacheLimit.minMB)...Double(SongCacheLimit.maxMB),
+                              range: Double(SongCacheLimit.minMB)...Double(SongCacheLimit.unlimitedStopMB),
                               step: Double(SongCacheLimit.stepMB))
         case .clearSongCache:
             SettingsRow(symbol: "trash", title: L10n.clearSongCache, subtitle: L10n.clearSongCacheSubtitle) {
