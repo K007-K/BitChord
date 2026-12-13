@@ -27,6 +27,7 @@ struct SettingsScreen: View {
     @Environment(PlayerController.self) private var player
 
     @State private var query = ""
+    @State private var playerFillsWindow = true
     @State private var metered: Bool?
     @State private var picking: QualityTarget?
     @State private var pickingDownloadQuality = false
@@ -120,6 +121,9 @@ struct SettingsScreen: View {
             }
         }
         .modifier(SettingsHubSearchableModifier(enabled: category == nil, query: $query))
+        .onGeometryChange(for: Bool.self, of: { NowPlayingLayout.fillsWindow(width: $0.size.width) }) {
+            playerFillsWindow = $0
+        }
         .onAppear {
             #if DEBUG
             if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
@@ -203,6 +207,7 @@ struct SettingsScreen: View {
 
     private var visibility: SettingsVisibility {
         SettingsVisibility(automix: settings.smartFadeEnabled,
+                           fullScreenCoverArt: UIDevice.current.userInterfaceIdiom != .pad || playerFillsWindow,
                            animatedCanvas: settings.animatedCanvas,
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
@@ -396,8 +401,6 @@ struct SettingsScreen: View {
             SettingsToggleRow(symbol: "drop.halffull", title: L10n.reduceDynamicBlur,
                               subtitle: L10n.reduceDynamicBlurSubtitle, isOn: $settings.reduceDynamicBlur)
         case .fullScreenCoverArt:
-            // Android hides this where its player can't fill the window; the iOS player always
-            // does (a full-screen cover on iPhone and iPad), so the row is always here.
             SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenCoverArt,
                               subtitle: L10n.fullScreenCoverArtSubtitle, isOn: $settings.fullBleedArtwork)
         case .legacyMeshGradient:

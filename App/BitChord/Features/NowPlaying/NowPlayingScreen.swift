@@ -315,7 +315,7 @@ private struct PortraitPlayer: View {
     var body: some View {
         let main = model.panes.pane == .main
         let moving = router.nowPlaying.isMoving
-        let hero = router.nowPlaying.isBanner(live: heroMode)
+        let hero = fillsWindow && router.nowPlaying.isBanner(live: heroMode)
         let bannerHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2
         let spread = self.spread
         let deckShown = model.panes.deckShown(picking: lyricsShare?.picking ?? false)
@@ -448,13 +448,15 @@ private struct PortraitPlayer: View {
 
     // MARK: Geometry
 
+    private var fillsWindow: Bool { NowPlayingLayout.fillsWindow(width: size.width) }
+
     /// Full-bleed is a phone idiom: on by setting, and only while the player fills its window.
     /// The banner also stays once it has settled for this track, so a clip dropping out does not
     /// flip the screen between the banner and the sleeve (NowPlayingScreen.kt's `heroT`).
     private var heroMode: Bool {
         model.hero.isHero(
             fullBleedArtwork: settings.fullBleedArtwork,
-            fillsWindow: NowPlayingLayout.fillsWindow(width: size.width),
+            fillsWindow: fillsWindow,
             // The mini player's cover counts: the banner draws it until the player's own arrives.
             // A fresh player waiting on its own took a pull's first frame for a sleeve, flew the
             // square and swapped to the banner on landing.
@@ -481,20 +483,21 @@ private struct PortraitPlayer: View {
         let url = PlayerArtworkLoader.url(for: song)
         ZStack {
             ArtworkMeshBackdropStyle.fallback.color
-            if settings.legacyMeshGradient {
-                PlayerLegacyMeshBackdrop(palette: model.legacyPalette.palette, trackKey: song.videoId, reduceMotion: reduceAnimation)
-            } else {
-                PlayerMeshBackdrop(
-                    mesh: model.mesh.currentMesh(for: url),
-                    seam: seam,
-                    reduceBlur: settings.reduceDynamicBlur,
-                    reduceMotion: reduceAnimation
-                )
+            if fillsWindow {
+                if settings.legacyMeshGradient {
+                    PlayerLegacyMeshBackdrop(palette: model.legacyPalette.palette, trackKey: song.videoId, reduceMotion: reduceAnimation)
+                } else {
+                    PlayerMeshBackdrop(
+                        mesh: model.mesh.currentMesh(for: url),
+                        seam: seam,
+                        reduceBlur: settings.reduceDynamicBlur,
+                        reduceMotion: reduceAnimation
+                    )
+                }
             }
-            // The lyrics and the queue have no artwork edge to continue from, so they stand on
-            // one blurred copy of the cover instead. Kept mounted; only its opacity changes.
+            // Wide portrait windows keep the same blur behind the centered sleeve, lyrics and queue.
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
-                .opacity(main ? 0 : 1)
+                .opacity(main && fillsWindow ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
 
             if !main, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {

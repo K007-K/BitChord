@@ -127,10 +127,12 @@ struct SettingsGroupSpec: Hashable, Identifiable {
     var rows: [SettingsRowSpec]
 }
 
-/// The switches that decide which rows exist at all, read off `AppSettings`.
+/// Settings and window capabilities shared by category pages and search results.
 struct SettingsVisibility: Hashable {
     /// Automix picks its own overlap, so the crossfade slider goes while it is on.
     var automix = false
+    /// The player uses a centered sleeve in wide iPad windows regardless of the saved preference.
+    var fullScreenCoverArt = true
     /// The cellular and Spotify rows only mean something while animated covers are on.
     var animatedCanvas = true
     /// The lyrics blur, sources and translation rows only mean something while synced lyrics are on.
@@ -207,7 +209,11 @@ enum SettingsCatalog {
             row(.theme, L10n.theme, "dark mode", "light mode"),
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
-            row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"),
+        ]
+        if v.fullScreenCoverArt {
+            appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
+        }
+        appearance += [
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
             row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
             // Carries the keywords of the rows that only appear once it is on, so searching
