@@ -2030,6 +2030,22 @@ enum L10n {
     static var yourPlaylists: String { tr("your_playlists") }
     /// Your Replay
     static var yourReplay: String { tr("your_replay") }
+    /// YouTube audio format
+    static var youtubeAudioCodec: String { tr("youtube_audio_codec") }
+    /// Preferred codec when streaming from YouTube
+    static var youtubeAudioCodecSubtitle: String { tr("youtube_audio_codec_subtitle") }
+    /// Auto
+    static var youtubeAudioCodecAuto: String { tr("youtube_audio_codec_auto") }
+    /// Prefer Opus; keep higher-bitrate Premium AAC if Opus is lower
+    static var youtubeAudioCodecAutoSubtitle: String { tr("youtube_audio_codec_auto_subtitle") }
+    /// Opus
+    static var youtubeAudioCodecOpus: String { tr("youtube_audio_codec_opus") }
+    /// Prefer WebM Opus remuxed to fragmented MP4
+    static var youtubeAudioCodecOpusSubtitle: String { tr("youtube_audio_codec_opus_subtitle") }
+    /// AAC
+    static var youtubeAudioCodecAac: String { tr("youtube_audio_codec_aac") }
+    /// Stream MP4 AAC directly without remuxing
+    static var youtubeAudioCodecAacSubtitle: String { tr("youtube_audio_codec_aac_subtitle") }
     /// YouTube Music account
     static var youtubeMusicAccount: String { tr("youtube_music_account") }
     /// YouTube Premium audio

@@ -344,6 +344,7 @@ final class AppModel {
             request: { ceiling.currentRequest },
             atmosAllowed: { DeviceCodecs.shared.playsDolbyAtmos && Self.atmosSetting.value },
             youtubePremiumAllowed: { Self.premiumAudioSetting.value },
+            youtubeAudioCodec: { Self.youtubeCodecSetting.value },
             onRefused: { url, status in Task { await resolver.onPlaybackRefused(url: url, statusCode: status) } }
         )
         sources.isOffline = { [network] in !network.status.isOnline }
@@ -469,6 +470,7 @@ final class AppModel {
         configuration.catalog = streamCatalog
         configuration.playbackCeilingKbps = { ceiling.effectiveQuality.maxKbps ?? Int.max }
         configuration.preferAuthenticatedClients = { Self.premiumAudioSetting.value }
+        configuration.preferredAudioCodec = { Self.youtubeCodecSetting.value }
         configuration.language = { InnerTubeLocale.currentLanguage() }
         return configuration
     }
@@ -490,6 +492,15 @@ final class AppModel {
         Self.premiumAudioSetting.value = settings.youtubePremiumAudio && accounts.isSignedIn
         trackers.append(ChangeTracker.track({ [settings, accounts] in settings.youtubePremiumAudio && accounts.isSignedIn }, initial: false) { [weak self] on in
             Self.premiumAudioSetting.value = on
+            guard let self else { return }
+            self.player.sources.invalidateReadAhead()
+            self.player.refreshPrefetch()
+            let resolver = self.streamResolver
+            Task { await resolver.forgetResolved() }
+        })
+        Self.youtubeCodecSetting.value = settings.youtubeAudioCodec
+        trackers.append(ChangeTracker.track({ [settings] in settings.youtubeAudioCodec }, initial: false) { [weak self] codec in
+            Self.youtubeCodecSetting.value = codec
             guard let self else { return }
             self.player.sources.invalidateReadAhead()
             self.player.refreshPrefetch()
@@ -828,6 +839,8 @@ final class AppModel {
     nonisolated static let atmosSetting = AtomicFlag(true)
     /// Whether YouTube Premium audio is enabled while signed in, readable off the main actor.
     nonisolated static let premiumAudioSetting = AtomicFlag(false)
+    /// Preferred YouTube audio codec (`auto`, `opus`, or `aac`), readable off the main actor.
+    nonisolated static let youtubeCodecSetting = LockedValue<YouTubeAudioCodec>(.auto)
 }
 
 /// A Bool readable from any thread.

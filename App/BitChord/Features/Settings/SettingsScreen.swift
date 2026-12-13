@@ -32,6 +32,7 @@ struct SettingsScreen: View {
     @State private var pickingDownloadQuality = false
     @State private var pickingSyncedPlaylists = false
     @State private var pickingAutomixPerformance = false
+    @State private var pickingYouTubeAudioCodec = false
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
     @State private var openingSpotifyCanvas = false
@@ -146,6 +147,7 @@ struct SettingsScreen: View {
         .sheet(isPresented: $pickingDownloadQuality) { downloadQualitySheet }
         .sheet(isPresented: $pickingSyncedPlaylists) { SyncedPlaylistsSheet() }
         .sheet(isPresented: $pickingAutomixPerformance) { automixPerformanceSheet }
+        .sheet(isPresented: $pickingYouTubeAudioCodec) { youtubeAudioCodecSheet }
         .sheet(isPresented: $pickingDirectSourceStream) { directSourceStreamSheet }
         .sheet(isPresented: $pickingLanguage) {
             AppLanguagePicker(selected: AppLanguage.current()) { language in
@@ -277,6 +279,10 @@ struct SettingsScreen: View {
                               subtitle: supported ? L10n.dolbyAtmosSubtitle : L10n.dolbyAtmosUnavailable,
                               enabled: supported,
                               isOn: Binding(get: { settings.dolbyAtmos && supported }, set: { settings.dolbyAtmos = $0 }))
+        case .youtubeAudioCodec:
+            SettingsRow(symbol: "waveform", title: L10n.youtubeAudioCodec,
+                        subtitle: L10n.youtubeAudioCodecSubtitle,
+                        value: settings.youtubeAudioCodec.settingsLabel) { pickingYouTubeAudioCodec = true }
         case .directSourceStream:
             SettingsRow(symbol: "arrow.triangle.branch", title: L10n.directSourceStream,
                         subtitle: L10n.directSourceStreamSubtitle,
@@ -640,6 +646,18 @@ struct SettingsScreen: View {
         ) { settings.downloadQuality = $0 }
     }
 
+    private var youtubeAudioCodecSheet: some View {
+        SettingsChoiceSheet(
+            symbol: "waveform",
+            title: L10n.youtubeAudioCodec,
+            subtitle: L10n.youtubeAudioCodecSubtitle,
+            options: YouTubeAudioCodec.allCases.map {
+                SettingsChoice(value: $0, label: $0.settingsLabel, detail: $0.settingsDetail)
+            },
+            selected: settings.youtubeAudioCodec
+        ) { settings.youtubeAudioCodec = $0 }
+    }
+
     private var directSourceStreamSheet: some View {
         SettingsChoiceSheet(
             symbol: "arrow.triangle.branch",
@@ -721,6 +739,24 @@ extension DirectSourceStream {
         case .off: return L10n.directSourceStreamOffSubtitle
         case .queueOnly: return L10n.directSourceStreamQueueOnlySubtitle
         case .always: return L10n.directSourceStreamAlwaysSubtitle
+        }
+    }
+}
+
+extension YouTubeAudioCodec {
+    var settingsLabel: String {
+        switch self {
+        case .auto: return L10n.youtubeAudioCodecAuto
+        case .opus: return L10n.youtubeAudioCodecOpus
+        case .aac: return L10n.youtubeAudioCodecAac
+        }
+    }
+
+    var settingsDetail: String {
+        switch self {
+        case .auto: return L10n.youtubeAudioCodecAutoSubtitle
+        case .opus: return L10n.youtubeAudioCodecOpusSubtitle
+        case .aac: return L10n.youtubeAudioCodecAacSubtitle
         }
     }
 }

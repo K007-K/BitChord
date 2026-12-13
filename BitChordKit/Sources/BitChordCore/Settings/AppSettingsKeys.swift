@@ -13,6 +13,7 @@ extension AppSettings {
         case upgradeLengthSlackSeconds = "upgrade_length_slack_seconds"
         case downloadQuality = "audio_quality_download"
         case youtubePremiumAudio = "youtube_premium_audio"
+        case youtubeAudioCodec = "youtube_audio_codec"
         case wifiOnlyDownloads = "wifi_only_downloads"
         case keepLikedDownloaded = "keep_liked_downloaded"
         case autoSyncPlaylists = "auto_sync_playlists"
@@ -157,7 +158,7 @@ extension AppSettings {
             case .playbackSpeed, .equalizerBalance, .scrobbleDelayPercent:
                 return .float
             case .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
-                 .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
+                 .youtubeAudioCodec, .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
                  .downloadedMusicOrder, .librarySort,

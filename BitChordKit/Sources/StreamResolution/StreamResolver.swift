@@ -23,6 +23,8 @@ public actor StreamResolver {
         /// Whether signed-in authenticated clients (`webRemix`, `mweb`) should be walked ahead of
         /// anonymous clients for YouTube Premium streams.
         public var preferAuthenticatedClients: @Sendable () -> Bool = { false }
+        /// Preferred codec when picking a YouTube playback format (`auto`, `opus`, or `aac`).
+        public var preferredAudioCodec: @Sendable () -> YouTubeAudioCodec = { .auto }
         /// `hl` for requests (Android: `Innertube.currentLanguage`).
         public var language: @Sendable () -> String = { "en" }
         /// How long a probed URL is reused. Google issues them with hours of validity, but a URL
@@ -327,7 +329,10 @@ public actor StreamResolver {
 
     private func resolveUncached(_ videoId: String) async throws -> ResolvedYouTubeStream {
         let started = now()
-        let selection = StreamSelection.playback(maxKbps: configuration.playbackCeilingKbps())
+        let selection = StreamSelection.playback(
+            maxKbps: configuration.playbackCeilingKbps(),
+            codec: configuration.preferredAudioCodec()
+        )
         var skip: Set<String> = []
         // A stream was offered at some point in this walk; a later "permanent" answer from
         // another client then describes that client, not the track.

@@ -100,6 +100,11 @@ public final class AppSettings {
         didSet { write(.youtubePremiumAudio, youtubePremiumAudio) }
     }
 
+    /// Preferred codec when streaming YouTube audio (`auto`, `opus`, or `aac`). Downloads remain AAC.
+    public var youtubeAudioCodec: YouTubeAudioCodec = .auto {
+        didSet { write(.youtubeAudioCodec, youtubeAudioCodec.rawValue) }
+    }
+
     /// Refuse to start a download while the connection is metered (see ``downloadsAllowed(on:)``).
     /// On by default: with Lossless downloads a tap can cost 35 MB, and of silently overspending a
     /// data plan or refusing with a sentence naming this switch, only the second is recoverable.
@@ -1020,6 +1025,7 @@ public final class AppSettings {
         migrateDownloadQuality()
         downloadQuality = readEnum(.downloadQuality, default: .lossless)
         youtubePremiumAudio = readBool(.youtubePremiumAudio, default: false)
+        youtubeAudioCodec = readEnum(.youtubeAudioCodec, default: .auto)
         wifiOnlyDownloads = readBool(.wifiOnlyDownloads, default: true)
         keepLikedDownloaded = readBool(.keepLikedDownloaded, default: false)
         autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)

@@ -151,6 +151,18 @@ public enum DirectSourceStream: String, Codable, Hashable, Sendable, CaseIterabl
     case always = "ALWAYS"
 }
 
+/// Preferred container and codec when streaming YouTube audio. Downloads stay `.m4a` AAC.
+public enum YouTubeAudioCodec: String, Codable, Hashable, Sendable, CaseIterable {
+    /// Prefer WebM Opus (`WebMToFMP4AudioSource`) while keeping higher-bitrate Premium AAC
+    /// (such as `itag 141`) when no high-bitrate Opus format is offered.
+    case auto = "AUTO"
+    /// Always prefer WebM Opus (`itag 251` / Premium `774`), falling back to MP4 AAC only when
+    /// no usable Opus format exists.
+    case opus = "OPUS"
+    /// Stream MP4 AAC directly (`itag 140` / Premium `141`) without WebM remuxing.
+    case aac = "AAC"
+}
+
 /// CPU budget for Automix's background analysis (not its audible mix algorithm).
 public enum AutomixPerformanceMode: String, Codable, Hashable, Sendable, CaseIterable {
     case efficient = "EFFICIENT"

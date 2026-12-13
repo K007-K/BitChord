@@ -106042,6 +106042,94 @@
         }
       }
     },
+    "youtube_audio_codec": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube audio format"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_aac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AAC"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_aac_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stream MP4 AAC directly without remuxing"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_auto_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer Opus; keep higher-bitrate Premium AAC if Opus is lower"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_opus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opus"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_opus_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer WebM Opus remuxed to fragmented MP4"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferred codec when streaming from YouTube"
+          }
+        }
+      }
+    },
     "youtube_premium_audio": {
       "extractionState": "manual",
       "localizations": {
