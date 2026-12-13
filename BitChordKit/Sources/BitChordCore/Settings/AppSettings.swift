@@ -160,6 +160,11 @@ public final class AppSettings {
         didSet { write(.loudnessNormalization, loudnessNormalization) }
     }
 
+    /// Keep the original track level when playing through the built-in speaker.
+    public var loudnessOffOnSpeaker: Bool = true {
+        didSet { write(.loudnessOffOnSpeaker, loudnessOffOnSpeaker) }
+    }
+
     /// Whether a source offering a Dolby Atmos rendition may serve it. The listener's answer,
     /// independent of whether this device can decode it (so a restored backup on another phone
     /// doesn't rewrite it). Atmos is lossy E-AC-3; someone on wired headphones may prefer the FLAC.
@@ -1067,6 +1072,7 @@ public final class AppSettings {
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
+        loudnessOffOnSpeaker = readBool(.loudnessOffOnSpeaker, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)
         migrateDirectSourceStream()
         directSourceStream = readEnum(.directSourceStream, default: .off)

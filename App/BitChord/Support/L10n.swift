@@ -968,6 +968,8 @@ enum L10n {
     static var loudnessNormalization: String { tr("loudness_normalization") }
     /// Levels every track to the same loudness
     static var loudnessNormalizationSubtitle: String { tr("loudness_normalization_subtitle") }
+    /// Disable on Built-in Speaker
+    static var loudnessOffOnSpeaker: String { tr("loudness_off_on_speaker") }
     /// Target loudness
     static var loudnessTarget: String { tr("loudness_target") }
     /// Quieter suits headphones; louder suits a car or a phone speaker

@@ -340,6 +340,9 @@ struct SettingsScreen: View {
         case .loudnessNormalization:
             SettingsToggleRow(symbol: "speaker.wave.2.fill", title: L10n.loudnessNormalization,
                               subtitle: L10n.loudnessNormalizationSubtitle, isOn: $settings.loudnessNormalization)
+        case .loudnessOffOnSpeaker:
+            SettingsSubToggleRow(title: L10n.loudnessOffOnSpeaker, isOn: $settings.loudnessOffOnSpeaker)
+                .disabled(!settings.loudnessNormalization)
         case .crossfade:
             SettingsSliderRow(symbol: "water.waves", title: L10n.crossfade, subtitle: L10n.crossfadeSubtitle,
                               value: settings.crossfadeSeconds == 0 ? L10n.off : L10n.secondsShort(settings.crossfadeSeconds),

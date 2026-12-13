@@ -25,6 +25,7 @@ extension AppSettings {
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"
         case loudnessNormalization = "loudness_normalization"
+        case loudnessOffOnSpeaker = "loudness_off_on_speaker"
         case dolbyAtmos = "dolby_atmos"
         /// Android's on/off switch for "Direct source stream" (on is Always). Still written beside
         /// ``directSourceStream`` so a backup restores on Android and older builds; read only

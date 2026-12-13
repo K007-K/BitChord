@@ -543,7 +543,11 @@ public final class AudioPlayerEngine {
             guard let entry else { continue }
             applySignalPath(to: entry, on: deck)
         }
-        if let entry = active.current, entry.item.id == currentItem?.id { signalPath = entry.signalPath }
+        if let entry = active.current, entry.item.id == currentItem?.id {
+            signalPath = entry.signalPath
+            // Gain can change even when the track keeps the same processing tap.
+            publishPipelineFacts(for: entry)
+        }
     }
 
     /// Lights the lock screen's like/dislike for the current item.

@@ -48,8 +48,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Downloads
     case downloadQuality, downloadWifiOnly, keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
-    case preferMusicOnly, loudnessNormalization, crossfade, automix, automixPerformance, skipSilence,
-         spatialAudio, equalizer
+    case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
+         automixPerformance, skipSilence, spatialAudio, equalizer
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
@@ -192,7 +192,10 @@ enum SettingsCatalog {
         }
         var playback = [
             row(.preferMusicOnly, L10n.preferMusicOnly, "video", "audio", "music video"),
-            row(.loudnessNormalization, L10n.loudnessNormalization, "loudness", "volume", "normalize", "replaygain", "lufs"),
+            row(.loudnessNormalization, L10n.loudnessNormalization, L10n.loudnessOffOnSpeaker,
+                "loudness", "volume", "normalize", "replaygain", "lufs", "speaker"),
+            row(.loudnessOffOnSpeaker, L10n.loudnessOffOnSpeaker, L10n.loudnessNormalization,
+                "loudness", "speaker", "normalize", sub: true),
         ]
         if !v.automix {
             playback.append(row(.crossfade, L10n.crossfade, "fade", "gapless"))
