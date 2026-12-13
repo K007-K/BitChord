@@ -87,7 +87,7 @@
           "name": "How do I install BitChord iOS on iPhone?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Download the latest unsigned BitChord IPA from GitHub Releases and sideload it on iOS 17+ using AltStore, SideStore, or ESign."
+            "text": "Add the BitChord source to AltStore Classic, SideStore or FlareStore on iOS 17 or later. You can also download the IPA from GitHub Releases and sign it with ESign."
           }
         },
         {
@@ -1598,6 +1598,8 @@
     .apple-install-cta {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
+      border: 0;
       gap: 8px;
       height: 38px;
       padding: 0 16px;
@@ -1614,6 +1616,40 @@
       background: #ffffff;
       box-shadow: 0 0 20px rgba(255, 255, 255, 0.22);
       transform: translateY(-1px);
+    }
+
+    .install-source:not([hidden]) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 30px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .install-source-info {
+      flex: 1 1 290px;
+      min-width: 0;
+      font-size: 0.9rem;
+    }
+
+    #source-url {
+      display: block;
+      color: var(--text-secondary);
+      font: 0.8rem/1.6 var(--font-mono);
+      overflow-wrap: anywhere;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+
+    #source-url:hover { text-decoration: underline; }
+    #source-status { color: var(--text-primary); }
+    #add-source[hidden] { display: none; }
+
+    #add-source:not([hidden]) + #copy-source {
+      background: var(--surface-hover);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+      color: var(--text-primary);
     }
 
     @keyframes tab-panel-enter {
@@ -1726,15 +1762,22 @@
       .apple-install-card {
         border-radius: 22px;
       }
-      .apple-install-bar {
+      .apple-install-bar, .install-source:not([hidden]) {
         padding: 18px 20px;
+      }
+      .apple-segmented {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-radius: 24px;
+        width: 100%;
       }
       .apple-segmented [role="tab"] {
         min-height: 44px;
-        padding: 10px 16px;
+        padding: 10px 4px;
       }
       .apple-install-cta {
         min-height: 44px;
+        width: 100%;
       }
       .apple-steps-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -1992,7 +2035,7 @@
                 </svg>
                 <span id="hero-download-label">Download iOS Release</span>
               </a>
-              <a href="#install" class="btn-ref-glass">Install via AltStore / ESign</a>
+              <a href="#install" class="btn-ref-glass">Installation options</a>
               <a href="https://discord.gg/pDdKfrdHY6" target="_blank" rel="noopener" class="btn-ref-glass">Join Discord</a>
               <a href="https://github.com/K007-K/BitChord" target="_blank" rel="noopener" class="btn-ref-glass btn-github-star" aria-label="Star BitChord on GitHub">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="star-icon">
@@ -2445,16 +2488,17 @@
       <div class="apple-install-head reveal">
         <h2 id="install-title" class="apple-features-title">Install BitChord iOS in minutes.</h2>
         <p class="apple-features-sub">
-          Grab the unsigned IPA and install it on your iPhone using AltStore, ESign, or SideStore.
+          Choose a signing app to install BitChord on your iPhone or iPad.
         </p>
       </div>
 
       <div class="apple-install-card reveal">
         <div class="apple-install-bar">
           <div class="apple-segmented" role="tablist" aria-label="iOS installation methods">
-            <button type="button" role="tab" id="tab-altstore" aria-selected="true">AltStore</button>
-            <button type="button" role="tab" id="tab-esign" aria-selected="false">ESign</button>
-            <button type="button" role="tab" id="tab-sidestore" aria-selected="false">SideStore</button>
+            <button type="button" role="tab" id="tab-altstore" aria-controls="install-altstore" data-scheme="altstore" aria-selected="true">AltStore</button>
+            <button type="button" role="tab" id="tab-sidestore" aria-controls="install-sidestore" data-scheme="sidestore" aria-selected="false">SideStore</button>
+            <button type="button" role="tab" id="tab-flarestore" aria-controls="install-flarestore" aria-selected="false">FlareStore</button>
+            <button type="button" role="tab" id="tab-esign" aria-controls="install-esign" aria-selected="false">ESign</button>
           </div>
 
           <a id="install-download-btn" href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-install-cta">
@@ -2465,32 +2509,47 @@
           </a>
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-altstore" tabindex="0">
+        <div class="install-source" id="install-source">
+          <div class="install-source-info">
+            <strong>BitChord repository</strong>
+            <a id="source-url" href="apps.json">apps.json</a>
+            <span id="source-status" role="status"></span>
+          </div>
+          <a class="apple-install-cta" id="add-source" hidden></a>
+          <button type="button" class="apple-install-cta" id="copy-source">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/>
+            </svg>
+            Copy Repository URL
+          </button>
+        </div>
+
+        <div id="install-altstore" role="tabpanel" aria-labelledby="tab-altstore" tabindex="0">
           <div class="apple-steps-grid">
             <div class="apple-step">
               <span class="apple-step-num">1</span>
-              <h3>Set up AltStore</h3>
-              <p>Install AltServer on your Mac or PC, connect your iPhone over USB, and add <strong>AltStore</strong>.</p>
+              <h3>Set up AltStore Classic</h3>
+              <p>Use AltServer on your Mac or PC to install <strong>AltStore Classic</strong> on your device.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">2</span>
-              <h3>Download the IPA</h3>
-              <p>Grab the latest <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> in Safari.</p>
+              <h3>Add the source</h3>
+              <p>Tap <strong>Add to AltStore</strong> above and confirm. You can also paste the repository URL under <strong>Sources</strong>.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">3</span>
-              <h3>Import the file</h3>
-              <p>Open <strong>AltStore &rarr; My Apps</strong>, tap <strong>+</strong>, and select your downloaded IPA file.</p>
+              <h3>Install BitChord</h3>
+              <p>Open the BitChord source, select <strong>BitChord</strong> and tap <strong>Free</strong> to install it.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">4</span>
-              <h3>Keep refreshed</h3>
-              <p>Wait for signing to finish. Preserves live Home Screen widgets; refresh every 7 days on Wi-Fi.</p>
+              <h3>Keep it refreshed</h3>
+              <p>Use <strong>My Apps</strong> to check for updates and refresh BitChord before its signature expires.</p>
             </div>
           </div>
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-esign" hidden>
+        <div id="install-esign" role="tabpanel" aria-labelledby="tab-esign" hidden>
           <div class="apple-steps-grid">
             <div class="apple-step">
               <span class="apple-step-num">1</span>
@@ -2515,7 +2574,7 @@
           </div>
         </div>
 
-        <div role="tabpanel" aria-labelledby="tab-sidestore" hidden>
+        <div id="install-sidestore" role="tabpanel" aria-labelledby="tab-sidestore" hidden>
           <div class="apple-steps-grid">
             <div class="apple-step">
               <span class="apple-step-num">1</span>
@@ -2524,25 +2583,49 @@
             </div>
             <div class="apple-step">
               <span class="apple-step-num">2</span>
-              <h3>Download the IPA</h3>
-              <p>Download <code>BitChord.ipa</code> from <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener" class="apple-inline-link">GitHub Releases</a> in Safari.</p>
+              <h3>Add the source</h3>
+              <p>Tap <strong>Add to SideStore</strong> above and confirm, or paste the repository URL in <strong>Sources</strong>.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">3</span>
-              <h3>Sideload wirelessly</h3>
-              <p>Switch on your SideStore VPN, open <strong>My Apps &rarr; +</strong>, and select <code>BitChord.ipa</code>.</p>
+              <h3>Install BitChord</h3>
+              <p>With your SideStore VPN active, find <strong>BitChord</strong> in the new source and start the installation.</p>
             </div>
             <div class="apple-step">
               <span class="apple-step-num">4</span>
               <h3>Refresh on-device</h3>
-              <p>Preserves live widgets and refreshes over Wi-Fi anytime without connecting to a computer.</p>
+              <p>Open <strong>My Apps</strong> to check for updates and refresh your signature on Wi-Fi.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="install-flarestore" role="tabpanel" aria-labelledby="tab-flarestore" hidden>
+          <div class="apple-steps-grid">
+            <div class="apple-step">
+              <span class="apple-step-num">1</span>
+              <h3>Set up FlareStore</h3>
+              <p>Open <strong>Settings &rarr; Certificates</strong> in FlareStore and make sure your signing certificate is available.</p>
+            </div>
+            <div class="apple-step">
+              <span class="apple-step-num">2</span>
+              <h3>Add the repository</h3>
+              <p>Tap <strong>Copy Repository URL</strong> above. In FlareStore, add a repository and paste the URL.</p>
+            </div>
+            <div class="apple-step">
+              <span class="apple-step-num">3</span>
+              <h3>Download BitChord</h3>
+              <p>Open the new repository, find <strong>BitChord</strong> and download the IPA to your library.</p>
+            </div>
+            <div class="apple-step">
+              <span class="apple-step-num">4</span>
+              <h3>Sign and install</h3>
+              <p>In <strong>Library</strong>, select BitChord, tap <strong>Sign</strong>, then tap <strong>Install</strong> and confirm.</p>
             </div>
           </div>
         </div>
 
         <div class="apple-install-foot">
-          <span><strong>First launch:</strong> Open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong> and tap <strong>Trust</strong> on your certificate.</span>
-          <span>Live widgets require AltStore or SideStore.</span>
+          <span>If prompted to trust your signing certificate, open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong> on your device.</span>
         </div>
       </div>
     </section>
@@ -2609,24 +2692,47 @@
     // 2. Accessible Tabbed Interface helper (Install Guide)
     const installTablist = document.querySelector('#install [role="tablist"]');
     const installTabs = Array.from(installTablist.querySelectorAll('[role="tab"]'));
-    const installPanels = Array.from(document.querySelectorAll('#install [role="tabpanel"]'));
+    const sourceRow = document.getElementById('install-source');
+    const sourceLink = document.getElementById('source-url');
+    const sourceStatus = document.getElementById('source-status');
+    const addSource = document.getElementById('add-source');
+    const sourceURL = new URL(sourceLink.getAttribute('href'), document.querySelector('link[rel="canonical"]').href);
+    sourceLink.textContent = sourceURL.href;
+    sourceLink.href = sourceURL.href;
+
+    document.getElementById('copy-source').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(sourceURL.href);
+        sourceStatus.textContent = 'Repository URL copied.';
+      } catch (error) {
+        console.error('Could not copy the repository URL', error);
+        sourceStatus.textContent = 'Press and hold the link above to copy it, or right-click and copy the link.';
+      }
+    });
 
     function selectInstallTab(nextTab) {
-      installTabs.forEach((tab, idx) => {
+      installTabs.forEach((tab) => {
         const selected = tab === nextTab;
         tab.setAttribute('aria-selected', String(selected));
         tab.tabIndex = selected ? 0 : -1;
-        installPanels[idx].hidden = !selected;
-        if (selected) {
-          installPanels[idx].setAttribute('tabindex', '0');
-        } else {
-          installPanels[idx].removeAttribute('tabindex');
-        }
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        panel.hidden = !selected;
+        panel.tabIndex = selected ? 0 : -1;
       });
+      sourceStatus.textContent = '';
+      sourceRow.hidden = nextTab.id === 'tab-esign';
+      const scheme = nextTab.dataset.scheme;
+      addSource.hidden = !scheme;
+      if (scheme) {
+        const link = new URL(`${scheme}://source`);
+        link.searchParams.set('url', sourceURL.href);
+        addSource.href = link.href;
+        addSource.textContent = `Add to ${nextTab.textContent}`;
+      }
     }
 
+    selectInstallTab(installTablist.querySelector('[aria-selected="true"]'));
     installTabs.forEach((tab, idx) => {
-      tab.tabIndex = idx === 0 ? 0 : -1;
       tab.addEventListener('click', () => selectInstallTab(tab));
       tab.addEventListener('keydown', (e) => {
         let nextIdx = null;
