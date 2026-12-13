@@ -1844,6 +1844,8 @@ enum L10n {
     static var thai: String { tr("thai") }
     /// Theme
     static var theme: String { tr("theme") }
+    /// This iPad
+    static var thisIPad: String { tr("this_ipad") }
     /// This month
     static var thisMonth: String { tr("this_month") }
     /// This phone

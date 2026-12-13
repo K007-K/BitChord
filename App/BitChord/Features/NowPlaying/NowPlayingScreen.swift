@@ -361,7 +361,7 @@ private struct PortraitPlayer: View {
                         panelBlock
                     }
                 }
-                .frame(maxWidth: NowPlayingLayout.maxWidth)
+                .frame(maxWidth: columnWidth)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, NowPlayingLayout.gutter)
                 // Away while the lyrics are being read (``PlayerPaneState/deckShown(picking:)``).
@@ -370,7 +370,7 @@ private struct PortraitPlayer: View {
                 // nothing brings the player back under somebody choosing lines.
                 if deckShown || deckMounted {
                     PlayerDeck(song: song, model: model, spread: spread)
-                        .frame(maxWidth: NowPlayingLayout.maxWidth)
+                        .frame(maxWidth: columnWidth)
                         .padding(.horizontal, NowPlayingLayout.gutter)
                         .padding(.top, 8)
                         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
@@ -450,6 +450,15 @@ private struct PortraitPlayer: View {
 
     private var fillsWindow: Bool { NowPlayingLayout.fillsWindow(width: size.width) }
 
+    // Keep the full-bleed cutoff independent of the room available for tablet artwork.
+    private var artworkWidth: CGFloat {
+        UIDevice.current.userInterfaceIdiom == .pad ? 680 : NowPlayingLayout.maxWidth
+    }
+
+    private var columnWidth: CGFloat {
+        model.panes.queueOpen && UIDevice.current.userInterfaceIdiom == .pad ? 720 : artworkWidth
+    }
+
     /// Full-bleed is a phone idiom: on by setting, and only while the player fills its window.
     /// The banner also stays once it has settled for this track, so a clip dropping out does not
     /// flip the screen between the banner and the sleeve (NowPlayingScreen.kt's `heroT`).
@@ -468,7 +477,7 @@ private struct PortraitPlayer: View {
     /// Height the artwork block doesn't need, handed to the two gaps around the transport, where a
     /// tall screen should do its breathing — at most 48 pt, the rest back to the artwork.
     private var spread: CGFloat {
-        let width = min(size.width - NowPlayingLayout.gutter * 2, NowPlayingLayout.maxWidth)
+        let width = min(size.width - NowPlayingLayout.gutter * 2, artworkWidth)
         let middle = size.height - Self.topStrip - deckBase - 8 - max(insets.bottom, 12) - 4 + insets.bottom
         let block = NowPlayingLayout.artTitleGap + NowPlayingLayout.headerHeight
         let wantArt = min(width, middle - block)

@@ -241,6 +241,7 @@ struct PlayerShimmerText: View {
 
 /// Previous, play/pause, next. `compact` is the landscape player on a phone.
 struct PlayerTransportRow: View {
+    @Environment(\.playerControlScale) private var controlScale
     var isPlaying: Bool
     /// While the stream resolves and buffers, the play glyph would be a lie.
     var isLoading: Bool
@@ -252,9 +253,9 @@ struct PlayerTransportRow: View {
     var onNext: () -> Void
 
     var body: some View {
-        let skip: CGFloat = compact ? 30 : 36
-        let play: CGFloat = compact ? 40 : 50
-        let touch: CGFloat = compact ? 64 : 84
+        let skip: CGFloat = compact ? 30 : 36 * controlScale
+        let play: CGFloat = compact ? 40 : 50 * controlScale
+        let touch: CGFloat = compact ? 64 : 84 * controlScale
         HStack {
             Spacer(minLength: 0)
             Button {

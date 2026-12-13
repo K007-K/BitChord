@@ -347,6 +347,14 @@ private struct LyricsList: View {
 
     private static let space = "lyrics.list"
 
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    // Leave the previous vocal visible during the run-up. A stable inset avoids
+    // restarting the scroll on every frame as the playback controls slide away.
+    private var followTop: CGFloat {
+        isPad && model.isSynced && viewportHeight >= 640 ? 128 : LyricsPanelMetrics.followTop
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
@@ -378,7 +386,7 @@ private struct LyricsList: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             // The followed line rests at this margin, whatever its height: see followAnchor.
-            .contentMargins(.top, LyricsPanelMetrics.followTop, for: .scrollContent)
+            .contentMargins(.top, followTop, for: .scrollContent)
             .coordinateSpace(name: Self.space)
             // Masked before bleeding out: a mask applied after the negative padding is sized to the
             // panel's own column, which shaved the bloom and every start-aligned line's first
@@ -432,12 +440,12 @@ private struct LyricsList: View {
         var controlsOpen: Bool
         var active: Bool
         var track: String
-        var height: CGFloat
+        var topInset: CGFloat
     }
 
     private var followKey: FollowKey {
         FollowKey(focus: model.focusLine, browsing: model.browsing, picking: picking, controlsOpen: chrome.controlsOpen,
-                  active: chrome.active, track: trackKey, height: viewportHeight > 0 ? 1 : 0)
+                  active: chrome.active, track: trackKey, topInset: viewportHeight > 0 ? followTop : 0)
     }
 
     private var activeOnScreen: Bool { visibleRows.contains(model.focusLine) }
@@ -507,13 +515,13 @@ private struct LyricsList: View {
         let idle = fan.elapsedMs == 0
         // Onto a break, the row opening under the page pushes the rows behind it back down: they
         // barely move, and there is nothing to trail.
-        guard idle, !model.lines[focus].isGap, let top = rowTops.tops[focus], abs(top - LyricsPanelMetrics.followTop) > 1 else {
+        guard idle, !model.lines[focus].isGap, let top = rowTops.tops[focus], abs(top - followTop) > 1 else {
             if !idle { endFan(run: fan.run) }
             return
         }
         let run = fan.run + 1
         let span = LyricHandover.spanMs(durationMs: durationMs)
-        fan = LyricFan(run: run, delta: top - LyricsPanelMetrics.followTop, durationMs: durationMs, elapsedMs: 0)
+        fan = LyricFan(run: run, delta: top - followTop, durationMs: durationMs, elapsedMs: 0)
         withAnimation(.linear(duration: span / 1_000), completionCriteria: .logicallyComplete) {
             fan.elapsedMs = span
         } completion: {
@@ -580,8 +588,10 @@ private struct LyricsList: View {
         } else {
             let offset = model.offset(of: index)
             let active = model.isActive(index)
-            let alpha = LyricRowStyle.alpha(synced: synced, active: active, browsing: model.browsing, distance: offset)
-            let blur = LyricRowStyle.blur(synced: synced, active: active, browsing: model.browsing, distance: offset, blurEnabled: blurEnabled)
+            let falloff = LyricRowStyle.alpha(synced: synced, active: active, browsing: model.browsing, distance: offset)
+            let alpha = isPad ? max(falloff, 0.66) : falloff
+            let radius = LyricRowStyle.blur(synced: synced, active: active, browsing: model.browsing, distance: offset, blurEnabled: blurEnabled)
+            let blur = isPad ? radius * 0.5 : radius
             if line.isGap {
                 LyricGapRow(
                     line: line,

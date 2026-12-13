@@ -2,6 +2,10 @@ import BitChordCore
 import PlaybackQueue
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var playerControlScale: CGFloat = 1
+}
+
 /// The player in a landscape window — a phone on its side, or a tablet (ports
 /// ui/player/LandscapePlayer.kt).
 ///
@@ -241,14 +245,16 @@ struct LandscapePlayer: View {
     /// portrait deck less the row the left column already has. Centred: there's no artwork above
     /// it to hand spare height to.
     private func mainPane(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 2 : 8) {
+        let roomy = UIDevice.current.userInterfaceIdiom == .pad && size.width >= 880 && size.height >= 560
+        let scale: CGFloat = roomy ? 1.18 : 1
+        return VStack(alignment: .leading, spacing: compact ? 2 : 8 * scale) {
             if !settings.hideSongStatus, let caption = player.playingFrom?.caption {
                 // Tappable, as LandscapeMainPane's `onOpenCaption`: back to where the music came from.
                 Button {
                     PlayerPlaybackOrigin.open(song: song, player: player, router: router, model: model)
                 } label: {
                     Text(caption)
-                        .font(.caption2.weight(.semibold))
+                        .font((roomy ? Font.footnote : .caption2).weight(.semibold))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
                         .lineLimit(1)
@@ -259,6 +265,7 @@ struct LandscapePlayer: View {
             PlayerCredits(song: song, model: model)
             PlayerDeck(song: song, model: model, showsActions: false, compact: compact)
         }
+        .environment(\.playerControlScale, scale)
         .frame(maxWidth: NowPlayingLayout.maxWidth)
         .frame(maxHeight: .infinity)
     }
