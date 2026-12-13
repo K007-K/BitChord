@@ -119,7 +119,6 @@ struct FrostedProfileSwitcherOverlay: View {
                 ProfileSwitcher(onDismiss: onDismiss)
                     .frame(width: panelWidth)
                     .frame(maxHeight: maxHeight)
-                    .fixedSize(horizontal: false, vertical: true)
                     .background {
                         ProfileSelectorCardSurface(
                             shape: shape,
@@ -168,55 +167,63 @@ struct AccountProfileSelector: View {
 
     var body: some View {
         let dark = colorScheme == .dark
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L10n.switchAccount)
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .padding(.init(top: 18, leading: 20, bottom: 8, trailing: 20))
-                    .accessibilityAddTraits(.isHeader)
+        ViewThatFits(in: .vertical) {
+            selectorList(dark: dark)
+            ScrollView(.vertical, showsIndicators: false) {
+                selectorList(dark: dark)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
 
-                ForEach(accounts) { account in
-                    Text(ProfileSelectorText.accountHeading(account))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .padding(.init(top: 12, leading: 20, bottom: 4, trailing: 20))
+    @ViewBuilder
+    private func selectorList(dark: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.switchAccount)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(.primary)
+                .padding(.init(top: 18, leading: 20, bottom: 8, trailing: 20))
+                .accessibilityAddTraits(.isHeader)
 
-                    ForEach(account.profiles, id: \.profileId) { profile in
-                        let selected = account.accountId == activeAccountId && profile.profileId == activeProfileId
-                        ProfileRow(
-                            profile: profile,
-                            selected: selected,
-                            managing: managing,
-                            dark: dark
-                        ) {
-                            if managing {
-                                onRemoveAccount(account)
-                            } else {
-                                onSelect(account, profile)
-                            }
+            ForEach(accounts) { account in
+                Text(ProfileSelectorText.accountHeading(account))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.init(top: 12, leading: 20, bottom: 4, trailing: 20))
+
+                ForEach(account.profiles, id: \.profileId) { profile in
+                    let selected = account.accountId == activeAccountId && profile.profileId == activeProfileId
+                    ProfileRow(
+                        profile: profile,
+                        selected: selected,
+                        managing: managing,
+                        dark: dark
+                    ) {
+                        if managing {
+                            onRemoveAccount(account)
+                        } else {
+                            onSelect(account, profile)
                         }
                     }
                 }
-
-                SelectorActionRow(symbol: "plus", label: L10n.addAccount, onClick: onAddAccount)
-                    .accessibilityIdentifier("profiles.addAccount")
-
-                SelectorActionRow(symbol: "xmark", label: L10n.manageAccounts) {
-                    Haptics.shared.play(.select)
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        managing.toggle()
-                    }
-                }
-                .accessibilityIdentifier("profiles.manage")
-
-                SelectorActionRow(symbol: AppSymbol.settings, label: L10n.settings, onClick: onOpenSettings)
-                    .accessibilityIdentifier("profiles.settings")
             }
-            .padding(.bottom, 14)
+
+            SelectorActionRow(symbol: "plus", label: L10n.addAccount, onClick: onAddAccount)
+                .accessibilityIdentifier("profiles.addAccount")
+
+            SelectorActionRow(symbol: "xmark", label: L10n.manageAccounts) {
+                Haptics.shared.play(.select)
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    managing.toggle()
+                }
+            }
+            .accessibilityIdentifier("profiles.manage")
+
+            SelectorActionRow(symbol: AppSymbol.settings, label: L10n.settings, onClick: onOpenSettings)
+                .accessibilityIdentifier("profiles.settings")
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.bottom, 14)
     }
 }
 

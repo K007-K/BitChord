@@ -745,7 +745,7 @@ public final class AppSettings {
     ///     build), used when the user hasn't entered their own.
     public init(
         defaults: UserDefaults = .standard,
-        credentials: CredentialStoring = KeychainStore(),
+        credentials: CredentialStoring = ResilientCredentialStore(),
         bundledLastfmAPIKey: String = "",
         bundledLastfmSecret: String = ""
     ) {

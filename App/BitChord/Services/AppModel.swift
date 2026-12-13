@@ -297,7 +297,7 @@ final class AppModel {
         accounts = YouTubeAccountManager(
             client: innerTube,
             repository: repository,
-            store: YouTubeAuthStore(credentials: KeychainStore()),
+            store: YouTubeAuthStore(credentials: ResilientCredentialStore()),
             clearBrowserCookies: { await YouTubeBrowserCookies.clearGoogleCookies(in: WKWebsiteDataStore.default().httpCookieStore) }
         )
 
@@ -493,7 +493,7 @@ final class AppModel {
             let resolver = self.streamResolver
             Task { await resolver.forgetResolved() }
         })
-        trackers.append(ChangeTracker.track({ [accounts] in accounts.isSignedIn }, initial: false) { [weak self] _ in
+        trackers.append(ChangeTracker.track({ [accounts] in accounts.listenerKey }, initial: false) { [weak self] _ in
             guard let self else { return }
             let resolver = self.streamResolver
             Task { await resolver.onSessionChanged() }
@@ -624,6 +624,9 @@ final class AppModel {
         Task { [weak self] in
             guard let self else { return }
             await self.accounts.restore()
+            if self.accounts.isSignedIn {
+                Task { await self.accounts.loadChannels() }
+            }
             // Downloads re-attach to their background session soon after launch, off the first frame.
             try? await Task.sleep(for: .seconds(2))
             _ = self.downloads

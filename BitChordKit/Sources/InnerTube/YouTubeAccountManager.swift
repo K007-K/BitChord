@@ -226,6 +226,7 @@ public final class YouTubeAccountManager {
         guard let source = accounts.first(where: { $0.accountId == accountId }),
               let profile = supplied ?? source.profiles.first(where: { $0.profileId == profileId }) else { return }
         if accountId == activeAccountId && profile.profileId == activeProfileId { return }
+        let switchedAccount = accountId != activeAccountId
         var updated = source
         // In place, so the selector order stays put (see YouTubeAuthStore.upsertSession).
         updated.profiles = source.profiles.replacingOrAppending(profile, by: \.profileId)
@@ -238,6 +239,7 @@ public final class YouTubeAccountManager {
         selectedChannelKey = profile.profileId
         selectedChannelName = profile.name
         account = nil
+        if switchedAccount { channels = [] }
         await client.activate(cookie: updated.cookie, profile: profile)
         onIdentityChange?(.profileSelected(YouTubeProfileRef(accountId: accountId, profileId: profile.profileId)))
     }
