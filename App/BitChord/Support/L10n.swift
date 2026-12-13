@@ -2032,6 +2032,10 @@ enum L10n {
     static var yourReplay: String { tr("your_replay") }
     /// YouTube Music account
     static var youtubeMusicAccount: String { tr("youtube_music_account") }
+    /// YouTube Premium audio
+    static var youtubePremiumAudio: String { tr("youtube_premium_audio") }
+    /// I have Premium: stream higher-quality audio when available
+    static var youtubePremiumAudioSubtitle: String { tr("youtube_premium_audio_subtitle") }
     /// YouTube Music rejected the request. Try signing in again.
     static var youtubeRequestRejected: String { tr("youtube_request_rejected") }
     /// %1$d albums

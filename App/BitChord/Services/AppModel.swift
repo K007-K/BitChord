@@ -343,6 +343,7 @@ final class AppModel {
             facts: facts,
             request: { ceiling.currentRequest },
             atmosAllowed: { DeviceCodecs.shared.playsDolbyAtmos && Self.atmosSetting.value },
+            youtubePremiumAllowed: { Self.premiumAudioSetting.value },
             onRefused: { url, status in Task { await resolver.onPlaybackRefused(url: url, statusCode: status) } }
         )
         sources.isOffline = { [network] in !network.status.isOnline }
@@ -464,6 +465,7 @@ final class AppModel {
         var configuration = StreamResolver.Configuration()
         configuration.catalog = streamCatalog
         configuration.playbackCeilingKbps = { ceiling.effectiveQuality.maxKbps ?? Int.max }
+        configuration.preferAuthenticatedClients = { Self.premiumAudioSetting.value }
         configuration.language = { InnerTubeLocale.currentLanguage() }
         return configuration
     }
@@ -482,6 +484,20 @@ final class AppModel {
         started = true
         Self.atmosSetting.value = settings.dolbyAtmos
         trackers.append(ChangeTracker.track({ [settings] in settings.dolbyAtmos }) { on in Self.atmosSetting.value = on })
+        Self.premiumAudioSetting.value = settings.youtubePremiumAudio && accounts.isSignedIn
+        trackers.append(ChangeTracker.track({ [settings, accounts] in settings.youtubePremiumAudio && accounts.isSignedIn }, initial: false) { [weak self] on in
+            Self.premiumAudioSetting.value = on
+            guard let self else { return }
+            self.player.sources.invalidateReadAhead()
+            self.player.refreshPrefetch()
+            let resolver = self.streamResolver
+            Task { await resolver.forgetResolved() }
+        })
+        trackers.append(ChangeTracker.track({ [accounts] in accounts.isSignedIn }, initial: false) { [weak self] _ in
+            guard let self else { return }
+            let resolver = self.streamResolver
+            Task { await resolver.onSessionChanged() }
+        })
         if let audioCache { _ = audioCache.followLimit(of: settings) }
         // The settings switch: off deletes the log file, on starts a fresh one.
         trackers.append(ChangeTracker.track({ [settings] in settings.keepDiagnosticLog }, initial: false) { on in
@@ -804,6 +820,8 @@ final class AppModel {
 
     /// The Dolby Atmos switch, readable from the stream factory's background closures.
     nonisolated static let atmosSetting = AtomicFlag(true)
+    /// Whether YouTube Premium audio is enabled while signed in, readable off the main actor.
+    nonisolated static let premiumAudioSetting = AtomicFlag(false)
 }
 
 /// A Bool readable from any thread.

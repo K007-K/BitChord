@@ -106041,6 +106041,28 @@
           }
         }
       }
+    },
+    "youtube_premium_audio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Premium audio"
+          }
+        }
+      }
+    },
+    "youtube_premium_audio_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I have Premium: stream higher-quality audio when available"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

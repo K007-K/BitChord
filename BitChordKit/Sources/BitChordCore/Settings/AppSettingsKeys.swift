@@ -12,6 +12,7 @@ extension AppSettings {
         case audioQualityCellular = "audio_quality_cellular"
         case upgradeLengthSlackSeconds = "upgrade_length_slack_seconds"
         case downloadQuality = "audio_quality_download"
+        case youtubePremiumAudio = "youtube_premium_audio"
         case wifiOnlyDownloads = "wifi_only_downloads"
         case keepLikedDownloaded = "keep_liked_downloaded"
         case autoSyncPlaylists = "auto_sync_playlists"

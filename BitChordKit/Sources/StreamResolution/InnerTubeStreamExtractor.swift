@@ -83,7 +83,7 @@ actor InnerTubeStreamExtractor {
 
     /// The first client in the catalog, not excluded or skipped, whose answer holds a usable
     /// format for `selection`.
-    func extract(videoId: String, selection: StreamSelection, skip: Set<String>) async -> ExtractionOutcome {
+    func extract(videoId: String, selection: StreamSelection, skip: Set<String>, preferAuthenticated: Bool = false) async -> ExtractionOutcome {
         let authSession = await auth?.streamAuthSession()
         let ruledOut = excludedClients(for: videoId).union(skip)
         var permanent: [PermanentReason] = []
@@ -97,6 +97,9 @@ actor InnerTubeStreamExtractor {
         if queue.isEmpty {
             // Everything benched: better to ask a benched client than nobody.
             queue = catalog.filter { !ruledOut.contains($0.id) }
+        }
+        if preferAuthenticated, authSession != nil {
+            queue = queue.filter { $0.sendsAuth } + queue.filter { !$0.sendsAuth }
         }
         var index = 0
         while index < queue.count {

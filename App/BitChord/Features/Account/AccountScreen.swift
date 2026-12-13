@@ -39,10 +39,16 @@ struct AccountScreen: View {
             }
 
             if identity.signedIn {
+                @Bindable var settings = settings
                 SettingsGroup(footer: L10n.accountProfilesHelp) {
                     SettingsRow(symbol: "person.2.circle", title: L10n.listenAs,
                                 subtitle: identity.channelName ?? L10n.defaultYoutubeProfile,
                                 action: switchChannel)
+                }
+                SettingsGroup {
+                    SettingsToggleRow(symbol: "sparkles", title: L10n.youtubePremiumAudio,
+                                      subtitle: L10n.youtubePremiumAudioSubtitle,
+                                      isOn: $settings.youtubePremiumAudio)
                 }
                 SettingsGroup {
                     SettingsCenteredActionRow(label: L10n.signOut) {

@@ -20,6 +20,9 @@ public actor StreamResolver {
         /// The playback ceiling in force right now, read at the start of each resolve
         /// (Android: `AppSettings.effectiveAudioQuality.maxKbps`).
         public var playbackCeilingKbps: @Sendable () -> Int = { Int.max }
+        /// Whether signed-in authenticated clients (`webRemix`, `mweb`) should be walked ahead of
+        /// anonymous clients for YouTube Premium streams.
+        public var preferAuthenticatedClients: @Sendable () -> Bool = { false }
         /// `hl` for requests (Android: `Innertube.currentLanguage`).
         public var language: @Sendable () -> String = { "en" }
         /// How long a probed URL is reused. Google issues them with hours of validity, but a URL
@@ -180,6 +183,12 @@ public actor StreamResolver {
         await extractor.onSessionChanged()
         await visitorData.invalidate()
         unplayable.removeAll()
+        recent.removeAll()
+    }
+
+    /// Drops remembered resolved stream URLs so the next resolve asks fresh under updated routing.
+    public func forgetResolved() {
+        recent.removeAll()
     }
 
     /// Pays the cold costs before a track needs them: the visitor id, the player script and its
@@ -224,7 +233,12 @@ public actor StreamResolver {
         var offered = false
         var warmingUp: ExtractedStream?
         for _ in 0..<max(1, configuration.catalog.count) {
-            switch await extractor.extract(videoId: videoId, selection: selection, skip: skip) {
+            switch await extractor.extract(
+                videoId: videoId,
+                selection: selection,
+                skip: skip,
+                preferAuthenticated: configuration.preferAuthenticatedClients()
+            ) {
             case .found(let found):
                 offered = true
                 let verdict = await probe.probe(found.url, headers: found.headers)
@@ -322,7 +336,12 @@ public actor StreamResolver {
         // the track (see `waitOut`).
         var warmingUp: ExtractedStream?
         for _ in 0..<max(1, configuration.catalog.count) {
-            switch await extractor.extract(videoId: videoId, selection: selection, skip: skip) {
+            switch await extractor.extract(
+                videoId: videoId,
+                selection: selection,
+                skip: skip,
+                preferAuthenticated: configuration.preferAuthenticatedClients()
+            ) {
             case .found(let found):
                 sawStream = true
                 let verdict = await probe.probe(found.url, headers: found.headers)

@@ -93,6 +93,13 @@ public final class AppSettings {
         didSet { write(.downloadQuality, downloadQuality.rawValue) }
     }
 
+    /// Stream higher-quality authenticated YouTube audio when signed in with Premium.
+    /// Off by default: claiming Premium without an entitlement falls back past the faster
+    /// anonymous clients.
+    public var youtubePremiumAudio: Bool = false {
+        didSet { write(.youtubePremiumAudio, youtubePremiumAudio) }
+    }
+
     /// Refuse to start a download while the connection is metered (see ``downloadsAllowed(on:)``).
     /// On by default: with Lossless downloads a tap can cost 35 MB, and of silently overspending a
     /// data plan or refusing with a sentence naming this switch, only the second is recoverable.
@@ -1012,6 +1019,7 @@ public final class AppSettings {
         upgradeLengthSlackSeconds = readInt(.upgradeLengthSlackSeconds, default: Self.defaultUpgradeLengthSlackSeconds)
         migrateDownloadQuality()
         downloadQuality = readEnum(.downloadQuality, default: .lossless)
+        youtubePremiumAudio = readBool(.youtubePremiumAudio, default: false)
         wifiOnlyDownloads = readBool(.wifiOnlyDownloads, default: true)
         keepLikedDownloaded = readBool(.keepLikedDownloaded, default: false)
         autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)

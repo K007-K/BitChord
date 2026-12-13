@@ -43,6 +43,9 @@ final class PlaybackSourceFactory {
     /// Whether an immersive mix may play (device decodes E-AC-3 and the setting is on); keys the
     /// substitute cache entry so turning Atmos off never serves a cached Atmos file.
     let atmosAllowed: @Sendable () -> Bool
+    /// Whether the user enabled YouTube Premium audio while signed in; keys YouTube's own cache
+    /// entry separately (`#premium`) so enabling Premium does not keep playing a standard cached copy.
+    let youtubePremiumAllowed: @Sendable () -> Bool
     /// StreamResolver's `onPlaybackRefused`: the evidence it needs to retire a client.
     let onRefused: (@Sendable (URL, Int) -> Void)?
     /// Tracks the listener reverted to YouTube's own upload ("Revert to original"): no substitute
@@ -158,6 +161,7 @@ final class PlaybackSourceFactory {
         session: URLSession = BitChordHTTP.session,
         request: @escaping @Sendable () -> StreamRequest,
         atmosAllowed: @escaping @Sendable () -> Bool = { DeviceCodecs.shared.playsDolbyAtmos },
+        youtubePremiumAllowed: @escaping @Sendable () -> Bool = { false },
         onRefused: (@Sendable (URL, Int) -> Void)? = nil
     ) {
         self.resolver = resolver
@@ -167,6 +171,7 @@ final class PlaybackSourceFactory {
         self.session = session
         self.request = request
         self.atmosAllowed = atmosAllowed
+        self.youtubePremiumAllowed = youtubePremiumAllowed
         self.onRefused = onRefused
     }
 
@@ -564,9 +569,14 @@ final class PlaybackSourceFactory {
     /// and not pinned, YouTube's copy isn't played off the disk before the ranked sources are asked
     /// (Android's `settleDirectEntry`), so nil and the race runs. If YouTube wins it, its entry
     /// serves the bytes; a source's answer fills its own key, so YouTube's needn't be deleted.
+    /// The YouTube cache entry for `videoId` under the active Premium route.
+    nonisolated static func youtubeCacheKey(videoId: String, premium: Bool) -> AudioCacheKey {
+        AudioCacheKey.youtube(videoId: videoId, rendition: premium ? "premium" : nil)
+    }
+
     nonisolated static func cachedCopy(among known: [AudioCacheRendition], videoId: String, pinned: Bool,
                                        wantsLossless: Bool, atmosAllowed: Bool, offline: Bool,
-                                       asksSourcesFirst: Bool = false) -> AudioCacheKey? {
+                                       asksSourcesFirst: Bool = false, preferPremium: Bool = false) -> AudioCacheKey? {
         let complete = known.filter { $0.isComplete && playsOffDisk($0.key, pinned: pinned, atmosAllowed: atmosAllowed) }
         let whole = complete.map(\.key)
         var preferred: [AudioCacheKey] = []
@@ -574,9 +584,10 @@ final class PlaybackSourceFactory {
             preferred += [AudioCacheKey(trackID: videoId, rendition: "hifi-2"), AudioCacheKey(trackID: videoId, rendition: "hifi"),
                           .substitute(videoId: videoId, atmosAllowed: atmosAllowed)]
         }
-        preferred.append(.youtube(videoId: videoId))
+        let youtubeKey = youtubeCacheKey(videoId: videoId, premium: preferPremium)
+        preferred.append(youtubeKey)
         if let key = preferred.first(where: whole.contains) {
-            if asksSourcesFirst, !pinned, !offline, key == .youtube(videoId: videoId) { return nil }
+            if asksSourcesFirst, !pinned, !offline, key == youtubeKey { return nil }
             return key
         }
         guard offline else { return nil }
@@ -611,6 +622,7 @@ final class PlaybackSourceFactory {
         let session = self.session
         let request = self.request
         let atmosAllowed = self.atmosAllowed
+        let youtubePremiumAllowed = self.youtubePremiumAllowed
         let onRefused = self.onRefused
         let isOffline = self.isOffline
         let segmented = self.segmented
@@ -625,6 +637,8 @@ final class PlaybackSourceFactory {
         return { [weak self] in
             let wanted = request()
             let atmos = atmosAllowed()
+            let premium = youtubePremiumAllowed()
+            let youtubeKey = PlaybackSourceFactory.youtubeCacheKey(videoId: song.videoId, premium: premium)
             let started = ContinuousClock.now
             // A track already whole on disk plays without resolving anything (airplane mode), from
             // the rendition this request would have picked. One question to the store, not three:
@@ -642,8 +656,9 @@ final class PlaybackSourceFactory {
                     let known = await cache.renditions(ofTrack: song.videoId)
                     cachedKey = PlaybackSourceFactory.cachedCopy(
                         among: known, videoId: song.videoId, pinned: pinned,
-                        wantsLossless: wanted.wantsLossless, atmosAllowed: atmos, offline: isOffline(), asksSourcesFirst: asksFirst)
-                    if cachedKey == nil, asksFirst, known.contains(where: { $0.isComplete && $0.key == .youtube(videoId: song.videoId) }) {
+                        wantsLossless: wanted.wantsLossless, atmosAllowed: atmos, offline: isOffline(),
+                        asksSourcesFirst: asksFirst, preferPremium: premium)
+                    if cachedKey == nil, asksFirst, known.contains(where: { $0.isComplete && $0.key == youtubeKey }) {
                         TrackLog.d(PlaybackSourceFactory.logCategory, "'\(song.title)': YouTube's copy is whole on disk; the ranked sources are asked first (Always)",
                                    about: song.videoId)
                     }
@@ -833,7 +848,7 @@ final class PlaybackSourceFactory {
             let refresh: HTTPAudioSource.Resolver?
             switch stream.origin {
             case .youtube:
-                key = .youtube(videoId: song.videoId)
+                key = youtubeKey
                 if let youTube {
                     refresh = { try await youTube.resolveStream(for: song, request: wanted) }
                 } else {
@@ -927,7 +942,7 @@ final class PlaybackSourceFactory {
                   savedFile(song) == nil,
                   !isPinnedToOriginal(song.videoId) else { return nil }
             defer { isNext = false }
-            let key = AudioCacheKey.youtube(videoId: song.videoId)
+            let key = PlaybackSourceFactory.youtubeCacheKey(videoId: song.videoId, premium: youtubePremiumAllowed())
             // Where the open reads the sources' copy.
             let copyKey = AudioCacheKey.substitute(videoId: song.videoId, atmosAllowed: atmos)
             let refused = streamChoice.substitutesRefused(for: song.videoId)
