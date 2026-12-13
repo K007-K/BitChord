@@ -571,7 +571,7 @@ final class PlaybackSourceFactory {
     /// serves the bytes; a source's answer fills its own key, so YouTube's needn't be deleted.
     /// The YouTube cache entry for `videoId` under the active Premium route.
     nonisolated static func youtubeCacheKey(videoId: String, premium: Bool) -> AudioCacheKey {
-        AudioCacheKey.youtube(videoId: videoId, rendition: premium ? "premium" : nil)
+        AudioCacheKey.youtube(videoId: videoId, rendition: premium ? "premium-opus" : "opus")
     }
 
     nonisolated static func cachedCopy(among known: [AudioCacheRendition], videoId: String, pinned: Bool,
@@ -677,9 +677,12 @@ final class PlaybackSourceFactory {
                         factory?.learnLoudness(of: song.videoId)
                         factory?.onOpenedFromDisk?(itemID)
                     }
-                    let lazy = HTTPAudioSource(session: session, onRefused: onRefused) {
-                        try await resolver.resolveStream(for: song, request: wanted)
-                    }
+                    let lazy = WebMToFMP4AudioSource(
+                        upstream: HTTPAudioSource(session: session, onRefused: onRefused) {
+                            try await resolver.resolveStream(for: song, request: wanted)
+                        },
+                        key: cachedKey
+                    )
                     return (cache.makeAsset(for: cachedKey, source: lazy), nil)
                 }
             }
@@ -1028,10 +1031,13 @@ final class PlaybackSourceFactory {
             }
             // YouTube's next track: its first bytes wait for the playing track's start too, not just
             // read-ahead's own 2 s grace.
-            let source = HTTPAudioSource(session: session, onRefused: onRefused) {
-                await holdForStart()
-                return try await resolver.resolveStream(for: song, request: request)
-            }
+            let source = WebMToFMP4AudioSource(
+                upstream: HTTPAudioSource(session: session, onRefused: onRefused) {
+                    await holdForStart()
+                    return try await resolver.resolveStream(for: song, request: request)
+                },
+                key: key
+            )
             return AudioCachePrefetchItem(key: key, source: source, warmUp: warmUp)
         }
     }

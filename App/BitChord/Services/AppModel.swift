@@ -363,9 +363,12 @@ final class AppModel {
         // Automix: the analyzer reads the cache's renditions; the planner answers the engine.
         let youTube = youTubeStreams
         let headSource: @Sendable (String) -> (any AudioRangeDataSource)? = { videoId in
-            HTTPAudioSource(onRefused: { url, status in Task { await resolver.onPlaybackRefused(url: url, statusCode: status) } }) {
-                try await youTube.resolveStream(for: Song(videoId: videoId, title: "", artist: ""), request: ceiling.currentRequest)
-            }
+            WebMToFMP4AudioSource(
+                upstream: HTTPAudioSource(onRefused: { url, status in Task { await resolver.onPlaybackRefused(url: url, statusCode: status) } }) {
+                    try await youTube.resolveStream(for: Song(videoId: videoId, title: "", artist: ""), request: ceiling.currentRequest)
+                },
+                key: AudioCacheKey.youtube(videoId: videoId)
+            )
         }
         let playingKeys = sources.playingKeys
         let renditions = audioCache.map { cache in

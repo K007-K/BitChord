@@ -286,7 +286,12 @@ public final class AudioStreamCache: Sendable {
             if !stream.headers.isEmpty { merged["AVURLAssetHTTPHeaderFieldsKey"] = stream.headers }
             return AVURLAsset(url: stream.url, options: merged)
         }
-        let source = HTTPAudioSource(stream: stream, session: session, refresh: refresh, onRefused: onRefused)
+        let raw = HTTPAudioSource(stream: stream, session: session, refresh: refresh, onRefused: onRefused)
+        let isWebM = AudioContentType.uti(mimeType: stream.mimeType) == AudioContentType.webm
+            || stream.mimeType?.lowercased().contains("webm") == true
+        let source: any AudioRangeDataSource = (isWebM || stream.origin == .youtube)
+            ? WebMToFMP4AudioSource(upstream: raw, key: key)
+            : raw
         return makeAsset(for: key, source: source, options: options)
     }
 

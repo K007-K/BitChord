@@ -263,8 +263,8 @@ func underCeiling<T>(_ candidates: [(kbps: Int, value: T)], maxKbps: Int) -> T? 
 
 /// What the caller wants out of a player response.
 enum StreamSelection: Equatable, Sendable {
-    /// Playback: AAC-in-MP4 only, because AVPlayer cannot demux WebM (PORTING.md §4). This is
-    /// the main iOS deviation — Android plays YouTube's Opus ladder.
+    /// Playback: prefer YouTube's WebM Opus ladder (`WebMToFMP4AudioSource` remuxes it into
+    /// fragmented MP4 for AVPlayer) and fall back to AAC-in-MP4 when no usable Opus is offered.
     case playback(maxKbps: Int)
     /// Download: the container the destination requires, under the download ceiling.
     case download(maxKbps: Int, requireM4a: Bool)
@@ -278,7 +278,7 @@ enum StreamSelection: Equatable, Sendable {
     func accepts(_ format: PlayerResponse.Format) -> Bool {
         guard format.isAudio, !format.isAlternateRendition else { return false }
         switch self {
-        case .playback: return format.isMP4Audio
+        case .playback: return format.isWebMOpus || format.isMP4Audio
         case .download(_, let requireM4a): return requireM4a ? format.isMP4Audio : format.isWebMOpus
         }
     }
@@ -287,7 +287,24 @@ enum StreamSelection: Equatable, Sendable {
     /// carry a `url` or a `signatureCipher` count; SABR-only answers have neither.
     func pick(from formats: [PlayerResponse.Format]) -> PlayerResponse.Format? {
         let usable = formats.filter { accepts($0) && ($0.url != nil || $0.signatureCipher != nil || $0.cipher != nil) }
-        return underCeiling(usable.map { (kbps: $0.kbps, value: $0) }, maxKbps: maxKbps)
+        switch self {
+        case .playback:
+            let opus = usable.filter(\.isWebMOpus)
+            let mp4 = usable.filter(\.isMP4Audio)
+            let bestOpus = underCeiling(opus.map { (kbps: $0.kbps, value: $0) }, maxKbps: maxKbps)
+            let bestMP4 = underCeiling(mp4.map { (kbps: $0.kbps, value: $0) }, maxKbps: maxKbps)
+            if let bestOpus, let bestMP4 {
+                // Keep a high-bitrate Premium AAC stream (itag 141, ~256 kbps) if the response
+                // lacks a high-bitrate Opus equivalent (itag 774), rather than downgrading.
+                if bestMP4.kbps >= 192, bestOpus.kbps < 192 {
+                    return bestMP4
+                }
+                return bestOpus
+            }
+            return bestOpus ?? bestMP4
+        case .download:
+            return underCeiling(usable.map { (kbps: $0.kbps, value: $0) }, maxKbps: maxKbps)
+        }
     }
 
     /// Whether any format of the wanted container exists at all, usable or not — the Kotlin's
