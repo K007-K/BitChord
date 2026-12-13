@@ -339,6 +339,11 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
+    /// Hide the system status bar while Now Playing is expanded.
+    public var hideStatusBarInPlayer: Bool = false {
+        didSet { write(.hideStatusBarInPlayer, hideStatusBarInPlayer) }
+    }
+
     /// Shows up to 25 previously played songs above Now playing in the queue.
     public var showQueueHistory: Bool = false {
         didSet { write(.showQueueHistory, showQueueHistory) }
@@ -1118,6 +1123,7 @@ public final class AppSettings {
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
+        hideStatusBarInPlayer = readBool(.hideStatusBarInPlayer, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)

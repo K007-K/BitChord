@@ -572,6 +572,9 @@ struct SettingsScreen: View {
         case .hideVolumeBar:
             SettingsToggleRow(symbol: "speaker.slash", title: L10n.hideVolumeBar,
                               subtitle: L10n.hideVolumeBarSubtitle, isOn: $settings.hideVolumeBar)
+        case .hideStatusBarInPlayer:
+            SettingsToggleRow(symbol: "rectangle.topthird.inset.filled", title: L10n.hideStatusBarInPlayer,
+                              subtitle: L10n.hideStatusBarInPlayerSubtitle, isOn: $settings.hideStatusBarInPlayer)
         case .showQueueHistory:
             SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.showQueueHistory,
                               subtitle: L10n.showQueueHistorySubtitle, isOn: $settings.showQueueHistory)

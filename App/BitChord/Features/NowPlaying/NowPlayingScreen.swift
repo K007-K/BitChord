@@ -76,6 +76,7 @@ struct NowPlayingScreen: View {
             }
         }
         .preferredColorScheme(.dark)
+        .statusBarHidden(settings.hideStatusBarInPlayer)
         // Capped where the fixed-height strips (caption, lyric line, credits) still hold their text;
         // the sheets presented from here are outside the cap and scale fully.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

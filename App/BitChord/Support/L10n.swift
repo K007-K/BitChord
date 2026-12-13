@@ -600,6 +600,10 @@ enum L10n {
     static var hideSongStatus: String { tr("hide_song_status") }
     /// Hides the “Playing from” or “Played by” text in the main player
     static var hideSongStatusSubtitle: String { tr("hide_song_status_subtitle") }
+    /// Hide status bar in player
+    static var hideStatusBarInPlayer: String { tr("hide_status_bar_in_player") }
+    /// Hides the clock, battery and signal icons while the player is open
+    static var hideStatusBarInPlayerSubtitle: String { tr("hide_status_bar_in_player_subtitle") }
     /// Hide volume bar
     static var hideVolumeBar: String { tr("hide_volume_bar") }
     /// Removes the volume slider from the main player
