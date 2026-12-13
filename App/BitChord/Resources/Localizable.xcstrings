@@ -30591,6 +30591,208 @@
         }
       }
     },
+    "hide_lyrics_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songtextvorschau ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Lyrics Preview"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar vista previa de la letra"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer l’aperçu des paroles"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הסתרת תצוגה מקדימה של המילים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लिरिक्स का प्रीव्यू छिपाएँ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sembunyikan pratinjau lirik"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi anteprima del testo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌詞のプレビューを非表示"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukryj podgląd tekstu"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar prévia da letra"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть строку текста"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ซ่อนตัวอย่างเนื้อเพลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Söz önizlemesini gizle"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn bản xem trước lời bài hát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏歌词预览"
+          }
+        }
+      }
+    },
+    "hide_lyrics_preview_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blendet die Zeile über der Fortschrittsleiste aus. Über die Songtexttaste siehst du den ganzen Text."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the line above the progress bar. Tap the Lyrics button to see the full lyrics."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta la línea sobre la barra de progreso. Toca Letra para ver la letra completa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masque la ligne au-dessus de la barre de progression. Touchez Paroles pour afficher le texte complet."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הסתרת השורה מעל סרגל ההתקדמות. להצגת המילים המלאות יש להקיש על כפתור המילים."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्रगति बार के ऊपर की लाइन छिपाएँ। पूरे बोल देखने के लिए लिरिक्स बटन दबाएँ।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sembunyikan baris di atas bilah progres. Ketuk tombol Lirik untuk melihat lirik lengkap."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasconde la riga sopra la barra di avanzamento. Tocca Testo per leggere il testo completo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生バーの上の歌詞を隠します。歌詞ボタンをタップすると歌詞全体を表示できます。"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukrywa wiersz nad paskiem postępu. Stuknij przycisk tekstu, aby zobaczyć cały tekst utworu."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta a linha acima da barra de progresso. Toque em Letra para ver a letra completa."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывает строку над полосой воспроизведения. Нажмите кнопку текста песни, чтобы увидеть весь текст."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ซ่อนบรรทัดเหนือแถบความคืบหน้า แตะปุ่มเนื้อเพลงเพื่อดูเนื้อเพลงทั้งหมด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İlerleme çubuğunun üzerindeki satırı gizler. Tüm sözleri görmek için Şarkı Sözleri düğmesine dokunun."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn dòng phía trên thanh tiến trình. Chạm vào nút Lời bài hát để xem toàn bộ lời."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏进度条上方的歌词行。轻点歌词按钮可查看完整歌词。"
+          }
+        }
+      }
+    },
     "hide_song_status": {
       "extractionState": "manual",
       "localizations": {

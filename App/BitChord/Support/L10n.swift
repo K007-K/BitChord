@@ -592,6 +592,10 @@ enum L10n {
     static var hebrew: String { tr("hebrew") }
     /// Hi-Res Lossless
     static var hiResLossless: String { tr("hi_res_lossless") }
+    /// Hide Lyrics Preview
+    static var hideLyricsPreview: String { tr("hide_lyrics_preview") }
+    /// Hide the line above the progress bar. Tap the Lyrics button to see the full lyrics.
+    static var hideLyricsPreviewSubtitle: String { tr("hide_lyrics_preview_subtitle") }
     /// Hide Song Status
     static var hideSongStatus: String { tr("hide_song_status") }
     /// Hides the “Playing from” or “Played by” text in the main player

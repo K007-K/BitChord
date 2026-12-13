@@ -403,6 +403,11 @@ public final class AppSettings {
         didSet { write(.syncedLyrics, syncedLyrics) }
     }
 
+    /// Hide the line above the progress bar while keeping the full lyrics panel available.
+    public var hideLyricsPreview: Bool = false {
+        didSet { write(.hideLyricsPreview, hideLyricsPreview) }
+    }
+
     /// Blurs unfocused lyric lines, keeping the active line sharp.
     public var lyricsBlur: Bool = true {
         didSet { write(.lyricsBlur, lyricsBlur) }
@@ -1111,6 +1116,7 @@ public final class AppSettings {
         disableSpotifyCanvas = readBool(.disableSpotifyCanvas, default: false)
 
         syncedLyrics = readBool(.syncedLyrics, default: true)
+        hideLyricsPreview = readBool(.hideLyricsPreview, default: false)
         lyricsBlur = readBool(.lyricsBlur, default: true)
         lyricsCanvasBlurRadius = readInt(.lyricsCanvasBlurRadius, default: Self.defaultLyricsCanvasBlurRadius)
         lyricsOffsetMs = readInt(.lyricsOffsetMs, default: 0)

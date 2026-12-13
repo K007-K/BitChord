@@ -76,6 +76,7 @@ extension AppSettings {
 
         // Lyrics
         case syncedLyrics = "synced_lyrics"
+        case hideLyricsPreview = "hide_lyrics_preview"
         case lyricsBlur = "lyrics_blur"
         case lyricsCanvasBlurRadius = "lyrics_canvas_blur_radius"
         case lyricsOffsetMs = "lyrics_offset_ms"

@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
-         syncedLyrics, lyricsBlur, lyricsSources, translationLanguage
+         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -228,9 +228,10 @@ enum SettingsCatalog {
                 row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
         }
-        appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib"))
+        appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib", L10n.hideLyricsPreview))
         if v.syncedLyrics {
             appearance += [
+                row(.hideLyricsPreview, L10n.hideLyricsPreview, "lyrics preview", "player", "progress bar", sub: true),
                 row(.lyricsBlur, L10n.blurUnfocusedLyrics, "lyrics", "blur"),
                 row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib"),
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
