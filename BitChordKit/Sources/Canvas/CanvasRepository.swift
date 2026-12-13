@@ -137,14 +137,31 @@ public actor CanvasRepository {
         let key = Self.cacheKey(base: "song|\(song.videoId)", spotifyFirst: spotifyFirst)
         return await resolve(key: key, withAlbum: album != nil) {
             if spotifyFirst {
-                await self.firstHit(
+                async let spotifyTask = self.firstHit(
                     { await self.spotify.search(title: title, artist: artist, album: album) },
+                    accept: { $0.matches(title: title, artist: artist, album: album) }
+                )
+                async let squareTask = self.firstHit(
                     { await self.apple.search(title: title, artist: artist, album: album) },
                     { await self.tidal.search(title: title, artist: artist, album: album) },
                     { await self.community.search(title: title, artist: artist, album: album) },
-                    accept: { $0.matches(title: title, artist: artist, album: album) })
+                    accept: { $0.matches(title: title, artist: artist, album: album) }
+                )
+                let (spotifyHit, squareHit) = await (spotifyTask, squareTask)
+                if var primary = spotifyHit {
+                    if let squareHit {
+                        primary.companion = CanvasArtwork.Companion(
+                            url: squareHit.url,
+                            fallbackUrl: squareHit.fallbackUrl,
+                            tallUrl: squareHit.tallUrl,
+                            source: squareHit.source
+                        )
+                    }
+                    return primary
+                }
+                return squareHit
             } else {
-                await self.firstHit(
+                return await self.firstHit(
                     { await self.apple.search(title: title, artist: artist, album: album) },
                     { await self.tidal.search(title: title, artist: artist, album: album) },
                     { await self.community.search(title: title, artist: artist, album: album) },

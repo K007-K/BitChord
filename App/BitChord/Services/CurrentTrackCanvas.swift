@@ -186,23 +186,66 @@ final class CurrentTrackCanvas {
         let canvas = await lookup.lookUpCanvas(for: song, spotifyFirst: spotifyFirst)
         guard stillWanted(tag) else { return }
         guard let canvas else { diagnostic.decision = "no clip for this track"; return }
-        let (main, mainNote) = await localClip(canvas, song: song, for: tag)
-        guard stillWanted(tag) else { return }
-        // The builder puts each clip under the key its own shape selects; a shape it can't
-        // place (a 9:16 Spotify Canvas) stays out there. The main clip goes out at once, not
-        // behind the tall one's download.
+
+        var main: NowPlayingAnimatedArtwork?
+        var mainNote = "no 1x1 clip"
+        var uncroppedPortraitCandidate = false
+
+        let primarySquareSource: CanvasArtwork? = canvas.source == .spotify ? canvas.companionArtwork : canvas
+        if let primarySquareSource {
+            let (candidate, note) = await localClip(primarySquareSource, song: song, for: tag)
+            guard stillWanted(tag) else { return }
+            if let candidate, Self.isLockScreenSupportedAspect(candidate.pixels) {
+                main = candidate
+                mainNote = note
+            } else if candidate != nil {
+                uncroppedPortraitCandidate = true
+                mainNote = "\(note) (9:16 cropped for 3x4)"
+            } else {
+                mainNote = note
+            }
+        }
+
+        // The main clip goes out at once, not behind the tall one's download or crop.
         var published = main != nil
         if let main { publish([main]) }
         // Ready before the player is next opened, so the sheet rises with the clip's own frame.
         await PlayerCanvasPosters.load(for: canvas)
         guard stillWanted(tag) else { return }
+
         // The 3:4 rendition beside it, for the iPhone's full-screen lock screen, under the same
         // switch and Wi-Fi rule the gate above already applied.
         var tallNote = "no tall clip"
         if let skip = tallSkip() {
             tallNote = skip
+        } else if canvas.source == .spotify {
+            let (tall, note) = await croppedTallClip(canvas, song: song, for: tag)
+            guard stillWanted(tag) else { return }
+            if let tall {
+                tallNote = note
+                publish([main, tall].compactMap { $0 })
+                published = true
+            } else if let fallbackTallUrl = canvas.companionArtwork?.tallUrl {
+                let (fallbackTall, fallbackNote) = await localClip(CanvasArtwork(url: fallbackTallUrl), song: song, for: tag)
+                guard stillWanted(tag) else { return }
+                tallNote = fallbackNote
+                if let fallbackTall {
+                    publish([main, fallbackTall].compactMap { $0 })
+                    published = true
+                }
+            } else {
+                tallNote = note
+            }
         } else if let tallUrl = canvas.tallUrl {
             let (tall, note) = await localClip(CanvasArtwork(url: tallUrl), song: song, for: tag)
+            guard stillWanted(tag) else { return }
+            tallNote = note
+            if let tall {
+                publish([main, tall].compactMap { $0 })
+                published = true
+            }
+        } else if uncroppedPortraitCandidate {
+            let (tall, note) = await croppedTallClip(canvas, song: song, for: tag)
             guard stillWanted(tag) else { return }
             tallNote = note
             if let tall {
@@ -212,6 +255,31 @@ final class CurrentTrackCanvas {
         }
         diagnostic.decision = "clip \(mainNote) · 3x4: \(tallNote)"
             + (published ? " · handed to the engine" : ": skipped")
+    }
+
+    private func croppedTallClip(
+        _ canvas: CanvasArtwork, song: Song, for tag: Key
+    ) async -> (NowPlayingAnimatedArtwork?, String) {
+        let host = URL(string: canvas.url)?.host ?? "?"
+        guard let croppedURL = await cache.fetchTallCroppedClip(for: canvas, session: session) else {
+            return (nil, "from \(host) could not crop to 3:4")
+        }
+        guard let size = await videoSize(croppedURL), size.width > 0, size.height > 0 else {
+            return (nil, "cropped \(host) has no readable video size")
+        }
+        let artwork = NowPlayingAnimatedArtwork(
+            fileURL: croppedURL,
+            pixels: size,
+            artworkID: Self.artworkID(for: croppedURL, still: song.thumbnailUrl),
+            itemID: tag.itemID
+        )
+        return (artwork, "\(Int(size.width))x\(Int(size.height)) (3:4 crop) from \(host)")
+    }
+
+    private static func isLockScreenSupportedAspect(_ pixels: CGSize) -> Bool {
+        guard pixels.width > 0, pixels.height > 0 else { return false }
+        let aspect = pixels.width / pixels.height
+        return abs(aspect - 1) <= 0.1 || abs(aspect - 0.75) <= 0.075
     }
 
     /// One clip as a local file with its real pixel size, or nil and the step that failed.
