@@ -15,6 +15,7 @@ struct ProfileSwitcher: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    var maxHeight: CGFloat? = nil
     var onDismiss: (() -> Void)?
 
     var body: some View {
@@ -25,6 +26,7 @@ struct ProfileSwitcher: View {
             accounts: identity.accounts,
             activeAccountId: identity.activeAccountId,
             activeProfileId: identity.activeProfileId,
+            maxHeight: maxHeight,
             reduceDynamicBlur: reduceBlur,
             onSelect: { account, profile in
                 Haptics.shared.play(.select)
@@ -116,9 +118,8 @@ struct FrostedProfileSwitcherOverlay: View {
                     .gesture(DragGesture(minimumDistance: 16))
                     .accessibilityAction(.escape) { onDismiss() }
 
-                ProfileSwitcher(onDismiss: onDismiss)
+                ProfileSwitcher(maxHeight: maxHeight, onDismiss: onDismiss)
                     .frame(width: panelWidth)
-                    .frame(maxHeight: maxHeight)
                     .background {
                         ProfileSelectorCardSurface(
                             shape: shape,
@@ -156,6 +157,7 @@ struct AccountProfileSelector: View {
     let accounts: [GoogleAccountSession]
     let activeAccountId: String?
     let activeProfileId: String?
+    var maxHeight: CGFloat? = nil
     var reduceDynamicBlur: Bool = false
     let onSelect: (GoogleAccountSession, YouTubeProfile) -> Void
     let onAddAccount: () -> Void
@@ -164,16 +166,17 @@ struct AccountProfileSelector: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var managing = false
+    @State private var measuredContentHeight: CGFloat = 0
 
     var body: some View {
         let dark = colorScheme == .dark
-        ViewThatFits(in: .vertical) {
+        let clampedHeight = maxHeight.map { min(measuredContentHeight, $0) } ?? measuredContentHeight
+        ScrollView(.vertical, showsIndicators: false) {
             selectorList(dark: dark)
-            ScrollView(.vertical, showsIndicators: false) {
-                selectorList(dark: dark)
-            }
-            .scrollBounceBehavior(.basedOnSize)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: measuredContentHeight > 0 ? clampedHeight : nil)
+        .fixedSize(horizontal: false, vertical: measuredContentHeight <= 0)
     }
 
     @ViewBuilder
@@ -224,6 +227,11 @@ struct AccountProfileSelector: View {
                 .accessibilityIdentifier("profiles.settings")
         }
         .padding(.bottom, 14)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { newHeight in
+            if abs(measuredContentHeight - newHeight) > 0.5 {
+                measuredContentHeight = newHeight
+            }
+        }
     }
 }
 
