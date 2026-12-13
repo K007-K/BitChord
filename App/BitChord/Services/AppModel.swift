@@ -435,10 +435,8 @@ final class AppModel {
     static func live(launch: AppLaunchOptions = .current) -> AppModel {
         // Before anything that logs: the file opens with the build and the device, or stays off.
         DiagnosticLog.shared.setEnabled(AppSettings.shared.keepDiagnosticLog, header: DiagnosticLog.launchHeader())
-        // First, before any cache opens: the first launch of a new build drops what the old one
-        // wrote, the audio cache an earlier build left in Caches included.
         VersionUpdateWipe.run(settings: .shared)
-        // Then whatever is still in Caches (where iOS may purge it) moves to the audio cache's home.
+        // Migrate legacy songs before the store checks each entry's format and cached ranges.
         AudioStreamCache.moveCache()
         let cache: AudioStreamCache?
         do {

@@ -50,6 +50,8 @@ actor AudioCacheStore {
     /// How long touched-span timestamps wait before being written back.
     static let flushDelay: Duration = .seconds(2)
     private static let maxOpenFiles = 24
+    /// Bump only for incompatible changes to cache keys, audio layout or index records.
+    /// Each entry carries this version so compatible songs survive app updates.
     private static let recordVersion = 1
 
     struct Configuration: Sendable {
