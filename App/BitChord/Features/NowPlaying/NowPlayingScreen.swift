@@ -499,7 +499,7 @@ private struct PortraitPlayer: View {
 
             if !main, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
                 PlayerCanvasBlurBackdrop(
-                    canvas: canvas,
+                    canvas: canvas.lyricsBackdropCanvas,
                     isPlaying: player.isPlaying,
                     pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                     blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
@@ -578,13 +578,16 @@ private struct PortraitPlayer: View {
                 ) : .rest
                 ZStack {
                     if !(main && hero) {
+                        let sleeveCanvas = main
+                            ? model.canvas.canvas
+                            : (model.panes.lyricsOpen ? model.canvas.canvas?.squareCoverArtwork : nil)
                         PlayerSleeve(
                             image: image,
-                            canvas: main ? model.canvas.canvas : nil,
+                            canvas: sleeveCanvas,
                             isPlaying: player.isPlaying,
                             pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                             onCanvasRendered: { model.canvas.rendered = $0 },
-                            onCanvasFrame: canvasFrameHandler(main: true)
+                            onCanvasFrame: canvasFrameHandler(main: main)
                         )
                         .docked(open: rect, shape: ArtworkShape(corner: main ? 8 : 6, castsShadow: image != nil), pose: pose)
                         .animation(reduceAnimation ? nil : .spring(response: 0.55, dampingFraction: 0.62), value: player.playWhenReady)

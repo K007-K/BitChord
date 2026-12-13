@@ -211,6 +211,9 @@ final class CurrentTrackCanvas {
         if let main { publish([main]) }
         // Ready before the player is next opened, so the sheet rises with the clip's own frame.
         await PlayerCanvasPosters.load(for: canvas)
+        if let companion = canvas.companionArtwork {
+            await PlayerCanvasPosters.load(for: companion)
+        }
         guard stillWanted(tag) else { return }
 
         // The 3:4 rendition beside it, for the iPhone's full-screen lock screen, under the same
@@ -246,6 +249,14 @@ final class CurrentTrackCanvas {
             }
         } else if uncroppedPortraitCandidate {
             let (tall, note) = await croppedTallClip(canvas, song: song, for: tag)
+            guard stillWanted(tag) else { return }
+            tallNote = note
+            if let tall {
+                publish([main, tall].compactMap { $0 })
+                published = true
+            }
+        } else if let companionSpotify = canvas.companionArtwork, companionSpotify.source == .spotify {
+            let (tall, note) = await croppedTallClip(companionSpotify, song: song, for: tag)
             guard stillWanted(tag) else { return }
             tallNote = note
             if let tall {

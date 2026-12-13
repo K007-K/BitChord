@@ -37,7 +37,7 @@ struct LandscapePlayer: View {
                 .dockFade()
             if model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
                 PlayerCanvasBlurBackdrop(
-                    canvas: canvas,
+                    canvas: canvas.lyricsBackdropCanvas,
                     isPlaying: player.isPlaying,
                     pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                     blurRadius: CGFloat(settings.lyricsCanvasBlurRadius)
@@ -209,10 +209,13 @@ struct LandscapePlayer: View {
                     scale: PlayerArtworkPose.landscapeScale(isPlaying: player.playWhenReady, scrubbing: model.scrub.scrubbing),
                     offset: CGSize(width: PlayerSkipSwipe.artworkOffset(translation: model.swipeTranslation), height: 0)
                 )
+                let sleeveCanvas = model.panes.lyricsOpen
+                    ? (model.canvas.canvas?.squareCoverArtwork ?? model.canvas.canvas)
+                    : model.canvas.canvas
                 ZStack {
                     PlayerSleeve(
                         image: image,
-                        canvas: model.canvas.canvas,
+                        canvas: sleeveCanvas,
                         isPlaying: player.isPlaying,
                         pausedForTransition: router.nowPlaying.isMoving || model.sheet != nil,
                         onCanvasRendered: { model.canvas.rendered = $0 }

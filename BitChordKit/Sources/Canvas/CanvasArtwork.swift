@@ -90,6 +90,22 @@ public struct CanvasArtwork: Codable, Hashable, Sendable {
         )
     }
 
+    /// Preferred clip for the fullscreen lyrics backdrop: favors the portrait Spotify Canvas when
+    /// available so square cover animations stay dedicated to the cover sleeve.
+    public var lyricsBackdropCanvas: CanvasArtwork {
+        if source == .spotify { return self }
+        if let companion = companionArtwork, companion.source == .spotify { return companion }
+        return self
+    }
+
+    /// Animated square/album cover clip when one exists alongside (or instead of) a vertical
+    /// Spotify Canvas.
+    public var squareCoverArtwork: CanvasArtwork? {
+        if source != .spotify { return self }
+        if let companion = companionArtwork, companion.source != .spotify { return companion }
+        return nil
+    }
+
     /// Whether this clip really belongs to the track we asked about.
     ///
     /// Title and artists must match exactly once punctuation, case and accents are stripped —

@@ -136,38 +136,32 @@ public actor CanvasRepository {
         let album = song.albumName
         let key = Self.cacheKey(base: "song|\(song.videoId)", spotifyFirst: spotifyFirst)
         return await resolve(key: key, withAlbum: album != nil) {
-            if spotifyFirst {
-                async let spotifyTask = self.firstHit(
-                    { await self.spotify.search(title: title, artist: artist, album: album) },
-                    accept: { $0.matches(title: title, artist: artist, album: album) }
-                )
-                async let squareTask = self.firstHit(
-                    { await self.apple.search(title: title, artist: artist, album: album) },
-                    { await self.tidal.search(title: title, artist: artist, album: album) },
-                    { await self.community.search(title: title, artist: artist, album: album) },
-                    accept: { $0.matches(title: title, artist: artist, album: album) }
-                )
-                let (spotifyHit, squareHit) = await (spotifyTask, squareTask)
-                if var primary = spotifyHit {
-                    if let squareHit {
-                        primary.companion = CanvasArtwork.Companion(
-                            url: squareHit.url,
-                            fallbackUrl: squareHit.fallbackUrl,
-                            tallUrl: squareHit.tallUrl,
-                            source: squareHit.source
-                        )
-                    }
-                    return primary
+            async let spotifyTask = self.firstHit(
+                { await self.spotify.search(title: title, artist: artist, album: album) },
+                accept: { $0.matches(title: title, artist: artist, album: album) }
+            )
+            async let otherTask = self.firstHit(
+                { await self.apple.search(title: title, artist: artist, album: album) },
+                { await self.tidal.search(title: title, artist: artist, album: album) },
+                { await self.community.search(title: title, artist: artist, album: album) },
+                accept: { $0.matches(title: title, artist: artist, album: album) }
+            )
+            let (spotifyHit, otherHit) = await (spotifyTask, otherTask)
+            let ordered = spotifyFirst
+                ? (primary: spotifyHit, secondary: otherHit)
+                : (primary: otherHit, secondary: spotifyHit)
+            if var primary = ordered.primary {
+                if let secondary = ordered.secondary {
+                    primary.companion = CanvasArtwork.Companion(
+                        url: secondary.url,
+                        fallbackUrl: secondary.fallbackUrl,
+                        tallUrl: secondary.tallUrl,
+                        source: secondary.source
+                    )
                 }
-                return squareHit
-            } else {
-                return await self.firstHit(
-                    { await self.apple.search(title: title, artist: artist, album: album) },
-                    { await self.tidal.search(title: title, artist: artist, album: album) },
-                    { await self.community.search(title: title, artist: artist, album: album) },
-                    { await self.spotify.search(title: title, artist: artist, album: album) },
-                    accept: { $0.matches(title: title, artist: artist, album: album) })
+                return primary
             }
+            return ordered.secondary
         }
     }
 
