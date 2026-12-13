@@ -280,6 +280,14 @@ enum L10n {
     static var connected: String { tr("connected") }
     /// Connected, presence off
     static var connectedPresenceOff: String { tr("connected_presence_off") }
+    /// Next Track
+    static var controlNextTrack: String { tr("control_next_track") }
+    /// Play/Pause
+    static var controlPlayPause: String { tr("control_play_pause") }
+    /// Quick Search
+    static var controlQuickSearch: String { tr("control_quick_search") }
+    /// Start a 30-minute sleep timer or cancel the current timer.
+    static var controlSleepTimerDescription: String { tr("control_sleep_timer_description") }
     /// Convert to audio
     static var convertToAudio: String { tr("convert_to_audio") }
     /// Convert to video

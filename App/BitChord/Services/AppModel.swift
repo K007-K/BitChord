@@ -608,7 +608,14 @@ final class AppModel {
         }
         // Keep widgets in their idle state after a cold launch/termination until playback starts.
         widgetSnapshotObserver.clearSnapshot()
+        if #available(iOS 18.0, *) {
+            PlayerControlState.publishPlayback(player.playWhenReady)
+            trackers.append(ChangeTracker.track({ [player] in player.sleepTimer }) { [player] _ in
+                PlayerControlState.publishTimer(of: player)
+            })
+        }
         trackers.append(ChangeTracker.track({ [player] in player.playWhenReady }, initial: false) { [weak self] playing in
+            if #available(iOS 18.0, *) { PlayerControlState.publishPlayback(playing) }
             self?.playbackIntentChanged(playing)
         })
         if sceneDisconnectObserver == nil {
@@ -690,6 +697,10 @@ final class AppModel {
         let needsWidgetReset = hasActiveWidgetSession || NowPlayingSnapshot.load() != nil
         hasActiveWidgetSession = false
         player.stopPlaybackForIdle()
+        if #available(iOS 18.0, *) {
+            PlayerControlState.publishPlayback(false)
+            PlayerControlState.publishTimer(of: player)
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         if needsWidgetReset {
             widgetObserver?.clearSnapshot()
