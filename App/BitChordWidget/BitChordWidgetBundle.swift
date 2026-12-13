@@ -126,7 +126,7 @@ struct NowPlayingSquareWidget: Widget {
         .description(SharedStrings.widgetSquareDescription)
         .supportedFamilies([.systemSmall])
         .contentMarginsDisabled()
-        .containerBackgroundRemovable(false)
+        .containerBackgroundRemovable(true)
     }
 }
 

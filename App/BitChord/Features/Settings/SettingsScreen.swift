@@ -613,7 +613,7 @@ struct SettingsScreen: View {
             AppIconPickerRow()
         case .widgets:
             SettingsRow(symbol: "rectangle.3.group.fill", title: "Widgets",
-                        subtitle: "Home screen & Lock Screen widgets") {
+                        subtitle: "Home Screen, Lock Screen & StandBy") {
                 openingWidgets = true
             }
         case .checkForUpdates:

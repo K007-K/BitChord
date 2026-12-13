@@ -285,7 +285,8 @@ enum SettingsCatalog {
                 row(.importData, L10n.importData, "backup", "restore"),
             ]),
             SettingsGroupSpec(id: "widgets", header: "Widgets", rows: [
-                row(.widgets, "Widgets", "home screen", "lock screen", "dynamic island", "artwork", "glass", "minimal", "now playing"),
+                row(.widgets, "Widgets", "home screen", "lock screen", "standby", "stand by", "dynamic island",
+                    "artwork", "glass", "vinyl", "minimal", "now playing"),
             ]),
             SettingsGroupSpec(id: "checkForUpdates", header: "Updates", rows: [
                 row(.checkForUpdates, "Check for Updates", "update", "version", "download", "install", "ipa", "github"),
