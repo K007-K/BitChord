@@ -45,7 +45,7 @@ struct HistoryScreen: View {
                             Label(next ? L10n.playNext : L10n.addToQueue,
                                   systemImage: next ? AppSymbol.playNext : AppSymbol.addToQueue)
                         }
-                        .tint(.accentColor)
+                        .tint(.blue)
                     }
                     .swipeActions(edge: .trailing) {
                         if store.canRemoveFromHistory(song) {
