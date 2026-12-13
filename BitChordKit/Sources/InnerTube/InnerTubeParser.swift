@@ -527,9 +527,11 @@ public enum InnerTubeParser {
                   seen.insert(song.videoId).inserted else { continue }
             page.songs.append(song)
             for item in row.o("menu").o("menuRenderer").a("items") ?? [] {
-                // Other feedback actions include "Don't recommend this".
+                // History menus use REMOVE_FROM_HISTORY or the older DELETE icon.
+                // Other feedback actions on this row can change library membership.
                 guard let action = item.o("menuServiceItemRenderer"),
-                      action.o("icon").s("iconType") == "DELETE",
+                      let icon = action.o("icon").s("iconType"),
+                      icon == "REMOVE_FROM_HISTORY" || icon == "DELETE",
                       let token = feedbackToken(action, "serviceEndpoint"), !token.isBlankText else { continue }
                 page.removalTokens[song.videoId] = token
                 break
