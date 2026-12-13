@@ -506,6 +506,38 @@ public enum InnerTubeParser {
         return order.compactMap { byId[$0] }
     }
 
+    /// Keep single-use account actions out of Song, which also goes into queues and backups.
+    public struct HistoryPage: Sendable {
+        public var songs: [Song]
+        public var removalTokens: [String: String]
+
+        public init(songs: [Song], removalTokens: [String: String] = [:]) {
+            self.songs = songs
+            self.removalTokens = removalTokens
+        }
+    }
+
+    static func parseHistory(_ root: InnerTubeJSON) -> HistoryPage {
+        let credit = pageCredit(root)
+        var page = HistoryPage(songs: [])
+        var seen = Set<String>()
+        for row in collectRenderers(root, "musicResponsiveListItemRenderer") {
+            // Keep the newest occurrence and only the action attached to that exact row.
+            guard let song = parseResponsiveListItem(row, fallback: credit),
+                  seen.insert(song.videoId).inserted else { continue }
+            page.songs.append(song)
+            for item in row.o("menu").o("menuRenderer").a("items") ?? [] {
+                // Other feedback actions include "Don't recommend this".
+                guard let action = item.o("menuServiceItemRenderer"),
+                      action.o("icon").s("iconType") == "DELETE",
+                      let token = feedbackToken(action, "serviceEndpoint"), !token.isBlankText else { continue }
+                page.removalTokens[song.videoId] = token
+                break
+            }
+        }
+        return page
+    }
+
     /// A playlist page's own tracks, the ones YouTube suggests adding, and the token for the rest.
     public struct PlaylistShelfPage: Hashable, Sendable {
         public var songs: [Song]

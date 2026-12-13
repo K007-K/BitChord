@@ -196,6 +196,27 @@ public final class YTMusicRepository: Sendable {
         try await call("history") { try await self.fetchHistory() }
     }
 
+    /// History screen only. Recents and recommendation callers never need account actions.
+    public func historyPage() async throws -> InnerTubeParser.HistoryPage {
+        do {
+            return try await call("history:page") {
+                InnerTubeParser.parseHistory(try await self.client.browse(Self.historyBrowseId))
+            }
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw error
+        }
+    }
+
+    public func removeFromHistory(token: String) async throws {
+        do {
+            try await call("history:remove") { try await self.client.sendFeedback(token: token) }
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            throw error
+        }
+    }
+
     /// Account listening history for the Recents feed (CarPlay's browse tree); empty signed out.
     public func recents() async throws -> [Song] {
         try await call("recents") {

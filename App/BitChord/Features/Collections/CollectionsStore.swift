@@ -872,30 +872,84 @@ final class CollectionsStore {
 
     // MARK: - History
 
-    private(set) var history: LoadState<[Song]> = .loading
+    private var historyPage: LoadState<InnerTubeParser.HistoryPage> = .loading
+    private var historyListener: String?
+    private struct HistoryRemoval: Hashable {
+        let listener: String
+        let videoId: String
+    }
+    private var pendingRemovals: [HistoryRemoval: Task<Void, Never>] = [:]
+
+    /// Hide pending rows without changing their order. Failed writes simply reveal them again.
+    var history: LoadState<[Song]> {
+        guard historyListener == service.listenerKey else { return .loading }
+        guard let page = historyPage.value, let listener = historyListener else {
+            return historyPage.map(\.songs)
+        }
+        let songs = page.songs.filter { pendingRemovals[HistoryRemoval(listener: listener, videoId: $0.videoId)] == nil }
+        return songs.isEmpty ? .error(L10n.historyEmpty) : .success(songs)
+    }
+
+    func canRemoveFromHistory(_ song: Song) -> Bool {
+        guard service.isSignedIn, let listener = historyListener, listener == service.listenerKey,
+              historyPage.value?.removalTokens[song.videoId] != nil else { return false }
+        return pendingRemovals[HistoryRemoval(listener: listener, videoId: song.videoId)] == nil
+    }
+
+    func removeFromHistory(_ song: Song) {
+        guard canRemoveFromHistory(song), let listener = historyListener, let editor = service.historyEditor,
+              let token = historyPage.value?.removalTokens[song.videoId] else { return }
+        let removal = HistoryRemoval(listener: listener, videoId: song.videoId)
+        pendingRemovals[removal] = Task {
+            defer { pendingRemovals[removal] = nil }
+            guard service.listenerKey == listener else { return }
+            do {
+                try await editor.removeFromHistory(token: token)
+                guard historyListener == listener, var page = historyPage.value else { return }
+                page.songs.removeAll { $0.videoId == song.videoId }
+                page.removalTokens[song.videoId] = nil
+                historyPage = .success(page)
+            } catch {
+                guard !(error is CancellationError), service.listenerKey == listener else { return }
+                collectionsLog.error("History removal failed: \(error.localizedDescription, privacy: .private)")
+                notify(L10n.removeFromHistoryFailed, AppSymbol.error)
+            }
+        }
+    }
 
     /// Loaded on each visit: a page whose subject is what happened most recently must not open on
     /// the state it was in last time.
     func loadHistory() async {
         historyGeneration += 1
         let mine = historyGeneration
+        historyListener = service.listenerKey
         guard service.isSignedIn else {
-            history = .error(L10n.historySignInRequired)
+            historyPage = .error(L10n.historySignInRequired)
             return
         }
-        let listener = service.listenerKey
-        history = .loading
-        let next: LoadState<[Song]>
+        let listener = historyListener
+        historyPage = .loading
+        // Reopening History during a write must not fetch the pre-removal list.
+        for (removal, task) in pendingRemovals where removal.listener == listener {
+            await task.value
+        }
+        guard mine == historyGeneration, listener == service.listenerKey, !Task.isCancelled else { return }
+        let next: LoadState<InnerTubeParser.HistoryPage>
         do {
-            let songs = try await service.history()
-            next = songs.isEmpty ? .error(L10n.historyEmpty) : .success(songs)
+            let page: InnerTubeParser.HistoryPage
+            if let editor = service.historyEditor {
+                page = try await editor.historyPage()
+            } else {
+                page = InnerTubeParser.HistoryPage(songs: try await service.history())
+            }
+            next = page.songs.isEmpty ? .error(L10n.historyEmpty) : .success(page)
         } catch is CancellationError {
             return
         } catch {
             collectionsLog.error("History fetch failed: \(error.localizedDescription, privacy: .public)")
             next = .error(error.localizedDescription)
         }
-        if mine == historyGeneration, listener == service.listenerKey { history = next }
+        if mine == historyGeneration, listener == service.listenerKey { historyPage = next }
     }
 
     // MARK: - Whole releases

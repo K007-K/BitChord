@@ -339,6 +339,13 @@ struct SongActionsSheet: View {
                     model.router.present(.playlistPicker([song]))
                 }
             }
+            if !model.router.nowPlaying.isPresented, model.router.path(for: model.router.selectedTab).last == .history,
+               store.canRemoveFromHistory(song) {
+                FrostedMenuRow(symbol: "trash", label: L10n.removeFromHistory, tint: .red, identifier: "songActions.removeFromHistory") {
+                    close()
+                    store.removeFromHistory(song)
+                }
+            }
             if let editable = editablePlaylist {
                 FrostedMenuRow(symbol: "text.badge.minus", label: L10n.removeFromPlaylist, identifier: "songActions.removeFromPlaylist") {
                     close()
