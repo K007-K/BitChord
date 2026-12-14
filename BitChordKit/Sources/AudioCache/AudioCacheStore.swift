@@ -358,14 +358,27 @@ actor AudioCacheStore {
     }
 
     /// Count every committed span, including ranges after a gap left by seeking or eviction.
-    func inventory() async throws -> [CachedAudioFile] {
+    func inventory(includeFileMetadata: Bool = false) async throws -> [CachedAudioFile] {
         await ensureLoaded()
         do {
             return try entries.values.compactMap { entry in
                 try Task.checkCancellation()
                 guard !entry.spans.isEmpty else { return nil }
-                return CachedAudioFile(key: entry.key, origin: entry.origin, bytes: entry.cachedBytes,
-                                       isComplete: completeLength(entry) != nil)
+                let complete = completeLength(entry) != nil
+                let url = dataURL(entry.base)
+                // Read the audio file, not the index whose timestamp changes on playback.
+                var dates: URLResourceValues?
+                if includeFileMetadata {
+                    do {
+                        dates = try url.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+                    } catch {
+                        TrackLog.w(Self.category, "Could not read cached audio dates", error: error)
+                    }
+                }
+                return CachedAudioFile(inspectionURL: includeFileMetadata && complete ? url : nil,
+                                       created: dates?.creationDate, modified: dates?.contentModificationDate,
+                                       contentLength: entry.contentLength, mimeType: entry.mimeType,
+                                       key: entry.key, origin: entry.origin, bytes: entry.cachedBytes, isComplete: complete)
             }
         } catch is CancellationError {
             throw CancellationError()

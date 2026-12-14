@@ -116,11 +116,14 @@ final class OfflineBackup {
             .map(\.song)
     }
 
-    struct CachedSong: Identifiable {
+    struct CachedSong: Identifiable, Equatable {
         let song: Song
         let bytes: Int64
         let isComplete: Bool
         let source: CachedAudioFile
+        let qualityFile: CachedAudioFile
+        let added: Date?
+        let modified: Date?
         var id: String { song.videoId }
     }
 
@@ -139,11 +142,11 @@ final class OfflineBackup {
         await cachedSongs(offlineOnly: true).map(\.song)
     }
 
-    func cachedSongs(offlineOnly: Bool = false) async -> [CachedSong] {
+    func cachedSongs(offlineOnly: Bool = false, includeFileMetadata: Bool = false) async -> [CachedSong] {
         guard let cache else { return [] }
         let byTrack: [String: [CachedAudioFile]]
         do {
-            let files = await cache.inventory()
+            let files = await cache.inventory(includeFileMetadata: includeFileMetadata)
             try Task.checkCancellation()
             byTrack = Dictionary(grouping: files.filter { $0.key.rendition != "download" }, by: { $0.key.trackID })
         } catch is CancellationError {
@@ -171,8 +174,13 @@ final class OfflineBackup {
             // Match Android's size and provider rule. A gap in any one copy cannot be
             // filled by adding bytes from a different encoding of the same song.
             guard let largest = copies.max(by: { ($0.bytes, $0.key) < ($1.bytes, $1.key) }) else { continue }
+            // Sort a recording by its first saved rendition and most recent write. Inspect a
+            // playable whole file in preference to a larger, incomplete alternate encoding.
+            let qualityFile = eligible.filter(\.isComplete).max { ($0.bytes, $0.key) < ($1.bytes, $1.key) }
+                ?? eligible.max { ($0.bytes, $0.key) < ($1.bytes, $1.key) } ?? largest
             let row = CachedSong(song: song, bytes: copies.reduce(0) { $0 + $1.bytes },
-                                 isComplete: complete, source: largest)
+                                 isComplete: complete, source: largest, qualityFile: qualityFile,
+                                 added: copies.compactMap(\.created).min(), modified: copies.compactMap(\.modified).max())
             // A video and its converted song share a row. Prefer an offline-ready copy,
             // then the song over the video. Keep distinct recordings with the same title.
             let key = Self.foldKey(song)

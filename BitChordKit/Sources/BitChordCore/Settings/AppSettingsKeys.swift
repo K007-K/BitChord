@@ -94,6 +94,9 @@ extension AppSettings {
         case replayGenres = "replay_genres"
         case localMusicSort = "local_music_sort"
         case downloadedMusicSort = "downloaded_music_sort"
+        case cachedMusicSort = "cached_music_sort"
+        case cachedMusicOrder = "cached_music_order"
+        case cachedMusicViewType = "cached_music_view_type"
         case localMusicOrder = "local_music_order"
         case downloadedMusicOrder = "downloaded_music_order"
         case librarySort = "library_sort"
@@ -168,7 +171,7 @@ extension AppSettings {
                  .youtubeAudioCodec, .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
-                 .downloadedMusicOrder, .librarySort,
+                 .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
                  .addonSearchHistory, .webdavUrl,

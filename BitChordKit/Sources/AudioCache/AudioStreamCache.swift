@@ -394,9 +394,9 @@ public final class AudioStreamCache: Sendable {
     public static let contentsDidChange = Notification.Name("AudioStreamCache.contentsDidChange")
 
     /// One snapshot of committed song bytes. Reading it never fetches audio or touches LRU order.
-    public func inventory() async -> [CachedAudioFile] {
+    public func inventory(includeFileMetadata: Bool = false) async -> [CachedAudioFile] {
         do {
-            return try await store.inventory()
+            return try await store.inventory(includeFileMetadata: includeFileMetadata)
         } catch {
             // The store logs read failures. Cancelled views discard the snapshot.
             return []
@@ -592,7 +592,13 @@ public struct AudioCacheUsage: Hashable, Sendable {
 }
 
 /// One cached rendition, including partial files with a missing opening.
-public struct CachedAudioFile: Sendable {
+public struct CachedAudioFile: Equatable, Sendable {
+    /// Only complete renditions may be inspected as audio files. The cache can evict them at any time.
+    public let inspectionURL: URL?
+    public let created: Date?
+    public let modified: Date?
+    public let contentLength: Int64?
+    public let mimeType: String?
     public let key: AudioCacheKey
     public let origin: StreamOrigin?
     public let bytes: Int64

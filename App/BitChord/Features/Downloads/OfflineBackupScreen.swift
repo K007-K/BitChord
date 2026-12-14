@@ -29,26 +29,53 @@ struct CacheStorageMark: View {
     }
 }
 
-private enum CacheOrder: CaseIterable {
-    case recent, titleAscending, titleDescending, largest
-
-    var title: String {
+private extension CachedMusicSort {
+    var label: String {
         switch self {
+        case .local(let sort): sort.label
         case .recent: L10n.sortRecentlyCached
-        case .titleAscending: L10n.sortTitleAscending
-        case .titleDescending: L10n.sortTitleDescending
         case .largest: L10n.sortLargestFirst
         }
     }
 
-    /// Stable ties keep the folder's existing most-recent-first order.
-    func sorted<Item>(_ items: [Item], title: (Item) -> String, bytes: (Item) -> Int64) -> [Item] {
+    var localSort: LocalMusicSort? {
+        if case .local(let sort) = self { return sort }
+        return nil
+    }
+
+    var needsFileMetadata: Bool {
         switch self {
-        case .recent: return items
-        case .largest: return items.sorted { bytes($0) > bytes($1) }
-        case .titleAscending, .titleDescending:
-            let direction: ComparisonResult = self == .titleAscending ? .orderedAscending : .orderedDescending
-            return items.sorted { title($0).localizedStandardCompare(title($1)) == direction }
+        case .local(.dateAdded), .local(.dateModified), .local(.qualityDesc): true
+        default: false
+        }
+    }
+
+    func ordered(_ rows: [CachedRow], customOrder: [String],
+                 quality: [String: LocalLibraryListing.QualityRank]) -> [CachedRow] {
+        switch self {
+        case .recent: return rows
+        case .largest: return rows.sorted { $0.bytes > $1.bytes }
+        case .local(let sort):
+            let byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            // Only the sorting copy carries file dates and inferred format, never the playback queue.
+            let songs = rows.map { row in
+                var song = row.song
+                song.localDateAddedSeconds = row.added.map { Int64($0.timeIntervalSince1970) }
+                song.localDateModifiedSeconds = row.modified.map { Int64($0.timeIntervalSince1970) }
+                if sort == .qualityDesc {
+                    let seconds = DetailText.seconds(song.durationText)
+                    var format = song.downloadFormat ?? row.qualityFile.mimeType ?? ""
+                    if let length = row.qualityFile.contentLength, length > 0, seconds > 0 {
+                        // A partial track's stored byte count is never a measure of its bitrate.
+                        let kbps = Int((Double(length) * 8 / Double(seconds) / 1_000).rounded())
+                        format += " \(kbps) kbps"
+                    }
+                    song.downloadFormat = format
+                }
+                return song
+            }
+            return LocalLibraryListing.sorted(songs, by: sort, qualityOverrides: quality, customOrder: customOrder)
+                .compactMap { byID[$0.videoId] }
         }
     }
 }
@@ -93,17 +120,15 @@ private struct CacheListing {
     let songs: [CachedRow]
     let bytes: Int64
 
-    init(rows: [CachedRow], tab: LocalMusicState.Tab, group: CacheGroup?, query: String, sort: CacheOrder) {
+    init(ordered: [CachedRow], tab: LocalMusicState.Tab, group: CacheGroup?, query: String, sort: CachedMusicSort) {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = rows.filter { row in
-            (group?.contains(row.song) ?? true) && (term.isEmpty || LocalLibraryListing.matches(row.song, query: term))
-        }
-        let ordered = sort.sorted(matches, title: { $0.song.title }, bytes: { $0.bytes })
         if tab == .songs {
             groups = []
-            songs = ordered
+            songs = ordered.filter { row in
+                (group?.contains(row.song) ?? true) && (term.isEmpty || LocalLibraryListing.matches(row.song, query: term))
+            }
         } else {
-            // Preserve first occurrence for recent order. Untagged songs have no album to open.
+            // Match Downloads: filter group names, retaining all tracks in each matching group.
             var keys: [CacheGroup] = []
             var buckets: [CacheGroup: [CachedRow]] = [:]
             for row in ordered {
@@ -111,30 +136,51 @@ private struct CacheListing {
                 if buckets[key] == nil { keys.append(key) }
                 buckets[key, default: []].append(row)
             }
-            let sections = keys.map { key in
-                let songs = buckets[key, default: []]
+            var sections = keys.compactMap { key -> Group? in
+                guard let songs = buckets[key] else { return nil }
+                let artist = tab == .albums ? songs.first?.song.artist ?? "" : ""
+                guard term.isEmpty || key.title.range(of: term, options: .caseInsensitive) != nil
+                        || artist.range(of: term, options: .caseInsensitive) != nil else { return nil }
                 return Group(id: key, rows: songs, bytes: songs.reduce(0) { $0 + $1.bytes })
             }
-            groups = sort.sorted(sections, title: { $0.id.title }, bytes: { $0.bytes })
-            songs = groups.flatMap(\.rows)
+            switch sort {
+            case .largest: sections.sort { $0.bytes > $1.bytes }
+            case .local(.titleAsc): sections.sort { $0.id.title.localizedStandardCompare($1.id.title) == .orderedAscending }
+            case .local(.titleDesc): sections.sort { $0.id.title.localizedStandardCompare($1.id.title) == .orderedDescending }
+            default: break
+            }
+            groups = sections
+            songs = sections.flatMap(\.rows)
         }
         bytes = songs.reduce(0) { $0 + $1.bytes }
     }
 }
 
-private struct CacheDestination: Hashable {
-    let group: CacheGroup
-    let query: String
-    let sort: CacheOrder
+private struct CacheLoadKey: Equatable {
+    let saved: [String: String]
+    let includeFileMetadata: Bool
+}
+
+private struct CacheSortInput: Equatable {
+    let rows: [CachedRow]
+    let sort: CachedMusicSort
+    let order: [String]
+    let quality: [String: LocalLibraryListing.QualityRank]
+}
+
+private struct CacheQualityInput: Hashable {
+    let id: String
+    let url: URL
+    let modified: Date?
 }
 
 struct OfflineBackupScreen: View {
-    @State private var destination: CacheDestination?
+    @State private var destination: CacheGroup?
 
     var body: some View {
-        CachedSongsPage { destination = $0 }
+        CachedSongsPage(open: { destination = $0 })
             .navigationDestination(item: $destination) { target in
-                CachedSongsPage(target: target)
+                CachedSongsPage(group: target)
             }
     }
 }
@@ -144,92 +190,130 @@ private struct CachedSongsPage: View {
     @Environment(PlayerController.self) private var player
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(AppSettings.self) private var settings
+    @State private var sortedRows = ViewMemo<CacheSortInput, [CachedRow]>()
     @State private var showNavTitle = false
     @State private var rows: [CachedRow]?
     @State private var places = OfflineBackup.Places()
     @State private var tab: LocalMusicState.Tab = .songs
-    @State private var sort: CacheOrder
-    @State private var query: String
-    @State private var searching: Bool
+    @State private var query = ""
+    @State private var searching = false
+    @State private var showingReorder = false
+    @State private var quality: [String: LocalLibraryListing.QualityRank] = [:]
     @FocusState private var searchFocused: Bool
-    private let group: CacheGroup?
-    private let open: ((CacheDestination) -> Void)?
+    var group: CacheGroup? = nil
+    var open: ((CacheGroup) -> Void)? = nil
 
-    init(target: CacheDestination? = nil, open: ((CacheDestination) -> Void)? = nil) {
-        self.open = open
-        group = target?.group
-        _sort = State(initialValue: target?.sort ?? .recent)
-        _query = State(initialValue: target?.query ?? "")
-        _searching = State(initialValue: target?.query.isEmpty == false)
+    private var sort: CachedMusicSort { settings.cachedMusicSort }
+
+    private var qualityInputs: [CacheQualityInput] {
+        guard sort == .local(.qualityDesc) else { return [] }
+        return (rows ?? []).compactMap { row in
+            guard let url = row.qualityFile.inspectionURL else { return nil }
+            return CacheQualityInput(id: row.id, url: url, modified: row.qualityFile.modified)
+        }
     }
 
     var body: some View {
+        let loadKey = CacheLoadKey(saved: model.downloadLibrary.saved, includeFileMetadata: sort.needsFileMetadata)
+        let input = CacheSortInput(rows: rows ?? [], sort: sort, order: settings.cachedMusicOrder, quality: quality)
+        let ordered = sortedRows.value(for: input) {
+            $0.sort.ordered($0.rows, customOrder: $0.order, quality: $0.quality)
+        }
+        let inputs = qualityInputs
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                VStack(spacing: 0) {
                     Color.clear.frame(height: 1).id("cacheTop")
-                    Section {
-                        if let rows {
-                            contents(CacheListing(rows: rows, tab: tab, group: group, query: query, sort: sort))
-                        } else {
-                            ForEach(0..<10, id: \.self) { _ in SongRowSkeleton() }
-                        }
-                    } header: {
-                        if searching {
-                            SearchField(text: $query, prompt: L10n.searchThisFolder, focus: $searchFocused)
-                                .padding(.horizontal, AppTheme.gutter)
-                                .padding(.vertical, 8)
-                                .background(Color(.systemBackground))
-                                .onAppear { if query.isEmpty { searchFocused = true } }
-                        }
+                    if rows != nil {
+                        contents(CacheListing(ordered: ordered, tab: tab, group: group, query: query, sort: sort))
+                    } else {
+                        ForEach(0..<10, id: \.self) { _ in SongRowSkeleton() }
                     }
                 }
             }
             .coordinateSpace(name: "cachedSongsScroll")
             .collectionsListBottomInset()
-            .onChange(of: searching) { proxy.scrollTo("cacheTop", anchor: .top) }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of: query) { proxy.scrollTo("cacheTop", anchor: .top) }
-            .onChange(of: sort) { proxy.scrollTo("cacheTop", anchor: .top) }
+            .modifier(FolderSearchScroll(reader: proxy, searching: searching, focus: $searchFocused))
+            .onChange(of: sort) { proxy.scrollTo(searching ? "localSearch" : "cacheTop", anchor: .top) }
         }
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
-        .navigationTitle(group?.title ?? (showNavTitle || searching ? DownloadsText.offlineBackup : ""))
+        .navigationTitle(group?.title ?? (showNavTitle ? DownloadsText.offlineBackup : ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button {
-                    searching.toggle()
-                    if !searching {
-                        searchFocused = false
-                        query = ""
-                    }
-                } label: {
-                    Image(systemName: searching ? AppSymbol.close : AppSymbol.search)
+                if !ordered.isEmpty || searching {
+                    FolderSearchToggle(searching: $searching, query: $query, focus: $searchFocused,
+                                       identifier: "cachedSongs.searchToggle")
                 }
-                .accessibilityLabel(searching ? L10n.closeSearch : L10n.searchThisFolder)
-                .accessibilityIdentifier("cachedSongs.search")
                 Menu {
-                    Picker(L10n.sortLibrary, selection: $sort) {
-                        ForEach(CacheOrder.allCases, id: \.self) { order in
-                            Text(order.title).tag(order)
+                    Section {
+                        FolderSortChoices(selection: sort.localSort) { settings.cachedMusicSort = .local($0) }
+                        ForEach([CachedMusicSort.recent, .largest], id: \.self) { option in
+                            Button {
+                                settings.cachedMusicSort = option
+                            } label: {
+                                if sort == option {
+                                    Label(option.label, systemImage: AppSymbol.check)
+                                } else {
+                                    Text(option.label)
+                                }
+                            }
                         }
+                    }
+                    Section {
+                        FolderLayoutActions(viewType: settings.cachedMusicViewType, identifier: "cachedSongs",
+                                            onSwitch: { settings.cachedMusicViewType = $0 },
+                                            onReorder: ordered.isEmpty || group != nil ? nil : { showingReorder = true })
                     }
                 } label: {
                     Image(systemName: "line.3.horizontal.decrease")
                 }
-                .accessibilityLabel(L10n.sortLibrary)
-                .accessibilityValue(sort.title)
+                .accessibilityLabel(L10n.sortMusic)
+                .accessibilityValue(sort.label)
                 .accessibilityIdentifier("cachedSongs.sort")
                 if !model.router.path(for: model.router.selectedTab).contains(where: \.isSettingsOrAccount) {
                     TopBarAccountButton()
                 }
             }
         }
+        .sheet(isPresented: $showingReorder) {
+            LocalMusicReorderSheet(title: DownloadsText.offlineBackup, songs: ordered.map(\.song),
+                                   symbol: "server.rack") { ids in
+                settings.cachedMusicOrder = ids
+                settings.cachedMusicSort = .local(.custom)
+            }
+        }
+        .task(id: inputs) {
+            do {
+                guard !inputs.isEmpty else {
+                    if !quality.isEmpty { quality = [:] }
+                    return
+                }
+                var ranks: [String: LocalLibraryListing.QualityRank] = [:]
+                let songs = Dictionary(ordered.map { ($0.id, $0.song) }, uniquingKeysWith: { first, _ in first })
+                for input in inputs {
+                    try Task.checkCancellation()
+                    guard let song = songs[input.id] else { continue }
+                    let specs = await DownloadedAudioInspector.shared.inspect(song, fileURL: input.url)
+                    guard specs.tier != .unknown else { continue }
+                    ranks[input.id] = .init(tier: specs.tier.sortOrder, bitDepth: specs.bitDepth ?? 0,
+                                            sampleRateHz: specs.sampleRateHz ?? 0, kbps: specs.effectiveKbps ?? 0)
+                }
+                try Task.checkCancellation()
+                quality = ranks
+            } catch is CancellationError {
+                return
+            } catch {
+                DebugLog.e("AudioCache", "Could not inspect cached audio quality", error: error)
+            }
+        }
         // A successful download moves its row out of this folder even when the cache stays unchanged.
-        .task(id: model.downloadLibrary.saved) {
+        .task(id: loadKey) {
             for await _ in model.offlineBackup.changes.values {
-                let fresh = await model.offlineBackup.cachedSongs()
+                let fresh = await model.offlineBackup.cachedSongs(includeFileMetadata: loadKey.includeFileMetadata)
                 guard !Task.isCancelled else { return }
                 let byID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 rows = OfflineBackup.ordered(fresh.map(\.song), places: &places).compactMap { byID[$0.videoId] }
@@ -246,7 +330,7 @@ private struct CachedSongsPage: View {
                         ByteCountFormatter.string(fromByteCount: listing.bytes, countStyle: .file)]
             .compactMap { $0 }.joined(separator: " · ")
         VStack(spacing: 0) {
-            if group == nil && !searching {
+            if group == nil {
                 folderHeader
             }
             if !songs.isEmpty {
@@ -268,6 +352,13 @@ private struct CachedSongsPage: View {
                 .frame(maxWidth: 480)
                 .padding(.top, 16)
             }
+            if searching {
+                FolderSearchField(query: $query, searching: $searching, focus: $searchFocused,
+                                  identifier: "cachedSongs.search")
+                    .padding(.horizontal, -AppTheme.gutter)
+                    .id("localSearch")
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
             if group == nil, rows?.isEmpty == false {
                 PillSegmentedControl(options: LocalMusicState.Tab.allCases.map {
                     PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "cachedSongs.tab.\($0)")
@@ -282,19 +373,89 @@ private struct CachedSongsPage: View {
         if listing.songs.isEmpty {
             let emptyMessage = tab == .albums && rows?.isEmpty == false ? L10n.noAlbumMetadata : DownloadsText.offlineBackupEmpty
             MessageState(message: query.isEmpty ? emptyMessage : L10n.nothingMatches(query))
-        } else if tab == .songs {
-            ForEach(listing.songs) { row in
-                CachedSongRow(row: row, source: sourceName(for: row)) {
-                    play(listing.songs, startingAt: row)
+        } else if settings.cachedMusicViewType == .grid {
+            let columns = [GridItem(.adaptive(minimum: tab == .artists ? 130 : 140), spacing: 12, alignment: .top)]
+            LazyVGrid(columns: columns, spacing: 16) {
+                if tab == .songs {
+                    ForEach(listing.songs) { row in
+                        songCard(row, in: listing.songs)
+                    }
+                } else {
+                    ForEach(listing.groups) { section in
+                        groupCard(section)
+                    }
                 }
-                if row.id != listing.songs.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
             }
+            .padding(.horizontal, AppTheme.gutter)
+            .accessibilityIdentifier("cachedSongs.grid")
         } else {
-            ForEach(listing.groups) { section in
-                groupRow(section)
-                if section.id != listing.groups.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
+            LazyVStack(spacing: 0) {
+                if tab == .songs {
+                    ForEach(listing.songs) { row in
+                        CachedSongRow(row: row, source: sourceName(for: row)) {
+                            play(listing.songs, startingAt: row)
+                        }
+                        if row.id != listing.songs.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
+                    }
+                } else {
+                    ForEach(listing.groups) { section in
+                        groupRow(section)
+                        if section.id != listing.groups.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
+                    }
+                }
             }
         }
+    }
+
+    private func songCard(_ row: CachedRow, in songs: [CachedRow]) -> some View {
+        let current = player.currentSong?.isSameTrackAs(row.song) == true
+        return VStack(alignment: .leading, spacing: 0) {
+            LocalSongCard(song: row.song, isCurrent: current, isPlaying: player.isPlaying) {
+                play(songs, startingAt: row)
+            } onHold: {
+                model.router.present(.songActions(row.song))
+            }
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(sourceName(for: row)).foregroundStyle(.secondary).lineLimit(1)
+                    if row.isComplete {
+                        Text(ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(L10n.cachedSongPartial).foregroundStyle(.orange)
+                    }
+                }
+                .font(.caption)
+                .padding(.leading, 4)
+                Spacer(minLength: 0)
+                CacheDownloadButton(songs: [row.song], folder: false)
+            }
+        }
+    }
+
+    private func groupCard(_ section: CacheListing.Group) -> some View {
+        Button {
+            openGroup(section.id)
+        } label: {
+            VStack(alignment: tab == .artists ? .center : .leading, spacing: 0) {
+                LocalArtwork(song: section.rows.first?.song, pixels: ArtworkSize.card,
+                             cornerRadius: tab == .artists ? 0 : 12, placeholderSymbol: tab.symbol)
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(tab == .artists ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 12)))
+                    .padding(.horizontal, tab == .artists ? 8 : 0)
+                Text(section.id.title).font(CollectionsType.title).lineLimit(1).padding(.top, 8)
+                Text(storageSummary(count: section.rows.count, bytes: section.bytes))
+                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .padding(4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("cachedSongs.group")
+    }
+
+    private func openGroup(_ id: CacheGroup) {
+        searchFocused = false
+        open?(id)
     }
 
     private var folderHeader: some View {
@@ -338,8 +499,7 @@ private struct CachedSongsPage: View {
 
     private func groupRow(_ section: CacheListing.Group) -> some View {
         Button {
-            searchFocused = false
-            open?(CacheDestination(group: section.id, query: query, sort: sort))
+            openGroup(section.id)
         } label: {
             HStack(spacing: 14) {
                 LocalArtwork(song: section.rows.first?.song, cornerRadius: tab == .artists ? 25 : AppTheme.artCorner,

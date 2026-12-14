@@ -517,6 +517,18 @@ public final class AppSettings {
         didSet { write(.downloadedMusicSort, downloadedMusicSort.rawValue) }
     }
 
+    public var cachedMusicSort: CachedMusicSort = .recent {
+        didSet { write(.cachedMusicSort, cachedMusicSort.rawValue) }
+    }
+
+    public var cachedMusicViewType: LibraryViewType = .list {
+        didSet { write(.cachedMusicViewType, cachedMusicViewType.rawValue) }
+    }
+
+    public var cachedMusicOrder: [String] = [] {
+        didSet { write(.cachedMusicOrder, Self.encodeStringList(cachedMusicOrder)) }
+    }
+
     /// Saved custom track ID sequence for Local Music when `localMusicSort == .custom`.
     public var localMusicOrder: [String] = [] {
         didSet { write(.localMusicOrder, Self.encodeStringList(localMusicOrder)) }
@@ -1159,6 +1171,9 @@ public final class AppSettings {
         replayGenres = readBool(.replayGenres, default: true)
         localMusicSort = readEnum(.localMusicSort, default: .titleAsc)
         downloadedMusicSort = readEnum(.downloadedMusicSort, default: .titleAsc)
+        cachedMusicSort = readEnum(.cachedMusicSort, default: .recent)
+        cachedMusicViewType = readEnum(.cachedMusicViewType, default: .list)
+        cachedMusicOrder = Self.decodeStringList(readString(.cachedMusicOrder))
         localMusicOrder = Self.decodeStringList(readString(.localMusicOrder))
         downloadedMusicOrder = Self.decodeStringList(readString(.downloadedMusicOrder))
         showCacheFolder = readBool(.showCacheFolder, default: false)
