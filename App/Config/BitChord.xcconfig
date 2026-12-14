@@ -1,3 +1,6 @@
 // Shared Xcode build configuration that optionally loads untracked Local.xcconfig overrides.
 BETTER_LYRICS_HOST = lyrics.api.dacubeking.com
+// Set SPOTIFY_CLIENT_ID in Local.xcconfig or as an Xcode build setting to preconfigure sign-in.
+SPOTIFY_ACCOUNTS_HOST = accounts.spotify.com
+SPOTIFY_CALLBACK_SCHEME = com.music.bitchord.spotify
 #include? "../../Local.xcconfig"

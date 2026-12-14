@@ -70,6 +70,7 @@ final class AppModel {
     let router: AppRouter
     let player: PlayerController
     let accounts: YouTubeAccountManager
+    let spotifyAccount = SpotifyAccount()
     let sourceRegistry: SourceRegistry
     /// Whether the app is on screen (ui/ForegroundState.kt): work that only feeds the screen
     /// (position polling, canvas video) stops while it isn't.
@@ -488,6 +489,7 @@ final class AppModel {
     func start() {
         guard !started else { return }
         started = true
+        spotifyAccount.refreshIfNeeded()
         Self.atmosSetting.value = settings.dolbyAtmos
         trackers.append(ChangeTracker.track({ [settings] in settings.dolbyAtmos }) { on in Self.atmosSetting.value = on })
         Self.premiumAudioSetting.value = settings.youtubePremiumAudio && accounts.isSignedIn
@@ -731,6 +733,7 @@ final class AppModel {
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .active {
+            spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {
                 downloads.appDidBecomeActive()
             }

@@ -1,5 +1,7 @@
+import AuthenticationServices
 import BitChordCore
 import InnerTube
+import Integrations
 import SwiftUI
 
 /// Account & integrations (ports ui/screens/AccountAndScrobblingScreen.kt and how MainActivity.kt
@@ -7,7 +9,7 @@ import SwiftUI
 /// "Account & integrations", and the account avatar is not in the bar here).
 ///
 /// Top to bottom, as on Android: the account card; signed in, "Listen as" (the profile selector)
-/// with the Personal/Brand footnote, then Sign out; the Discord row under Rich presence; then
+/// with the Personal/Brand footnote, then Sign out; Spotify; the Discord row under Rich presence; then
 /// Scrobbling — ListenBrainz and Last.fm, each with a switch, their sub-switches while connected,
 /// and Last.fm's timing sliders. The ListenBrainz token and Last.fm sign-in are frosted alerts.
 struct AccountScreen: View {
@@ -56,6 +58,8 @@ struct AccountScreen: View {
                     }
                 }
             }
+
+            SpotifyAccountSection(account: model.spotifyAccount)
 
             SettingsGroup(header: L10n.richPresence, footer: L10n.richPresenceFooter) {
                 SettingsRow(symbol: AppSymbol.discord, title: L10n.discord,
@@ -175,6 +179,153 @@ struct AccountScreen: View {
 
     private func closeAlert() {
         setAccountAlert($alert, nil)
+    }
+}
+
+/// Spotify library authorization has its own lifetime, independent of YouTube and Canvas.
+private struct SpotifyAccountSection: View {
+    let account: SpotifyAccount
+    @State private var presenting = false
+
+    private var status: String {
+        if account.failure == .storage { return L10n.tr("spotify_keychain") }
+        if account.failure == .expired { return L10n.tr("spotify_expired") }
+        if !account.connected { return L10n.tr("spotify_read_access") }
+        return account.failure == nil ? L10n.connected : L10n.tr("spotify_retry")
+    }
+
+    var body: some View {
+        SettingsGroup(header: "Spotify") {
+            if account.connected {
+                SettingsRow(symbol: account.failure == nil ? "checkmark.circle.fill" : "exclamationmark.triangle",
+                            title: "Spotify", subtitle: status)
+                if account.failure != nil && account.failure != .storage {
+                    Button(L10n.retry) { account.refreshIfNeeded() }
+                }
+                SettingsCenteredActionRow(label: L10n.disconnect) { account.disconnect() }
+                    .accessibilityIdentifier("spotify.disconnect")
+            } else {
+                SettingsRow(symbol: "music.note.list", title: L10n.tr("spotify_sign_in"), subtitle: status) {
+                    presenting = true
+                }
+                .accessibilityIdentifier("spotify.signIn")
+                .sheet(isPresented: $presenting) { SpotifySignInSheet(account: account) }
+            }
+        }
+    }
+}
+
+private struct SpotifySignInSheet: View {
+    let account: SpotifyAccount
+    @Environment(\.webAuthenticationSession) private var browser
+    @Environment(\.dismiss) private var dismiss
+    @State private var input = ""
+    @State private var signingIn = false
+    @State private var attempted = false
+    @FocusState private var editing: Bool
+
+    private var clientID: String? {
+        account.configuredClientID ?? SpotifyAccount.clientID(input)
+    }
+
+    private var errorText: String? {
+        guard attempted, !signingIn else { return nil }
+        switch account.failure {
+        case .configuration: return L10n.tr("spotify_setup")
+        case .authorization: return L10n.loginFailed
+        case .unavailable: return L10n.tr("spotify_retry")
+        case .expired: return L10n.tr("spotify_expired")
+        case .storage: return L10n.tr("spotify_keychain")
+        case nil: return nil
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(L10n.tr("spotify_read_access")).foregroundStyle(.secondary)
+                    if account.configuredClientID == nil {
+                        Text(L10n.tr("spotify_setup")).font(.subheadline)
+                        HStack {
+                            Text(account.redirectURI)
+                                .font(.footnote.monospaced())
+                                .textSelection(.enabled)
+                            Spacer()
+                            Button {
+                                UIPasteboard.general.string = account.redirectURI
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel(L10n.tr("spotify_copy_redirect"))
+                        }
+                        .padding(.leading, 12)
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        TextField("Spotify Client ID", text: $input)
+                            .keyboardType(.asciiCapable)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .focused($editing)
+                            .submitLabel(.done)
+                            .onSubmit { editing = false }
+                            .padding(14)
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                            .disabled(signingIn)
+                            .onChange(of: input) { _, _ in attempted = false }
+                            .accessibilityIdentifier("spotify.clientID")
+                    }
+                    if let errorText {
+                        Label(errorText, systemImage: "exclamationmark.triangle")
+                            .font(.subheadline).foregroundStyle(.red)
+                    }
+                    Button {
+                        editing = false
+                        signingIn = true
+                    } label: {
+                        HStack {
+                            if signingIn { ProgressView() }
+                            Text(L10n.tr("spotify_sign_in")).fontWeight(.semibold)
+                        }
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(Color(red: 0.12, green: 0.84, blue: 0.38))
+                    .disabled(signingIn || clientID == nil)
+                    .accessibilityIdentifier("spotify.authorize")
+                }
+                .padding(22)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle("Spotify")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.cancel) { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(.ultraThinMaterial)
+        .task(id: signingIn) {
+            guard signingIn, let clientID else { return }
+            await account.signIn(clientID: clientID) { url, scheme in
+                do {
+                    return try await browser.authenticate(using: url, callbackURLScheme: scheme,
+                                                          preferredBrowserSession: .ephemeral)
+                } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                    throw CancellationError()
+                } catch {
+                    DebugLog.w("SpotifyAccount", "Could not complete browser authorization")
+                    throw error
+                }
+            }
+            attempted = true
+            signingIn = false
+            if account.connected { dismiss() }
+        }
     }
 }
 
