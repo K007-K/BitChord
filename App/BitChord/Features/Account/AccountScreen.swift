@@ -185,18 +185,36 @@ struct AccountScreen: View {
 /// Spotify library authorization has its own lifetime, independent of YouTube and Canvas.
 private struct SpotifyAccountSection: View {
     let account: SpotifyAccount
+    @Environment(AppModel.self) private var model
+    @Environment(AppSettings.self) private var settings
     @State private var presenting = false
 
+    private var webConnected: Bool {
+        !settings.spotifySpdcToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private var status: String {
+        if webConnected { return L10n.connected }
         if account.failure == .storage { return L10n.tr("spotify_keychain") }
         if account.failure == .expired { return L10n.tr("spotify_expired") }
-        if !account.connected { return L10n.tr("spotify_read_access") }
+        if !account.connected { return L10n.spotifyReadAccess }
         return account.failure == nil ? L10n.connected : L10n.tr("spotify_retry")
     }
 
     var body: some View {
         SettingsGroup(header: "Spotify") {
-            if account.connected {
+            if webConnected {
+                SettingsRow(symbol: "checkmark.circle.fill", title: "Spotify", subtitle: status)
+                SettingsCenteredActionRow(label: L10n.disconnect) {
+                    settings.spotifySpdcToken = ""
+                    if account.connected { account.disconnect() }
+                    Task {
+                        await SpotifyWebSession.clear()
+                        await model.spotifyTokens.reset()
+                    }
+                }
+                .accessibilityIdentifier("spotify.disconnect")
+            } else if account.connected {
                 SettingsRow(symbol: account.failure == nil ? "checkmark.circle.fill" : "exclamationmark.triangle",
                             title: "Spotify", subtitle: status)
                 if account.failure != nil && account.failure != .storage {
@@ -205,11 +223,17 @@ private struct SpotifyAccountSection: View {
                 SettingsCenteredActionRow(label: L10n.disconnect) { account.disconnect() }
                     .accessibilityIdentifier("spotify.disconnect")
             } else {
-                SettingsRow(symbol: "music.note.list", title: L10n.tr("spotify_sign_in"), subtitle: status) {
+                SettingsRow(symbol: "music.note.list", title: L10n.spotifySignIn, subtitle: status) {
                     presenting = true
                 }
                 .accessibilityIdentifier("spotify.signIn")
-                .sheet(isPresented: $presenting) { SpotifySignInSheet(account: account) }
+                .sheet(isPresented: $presenting) {
+                    if account.configuredClientID != nil {
+                        SpotifySignInSheet(account: account)
+                    } else {
+                        SpotifyLoginSheet()
+                    }
+                }
             }
         }
     }

@@ -207,14 +207,18 @@ final class AppModel {
         )
     }()
 
+    @ObservationIgnored private(set) lazy var spotifyTokens = CanvasSpotifyTokenStore(
+        session: BitChordHTTP.session,
+        isEnabled: { [settings] in await !settings.disableSpotifyCanvas },
+        cookie: { [settings] in await settings.spotifySpdcToken },
+        harvester: SpotifyTokenHarvester()
+    )
+
     /// Animated cover art (Apple Music, Tidal, community, Spotify).
     @ObservationIgnored private(set) lazy var canvas = CanvasRepository(
         session: BitChordHTTP.session,
-        tokens: CanvasSpotifyTokenStore(
-            session: BitChordHTTP.session,
-            isEnabled: { [settings] in await !settings.disableSpotifyCanvas },
-            cookie: { [settings] in await settings.spotifySpdcToken },
-            harvester: SpotifyTokenHarvester()))
+        tokens: spotifyTokens
+    )
 
     /// Listen Together: party membership and the socket. The sync coordinator starts once a party
     /// is joined (see ``partySync``).

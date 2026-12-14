@@ -1808,6 +1808,10 @@ enum L10n {
     static var spotifyCanvasAutoHideSubtitle: String { tr("spotify_canvas_auto_hide_subtitle") }
     /// Spotify Canvas setup
     static var spotifyCanvasSetup: String { tr("spotify_canvas_setup") }
+    /// Read-only access to your playlists and Liked Songs.
+    static var spotifyReadAccess: String { tr("spotify_read_access") }
+    /// Sign in with Spotify
+    static var spotifySignIn: String { tr("spotify_sign_in") }
     /// To use Spotify Canvas, provide your Spotify sp_dc cookie.
     static var spotifyCanvasSetupDescription: String { tr("spotify_canvas_setup_description") }
     /// 1. Sign in at open.spotify.com in a browser.
