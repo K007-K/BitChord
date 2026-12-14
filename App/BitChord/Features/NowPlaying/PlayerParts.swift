@@ -409,18 +409,24 @@ enum PlayerQuality {
         return hasUpgradeSources(app: app)
     }
 
-    /// The badge between the timestamps, decided by PlaybackPolicy on measured figures.
+    /// Both players use the same measured quality. Only the full player shows pending upgrades.
     static func badge(player: PlayerController, app: AppModel) -> PlaybackQualityBadge? {
-        // A copy opening off the disk isn't waiting on a better one: before it is measured, its
-        // load read as "Upgrading quality" over an Atmos copy already kept whole.
-        let onDisk = player.currentSong.map { player.sources.playingFromCache(for: $0.videoId) } ?? false
-        return PlaybackQualityBadge.resolve(
-            isLoading: player.isBuffering && !onDisk,
-            stillRacing: NerdStats.shared.isRacing(player.currentSong?.videoId),
-            effectiveQuality: app.qualityCeiling.effectiveQuality,
-            stats: snapshot(player: player),
-            canUpgrade: canUpgrade(player: player, app: app)
+        guard let song = player.currentSong else { return nil }
+        let stats = snapshot(player: player)
+        let ceiling = app.qualityCeiling.effectiveQuality
+        // Seeking a measured stream or opening a cached copy is not an upgrade search.
+        let initialLoad = stats == nil && player.isBuffering && !player.sources.playingFromCache(for: song.videoId)
+        let badge = PlaybackQualityBadge.resolve(
+            isLoading: initialLoad,
+            stillRacing: player.qualityUpgrade?.isUpgrading == true || NerdStats.shared.isRacing(song.videoId),
+            effectiveQuality: ceiling,
+            stats: stats,
+            canUpgrade: initialLoad && ceiling == .lossless && canUpgrade(player: player, app: app)
         )
+        switch badge {
+        case .dataSaver, .mediumQuality: return nil
+        default: return badge
+        }
     }
 }
 

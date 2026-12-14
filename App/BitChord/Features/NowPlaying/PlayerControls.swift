@@ -155,6 +155,8 @@ struct PlayerScrubberView: View {
                 }
                 .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
+                // Reserve the pill's vertical padding while the decoder is still measuring.
+                .padding(.vertical, 2)
                 if let badge {
                     PlayerQualityBadgeView(badge: badge)
                         .padding(.horizontal, 44)
@@ -182,26 +184,93 @@ struct PlayerScrubberView: View {
     }
 }
 
-/// "Lossless", "Hi-Res Lossless", "Dolby Atmos" shimmer — confirmed, not claimed; the rest are
-/// plain labels.
-struct PlayerQualityBadgeView: View {
+/// Three offset waves share the same crest and trough heights at both badge sizes.
+private struct LosslessWave: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for offset in [CGFloat(0), 19, 38] {
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: rect.minX + (x + offset) * rect.width / 100, y: rect.minY + y * rect.height / 54)
+            }
+            path.move(to: point(3, 30))
+            path.addCurve(to: point(16, 3), control1: point(6, 12), control2: point(10, 3))
+            path.addCurve(to: point(46, 51), control1: point(29, 3), control2: point(33, 51))
+            path.addCurve(to: point(59, 24), control1: point(52, 51), control2: point(56, 42))
+        }
+        return path.strokedPath(StrokeStyle(lineWidth: rect.width * 0.058, lineCap: .round))
+    }
+}
+
+/// Mirrored filled D shapes with the gap kept clear on glass.
+private struct DolbyBadge: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for side in [CGFloat(1), -1] {
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: rect.midX + side * (x - 0.5) * rect.width, y: rect.minY + y * rect.height)
+            }
+            path.move(to: point(0, 0))
+            path.addLine(to: point(0.15, 0))
+            path.addCurve(to: point(0.433, 0.5), control1: point(0.305, 0), control2: point(0.433, 0.225))
+            path.addCurve(to: point(0.15, 1), control1: point(0.433, 0.775), control2: point(0.305, 1))
+            path.addLine(to: point(0, 1))
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
+struct PlayerQualityGlyph: View {
     let badge: PlaybackQualityBadge
+    var compact = false
 
     var body: some View {
+        Group {
+            switch badge {
+            case .dolbyAtmos:
+                DolbyBadge().frame(width: compact ? 10 : 13, height: compact ? 7 : 9)
+            case .lossless, .hiResLossless, .upgrading:
+                LosslessWave().frame(width: compact ? 13 : 17, height: compact ? 7 : 9)
+            case .highQuality, .mediumQuality, .dataSaver:
+                Image(systemName: "headphones").font(.caption2.weight(.semibold))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Keep the pulse local to the pending badge so playback ticks don't restart the animation.
+struct PlayerQualityBadgeView: View {
+    let badge: PlaybackQualityBadge
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if badge.isUpgrading && !settings.reduceAnimation && !reduceMotion {
+            pill.phaseAnimator([false, true]) { content, dimmed in
+                content.opacity(dimmed ? 0.45 : 1)
+            } animation: { _ in .easeInOut(duration: 0.9) }
+        } else {
+            pill
+        }
+    }
+
+    private var pill: some View {
         HStack(spacing: 4) {
-            Image(systemName: badge.playerSymbol)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.white.opacity(badge.shimmers ? 0.7 : 0.45))
+            PlayerQualityGlyph(badge: badge)
             if badge.shimmers {
-                PlayerShimmerText(text: badge.playerLabel, font: .caption.weight(.semibold))
+                PlayerShimmerText(text: badge.playerLabel, font: .caption.weight(.semibold), baseAlpha: 0.78)
             } else {
                 Text(badge.playerLabel)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.45))
             }
         }
+        .foregroundStyle(.white.opacity(badge == .highQuality ? 0.7 : 0.9))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .background(.white.opacity(0.1), in: Capsule())
         .accessibilityElement(children: .combine)
     }
 }
@@ -213,13 +282,14 @@ struct PlayerShimmerText: View {
     var baseAlpha: Double = 0.55
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
         Text(text)
             .font(font)
             .foregroundStyle(.white.opacity(baseAlpha))
             .overlay {
-                if !reduceMotion {
+                if !reduceMotion && !settings.reduceAnimation {
                     TimelineView(.animation) { context in
                         GeometryReader { proxy in
                             let width = proxy.size.width
@@ -316,15 +386,19 @@ struct PlayerTransportRow: View {
 
 /// A glyph that dips when pressed, with a soft disc behind it, as Apple Music's transport does.
 struct PlayerGlyphButtonStyle: ButtonStyle {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
+        let animate = !settings.reduceAnimation && !reduceMotion
         configuration.label
             .background(
                 Circle()
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
+                    .fill(.foreground.opacity(configuration.isPressed ? 0.12 : 0))
                     .padding(6)
             )
-            .scaleEffect(configuration.isPressed ? 0.86 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .scaleEffect(animate && configuration.isPressed ? 0.86 : 1)
+            .animation(animate ? .spring(response: 0.3, dampingFraction: 0.6) : nil, value: configuration.isPressed)
             .contentShape(Rectangle())
     }
 }
