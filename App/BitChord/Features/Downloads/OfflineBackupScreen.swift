@@ -10,6 +10,25 @@ import SwiftUI
 
 private typealias CachedRow = OfflineBackup.CachedSong
 
+/// The three rounded storage bars on Android's Library row and cache cover.
+struct CacheStorageMark: View {
+    var body: some View {
+        Canvas { context, size in
+            let unit = size.width / 20
+            var bars = Path()
+            for index in 0..<3 {
+                let y = CGFloat(index) * 6 * unit
+                bars.addRoundedRect(in: CGRect(x: 0, y: y, width: size.width, height: 4 * unit),
+                                    cornerSize: CGSize(width: 2 * unit, height: 2 * unit))
+                bars.addRect(CGRect(x: 2 * unit, y: y + unit, width: 2 * unit, height: 2 * unit))
+            }
+            context.fill(bars, with: .foreground, style: FillStyle(eoFill: true))
+        }
+        .aspectRatio(1.25, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}
+
 private enum CacheOrder: CaseIterable {
     case recent, titleAscending, titleDescending, largest
 
@@ -123,6 +142,9 @@ struct OfflineBackupScreen: View {
 private struct CachedSongsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var showNavTitle = false
     @State private var rows: [CachedRow]?
     @State private var places = OfflineBackup.Places()
     @State private var tab: LocalMusicState.Tab = .songs
@@ -148,11 +170,7 @@ private struct CachedSongsPage: View {
                     Color.clear.frame(height: 1).id("cacheTop")
                     Section {
                         if let rows {
-                            if rows.isEmpty {
-                                MessageState(message: DownloadsText.offlineBackupEmpty)
-                            } else {
-                                contents(CacheListing(rows: rows, tab: tab, group: group, query: query, sort: sort))
-                            }
+                            contents(CacheListing(rows: rows, tab: tab, group: group, query: query, sort: sort))
                         } else {
                             ForEach(0..<10, id: \.self) { _ in SongRowSkeleton() }
                         }
@@ -167,14 +185,16 @@ private struct CachedSongsPage: View {
                     }
                 }
             }
+            .coordinateSpace(name: "cachedSongsScroll")
             .collectionsListBottomInset()
+            .onChange(of: searching) { proxy.scrollTo("cacheTop", anchor: .top) }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: query) { proxy.scrollTo("cacheTop", anchor: .top) }
             .onChange(of: sort) { proxy.scrollTo("cacheTop", anchor: .top) }
         }
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
-        .navigationTitle(group?.title ?? DownloadsText.offlineBackup)
+        .navigationTitle(group?.title ?? (showNavTitle || searching ? DownloadsText.offlineBackup : ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -196,14 +216,18 @@ private struct CachedSongsPage: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down")
+                    Image(systemName: "line.3.horizontal.decrease")
                 }
                 .accessibilityLabel(L10n.sortLibrary)
                 .accessibilityValue(sort.title)
                 .accessibilityIdentifier("cachedSongs.sort")
+                if !model.router.path(for: model.router.selectedTab).contains(where: \.isSettingsOrAccount) {
+                    TopBarAccountButton()
+                }
             }
         }
-        .task {
+        // A successful download moves its row out of this folder even when the cache stays unchanged.
+        .task(id: model.downloadLibrary.saved) {
             for await _ in model.offlineBackup.changes.values {
                 let fresh = await model.offlineBackup.cachedSongs()
                 guard !Task.isCancelled else { return }
@@ -217,41 +241,51 @@ private struct CachedSongsPage: View {
 
     @ViewBuilder
     private func contents(_ listing: CacheListing) -> some View {
-        VStack(spacing: 14) {
-            Label(storageSummary(count: listing.songs.count, bytes: listing.bytes), systemImage: "internaldrive")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            if group == nil {
-                PillSegmentedControl(options: LocalMusicState.Tab.allCases.map {
-                    PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "cachedSongs.tab.\($0)")
-                }, selection: tab) { selected in
-                    if selected != tab { Haptics.shared.play(.select) }
-                    tab = selected
-                }
-                .frame(maxWidth: 480)
+        let songs = listing.songs.map(\.song)
+        let metadata = [L10n.trackCountPlural(songs.count), songs.playtime,
+                        ByteCountFormatter.string(fromByteCount: listing.bytes, countStyle: .file)]
+            .compactMap { $0 }.joined(separator: " · ")
+        VStack(spacing: 0) {
+            if group == nil && !searching {
+                folderHeader
             }
-            if !listing.songs.isEmpty {
+            if !songs.isEmpty {
+                Text(metadata)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 5)
                 HStack(spacing: 12) {
-                    PlayPill(expanded: true, size: 46) { play(listing.songs) }
-                    DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 46, identifier: "cachedSongs.shuffle") {
+                    PlayPill(expanded: true, size: 48) { play(listing.songs) }
+                    DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 48, identifier: "cachedSongs.shuffle") {
                         play(listing.songs, shuffle: true)
                     }
+                    CacheDownloadButton(songs: songs, folder: true)
                 }
-                .frame(maxWidth: 420)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: 480)
+                .padding(.top, 16)
+            }
+            if group == nil, rows?.isEmpty == false {
+                PillSegmentedControl(options: LocalMusicState.Tab.allCases.map {
+                    PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "cachedSongs.tab.\($0)")
+                }, selection: tab, highContrast: true) { tab = $0 }
+                .frame(maxWidth: 480)
+                .padding(.top, 16)
             }
         }
         .padding(.horizontal, AppTheme.gutter)
-        .padding(.vertical, 16)
+        .padding(.bottom, 12)
 
         if listing.songs.isEmpty {
-            MessageState(message: query.isEmpty ? (tab == .albums ? L10n.noAlbumMetadata : DownloadsText.offlineBackupEmpty)
-                                 : L10n.nothingMatches(query))
+            let emptyMessage = tab == .albums && rows?.isEmpty == false ? L10n.noAlbumMetadata : DownloadsText.offlineBackupEmpty
+            MessageState(message: query.isEmpty ? emptyMessage : L10n.nothingMatches(query))
         } else if tab == .songs {
             ForEach(listing.songs) { row in
-                CollectionsSongRow(song: row.song, cacheDetail: (summary(for: row), !row.isComplete)) {
+                CachedSongRow(row: row, source: sourceName(for: row)) {
                     play(listing.songs, startingAt: row)
-                } onMore: {
-                    model.router.present(.songActions(row.song))
                 }
                 if row.id != listing.songs.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
             }
@@ -261,6 +295,45 @@ private struct CachedSongsPage: View {
                 if section.id != listing.groups.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
             }
         }
+    }
+
+    private var folderHeader: some View {
+        let dark = colorScheme == .dark
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return VStack(spacing: 0) {
+            shape.fill(LinearGradient(colors: dark ? [Color(white: 0.16), Color(white: 0.115)]
+                                                   : [Color(white: 0.95), Color(white: 0.88)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay { shape.strokeBorder(.primary.opacity(0.13), lineWidth: 1) }
+                .overlay {
+                    GeometryReader { proxy in
+                        CacheStorageMark()
+                            .foregroundStyle(Color(white: dark ? 0.4 : 0.57))
+                            .frame(width: proxy.size.width * 0.30)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .aspectRatio(1, contentMode: .fit)
+                .containerRelativeFrame(.horizontal) { width, _ in
+                    min(width * 0.76, verticalSizeClass == .compact ? 140 : 310)
+                }
+                .accessibilityHidden(true)
+            Text(DownloadsText.offlineBackup)
+                .font(CollectionsType.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 18)
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .named("cachedSongsScroll")).maxY < 12 } action: {
+                    showNavTitle = $0
+                }
+            Text(DownloadsText.offlineBackupSubtitle)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.top, 2)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.top, 6)
     }
 
     private func groupRow(_ section: CacheListing.Group) -> some View {
@@ -313,11 +386,6 @@ private struct CachedSongsPage: View {
         }
     }
 
-    private func summary(for row: OfflineBackup.CachedSong) -> String {
-        let size = ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file)
-        return sourceName(for: row) + " · " + size
-    }
-
     private func sourceName(for row: OfflineBackup.CachedSong) -> String {
         let key = row.source.key
         if SmbConfig.isSmbId(key.trackID) { return L10n.smb }
@@ -337,5 +405,164 @@ private struct CachedSongsPage: View {
         case nil where key.trackID.utf8.count == 11: return "YouTube"
         default: return L10n.unknownSource
         }
+    }
+}
+
+/// Keep the download and menu targets outside the play gesture.
+private struct CachedSongRow: View {
+    let row: CachedRow
+    let source: String
+    let onPlay: () -> Void
+
+    @Environment(AppModel.self) private var model
+    @Environment(PlayerController.self) private var player
+
+    var body: some View {
+        let song = row.song
+        let summary = source + " · " + ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file)
+        let current = player.currentSong?.isSameTrackAs(song) == true
+        HStack(spacing: 0) {
+            HStack(spacing: 12) {
+                ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
+                    .artworkFrame(50, cornerRadius: AppTheme.artCorner)
+                    .overlay {
+                        if current {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: AppTheme.artCorner).fill(.black.opacity(0.48))
+                                Image(systemName: player.isPlaying ? "waveform" : AppSymbol.play)
+                                    .foregroundStyle(.white)
+                            }
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)
+                    HStack(spacing: 5) {
+                        ViewThatFits(in: .horizontal) {
+                            Text(song.artist.isEmpty ? summary : song.artist + " · " + summary)
+                                .fixedSize(horizontal: true, vertical: false)
+                            HStack(spacing: 4) {
+                                if !song.artist.isEmpty {
+                                    Text(song.artist)
+                                    Text("·")
+                                }
+                                Text(source)
+                            }
+                        }
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
+                        if !row.isComplete {
+                            Text(L10n.cachedSongPartial)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.orange)
+                                .layoutPriority(1)
+                        }
+                    }
+                    .font(CollectionsType.bodySmall)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let duration = song.durationText, !duration.isEmpty {
+                    Text(duration)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 5)
+            .heldContextTrigger(squeezeScale: 0.97, onTap: onPlay, onHold: showMenu)
+            .modifier(SongRowAccessibility(song: song, isCurrent: current, onTap: onPlay, onMore: showMenu,
+                                           detail: row.isComplete ? summary : summary + ", " + L10n.cachedSongPartial))
+            .accessibilityAction(named: Text(player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue)) {
+                player.queueFromSwipe(song)
+            }
+            CacheDownloadButton(songs: [song], folder: false)
+            MenuAnchorButton(showsPreviewCard: false, action: showMenu) {
+                Image(systemName: AppSymbol.more)
+                    .font(.system(size: 16, weight: .bold))
+                    .rotationEffect(.degrees(90))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.more)
+        }
+        .padding(.leading, AppTheme.gutter)
+        .modifier(SwipeToQueue(enabled: true, playNext: player.settings.swipeToPlayNext) {
+            player.queueFromSwipe(song)
+        })
+    }
+
+    private func showMenu() {
+        Haptics.shared.play(.tap)
+        model.router.present(.songActions(row.song))
+    }
+}
+
+/// The folder action and each track use the same queue, including Wi-Fi holds and retry.
+private struct CacheDownloadButton: View {
+    let songs: [Song]
+    let folder: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let active = model.downloads.active
+        let busy = songs.allSatisfy { active[$0.videoId]?.isInFlight == true }
+        let state = folder ? nil : songs.first.flatMap { active[$0.videoId] }
+        let label: String = if busy { L10n.downloading }
+            else if folder { L10n.downloadAll }
+            else if state == nil { L10n.download }
+            else { L10n.retry }
+        Button {
+            Haptics.shared.play(.tap)
+            if busy {
+                model.router.present(.downloadManager)
+            } else {
+                enqueue()
+            }
+        } label: {
+            Group {
+                if busy {
+                    if case .running(let fraction) = state, fraction > 0 {
+                        ProgressView(value: fraction).progressViewStyle(.circular)
+                    } else {
+                        Image(systemName: "arrow.down.circle.dotted")
+                    }
+                } else if case .failed = state {
+                    Image(systemName: "arrow.clockwise")
+                } else {
+                    Image(systemName: "arrow.down.to.line")
+                }
+            }
+            .font(.system(size: folder ? 18 : 15, weight: .heavy))
+            .foregroundStyle(folder ? Color.primary : Color.secondary)
+            .frame(width: folder ? 48 : 44, height: folder ? 48 : 44)
+            .background {
+                if folder {
+                    Circle().fill(colorScheme == .dark ? Color(white: 0.08) : Color(white: 0.95))
+                        .overlay { Circle().strokeBorder(.secondary, lineWidth: 0.75) }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(folder ? "cachedSongs.downloadAll" : "cachedSongs.download")
+    }
+
+    private func enqueue() {
+        guard model.network.status.isOnline else {
+            model.player.notice = QueueNotice(message: L10n.noInternetConnection, symbol: AppSymbol.offline)
+            return
+        }
+        let tracks = songs.filter {
+            !model.downloadLibrary.isDownloaded($0.videoId) && model.downloads.active[$0.videoId]?.isInFlight != true
+        }.map { song in
+            var track = song
+            track.downloadFormat = nil
+            track.localDateAddedSeconds = nil
+            return track
+        }
+        guard !tracks.isEmpty else { return }
+        CollectionsStore.shared(for: model).enqueueDownloads(tracks, nil)
     }
 }

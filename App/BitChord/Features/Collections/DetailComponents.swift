@@ -478,7 +478,6 @@ struct CollectionsSongRow: View {
     var downloadedTint: Color? = .accentColor
     var activeTint: Color = .accentColor
     var swipeToQueue = true
-    var cacheDetail: (summary: String, partial: Bool)?
     let onTap: () -> Void
     let onMore: () -> Void
 
@@ -495,20 +494,6 @@ struct CollectionsSongRow: View {
                     .font(CollectionsType.bodySmall)
                     .foregroundStyle(subtitleColor)
                     .lineLimit(1)
-                if let cacheDetail {
-                    HStack(spacing: 6) {
-                        Text(cacheDetail.summary)
-                            .foregroundStyle(subtitleColor)
-                            .lineLimit(2)
-                        if cacheDetail.partial {
-                            Text(L10n.cachedSongPartial)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.orange)
-                                .layoutPriority(1)
-                        }
-                    }
-                    .font(.caption.monospacedDigit())
-                }
             }
             .padding(.leading, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -549,8 +534,7 @@ struct CollectionsSongRow: View {
             player.queueFromSwipe(song)
         })
         .animation(.easeInOut(duration: 0.2), value: isCurrent)
-        .modifier(SongRowAccessibility(song: song, isCurrent: isCurrent, onTap: onTap, onMore: onMore,
-                                       detail: cacheDetail.map { $0.partial ? $0.summary + ", " + L10n.cachedSongPartial : $0.summary }))
+        .modifier(SongRowAccessibility(song: song, isCurrent: isCurrent, onTap: onTap, onMore: onMore))
         .accessibilityAction(named: Text(player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue)) {
             player.queueFromSwipe(song)
         }
