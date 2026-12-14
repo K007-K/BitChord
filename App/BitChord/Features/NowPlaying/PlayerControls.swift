@@ -919,10 +919,51 @@ struct PlayerOutputCaption: View {
 
 // MARK: - Marquee
 
-/// One line of text that scrolls in place, only when it is too long to show whole: drawn twice
-/// with a gap and crawled one copy-plus-gap leftwards, so the trailing copy lands exactly where the
-/// first started and the reset can't be seen. A pass waits `startDelay`, crawls, then rests five
-/// seconds. With `enabled` off (or Reduce Motion on) it is a plain truncated line.
+/// Keep punctuation outside the buttons. A linked band name may itself contain a comma or "&".
+struct PlayerArtistSegment {
+    let text: String
+    let artist: ArtistCredit.Reference?
+
+    static func line(for song: Song) -> [Self] {
+        let text = song.artist
+        var parts: [Self] = []
+        var cursor = text.startIndex
+        func append(_ range: Range<String.Index>, id: String?) {
+            if cursor < range.lowerBound {
+                parts.append(Self(text: String(text[cursor..<range.lowerBound]), artist: nil))
+            }
+            let name = String(text[range])
+            parts.append(Self(text: name, artist: .init(name: name, browseId: id)))
+            cursor = range.upperBound
+        }
+
+        // Source runs carry the original identities, even when a joiner is a localized word.
+        for credit in song.artists where !credit.name.isEmpty {
+            if let range = text.range(of: credit.name, options: .caseInsensitive, range: cursor..<text.endIndex) {
+                append(range, id: credit.browseId)
+            }
+        }
+        if parts.isEmpty {
+            // Plain bylines and older saved queues only have a page ID for the lead artist.
+            let separator = #/\s*[,，•·・、]\s*|\s+[&＆]\s+/#
+            var start = text.startIndex
+            func appendName(until end: String.Index) {
+                let name = text[start..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty, let range = text.range(of: name, range: start..<end) else { return }
+                append(range, id: parts.isEmpty && song.artists.isEmpty ? song.artistId : nil)
+            }
+            for cut in text.matches(of: separator) {
+                appendName(until: cut.range.lowerBound)
+                start = cut.range.upperBound
+            }
+            appendName(until: text.endIndex)
+        }
+        if cursor < text.endIndex { parts.append(Self(text: String(text[cursor...]), artist: nil)) }
+        return parts
+    }
+}
+
+/// Draw two copies of an overflowing line so its text and tap targets scroll as one.
 struct PlayerMarqueeText: View {
     let text: String
     var font: Font
@@ -930,6 +971,8 @@ struct PlayerMarqueeText: View {
     var enabled = true
     var startDelay: TimeInterval = 0
     var onOverflowChange: (Bool) -> Void = { _ in }
+    var credits: [PlayerArtistSegment] = []
+    var onArtist: ((ArtistCredit.Reference) -> Void)?
 
     static let pointsPerSecond: CGFloat = 26
     static let gap: CGFloat = 48
@@ -937,102 +980,88 @@ struct PlayerMarqueeText: View {
     static let artistStagger: TimeInterval = 3
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppSettings.self) private var settings
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
-    @State private var offset: CGFloat = 0
+    @State private var started = Date()
 
     private var overflowing: Bool { textWidth > boxWidth + 0.5 && boxWidth > 0 }
-    private var scrolls: Bool { enabled && !reduceMotion && overflowing }
+    private var scrolls: Bool { enabled && !reduceMotion && !settings.reduceAnimation && overflowing }
 
     var body: some View {
+        let moving = scrolls
+        let origin = started
         let travel = textWidth + Self.gap
-        let moved = max(0, -offset)
-        let remaining = max(0, travel - moved)
-        let leadingFade = scrolls ? min(max(min(moved, remaining) / 14, 0), 1) : 0
-        let fadeTrailing = overflowing && (scrolls || enabled == false || reduceMotion)
-
         Text(text)
             .font(font)
             .lineLimit(1)
             .hidden()
             .overlay(alignment: .leading) {
-                HStack(spacing: Self.gap) {
-                    line
-                    if scrolls { line }
-                }
-                .fixedSize()
-                .offset(x: scrolls ? offset : 0)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .opacity(scrolls ? 1 : 0)
-            }
-            .overlay(alignment: .leading) {
-                if !scrolls {
-                    Text(text)
-                        .font(font)
-                        .foregroundStyle(color)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-            }
-            .mask {
-                if fadeTrailing {
-                    HStack(spacing: 0) {
-                        if leadingFade > 0.01 {
-                            LinearGradient(
-                                colors: [.black.opacity(1 - leadingFade), .black],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                            .frame(width: 12)
-                        }
-                        Rectangle().fill(.black)
-                        LinearGradient(
-                            colors: [.black, .clear],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: 18)
+                TimelineView(.animation(paused: !moving)) { context in
+                    let elapsed = max(0, context.date.timeIntervalSince(origin) - startDelay)
+                    let duration = Double(travel / Self.pointsPerSecond)
+                    let phase = elapsed.truncatingRemainder(dividingBy: duration + Self.rest)
+                    let moved = moving && phase < duration ? CGFloat(phase) * Self.pointsPerSecond : 0
+                    HStack(spacing: Self.gap) {
+                        line
+                        if moving { line }
                     }
-                } else {
-                    Rectangle().fill(.black)
+                    .fixedSize()
+                    .offset(x: -moved)
+                    .frame(width: boxWidth, alignment: .leading)
+                    .mask { fade(moved: moved, travel: travel) }
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
             .background {
-                GeometryReader { proxy in
-                    Color.clear.onAppear { boxWidth = proxy.size.width }
-                        .onChange(of: proxy.size.width) { _, width in boxWidth = width }
-                }
-            }
-            .background {
-                Text(text).font(font).lineLimit(1).fixedSize().hidden()
-                    .background(GeometryReader { proxy in
-                        Color.clear.onAppear { textWidth = proxy.size.width }
-                            .onChange(of: proxy.size.width) { _, width in textWidth = width }
-                    })
+                line.fixedSize().hidden().allowsHitTesting(false)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
             }
             .clipped()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(text)
-            .onChange(of: overflowing, initial: true) { _, value in onOverflowChange(value) }
-            .task(id: "\(text)|\(scrolls)|\(textWidth)|\(startDelay)") {
-                offset = 0
-                guard scrolls else { return }
-                let travel = textWidth + Self.gap
-                let duration = max(Double(travel / Self.pointsPerSecond), 0.4)
-                try? await Task.sleep(for: .seconds(startDelay))
-                while !Task.isCancelled {
-                    withAnimation(.linear(duration: duration)) { offset = -travel }
-                    try? await Task.sleep(for: .seconds(duration))
-                    guard !Task.isCancelled else { return }
-                    var instant = Transaction()
-                    instant.disablesAnimations = true
-                    withTransaction(instant) { offset = 0 }
-                    try? await Task.sleep(for: .seconds(Self.rest))
-                }
+            .contentShape(Rectangle())
+            .accessibilityRepresentation {
+                if onArtist != nil { line } else { Text(text) }
             }
+            .onChange(of: overflowing, initial: true) { _, value in onOverflowChange(value) }
+            .onChange(of: "\(text)|\(moving)|\(textWidth)|\(startDelay)") { _, _ in started = Date() }
     }
 
+    @ViewBuilder
     private var line: some View {
-        Text(text).font(font).foregroundStyle(color).lineLimit(1).fixedSize()
+        if let onArtist {
+            HStack(spacing: 0) {
+                ForEach(Array(credits.enumerated()), id: \.offset) { index, segment in
+                    if let artist = segment.artist {
+                        Button { onArtist(artist) } label: {
+                            Text(verbatim: segment.text).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(.isLink)
+                        .accessibilityIdentifier(index == 0 ? "nowPlaying.artist" : "nowPlaying.artist.\(index)")
+                    } else {
+                        Text(verbatim: segment.text).accessibilityHidden(true)
+                    }
+                }
+            }
+            .font(font).foregroundStyle(color).lineLimit(1)
+        } else {
+            Text(text).font(font).foregroundStyle(color).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private func fade(moved: CGFloat, travel: CGFloat) -> some View {
+        if overflowing {
+            let leading = min(max(min(moved, travel - moved) / 14, 0), 1)
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(1 - leading), .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 12)
+                Rectangle().fill(.black)
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 18)
+            }
+        } else {
+            Rectangle().fill(.black)
+        }
     }
 }

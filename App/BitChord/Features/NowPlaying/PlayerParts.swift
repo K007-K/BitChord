@@ -82,7 +82,7 @@ enum PlayerPlaybackOrigin {
 
 // MARK: - Credits
 
-/// Title and artist, the heart, and the menu. The title opens the album and the artist the artist,
+/// Title and artists, the heart, and the menu. The title opens the album and each artist opens their page
 /// when YouTube gave ids for them. Liking is about this song, so it sits by the credits; guests
 /// get nothing to tap, and neither does a local file, which has no YouTube identity to rate.
 struct PlayerCredits: View {
@@ -97,6 +97,7 @@ struct PlayerCredits: View {
     @Environment(AppModel.self) private var app
     @Environment(AppRouter.self) private var router
     @State private var titleOverflowing = false
+    @State private var pendingArtist: String?
 
     var body: some View {
         let creditFont: Font = controlScale > 1 ? .system(size: creditSize * controlScale) : .title3
@@ -117,16 +118,20 @@ struct PlayerCredits: View {
                 .contentShape(Rectangle())
                 .onTapGesture { open(song.albumId) }
                 .accessibilityAddTraits(song.albumId == nil ? [] : .isLink)
-                PlayerMarqueeText(text: song.artist, font: compact ? .subheadline.weight(.medium) : creditFont.weight(.medium),
-                            color: .white.opacity(0.55), enabled: !compact,
-                            startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0)
-                    .contentShape(Rectangle())
-                    .onTapGesture { open(song.artistId) }
-                    .accessibilityAddTraits(song.artistId == nil ? [] : .isLink)
-                    .accessibilityIdentifier("nowPlaying.artist")
+                PlayerMarqueeText(
+                    text: song.artist, font: compact ? .subheadline.weight(.medium) : creditFont.weight(.medium),
+                    color: .white.opacity(0.55), enabled: !compact,
+                    startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0,
+                    credits: PlayerArtistSegment.line(for: song), onArtist: openArtist
+                )
+                .task(id: pendingArtist) {
+                    guard let name = pendingArtist else { return }
+                    await resolveArtist(named: name)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .id("\(song.title)\u{1F}\(song.artist)")
+            .onChange(of: song.videoId) { _, _ in pendingArtist = nil }
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.3), value: "\(song.title)\u{1F}\(song.artist)")
             if app.accounts.isSignedIn && song.localUri == nil {
@@ -144,6 +149,41 @@ struct PlayerCredits: View {
             PlayerMenuButton(model: model)
         }
         .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight * controlScale)
+    }
+
+    private func openArtist(_ artist: ArtistCredit.Reference) {
+        Haptics.shared.play(.tap)
+        if let id = artist.browseId, !id.isEmpty {
+            pendingArtist = nil
+            let seed = BrowseItem(browseId: id, title: artist.name, subtitle: L10n.artist, thumbnailUrl: nil, type: .artist)
+            router.nowPlaying.close()
+            router.open(.artist(browseId: id, seed: seed))
+        } else {
+            pendingArtist = artist.name
+        }
+    }
+
+    /// A fuzzy search hit can be another artist entirely. Only accept the credited name.
+    private func resolveArtist(named name: String) async {
+        defer { if !Task.isCancelled && pendingArtist == name { pendingArtist = nil } }
+        do {
+            let results = try await app.repository.search(query: name, filter: .artists)
+            guard !Task.isCancelled, router.nowPlaying.isPresented, player.currentSong?.videoId == song.videoId else { return }
+            for case .browse(let artist) in results where artist.type == .artist && !artist.browseId.isEmpty {
+                if artist.title.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(name) == .orderedSame {
+                    router.nowPlaying.close()
+                    router.open(.item(artist))
+                    return
+                }
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            DebugLog.w("PlayerCredits", "Artist page lookup failed", error: error)
+        }
+        guard router.nowPlaying.isPresented, player.currentSong?.videoId == song.videoId else { return }
+        player.notice = QueueNotice(message: L10n.couldntFind(name), symbol: nil)
     }
 
     private func open(_ browseId: String?) {
