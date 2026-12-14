@@ -195,6 +195,7 @@ private struct SpotifyAccountSection: View {
 
     private var status: String {
         if webConnected { return L10n.connected }
+        guard account.configuredClientID != nil else { return L10n.spotifyReadAccess }
         if account.failure == .storage { return L10n.tr("spotify_keychain") }
         if account.failure == .expired { return L10n.tr("spotify_expired") }
         if !account.connected { return L10n.spotifyReadAccess }
