@@ -1,5 +1,6 @@
 import BitChordCore
 import SwiftUI
+import Theming
 import UIKit
 
 /// Where a track goes: one of the account's playlists, or a new one (ports
@@ -414,6 +415,9 @@ struct EditPlaylistSheet: View {
     let playlist: UserPlaylist
     let listener: String
 
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var original: PlaylistMetadata?
@@ -471,7 +475,7 @@ struct EditPlaylistSheet: View {
                             .font(CollectionsType.body)
                             .lineLimit(3...8)
                             .padding(12)
-                            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 11))
+                            .background { PlaylistControlBackground(shape: RoundedRectangle(cornerRadius: 11)) }
                             .padding(.horizontal, 22)
                             .padding(.vertical, 8)
                             .accessibilityIdentifier("playlist.description")
@@ -498,6 +502,19 @@ struct EditPlaylistSheet: View {
             }
         }
         .disabled(saving)
+        .environment(\.playlistEditorGlass, true)
+        .presentationCornerRadius(26)
+        .presentationBackground {
+            if colorScheme == .dark {
+                ArtworkPaletteReader(artwork: playlist.thumbnailUrl) { palette in
+                    PlayerSheetGlassBackdrop(tintWash: palette.wash.color)
+                }
+            } else if reduceTransparency || settings.reduceDynamicBlur {
+                Color(.systemBackground)
+            } else {
+                Rectangle().fill(.thinMaterial)
+            }
+        }
         .interactiveDismissDisabled(saving)
         .task(id: loadAttempt) {
             loadFailed = false
@@ -583,7 +600,7 @@ private struct PrivacyPill: View {
             .padding(.leading, 11)
             .padding(.trailing, 14)
             .padding(.vertical, 7)
-            .background(selected ? Color.primary : Color(.secondarySystemFill), in: Capsule())
+            .background { PlaylistControlBackground(shape: Capsule(), selected: selected) }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

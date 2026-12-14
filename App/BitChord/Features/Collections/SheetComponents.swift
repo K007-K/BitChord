@@ -186,6 +186,27 @@ struct TintedSheetBackground: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var playlistEditorGlass = false
+}
+
+/// The editor shares controls with the solid New playlist sheet.
+struct PlaylistControlBackground<S: InsettableShape>: View {
+    let shape: S
+    var selected = false
+    @Environment(\.playlistEditorGlass) private var glass
+
+    var body: some View {
+        if selected {
+            shape.fill(Color.primary)
+        } else if glass {
+            Color.clear.liquidGlassSurface(in: shape, interactive: false)
+        } else {
+            shape.fill(Color(.secondarySystemFill))
+        }
+    }
+}
+
 /// A rounded name field (Common.kt's PillTextField as the playlist forms use it).
 struct PillNameField: View {
     let placeholder: String
@@ -216,7 +237,7 @@ struct PillNameField: View {
             }
         }
         .padding(12)
-        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background { PlaylistControlBackground(shape: RoundedRectangle(cornerRadius: 11, style: .continuous)) }
         .padding(.horizontal, 22)
         .padding(.vertical, verticalPadding)
     }
