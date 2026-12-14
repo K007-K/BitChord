@@ -6,6 +6,64 @@ import SwiftUI
 
 private let localMusicViewLog = Logger(subsystem: "com.music.bitchord", category: "LocalMusicView")
 
+// MARK: - Shared folder appearance
+
+struct FolderBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        ZStack {
+            LinearGradient(
+                stops: dark ? [
+                    .init(color: Color(white: 0.14), location: 0),
+                    .init(color: Color(white: 0.08), location: 0.28),
+                    .init(color: Color(white: 0.03), location: 0.56),
+                    .init(color: Color.black, location: 0.82),
+                ] : [
+                    .init(color: Color(white: 0.90), location: 0),
+                    .init(color: Color(white: 0.96), location: 0.34),
+                    .init(color: Color.white, location: 0.78),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            GeometryReader { proxy in
+                RadialGradient(
+                    stops: dark ? [
+                        .init(color: Color.white.opacity(0.06), location: 0),
+                        .init(color: Color.clear, location: 1),
+                    ] : [
+                        .init(color: Color.white.opacity(0.65), location: 0),
+                        .init(color: Color.clear, location: 1),
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.18),
+                    startRadius: 12,
+                    endRadius: max(240, proxy.size.width * 0.72)
+                )
+                .frame(width: proxy.size.width, height: max(320, proxy.size.height * 0.52))
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct FolderCoverStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppSettings.self) private var settings
+
+    func body(content: Content) -> some View {
+        let dark = colorScheme == .dark
+        let cardTint = dark ? Color(white: 0.08).opacity(0.84) : Color.white.opacity(0.65)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        content
+            .foregroundStyle(Color.secondary.opacity(dark ? 0.78 : 0.65))
+            .liquidGlassSurface(in: shape, interactive: false, tint: cardTint, reduceBlur: settings.reduceDynamicBlur)
+            .shadow(color: .black.opacity(dark ? 0.48 : 0.10), radius: 18, y: 10)
+            .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Shared folder controls
 
 struct FolderSearchToggle: View {
@@ -199,7 +257,6 @@ struct LocalMusicView: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     init(title: String, subtitle: String? = nil, browseId: String, songs: [Song],
@@ -284,7 +341,7 @@ struct LocalMusicView: View {
             }
         }
         .animation(.snappy(duration: 0.25), value: state.isSelecting)
-        .background { localBackdrop }
+        .background { FolderBackdrop() }
         .navigationTitle(showNavTitle || state.isSelecting || state.inDrillDown ? title : "")
         #if DEBUG
         .task(id: songs.count) { applyDebugTargets(listing) }
@@ -568,45 +625,7 @@ struct LocalMusicView: View {
         )
     }
 
-    // MARK: - Monochrome Black & White Gradient Backdrop + Hero + Tabs + Content
-
-    /// Stable monochrome black-and-white gradient so folder pages never wash out or shift colors.
-    @ViewBuilder
-    private var localBackdrop: some View {
-        let dark = colorScheme == .dark
-        ZStack {
-            LinearGradient(
-                stops: dark ? [
-                    .init(color: Color(white: 0.14), location: 0),
-                    .init(color: Color(white: 0.08), location: 0.28),
-                    .init(color: Color(white: 0.03), location: 0.56),
-                    .init(color: Color.black, location: 0.82),
-                ] : [
-                    .init(color: Color(white: 0.90), location: 0),
-                    .init(color: Color(white: 0.96), location: 0.34),
-                    .init(color: Color.white, location: 0.78),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            GeometryReader { proxy in
-                RadialGradient(
-                    stops: dark ? [
-                        .init(color: Color.white.opacity(0.06), location: 0),
-                        .init(color: Color.clear, location: 1),
-                    ] : [
-                        .init(color: Color.white.opacity(0.65), location: 0),
-                        .init(color: Color.clear, location: 1),
-                    ],
-                    center: UnitPoint(x: 0.5, y: 0.18),
-                    startRadius: 12,
-                    endRadius: max(240, proxy.size.width * 0.72)
-                )
-                .frame(width: proxy.size.width, height: max(320, proxy.size.height * 0.52))
-            }
-        }
-        .ignoresSafeArea()
-    }
+    // MARK: - Folder header, tabs and content
 
     private var heroSymbol: String {
         switch browseId {
@@ -626,25 +645,17 @@ struct LocalMusicView: View {
 
     private func heroHeader(listing: LocalMusicListing, containerSize: CGSize) -> some View {
         let sleeveSize = heroSleeveSize(for: containerSize)
-        let dark = colorScheme == .dark
-        let cardTint = dark ? Color(white: 0.08).opacity(0.84) : Color.white.opacity(0.65)
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let queue = listing.songs.isEmpty ? listing.sorted : listing.songs
         let playtime = listing.sorted.playtime
         let countText = L10n.trackCountPlural(listing.sorted.count)
         let meta = [countText, playtime].compactMap { $0 }.joined(separator: " · ")
 
         return VStack(spacing: 0) {
-            ZStack {
-                Image(systemName: heroSymbol)
-                    .font(.system(size: sleeveSize * 0.34, weight: .bold))
-                    .foregroundStyle(Color.secondary.opacity(dark ? 0.78 : 0.65))
-            }
-            .frame(width: sleeveSize, height: sleeveSize)
-            .liquidGlassSurface(in: shape, interactive: false, tint: cardTint, reduceBlur: settings.reduceDynamicBlur)
-            .shadow(color: .black.opacity(dark ? 0.48 : 0.10), radius: 18, y: 10)
-            .padding(.top, 8)
-            .accessibilityHidden(true)
+            Image(systemName: heroSymbol)
+                .font(.system(size: sleeveSize * 0.34, weight: .bold))
+                .frame(width: sleeveSize, height: sleeveSize)
+                .modifier(FolderCoverStyle())
+                .padding(.top, 8)
 
             Text(title)
                 .font(CollectionsType.headline)

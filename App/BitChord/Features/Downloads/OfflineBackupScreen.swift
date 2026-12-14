@@ -188,7 +188,6 @@ struct OfflineBackupScreen: View {
 private struct CachedSongsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(AppSettings.self) private var settings
     @State private var sortedRows = ViewMemo<CacheSortInput, [CachedRow]>()
@@ -240,6 +239,7 @@ private struct CachedSongsPage: View {
         }
         .frame(maxWidth: 760)
         .frame(maxWidth: .infinity)
+        .background { FolderBackdrop() }
         .navigationTitle(group?.title ?? (showNavTitle ? DownloadsText.offlineBackup : ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -459,26 +459,18 @@ private struct CachedSongsPage: View {
     }
 
     private var folderHeader: some View {
-        let dark = colorScheme == .dark
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return VStack(spacing: 0) {
-            shape.fill(LinearGradient(colors: dark ? [Color(white: 0.16), Color(white: 0.115)]
-                                                   : [Color(white: 0.95), Color(white: 0.88)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay { shape.strokeBorder(.primary.opacity(0.13), lineWidth: 1) }
-                .overlay {
-                    GeometryReader { proxy in
-                        CacheStorageMark()
-                            .foregroundStyle(Color(white: dark ? 0.4 : 0.57))
-                            .frame(width: proxy.size.width * 0.30)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
-                .aspectRatio(1, contentMode: .fit)
-                .containerRelativeFrame(.horizontal) { width, _ in
-                    min(width * 0.76, verticalSizeClass == .compact ? 140 : 310)
-                }
-                .accessibilityHidden(true)
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                CacheStorageMark()
+                    .frame(width: proxy.size.width * 0.30)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .containerRelativeFrame(.horizontal) { width, _ in
+                min(width * 0.76, verticalSizeClass == .compact ? 140 : 310)
+            }
+            .modifier(FolderCoverStyle())
+
             Text(DownloadsText.offlineBackup)
                 .font(CollectionsType.headline)
                 .accessibilityAddTraits(.isHeader)
