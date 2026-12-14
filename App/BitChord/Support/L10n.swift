@@ -562,6 +562,7 @@ enum L10n {
     static var exportData: String { tr("export_data") }
     /// Settings and listening history, as one JSON file
     static var exportDataSubtitle: String { tr("export_data_subtitle") }
+    static var exportToFiles: String { tr("export_to_files") }
     /// Export failed: %1$s
     static func exportFailed(_ a1: String) -> String { String(format: tr("export_failed"), locale: LanguageBundle.locale, a1) }
     /// Exported settings and %1$s

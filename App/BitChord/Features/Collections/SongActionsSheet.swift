@@ -9,6 +9,7 @@ import Playback
 import PlaybackPolicy
 import SwiftUI
 import Theming
+import UniformTypeIdentifiers
 
 private let songMenuQualityLog = Logger(subsystem: "com.music.bitchord", category: "DownloadQuality")
 
@@ -709,6 +710,7 @@ struct SongDownloadRowState {
     let value: String?
     let tint: Color?
     let accent: Color
+    var isSaved = false
     let action: () -> Void
 
     @MainActor
@@ -752,6 +754,7 @@ struct SongDownloadRowState {
                     value: L10n.delete,
                     tint: accent,
                     accent: accent,
+                    isSaved: true,
                     action: { service.deleteDownload(song.videoId) }
                 )
             } else if !isOffline {
@@ -777,20 +780,96 @@ struct SongDownloadRow: View {
     let accent: Color
 
     @Environment(AppModel.self) private var model
+    @State private var document: DownloadedAudioDocument?
+    @State private var exporting = false
+    @State private var exportError: String?
 
     var body: some View {
         let store = CollectionsStore.shared(for: model)
-        if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent, store: store) {
-            FrostedMenuRow(
-                symbol: row.symbol,
-                label: row.label,
-                value: row.value,
-                tint: row.tint,
-                valueColor: row.accent,
-                identifier: "songActions.download",
-                action: row.action
-            )
+        VStack(spacing: 0) {
+            if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent, store: store) {
+                FrostedMenuRow(
+                    symbol: row.symbol,
+                    label: row.label,
+                    value: row.value,
+                    tint: row.tint,
+                    valueColor: row.accent,
+                    identifier: "songActions.download",
+                    action: row.action
+                )
+                if row.isSaved, model.downloadLibrary.records[song.videoId]?.origin == .download {
+                    FrostedMenuRow(symbol: "square.and.arrow.up", label: L10n.exportToFiles,
+                                   identifier: "songActions.exportToFiles", action: exportSong)
+                }
+            }
         }
+        .fileExporter(isPresented: $exporting, document: document,
+                      contentTypes: document.map { [$0.type] } ?? [],
+                      defaultFilename: document?.filename) { result in
+            document = nil
+            if case .failure(let error) = result { report(error) }
+        } onCancellation: {
+            document = nil
+        }
+        .alert(L10n.exportToFiles, isPresented: Binding(
+            get: { exportError != nil },
+            set: { if !$0 { exportError = nil } }
+        )) {
+            Button(L10n.done, role: .cancel) {}
+        } message: {
+            Text(exportError ?? "")
+        }
+    }
+
+    private func exportSong() {
+        let library = model.downloadLibrary
+        do {
+            guard library.records[song.videoId]?.origin == .download,
+                  let url = library.savedFileURL(for: song.videoId),
+                  url.resolvingSymlinksInPath().deletingLastPathComponent().standardizedFileURL
+                    == library.store.tracksDirectory.resolvingSymlinksInPath().standardizedFileURL else {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
+            document = try DownloadedAudioDocument(song: song, url: url)
+            exporting = true
+        } catch {
+            report(error)
+        }
+    }
+
+    private func report(_ error: Error) {
+        guard !(error is CancellationError), (error as? CocoaError)?.code != .userCancelled else { return }
+        DebugLog.w("Downloads", "Audio export failed (\((error as NSError).code))")
+        exportError = L10n.exportFailed(error.localizedDescription)
+    }
+}
+
+/// Gives Files the original tagged audio without decoding it or loading the track into view state.
+private struct DownloadedAudioDocument: FileDocument {
+    static let readableContentTypes: [UTType] = []
+    static let writableContentTypes: [UTType] = [.audio]
+
+    let url: URL
+    let type: UTType
+    let filename: String
+
+    init(song: Song, url: URL) throws {
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0,
+              let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .audio) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.url = url
+        self.type = type
+        filename = DownloadStore.fileName(for: song, extension: url.pathExtension)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        try FileWrapper(url: url, options: [])
     }
 }
 

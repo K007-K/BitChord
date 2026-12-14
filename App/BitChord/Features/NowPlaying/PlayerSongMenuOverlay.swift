@@ -369,7 +369,6 @@ private struct PlayerSongMenuOverlay: View {
         let offersVersion = !player.isInParty && !isOffline
         let hasVersionGroup = quality != nil || offersVersion
 
-        let downloadRow = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: .white, store: store)
         let specs = loader.resolvedAudioSpecs(for: song, downloadLibrary: app.downloadLibrary)
 
         if hasQuickActions {
@@ -402,17 +401,7 @@ private struct PlayerSongMenuOverlay: View {
         FrostedMenuRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "songActions.addToQueue") {
             onRequestDismiss(false) { player.addToQueue([song]) }
         }
-        if let downloadRow {
-            FrostedMenuRow(
-                symbol: downloadRow.symbol,
-                label: downloadRow.label,
-                value: downloadRow.value,
-                tint: downloadRow.tint,
-                valueColor: downloadRow.accent,
-                identifier: "songActions.download",
-                action: downloadRow.action
-            )
-        }
+        SongDownloadRow(song: song, isOffline: isOffline, accent: .white)
         if loader.inCache {
             FrostedMenuRow(symbol: "trash", label: "Remove from cache", identifier: "songActions.removeFromCache") {
                 onRequestDismiss(false) {
