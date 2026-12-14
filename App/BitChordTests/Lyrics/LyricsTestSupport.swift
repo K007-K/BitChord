@@ -49,12 +49,13 @@ let lyricsHandoverLines: [LyricLine] = [
 /// Hosts the panel the way Now Playing does, with the safe area out of the way so the panel's top
 /// is `panelTop` in the window.
 @MainActor
-func hostLyricsPanel(lines: [LyricLine], clock: LyricFrameClock, settings: AppSettings, panelTop: CGFloat = 120) -> UIHostingController<some View> {
+func hostLyricsPanel(lines: [LyricLine], clock: LyricFrameClock, settings: AppSettings, panelTop: CGFloat = 120, isPlaying: Bool = false, controlsOpen: Bool = true) -> UIHostingController<some View> {
     renderLyricsView(
         VStack(spacing: 0) {
             Color.clear.frame(height: panelTop)
             LyricsPanelContent(lines: lines, subLines: nil, looking: false, trackKey: "t", clock: clock,
-                               isPlaying: false, translation: LyricsTranslationController(), onSeek: { _ in })
+                               isPlaying: isPlaying, translation: LyricsTranslationController(), onSeek: { _ in })
+                .environment(\.lyricsPanelChrome, LyricsPanelChrome(controlsOpen: controlsOpen))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Color.clear.frame(height: 300)
         }
