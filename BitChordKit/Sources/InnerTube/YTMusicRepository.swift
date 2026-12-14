@@ -903,6 +903,39 @@ public final class YTMusicRepository: Sendable {
         try await call("playlist:remove") { try await self.client.removeFromPlaylist(playlistId: playlistId, entries: entries) }
     }
 
+    public func playlistMetadata(playlistId: String) async throws -> PlaylistMetadata {
+        do {
+            return try await call("playlist:details") {
+                let page = try await self.client.browse("VL" + playlistId.removingPrefix("VL"))
+                guard let metadata = InnerTubeParser.parsePlaylistMetadata(page, playlistId: playlistId) else {
+                    throw InnerTubeError.missingData("No editable playlist header")
+                }
+                return metadata
+            }
+        } catch {
+            // Treat a cancelled transport as a dismissed editor, even when it reports a URL error.
+            try Task.checkCancellation()
+            throw error
+        }
+    }
+
+    public func updatePlaylist(playlistId: String, from original: PlaylistMetadata, to draft: PlaylistMetadata) async throws {
+        do {
+            try await call("playlist:edit") {
+                try await self.client.updatePlaylist(
+                    playlistId: playlistId,
+                    title: draft.title == original.title ? nil : draft.title,
+                    description: draft.description == original.description ? nil : draft.description,
+                    privacy: draft.privacy == original.privacy ? nil : draft.privacy
+                )
+            }
+        } catch {
+            // Treat a cancelled transport as a dismissed editor, even when it reports a URL error.
+            try Task.checkCancellation()
+            throw error
+        }
+    }
+
     public func renamePlaylist(playlistId: String, title: String) async throws {
         try await call("playlist:rename") { try await self.client.renamePlaylist(playlistId: playlistId, title: title) }
     }

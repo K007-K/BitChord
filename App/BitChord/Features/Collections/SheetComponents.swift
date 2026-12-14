@@ -3,7 +3,7 @@ import SwiftUI
 import Theming
 
 // The furniture the three sheets share (ui/components/SongActionsSheet.kt's ActionRow,
-// SheetTrackHeader, SheetHeading and TintedSheet; PlaylistPickerSheet.kt's RenamePlaylistForm), so
+// SheetTrackHeader, SheetHeading and TintedSheet), so
 // the song menu, the release menu and the playlist picker read as one control.
 
 /// One line of a sheet's menu (SongActionsSheet.kt's ActionRow). `tint` is for an icon that
@@ -123,7 +123,7 @@ struct SheetDivider: View {
     }
 }
 
-/// A panel's title row with a back button (the sleep-timer, new-playlist and rename panels).
+/// A panel's title row with a back button (such as the sleep timer).
 struct SheetPanelHeader: View {
     let title: String
     var subtitle: String?
@@ -192,6 +192,7 @@ struct PillNameField: View {
     @Binding var text: String
     var focused: FocusState<Bool>.Binding
     var showsClear = true
+    var verticalPadding: CGFloat = 16
     let onSubmit: () -> Void
 
     var body: some View {
@@ -217,56 +218,7 @@ struct PillNameField: View {
         .padding(12)
         .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .padding(.horizontal, 22)
-        .padding(.vertical, 16)
-    }
-}
-
-/// The rename panel of the release menu, which swaps itself in rather than opening a dialog over
-/// the sheet (PlaylistPickerSheet.kt's RenamePlaylistForm).
-struct RenamePlaylistForm: View {
-    let playlist: UserPlaylist
-    let onBack: () -> Void
-    let onRename: (String) -> Void
-
-    @State private var name: String
-    @FocusState private var focused: Bool
-
-    init(playlist: UserPlaylist, onBack: @escaping () -> Void, onRename: @escaping (String) -> Void) {
-        self.playlist = playlist
-        self.onBack = onBack
-        self.onRename = onRename
-        _name = State(initialValue: playlist.title)
-    }
-
-    private var canSave: Bool {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty && name != playlist.title
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            SheetPanelHeader(title: L10n.renamePlaylist, onBack: onBack)
-            SheetDivider()
-            PillNameField(placeholder: L10n.playlistName, text: $name, focused: $focused, showsClear: false, onSubmit: submit)
-            Button(action: submit) {
-                Text(L10n.saveName).font(CollectionsType.title).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(MonochromeCapsuleButtonStyle(horizontalPadding: 20, verticalPadding: 14))
-            .disabled(!canSave)
-            .padding(.horizontal, 22)
-            .accessibilityIdentifier("playlist.saveName")
-            Spacer(minLength: 28)
-        }
-        // The form exists to be typed into.
-        .onAppear { focused = true }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("sheet.renamePlaylist")
-    }
-
-    private func submit() {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        focused = false
-        onRename(name)
+        .padding(.vertical, verticalPadding)
     }
 }
 

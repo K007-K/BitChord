@@ -625,13 +625,65 @@ final class CollectionsStore {
         }
     }
 
+    /// Recheck the active profile and ownership on both sides of a network request.
+    private func editor(for playlist: UserPlaylist, listener: String) throws -> any PlaylistEditing {
+        guard service.isSignedIn, service.listenerKey == listener,
+              editablePlaylist(playlist.browseId) != nil, let editor = service.playlistEditor else {
+            throw InnerTubeError.refused("Playlist is no longer editable by this profile")
+        }
+        return editor
+    }
+
+    func playlistMetadata(_ playlist: UserPlaylist, listener: String) async -> PlaylistMetadata? {
+        do {
+            let editor = try editor(for: playlist, listener: listener)
+            let metadata = try await editor.playlistMetadata(playlistId: playlist.playlistId)
+            try Task.checkCancellation()
+            _ = try self.editor(for: playlist, listener: listener)
+            return metadata
+        } catch {
+            if !(error is CancellationError) { collectionsLog.error("Could not load playlist details: \(error.localizedDescription)") }
+            return nil
+        }
+    }
+
+    func updatePlaylist(_ playlist: UserPlaylist, listener: String, from original: PlaylistMetadata,
+                        to draft: PlaylistMetadata) async -> Bool {
+        guard original != draft, !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        do {
+            let editor = try editor(for: playlist, listener: listener)
+            try await editor.updatePlaylist(playlistId: playlist.playlistId, from: original, to: draft)
+            _ = try self.editor(for: playlist, listener: listener)
+            if original.title != draft.title { applyPlaylistTitle(draft.title, to: playlist) }
+            if original.description != draft.description {
+                updatePage(playlist.browseId) { $0.description = draft.description }
+            }
+            libraryStale = true
+            return true
+        } catch {
+            if !(error is CancellationError) { collectionsLog.error("Could not update playlist: \(error.localizedDescription)") }
+            return false
+        }
+    }
+
     /// Renames a playlist and restates the name everywhere it is drawn: the picker, the library
     /// card, and its open page.
     func renamePlaylist(_ playlist: UserPlaylist, to title: String) async {
         guard service.isSignedIn else { return }
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != playlist.title else { return }
-        guard (try? await service.renamePlaylist(playlistId: playlist.playlistId, title: name)) != nil else { return }
+        let listener = service.listenerKey
+        do {
+            try await service.renamePlaylist(playlistId: playlist.playlistId, title: name)
+            guard listener == service.listenerKey else { return }
+            applyPlaylistTitle(name, to: playlist)
+            libraryStale = true
+        } catch {
+            collectionsLog.error("Could not rename playlist: \(error.localizedDescription)")
+        }
+    }
+
+    private func applyPlaylistTitle(_ name: String, to playlist: UserPlaylist) {
         playlists = playlists.map { entry in
             guard entry.playlistId == playlist.playlistId else { return entry }
             var renamed = entry
@@ -647,7 +699,6 @@ final class CollectionsStore {
             }
         }
         updatePage(playlist.browseId) { $0.title = name }
-        libraryStale = true
     }
 
     func deletePlaylist(_ playlist: UserPlaylist) async {

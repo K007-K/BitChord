@@ -966,8 +966,8 @@ public enum InnerTubeParser {
     /// "About the artist" on the web player.
     ///
     /// It arrives as its own shelf (`musicDescriptionShelfRenderer`) on a current-layout page, but
-    /// the field also turns up directly on the header on some responses, so both are tried. Absent
-    /// from a playlist page, which is why callers only surface it for albums and artists.
+    /// the field also turns up directly on the header on some responses, so both are tried. The
+    /// playlist editor reads only its own header in parsePlaylistMetadata.
     static func parseDescription(_ root: InnerTubeJSON) -> String? {
         let shelf = collectRenderers(root, "musicDescriptionShelfRenderer").first.o("description").runs()
         if !shelf.isBlankText { return shelf }
@@ -1226,6 +1226,31 @@ public enum InnerTubeParser {
     }
 
     private static let ownerIcons: Set<String> = ["DELETE", "EDIT"]
+
+    /// Read only the requested playlist's header. Suggestions and song menus can have their own descriptions.
+    static func parsePlaylistMetadata(_ root: InnerTubeJSON, playlistId: String) -> PlaylistMetadata? {
+        let editable = collectRenderers(root, "musicEditablePlaylistDetailHeaderRenderer").first
+        let editor = editable.o("editHeader").o("musicPlaylistEditHeaderRenderer")
+        if let id = editable.s("playlistId") ?? editor.s("playlistId"),
+           id.removingPrefix("VL") != playlistId.removingPrefix("VL") { return nil }
+        let header = headerRenderer(editable ?? root)
+        // A missing bookmark alone isn't enough evidence to allow editing.
+        guard editable != nil || collectRenderers(header, "menuNavigationItemRenderer").contains(where: {
+            ownerIcons.contains($0.o("icon").s("iconType") ?? "")
+        }) else { return nil }
+
+        func text(_ object: InnerTubeJSON?, _ key: String) -> String? {
+            if let raw = object.s(key) ?? object.o(key).s("simpleText") { return raw }
+            guard let value = object.o(key), value.a("runs") != nil else { return nil }
+            return value.runs()
+        }
+        guard let title = text(editor, "title") ?? text(header, "title"), !title.isBlankText else { return nil }
+        let shelf = header.o("description").o("musicDescriptionShelfRenderer")
+        let description = text(editor, "description") ?? text(shelf, "description") ?? text(header, "description")
+        let visibility = editor.s("privacy") ?? editable.s("privacy") ?? header.s("privacy")
+        return PlaylistMetadata(title: title, description: description ?? "",
+                                privacy: visibility.flatMap(PlaylistPrivacy.init(rawValue:)))
+    }
 
     /// The playlists the account can be asked to add a track to.
     ///
