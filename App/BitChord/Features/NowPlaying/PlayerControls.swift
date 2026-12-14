@@ -184,23 +184,6 @@ struct PlayerScrubberView: View {
     }
 }
 
-/// Three offset waves share the same crest and trough heights at both badge sizes.
-private struct LosslessWave: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for offset in [CGFloat(0), 19, 38] {
-            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                CGPoint(x: rect.minX + (x + offset) * rect.width / 100, y: rect.minY + y * rect.height / 54)
-            }
-            path.move(to: point(3, 30))
-            path.addCurve(to: point(16, 3), control1: point(6, 12), control2: point(10, 3))
-            path.addCurve(to: point(46, 51), control1: point(29, 3), control2: point(33, 51))
-            path.addCurve(to: point(59, 24), control1: point(52, 51), control2: point(56, 42))
-        }
-        return path.strokedPath(StrokeStyle(lineWidth: rect.width * 0.058, lineCap: .round))
-    }
-}
-
 /// Mirrored filled D shapes with the gap kept clear on glass.
 private struct DolbyBadge: Shape {
     func path(in rect: CGRect) -> Path {
@@ -230,7 +213,9 @@ struct PlayerQualityGlyph: View {
             case .dolbyAtmos:
                 DolbyBadge().frame(width: compact ? 10 : 13, height: compact ? 7 : 9)
             case .lossless, .hiResLossless, .upgrading:
-                LosslessWave().frame(width: compact ? 13 : 17, height: compact ? 7 : 9)
+                Image("ic_lossless")
+                    .resizable()
+                    .frame(width: 15, height: 8)
             case .highQuality, .mediumQuality, .dataSaver:
                 Image(systemName: "headphones").font(.caption2.weight(.semibold))
             }
