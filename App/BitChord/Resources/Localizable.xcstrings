@@ -11125,6 +11125,28 @@
         }
       }
     },
+    "cached_song_needs_connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to the internet to play this partial song."
+          }
+        }
+      }
+    },
+    "cached_song_partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial"
+          }
+        }
+      }
+    },
     "cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -100221,6 +100243,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "未知错误"
+          }
+        }
+      }
+    },
+    "unknown_source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown source"
           }
         }
       }

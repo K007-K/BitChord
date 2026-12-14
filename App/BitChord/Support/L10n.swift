@@ -222,6 +222,10 @@ enum L10n {
     static var brandAccount: String { tr("brand_account") }
     /// Buttons
     static var buttons: String { tr("buttons") }
+    /// Connect to the internet to play this partial song.
+    static var cachedSongNeedsConnection: String { tr("cached_song_needs_connection") }
+    /// Partial
+    static var cachedSongPartial: String { tr("cached_song_partial") }
     /// Cancel
     static var cancel: String { tr("cancel") }
     /// Cancel all
@@ -1937,6 +1941,8 @@ enum L10n {
     static var unknownArtist: String { tr("unknown_artist") }
     /// unknown error
     static var unknownError: String { tr("unknown_error") }
+    /// Unknown source
+    static var unknownSource: String { tr("unknown_source") }
     /// Unpin
     static var unpin: String { tr("unpin") }
     /// Unsubscribe

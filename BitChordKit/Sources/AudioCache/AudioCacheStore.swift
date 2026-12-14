@@ -78,6 +78,7 @@ actor AudioCacheStore {
         var contentLength: Int64?
         var mimeType: String?
         var contentType: String?
+        var origin: StreamOrigin?
         /// Sorted by start, never overlapping.
         var spans: [AudioCacheSpan] = []
         var fd: Int32 = -1
@@ -138,6 +139,8 @@ actor AudioCacheStore {
         var contentLength: Int64?
         var mimeType: String?
         var contentType: String?
+        // Optional to keep existing indexes readable. Never persist request URLs or headers.
+        var origin: String?
         var spans: [SpanRecord]
     }
 
@@ -197,6 +200,7 @@ actor AudioCacheStore {
             fresh.contentLength = entry.contentLength
             fresh.mimeType = entry.mimeType
             fresh.contentType = entry.contentType
+            fresh.origin = entry.origin
             fresh.spans = entry.spans
             fresh.dirty = entry.dirty
             loaded[entry.key] = fresh
@@ -353,17 +357,40 @@ actor AudioCacheStore {
         return found.sorted { ($0.contentLength, $0.key) < ($1.contentLength, $1.key) }
     }
 
+    /// Count every committed span, including ranges after a gap left by seeking or eviction.
+    func inventory() async throws -> [CachedAudioFile] {
+        await ensureLoaded()
+        do {
+            return try entries.values.compactMap { entry in
+                try Task.checkCancellation()
+                guard !entry.spans.isEmpty else { return nil }
+                return CachedAudioFile(key: entry.key, origin: entry.origin, bytes: entry.cachedBytes,
+                                       isComplete: completeLength(entry) != nil)
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            TrackLog.w(Self.category, "could not read the audio cache inventory", error: error)
+            throw error
+        }
+    }
+
     /// Every rendition that is whole on disk, across all tracks.
     func completeRenditions() async -> [AudioCacheRendition] {
         await ensureLoaded()
         var found: [AudioCacheRendition] = []
         // One pass with the actor held: no hop per entry for playback's reads to queue behind.
         for (key, entry) in entries {
-            guard let length = entry.contentLength, length > 0,
-                  let opening = committedRuns(key).first, opening.lowerBound == 0, opening.upperBound >= length else { continue }
+            guard let length = completeLength(entry) else { continue }
             found.append(AudioCacheRendition(key: key, contentLength: length, cachedPrefix: length))
         }
         return found
+    }
+
+    private func completeLength(_ entry: Entry) -> Int64? {
+        guard let length = entry.contentLength, length > 0,
+              let opening = committedRuns(entry.key).first, opening.lowerBound == 0, opening.upperBound >= length else { return nil }
+        return length
     }
 
     /// Committed spans merged into contiguous runs.
@@ -671,6 +698,9 @@ actor AudioCacheStore {
         var gate: InitSegmentGate? = fetch.start == 0 ? InitSegmentGate() : nil
         do {
             for try await piece in source.stream(fetch.start..<fetch.requestEnd) {
+                if fetch.persist, entry?.origin == nil, entry?.generation == fetch.generation {
+                    entry?.origin = source.cacheOrigin
+                }
                 var ready = piece
                 if var held = gate {
                     let patch: (inout Data) -> Int = source.requiresYouTubeDurationFix
@@ -787,6 +817,7 @@ actor AudioCacheStore {
         entry.spans.insert(span, at: index)
         markDirty(entry, persistNow: true)
         remove(evicted: evictor.spanAdded(span))
+        NotificationCenter.default.post(name: AudioStreamCache.contentsDidChange, object: nil)
     }
 
     /// Fills `range` of `key` (skipping what is already there), for read-ahead and the analysis
@@ -839,6 +870,7 @@ actor AudioCacheStore {
     private func removeKey(_ key: AudioCacheKey) {
         guard let entry = entries.removeValue(forKey: key) else { return }
         for span in entry.spans { evictor.spanRemoved(span) }
+        if !entry.spans.isEmpty { NotificationCenter.default.post(name: AudioStreamCache.contentsDidChange, object: nil) }
         for fetch in fetches.values where fetch.key == key { fetch.persist = false }
         closeDescriptor(of: entry)
         try? FileManager.default.removeItem(at: dataURL(entry.base))
@@ -857,6 +889,8 @@ actor AudioCacheStore {
 
     /// Spans the evictor picked: out of the index, their blocks handed back to the file system.
     private func remove(evicted spans: [AudioCacheSpan]) {
+        guard !spans.isEmpty else { return }
+        defer { NotificationCenter.default.post(name: AudioStreamCache.contentsDidChange, object: nil) }
         for span in spans {
             guard let entry = entries[span.key], let index = entry.spans.firstIndex(where: { $0.start == span.start && $0.length == span.length }) else { continue }
             entry.spans.remove(at: index)
@@ -948,6 +982,7 @@ actor AudioCacheStore {
             contentLength: entry.contentLength,
             mimeType: entry.mimeType,
             contentType: entry.contentType,
+            origin: entry.origin?.rawValue,
             spans: entry.spans.map { SpanRecord(start: $0.start, length: $0.length, touched: $0.touched) }
         )
         do {
@@ -964,6 +999,7 @@ actor AudioCacheStore {
         let contentLength: Int64?
         let mimeType: String?
         let contentType: String?
+        let origin: StreamOrigin?
         let spans: [AudioCacheSpan]
         let dirty: Bool
     }
@@ -1004,7 +1040,8 @@ actor AudioCacheStore {
             described.insert(base)
             loaded.append(LoadedEntry(
                 key: record.key, base: base, contentLength: record.contentLength, mimeType: record.mimeType,
-                contentType: record.contentType, spans: spans, dirty: spans.count != record.spans.count
+                contentType: record.contentType, origin: record.origin.flatMap(StreamOrigin.init(rawValue:)),
+                spans: spans, dirty: spans.count != record.spans.count
             ))
         }
         for name in names where name.hasSuffix(".audio") && !described.contains(String(name.dropLast(6))) {

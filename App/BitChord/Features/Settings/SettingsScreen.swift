@@ -1,4 +1,5 @@
 import BitChordCore
+import Combine
 import Lyrics
 import Replay
 import Sources
@@ -128,6 +129,8 @@ struct SettingsScreen: View {
             #if DEBUG
             if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
                 query = presetQuery
+            } else if category == nil, SettingsDebugLaunch.takeCachedSongs() {
+                openingCachedSongs = true
             } else if category == nil, SettingsDebugLaunch.takeAbout() {
                 openingAbout = true
             }
@@ -142,7 +145,14 @@ struct SettingsScreen: View {
         .navigationDestination(isPresented: $openingCachedSongs) { OfflineBackupScreen() }
         .navigationDestination(isPresented: $openingAbout) { AboutScreen() }
         .task {
-            cachedSongCount = await app.offlineBackup.songs().count
+            guard category == nil || category == .storage else { return }
+            for await _ in app.offlineBackup.changes.values {
+                let count = await app.offlineBackup.cachedSongs().count
+                guard !Task.isCancelled else { return }
+                cachedSongCount = count
+            }
+        }
+        .task {
             for await status in app.network.statusUpdates() {
                 metered = status.isMetered
             }
@@ -833,6 +843,7 @@ enum SettingsDebugLaunch {
     @MainActor private static var consumedOpen = false
     @MainActor private static var consumedQuery = false
     @MainActor private static var consumedAbout = false
+    @MainActor private static var consumedCachedSongs = false
 
     static var rawTarget: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -850,6 +861,12 @@ enum SettingsDebugLaunch {
         guard !consumedQuery, let rawTarget, rawTarget.hasPrefix("search:") else { return nil }
         consumedQuery = true
         return String(rawTarget.dropFirst("search:".count)).replacingOccurrences(of: "+", with: " ")
+    }
+
+    @MainActor static func takeCachedSongs() -> Bool {
+        guard !consumedCachedSongs, rawTarget == "cachedSongs" else { return false }
+        consumedCachedSongs = true
+        return true
     }
 
     @MainActor static func takeAbout() -> Bool {

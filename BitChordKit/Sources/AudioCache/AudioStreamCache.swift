@@ -390,6 +390,19 @@ public final class AudioStreamCache: Sendable {
         await store.renditions(ofTrack: trackID)
     }
 
+    /// Posted on the store queue when committed bytes change. No track or request data is included.
+    public static let contentsDidChange = Notification.Name("AudioStreamCache.contentsDidChange")
+
+    /// One snapshot of committed song bytes. Reading it never fetches audio or touches LRU order.
+    public func inventory() async -> [CachedAudioFile] {
+        do {
+            return try await store.inventory()
+        } catch {
+            // The store logs read failures. Cancelled views discard the snapshot.
+            return []
+        }
+    }
+
     /// Every rendition that is whole on disk, across all tracks: what plays with no connection.
     public func completeRenditions() async -> [AudioCacheRendition] {
         await store.completeRenditions()
@@ -576,6 +589,14 @@ public struct AudioCacheUsage: Hashable, Sendable {
     public var limitBytes: Int64
     /// The limit after free-space awareness: what eviction is working to right now.
     public var ceilingBytes: Int64
+}
+
+/// One cached rendition, including partial files with a missing opening.
+public struct CachedAudioFile: Sendable {
+    public let key: AudioCacheKey
+    public let origin: StreamOrigin?
+    public let bytes: Int64
+    public let isComplete: Bool
 }
 
 /// One rendition of a recording, as the analyzer sees it. `key` names the entry, not a URL: the
