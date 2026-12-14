@@ -209,6 +209,7 @@ struct DetailArtworkHeaderBackground: View {
     /// Loop over the still image while the header is visible, underneath the page gradient.
     var canvas: CanvasArtwork?
     var canvasPlaying = true
+    var onCanvasRendered: (Bool) -> Void = { _ in }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -216,7 +217,7 @@ struct DetailArtworkHeaderBackground: View {
                 .frame(height: artHeight)
                 .overlay {
                     if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying)
+                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying, onRenderedChange: onCanvasRendered)
                             .accessibilityIdentifier("detail.canvas")
                     }
                 }
@@ -295,14 +296,17 @@ struct CircleIconButton: View {
     }
 }
 
-/// The Play control (DetailScreen.kt's PlayPill / ActionPill): fixed white capsule with black
-/// ink on dark and light artwork backgrounds alike. Releases expand it to fill between Shuffle
-/// and Add to Library; Artist pages keep it compact.
+/// The Play capsule defaults to white. Artist headers can provide an editorial fill.
 struct PlayPill: View {
     var iconOnly = false
     var expanded = false
     var size: CGFloat = 50
+    var fill: ThemeColor = .white
     let action: () -> Void
+
+    private var ink: Color {
+        ThemeColor.black.contrastRatio(over: fill) >= ThemeColor.white.contrastRatio(over: fill) ? .black : .white
+    }
 
     var body: some View {
         Button {
@@ -316,11 +320,11 @@ struct PlayPill: View {
                     Text(L10n.play).font(CollectionsType.title)
                 }
             }
-            .foregroundStyle(.black)
+            .foregroundStyle(ink)
             .frame(width: iconOnly ? size : nil, height: size)
             .frame(maxWidth: expanded ? .infinity : nil)
             .padding(.horizontal, iconOnly ? 0 : (expanded ? 20 : 32))
-            .background(Color.white, in: Capsule())
+            .background(fill.color, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -1,12 +1,27 @@
-// Resolves verified Apple Music portraits and looping video for artist headers.
+// Resolves verified Apple Music portraits, videos, wordmarks and colors for artist headers.
 
 import BitChordCore
 import Foundation
 import os
 
 public struct AppleArtistArt: Sendable {
+    public struct Wordmark: Sendable {
+        public let url: URL
+        public let aspect: Double
+    }
+
+    /// Packed ARGB values. The portrait and the looping clip can be different photographs.
+    public struct Colors: Sendable {
+        public let background: UInt32
+        public let accent: UInt32?
+    }
+
     public let heroURL: URL?
     public let canvas: CanvasArtwork?
+    public let wordmark: Wordmark?
+    public let portraitColors: Colors?
+    public let videoColors: Colors?
+    public let keyColor: UInt32?
 }
 
 public actor AppleArtistArtRepository {
@@ -65,7 +80,11 @@ public actor AppleArtistArtRepository {
         }
 
         let still = header["artwork"] as? Object ?? header["colorBackdropArtwork"] as? Object
-        let hero = portrait(still?["dictionary"] as? Object)
+        let portrait = still?["dictionary"] as? Object
+        let hero = image(portrait, width: 1200, format: "jpg")
+        let logo = header["artistLogo"] as? Object
+        let wordmark = image(logo?["dictionary"] as? Object, width: 1000, format: "png")
+            .map { AppleArtistArt.Wordmark(url: $0.url, aspect: $0.aspect) }
         let video = header["videoArtwork"] as? Object
         let clips = video?["dictionary"] as? Object
         let square = clips?["motionArtistSquare1x1"] as? Object
@@ -75,8 +94,24 @@ public actor AppleArtistArtRepository {
                   url.pathExtension.lowercased() == "m3u8" else { return nil }
             return CanvasArtwork(url: value)
         }
-        guard hero != nil || canvas != nil else { return nil }
-        return AppleArtistArt(heroURL: hero, canvas: canvas)
+        guard hero != nil || canvas != nil || wordmark != nil else { return nil }
+        return AppleArtistArt(
+            heroURL: hero?.url, canvas: canvas, wordmark: wordmark,
+            portraitColors: colors(portrait),
+            videoColors: colors(square?["previewFrame"] as? Object),
+            keyColor: color(header["keyColor"])
+        )
+    }
+
+    private static func color(_ value: Any?) -> UInt32? {
+        guard let hex = value as? String, hex.utf8.count == 6,
+              hex.allSatisfy(\.isHexDigit), let rgb = UInt32(hex, radix: 16) else { return nil }
+        return 0xFF00_0000 | rgb
+    }
+
+    private static func colors(_ art: Object?) -> AppleArtistArt.Colors? {
+        guard let background = color(art?["bgColor"]) else { return nil }
+        return AppleArtistArt.Colors(background: background, accent: color(art?["textColor1"]))
     }
 
     /// The enclosing sections vary by storefront. Only the artist header carries artistLogo,
@@ -95,18 +130,20 @@ public actor AppleArtistArtRepository {
         return nil
     }
 
-    private static func portrait(_ art: Object?) -> URL? {
+    private static func image(
+        _ art: Object?, width targetWidth: Int, format: String
+    ) -> (url: URL, aspect: Double)? {
         guard let template = art?["url"] as? String, template.contains("{w}"),
               let width = art?["width"] as? Int, width > 0,
               let height = art?["height"] as? Int, height > 0 else { return nil }
-        let scaledHeight = 1200 * Double(height) / Double(width)
+        let scaledHeight = Double(targetWidth) * Double(height) / Double(width)
         guard (1...4096).contains(scaledHeight) else { return nil }
-        let raw = template.replacingOccurrences(of: "{w}", with: "1200")
+        let raw = template.replacingOccurrences(of: "{w}", with: String(targetWidth))
             .replacingOccurrences(of: "{h}", with: String(Int(scaledHeight)))
             .replacingOccurrences(of: "{c}", with: "bb")
-            .replacingOccurrences(of: "{f}", with: "jpg")
+            .replacingOccurrences(of: "{f}", with: format)
         guard let url = URL(string: raw), url.scheme == "https",
               url.host?.hasSuffix(".mzstatic.com") == true else { return nil }
-        return url
+        return (url, Double(width) / Double(height))
     }
 }

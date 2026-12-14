@@ -5,10 +5,20 @@ import PlaybackQueue
 import SwiftUI
 import Theming
 
+private extension AppleArtistArt.Colors {
+    /// Keep the artist's hues while adapting text and surface brightness to the app theme.
+    func palette(dark: Bool) -> ArtworkPalette {
+        let base = ThemeColor(argb: background)
+        let seed = ArtworkSeed(dominant: base, vibrant: ThemeColor(argb: accent ?? background),
+                               edge: base, topBandLuminance: base.luminance)
+        return seed.palette(dark: dark)
+    }
+}
+
 /// An artist page (ports ui/screens/DetailScreen.kt's artist half, placed the way MainActivity.kt
 /// places it).
 ///
-/// The photo across the top with the name under it; the subscriber and monthly-listener chips;
+/// The artist's portrait or video with their wordmark or name, subscriber and monthly-listener chips,
 /// Subscribe (signed in, where the header offers it), the labelled Play pill and Shuffle; "About the
 /// artist"; Top songs — up to twenty, paged sideways four to a column; then each release shelf
 /// (Albums, Singles & EPs…) capped at five cards with "Show all" opening the whole shelf as a grid.
@@ -19,17 +29,44 @@ struct ArtistScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
     @State private var activeShelf: HomeShelf?
     @State private var headerArt: HeaderArt?
+    @State private var renderedVideo: String?
+    @State private var loadedLogo: (url: URL, image: UIImage)?
 
     private struct HeaderArt {
         let browseId: String
         let portrait: String?
-        let canvas: CanvasArtwork?
+        let artwork: AppleArtistArt
+    }
+
+    private var artwork: AppleArtistArt? {
+        headerArt?.browseId == browseId ? headerArt?.artwork : nil
+    }
+
+    private var canvas: CanvasArtwork? { canvasAllowed ? artwork?.canvas : nil }
+
+    private var colors: AppleArtistArt.Colors? {
+        if let renderedVideo, renderedVideo == canvas?.url, let videoColors = artwork?.videoColors {
+            return videoColors
+        }
+        return artwork?.portraitColors
+    }
+
+    private func playColor(on palette: ArtworkPalette) -> ThemeColor {
+        guard let fill = artwork?.keyColor ?? colors?.accent else { return .white }
+        let original = ThemeColor(argb: fill)
+        // Preserve the editorial color whenever the capsule already stands out against the wash.
+        for step in 0...10 {
+            let candidate = original.mixed(with: palette.onBackground, fraction: Double(step) / 10)
+            if candidate.contrastRatio(over: palette.wash) >= 3 { return candidate }
+        }
+        return palette.onBackground
     }
 
     private var canvasAllowed: Bool {
@@ -50,10 +87,27 @@ struct ArtistScreen: View {
 
     var body: some View {
         let page = page
-        let requestID = canvasAllowed && !page.songs.isLoading ? page.browseId : nil
-        ArtworkPaletteReader(artwork: portrait(for: page)) { palette in
+        // Motion preferences gate the video only. A still header has its own logo and colors.
+        let requestID = model.network.status.isOnline && !page.songs.isLoading ? page.browseId : nil
+        let editorial = colors?.palette(dark: colorScheme == .dark)
+        ArtworkPaletteReader(artwork: editorial == nil ? portrait(for: page) : nil) { fallback in
+            let palette = editorial ?? fallback
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
+                    .overlay(alignment: .top) {
+                        // Keep the status icons readable even as the video changes brightness.
+                        if proxy.safeAreaInsets.top > 0 {
+                            LinearGradient(stops: [
+                                .init(color: palette.backgroundColor.opacity(0.82), location: 0),
+                                .init(color: palette.backgroundColor.opacity(0.65), location: 0.42),
+                                .init(color: .clear, location: 1),
+                            ], startPoint: .top, endPoint: .bottom)
+                            .frame(height: proxy.safeAreaInsets.top + 24)
+                            .ignoresSafeArea(edges: .top)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    }
             }
             // Outside the scroll view, so the header's reading moves as the page scrolls.
             .coordinateSpace(name: "artist")
@@ -67,22 +121,44 @@ struct ArtistScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: requestID) {
             guard let requestID else {
-                headerArt = nil
+                if headerArt?.browseId != page.browseId { headerArt = nil }
                 return
             }
             do {
-                let art = await AppleArtistArtRepository.shared.art(for: page)
+                guard let art = await AppleArtistArtRepository.shared.art(for: page) else { return }
                 try Task.checkCancellation()
                 // Keep the original portrait visible until its replacement has actually decoded.
                 var portrait: String?
-                if let url = art?.heroURL,
+                if let url = art.heroURL,
                    await ArtworkImageCache.shared.image(for: url, pixels: ArtworkSize.header) != nil {
                     portrait = url.absoluteString
                 }
                 try Task.checkCancellation()
-                headerArt = HeaderArt(browseId: requestID, portrait: portrait, canvas: art?.canvas)
+                headerArt = HeaderArt(browseId: requestID, portrait: portrait, artwork: art)
             } catch {
                 if !Task.isCancelled { DebugLog.w("ArtistScreen", "Artist artwork unavailable", error: error) }
+            }
+        }
+        .task(id: artwork?.wordmark?.url) {
+            guard let url = artwork?.wordmark?.url else {
+                loadedLogo = nil
+                return
+            }
+            guard loadedLogo?.url != url else { return }
+            do {
+                // The CDN can take a moment to produce a new PNG. Leave the name up meanwhile.
+                for attempt in 0...2 {
+                    if attempt > 0 { try await Task.sleep(for: .milliseconds(800)) }
+                    let image = await ArtworkImageCache.shared.image(for: url)
+                    try Task.checkCancellation()
+                    if let image {
+                        loadedLogo = (url, image)
+                        return
+                    }
+                }
+                DebugLog.d("ArtistScreen", "Wordmark unavailable, keeping the artist name")
+            } catch {
+                if !Task.isCancelled { DebugLog.w("ArtistScreen", "Wordmark loading failed", error: error) }
             }
         }
         .task(id: store.service.listenerKey) {
@@ -108,7 +184,7 @@ struct ArtistScreen: View {
             // The header outside the lazy stack, so its scroll reading survives it going out of
             // sight (see AlbumPlaylistScreen).
             VStack(spacing: 0) {
-            header(page: page, palette: palette, artHeight: artHeight)
+            header(page: page, palette: palette, artHeight: artHeight, width: size.width)
             LazyVStack(spacing: 0) {
                 if page.subscriberCountText != nil || page.monthlyListenerCount != nil {
                     statsRow(page: page, palette: palette)
@@ -148,27 +224,45 @@ struct ArtistScreen: View {
         return headerArt?.portrait ?? page.thumbnailUrl
     }
 
-    private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat) -> some View {
-        ZStack(alignment: .bottom) {
+    private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat, width: CGFloat) -> some View {
+        let video = canvas
+        return ZStack(alignment: .bottom) {
             DetailArtworkHeaderBackground(
                 artwork: portrait(for: page), palette: palette, artHeight: artHeight,
                 reduceBlur: settings.reduceDynamicBlur,
-                canvas: canvasAllowed && headerArt?.browseId == page.browseId ? headerArt?.canvas : nil,
-                canvasPlaying: !bar.scrolled
+                canvas: video, canvasPlaying: !bar.scrolled,
+                onCanvasRendered: { visible in
+                    if visible { renderedVideo = video?.url }
+                    else if renderedVideo == video?.url { renderedVideo = nil }
+                }
             )
-            Text(page.title)
-                .font(CollectionsType.display)
-                .foregroundStyle(palette.onBackgroundColor)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, CollectionsMetrics.headerGutter)
-                .padding(.top, 14)
-                // Half the top inset: the chips (or the actions) sit closer under the name than the
-                // name sits under the photo.
-                .padding(.bottom, 7)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("detail.title")
+            Group {
+                if let logo = artwork?.wordmark, let loadedLogo, loadedLogo.url == logo.url {
+                    let maxHeight = artHeight * 0.30
+                    Image(uiImage: loadedLogo.image)
+                        .renderingMode(.original)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: min(width * 0.82, maxHeight * logo.aspect))
+                        .frame(maxHeight: maxHeight, alignment: .bottom)
+                        .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
+                        .padding(.bottom, 20)
+                } else {
+                    Text(page.title)
+                        .font(CollectionsType.display)
+                        .foregroundStyle(palette.onBackgroundColor)
+                        .shadow(color: palette.washColor, radius: 4)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, CollectionsMetrics.headerGutter)
+                        .padding(.top, 14)
+                        .padding(.bottom, 7)
+                }
+            }
+            .accessibilityLabel(Text(page.title))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("detail.title")
         }
         // Where the header sits against the page: past the foot of the artwork, its title is under
         // the bar and the bar takes it (MainActivity's `detailScrolled`). Read as geometry rather
@@ -205,7 +299,7 @@ struct ArtistScreen: View {
                     Task { await store.toggleSubscription(browseId) }
                 }
             }
-            PlayPill {
+            PlayPill(fill: playColor(on: palette)) {
                 player.play(songs, startAt: 0, source: source(page))
             }
             CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, haptic: .resume, identifier: "detail.shuffle") {
