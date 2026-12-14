@@ -538,18 +538,55 @@ final class SyncedLyricsPanelTests: XCTestCase {
         try XCTSkipIf(UIAccessibility.isReduceMotionEnabled, "system Reduce Motion is on in this simulator: the first move is as short as the wait, so nothing lands mid-move")
         let next = lyricsHandoverLines[5].text
         var rests: [CGFloat] = []
-        for _ in 0..<6 {
+        for attempt in 0..<6 {
             let clock = LyricFrameClock()
             clock.reset(positionMs: 10_000, isPlaying: false)
             let host = hostLyricsPanel(lines: lyricsHandoverLines, clock: clock, settings: makeTestSettings())
+            defer { host.view.window?.isHidden = true }
             RunLoop.main.run(until: Date().addingTimeInterval(0.8))
             clock.report(positionMs: 11_700, isPlaying: false)      // row 4's run-up: the page sets off
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
             clock.report(positionMs: 14_600, isPlaying: false)      // row 5's, 200 ms into that move
-            RunLoop.main.run(until: Date().addingTimeInterval(1.2))
-            rests.append((host.lyricsVoice(next)?.drawnTopInWindow ?? 0) - 120)
-            host.view.window?.isHidden = true
+            // Observe through the original budget: a stationary row before the deferred
+            // catch-up starts must not be mistaken for the final resting position.
+            let started = ProcessInfo.processInfo.systemUptime
+            let deadline = started + 1.2
+            let sampleInterval: TimeInterval = 1.0 / 30
+            let stabilityTolerance = 1 / host.view.traitCollection.displayScale
+            var samples: [String] = []
+            var stableTop: CGFloat?
+            var stableSamples = 0
+            var lastTop: CGFloat?
+            while ProcessInfo.processInfo.systemUptime < deadline {
+                let remaining = deadline - ProcessInfo.processInfo.systemUptime
+                RunLoop.main.run(until: Date().addingTimeInterval(min(sampleInterval, max(remaining, 0))))
+                let elapsed = ProcessInfo.processInfo.systemUptime - started
+                guard let voice = host.lyricsVoice(next), let presentation = voice.layer.presentation() else {
+                    samples.append(String(format: "%.3fs: missing presentation", elapsed))
+                    stableTop = nil
+                    stableSamples = 0
+                    lastTop = nil
+                    continue
+                }
+                let top = presentation.convert(CGPoint.zero, to: nil).y - 120
+                samples.append(String(format: "%.3fs: %.3fpt", elapsed, Double(top)))
+                if let anchor = stableTop, abs(top - anchor) <= stabilityTolerance {
+                    stableSamples += 1
+                } else {
+                    stableTop = top
+                    stableSamples = 1
+                }
+                lastTop = top
+            }
+            let diagnostic = "attempt \(attempt + 1), position \(clock.positionMs)ms, "
+                + "stable samples \(stableSamples), tolerance \(stabilityTolerance)pt; "
+                + samples.joined(separator: ", ")
+            XCTAssertGreaterThanOrEqual(stableSamples, 3, "the presentation did not settle: \(diagnostic)")
+            let rest = try XCTUnwrap(lastTop, "the target had no presentation at the deadline: \(diagnostic)")
+            XCTAssertEqual(rest, 30, accuracy: 1.5, "the settled line is misplaced: \(diagnostic)")
+            rests.append(rest)
         }
+        print("Rapid-transition resting positions (pt): \(rests)")
         XCTAssertTrue(rests.allSatisfy { abs($0 - 30) <= 1.5 },
                       "the new line rests 30 pt below the panel's top every time: \(rests.map { Int($0) })")
     }
