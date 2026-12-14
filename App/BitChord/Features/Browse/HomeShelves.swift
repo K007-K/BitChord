@@ -38,18 +38,20 @@ struct BrowseSectionHeader: View {
 
 /// `Shelf`: a heading over a sideways row of square cards.
 struct HomeShelfRow: View {
+    @Environment(PlayerController.self) private var player
     let shelf: HomeShelf
     let onOpen: (ShelfItem) -> Void
     /// Nil where a card has nothing behind it to act on (Explore's mood pages).
     var onMenu: ((ShelfItem) -> Void)?
 
     var body: some View {
+        let playing = PlayingMatch.shelf(shelf.items, current: player.currentSong)
         VStack(alignment: .leading, spacing: 0) {
             BrowseSectionHeader(title: shelf.title, subtitle: shelf.subtitle)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: BrowseMetrics.cardSpacing) {
                     ForEach(IndexedShelfItem.list(shelf.items)) { entry in
-                        HomeShelfCard(item: entry.item)
+                        HomeShelfCard(item: entry.item, isCurrent: playing.contains(entry.index))
                             .cardGestures(item: entry.item, onOpen: onOpen, onMenu: onMenu)
                             .prefetchingCovers(after: entry.index, in: shelf.items, ahead: 6, pixels: ArtworkSize.card) { [$0.thumbnailUrl] }
                     }
@@ -75,10 +77,12 @@ extension View {
 /// `ShelfCard`: square artwork, one-line title, one-line subtitle.
 struct HomeShelfCard: View {
     let item: ShelfItem
+    let isCurrent: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.card, width: BrowseMetrics.shelfCardWidth, cornerRadius: 12)
+                .playingOverlay(isCurrent)
             Text(item.title)
                 .font(BrowseFont.title)
                 .foregroundStyle(.primary)
@@ -91,6 +95,7 @@ struct HomeShelfCard: View {
         }
         .frame(width: BrowseMetrics.shelfCardWidth, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("shelfCard")
     }
@@ -113,6 +118,7 @@ struct HeroShelf: View {
 }
 
 private struct HeroCardsRow: View {
+    @Environment(PlayerController.self) private var player
     let items: [ShelfItem]
     let width: CGFloat
     let onOpen: (ShelfItem) -> Void
@@ -120,10 +126,11 @@ private struct HeroCardsRow: View {
 
     var body: some View {
         let cardWidth = BrowseMetrics.heroCardWidth(width)
+        let playing = PlayingMatch.shelf(items, current: player.currentSong)
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: BrowseMetrics.cardSpacing) {
                 ForEach(IndexedShelfItem.list(items)) { entry in
-                    HeroCard(item: entry.item, width: cardWidth)
+                    HeroCard(item: entry.item, width: cardWidth, isCurrent: playing.contains(entry.index))
                         .cardGestures(item: entry.item, onOpen: onOpen, onMenu: onMenu)
                         .prefetchingCovers(after: entry.index, in: items, ahead: 2, pixels: ArtworkSize.header) { [$0.thumbnailUrl] }
                 }
@@ -138,6 +145,7 @@ private struct HeroCardsRow: View {
 struct HeroCard: View {
     let item: ShelfItem
     let width: CGFloat
+    let isCurrent: Bool
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -147,10 +155,12 @@ struct HeroCard: View {
             .frame(width: width, height: width / BrowseMetrics.heroCardRatio)
             .overlay { ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.header, cornerRadius: 0) }
             .overlay(alignment: .bottomLeading) { caption }
+            .playingOverlay(isCurrent)
             .clipShape(shape)
             .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .contentShape(shape)
             .accessibilityElement(children: .combine)
+            .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("heroCard")
     }
@@ -180,6 +190,7 @@ struct HeroCard: View {
 /// page's Top songs treatment) or as big cards; the heading's button flips between the two and
 /// the choice is remembered.
 struct RecentShelf: View {
+    @Environment(PlayerController.self) private var player
     let shelf: HomeShelf
     let width: CGFloat
     let onOpen: (ShelfItem) -> Void
@@ -193,13 +204,14 @@ struct RecentShelf: View {
         VStack(alignment: .leading, spacing: 0) {
             BrowseSectionHeader(title: shelf.title, subtitle: shelf.subtitle, trailing: AnyView(toggle(isList: isList)))
             if isList {
+                let playing = PlayingMatch.shelf(shelf.items, current: player.currentSong)
                 let columnWidth = BrowseMetrics.trackColumnWidth(width)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
                         ForEach(columns) { column in
                             VStack(spacing: 0) {
                                 ForEach(column.entries) { entry in
-                                    RecentTrackRow(item: entry.item, onOpen: onOpen, onMenu: onMenu)
+                                    RecentTrackRow(item: entry.item, isCurrent: playing.contains(entry.index), onOpen: onOpen, onMenu: onMenu)
                                 }
                             }
                             .frame(width: columnWidth, alignment: .top)
@@ -269,12 +281,14 @@ struct IndexedShelfItem: Identifiable {
 /// `RecentTrackRow`: a compact track row with a More button (the long-press menu).
 private struct RecentTrackRow: View {
     let item: ShelfItem
+    let isCurrent: Bool
     let onOpen: (ShelfItem) -> Void
     var onMenu: ((ShelfItem) -> Void)?
 
     var body: some View {
         HStack(spacing: 12) {
             CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.row, width: 48, cornerRadius: 7)
+                .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title)
                     .font(BrowseFont.title)
@@ -303,6 +317,7 @@ private struct RecentTrackRow: View {
         .padding(.vertical, 4)
         .heldContextTrigger(enabled: onMenu != nil && item.hasCardMenu, onTap: { onOpen(item) }, onHold: onMenu.map { menu in { menu(item) } })
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { onOpen(item) }
         .accessibilityActions {

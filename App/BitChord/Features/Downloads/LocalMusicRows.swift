@@ -105,20 +105,6 @@ struct LocalMessageState: View {
     }
 }
 
-/// The now-playing glyph: GraphicEq while playing, PlayArrow while paused.
-private struct NowPlayingGlyph: View {
-    let isPlaying: Bool
-    var size: CGFloat = 20
-
-    var body: some View {
-        Image(systemName: isPlaying ? "waveform" : "play.fill")
-            .font(.system(size: size * 0.8, weight: .semibold))
-            .symbolEffect(.variableColor.iterative, isActive: isPlaying)
-            .foregroundStyle(Color.accentColor)
-            .accessibilityLabel(L10n.nowPlaying)
-    }
-}
-
 /// A press that also reports a hold, without the hold stealing the tap or the list's scroll.
 private struct TapAndHold: ViewModifier {
     let onTap: () -> Void
@@ -165,7 +151,6 @@ struct LocalSongRow: View {
     var fileURL: URL? = nil
     var selected = false
     var isCurrent = false
-    var isPlaying = false
     var isDownloaded = false
     let onTap: () -> Void
     let onHold: () -> Void
@@ -173,6 +158,7 @@ struct LocalSongRow: View {
     let onSwipe: () -> Void
 
     @Environment(AppSettings.self) private var settings
+    @Environment(PlayerController.self) private var player
     @State private var measuredSpecs: DownloadedAudioSpecs?
 
     var body: some View {
@@ -193,7 +179,7 @@ struct LocalSongRow: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .modifier(SwipeToQueue(enabled: !selecting, playNext: settings.swipeToPlayNext, action: onSwipe))
         .accessibilityElement(children: .combine)
-        .accessibilityValue(effectiveSpecs.shortBadge ?? "")
+        .accessibilityValue([isCurrent ? L10n.nowPlaying : nil, effectiveSpecs.shortBadge].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, onTap)
         .accessibilityActions {
@@ -254,8 +240,8 @@ struct LocalSongRow: View {
             // The same 52 pt the artwork would take, so a numbered list and an illustrated one share
             // a leading edge and a divider inset.
             ZStack {
-                if isCurrent {
-                    NowPlayingGlyph(isPlaying: isPlaying, size: 22)
+                if isCurrent && player.isPlaying {
+                    PlayingBars()
                 } else {
                     Text("\(trackNumber)")
                         .font(.body.monospacedDigit())
@@ -264,15 +250,9 @@ struct LocalSongRow: View {
             }
             .frame(width: 52, height: 52)
         } else {
-            ZStack {
-                LocalArtwork(song: song)
-                if isCurrent {
-                    RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous)
-                        .fill(Color.black.opacity(0.45))
-                    NowPlayingGlyph(isPlaying: isPlaying, size: 18)
-                }
-            }
-            .frame(width: 52, height: 52)
+            LocalArtwork(song: song)
+                .frame(width: 52, height: 52)
+                .playingOverlay(isCurrent)
         }
     }
 
@@ -320,7 +300,6 @@ struct LocalSongCard: View {
     var selecting = false
     var selected = false
     var isCurrent = false
-    var isPlaying = false
     let onTap: () -> Void
     let onHold: () -> Void
 
@@ -328,13 +307,7 @@ struct LocalSongCard: View {
         VStack(alignment: .leading, spacing: 0) {
             LocalArtwork(song: song, pixels: ArtworkSize.card, cornerRadius: 12)
                 .aspectRatio(1, contentMode: .fit)
-                .overlay {
-                    if isCurrent {
-                        NowPlayingGlyph(isPlaying: isPlaying, size: 28)
-                            .padding(10)
-                            .background(.ultraThinMaterial, in: Circle())
-                    }
-                }
+                .playingOverlay(isCurrent)
                 .overlay(alignment: .topTrailing) {
                     if selecting {
                         SongSelectionMark(selected: selected)
@@ -357,6 +330,7 @@ struct LocalSongCard: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, onTap)
         .accessibilityIdentifier("songCard")
+        .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
     }
 }
 

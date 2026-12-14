@@ -326,6 +326,7 @@ private struct CachedSongsPage: View {
     @ViewBuilder
     private func contents(_ listing: CacheListing) -> some View {
         let songs = listing.songs.map(\.song)
+        let current = PlayingMatch.index(in: songs, current: player.currentSong).map { listing.songs[$0].id }
         let metadata = [L10n.trackCountPlural(songs.count), songs.playtime,
                         ByteCountFormatter.string(fromByteCount: listing.bytes, countStyle: .file)]
             .compactMap { $0 }.joined(separator: " · ")
@@ -378,7 +379,7 @@ private struct CachedSongsPage: View {
             LazyVGrid(columns: columns, spacing: 16) {
                 if tab == .songs {
                     ForEach(listing.songs) { row in
-                        songCard(row, in: listing.songs)
+                        songCard(row, in: listing.songs, current: current == row.id)
                     }
                 } else {
                     ForEach(listing.groups) { section in
@@ -392,7 +393,7 @@ private struct CachedSongsPage: View {
             LazyVStack(spacing: 0) {
                 if tab == .songs {
                     ForEach(listing.songs) { row in
-                        CachedSongRow(row: row, source: sourceName(for: row)) {
+                        CachedSongRow(row: row, source: sourceName(for: row), current: current == row.id) {
                             play(listing.songs, startingAt: row)
                         }
                         if row.id != listing.songs.last?.id { RowDivider(color: Color(.separator).opacity(0.5)) }
@@ -407,10 +408,9 @@ private struct CachedSongsPage: View {
         }
     }
 
-    private func songCard(_ row: CachedRow, in songs: [CachedRow]) -> some View {
-        let current = player.currentSong?.isSameTrackAs(row.song) == true
-        return VStack(alignment: .leading, spacing: 0) {
-            LocalSongCard(song: row.song, isCurrent: current, isPlaying: player.isPlaying) {
+    private func songCard(_ row: CachedRow, in songs: [CachedRow], current: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LocalSongCard(song: row.song, isCurrent: current) {
                 play(songs, startingAt: row)
             } onHold: {
                 model.router.present(.songActions(row.song))
@@ -564,6 +564,7 @@ private struct CachedSongsPage: View {
 private struct CachedSongRow: View {
     let row: CachedRow
     let source: String
+    let current: Bool
     let onPlay: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -572,20 +573,11 @@ private struct CachedSongRow: View {
     var body: some View {
         let song = row.song
         let summary = source + " · " + ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file)
-        let current = player.currentSong?.isSameTrackAs(song) == true
         HStack(spacing: 0) {
             HStack(spacing: 12) {
                 ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
                     .artworkFrame(50, cornerRadius: AppTheme.artCorner)
-                    .overlay {
-                        if current {
-                            ZStack {
-                                RoundedRectangle(cornerRadius: AppTheme.artCorner).fill(.black.opacity(0.48))
-                                Image(systemName: player.isPlaying ? "waveform" : AppSymbol.play)
-                                    .foregroundStyle(.white)
-                            }
-                        }
-                    }
+                    .playingOverlay(current)
                 VStack(alignment: .leading, spacing: 2) {
                     ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)
                     HStack(spacing: 5) {

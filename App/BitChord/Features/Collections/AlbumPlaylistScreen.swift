@@ -129,8 +129,11 @@ struct AlbumPlaylistScreen: View {
                         trackRows(page: page, palette: palette, queue: tracks.rows, numbers: tracks.numbers, downloadedTint: downloadedTint)
                         if !suggested.isEmpty {
                             DetailSectionHeading(title: L10n.suggested, palette: palette)
-                            ForEach(Array(suggested.enumerated()), id: \.element.videoId) { index, song in
-                                SuggestedSongRow(song: song, palette: palette) {
+                            let current = PlayingMatch.index(in: suggested, current: player.currentSong)
+                            ForEach(IndexedSong.list(suggested)) { entry in
+                                let index = entry.index
+                                let song = entry.song
+                                SuggestedSongRow(song: song, isCurrent: current == index, palette: palette) {
                                     player.play(suggested, startAt: index, source: source(page))
                                 } onMore: {
                                     openSongMenu(song, page: page)
@@ -331,7 +334,12 @@ struct AlbumPlaylistScreen: View {
             if queue.isEmpty && !all.isEmpty {
                 MessageState(message: L10n.nothingMatches(query), textColor: palette.onBackgroundVariantColor)
             }
-            let playableQueue = SpotifySongMarker.playableSongs(in: queue)
+            // Keep the tapped occurrence when unavailable tracks have been filtered out.
+            let playableIndices = queue.indices.filter { !SpotifySongMarker.isUnplayable(queue[$0]) }
+            let playableQueue = playableIndices.map { queue[$0] }
+            let active = PlayingMatch.index(in: playableQueue, current: player.currentSong,
+                                            preferredIndex: player.currentSong?.playbackSourceId == browseId ? player.currentIndex : nil)
+            let current = active.map { playableIndices[$0] }
             ForEach(IndexedSong.list(queue)) { entry in
                 let song = entry.song
                 let isPending = SpotifySongMarker.isPending(song)
@@ -339,6 +347,7 @@ struct AlbumPlaylistScreen: View {
                 let isUnplayable = isPending || isMissing
                 CollectionsSongRow(
                     song: numbered ? song : song.withFallbackArtwork(page.thumbnailUrl),
+                    isCurrent: current == entry.index,
                     // The track's place on the release, not in what a filter or sort left.
                     trackNumber: numbered ? numbers[song.videoId] : nil,
                     subtitleColor: palette.onBackgroundVariantColor,
@@ -351,10 +360,8 @@ struct AlbumPlaylistScreen: View {
                         store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
                     } else if isMissing {
                         store.notify(L10n.spotifyTrackUnavailable, nil)
-                    } else if let targetIndex = playableQueue.firstIndex(where: { $0.videoId == song.videoId }) {
+                    } else if let targetIndex = playableIndices.firstIndex(of: entry.index) {
                         player.play(playableQueue, startAt: targetIndex, source: source(page))
-                    } else {
-                        player.play([song], startAt: 0, source: source(page))
                     }
                 } onMore: {
                     if !isUnplayable {

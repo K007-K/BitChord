@@ -201,6 +201,7 @@ enum LibraryShelves {
 /// than five slots' worth is there, and a sideways row of at most five cards — a trailing card
 /// counting against the cap.
 struct LibraryGridShelf<Trailing: View>: View {
+    @Environment(PlayerController.self) private var player
     let shelf: HomeShelf
     var pinned: [String] = []
     let onOpen: (ShelfItem) -> Void
@@ -220,13 +221,14 @@ struct LibraryGridShelf<Trailing: View>: View {
 
     var body: some View {
         let row = shelf.libraryRow(hasLeadingCard: trailing != nil)
+        let playing = PlayingMatch.shelf(row.items, current: player.currentSong)
         VStack(alignment: .leading, spacing: 0) {
             CollectionsSectionHeader(title: localizedLibraryShelfTitle(shelf.title), subtitle: shelf.subtitle,
                                      onShowAll: row.showsShowAll ? onShowAll : nil)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
-                    ForEach(Array(row.items.enumerated()), id: \.offset) { _, item in
-                        LibraryShelfCard(item: item, isPinned: item.browseId.map(pinned.contains) ?? false)
+                    ForEach(Array(row.items.enumerated()), id: \.offset) { index, item in
+                        LibraryShelfCard(item: item, isCurrent: playing.contains(index), isPinned: item.browseId.map(pinned.contains) ?? false)
                             .heldContextTrigger(
                                 enabled: item.hasCardMenu && item.browseId != LocalBrowseID.offlineBackup,
                                 onTap: { onOpen(item) },

@@ -62,9 +62,10 @@ struct LibraryShowAllScreen: View {
                     MessageState(message: message, actionLabel: L10n.retry) { Task { await reload() } }
                 case .success(let loaded):
                     let sorted = loaded.pinnedFirst(settings.pinnedPlaylists).sortedForLibrary(settings.librarySort)
+                    let playing = PlayingMatch.shelf(sorted.items, current: model.player.currentSong)
                     LazyVGrid(columns: columns, spacing: 20) {
                         ForEach(Array(sorted.items.enumerated()), id: \.offset) { index, item in
-                            LibraryShelfCard(item: item, width: nil, isPinned: item.browseId.map(settings.pinnedPlaylists.contains) ?? false)
+                            LibraryShelfCard(item: item, isCurrent: playing.contains(index), width: nil, isPinned: item.browseId.map(settings.pinnedPlaylists.contains) ?? false)
                                 .heldContextTrigger(enabled: item.hasCardMenu, onTap: { open(item) }, onHold: { longPress(item) })
                                 .accessibilityAddTraits(.isButton)
                                 .accessibilityIdentifier("libraryCard")

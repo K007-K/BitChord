@@ -362,17 +362,19 @@ struct ArtistScreen: View {
     /// Twenty songs at most, four to a column, paged sideways so the release shelves stay in reach.
     private func topSongs(_ top: [Song], page: DetailPage, palette: ArtworkPalette, width: CGFloat) -> some View {
         let columns = CollectionsLimits.columns(of: top)
+        let current = PlayingMatch.index(in: top, current: player.currentSong, preferredIndex: player.currentIndex)
         // Track columns leave the next one peeking in, the cue that the grid pages sideways.
         let columnWidth = max(min(width - CollectionsMetrics.gutter * 2 - 36, 420), 240)
         return VStack(alignment: .leading, spacing: 0) {
             DetailSectionHeading(title: L10n.topSongs, palette: palette)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                    ForEach(Array(columns.enumerated()), id: \.offset) { columnIndex, column in
                         VStack(spacing: 0) {
-                            ForEach(column, id: \.videoId) { song in
-                                CompactSongRow(song: song, palette: palette) {
-                                    player.play(top, startAt: top.firstIndex(of: song) ?? 0, source: source(page))
+                            ForEach(Array(column.enumerated()), id: \.offset) { offset, song in
+                                let index = columnIndex * CollectionsLimits.songsPerColumn + offset
+                                CompactSongRow(song: song, isCurrent: current == index, palette: palette) {
+                                    player.play(top, startAt: index, source: source(page))
                                 } onMore: {
                                     model.router.present(.songActions(song))
                                 }
@@ -391,12 +393,13 @@ struct ArtistScreen: View {
 
     private func releaseShelf(_ shelf: HomeShelf, palette: ArtworkPalette) -> some View {
         let (items, canShowAll) = CollectionsLimits.releaseRow(shelf.items)
+        let playing = PlayingMatch.shelf(items, current: player.currentSong)
         return VStack(alignment: .leading, spacing: 0) {
             DetailSectionHeading(title: shelf.title, palette: palette, onShowAll: canShowAll ? { activeShelf = shelf } : nil)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(IndexedShelfItem.list(items)) { entry in
-                        SectionCard(item: entry.item, palette: palette)
+                        SectionCard(item: entry.item, isCurrent: playing.contains(entry.index), palette: palette)
                             .heldContextTrigger(enabled: entry.item.hasCardMenu, onTap: { open(entry.item) }, onHold: { longPress(entry.item) })
                     }
                 }
@@ -481,6 +484,7 @@ private struct StatChip: View {
 /// A release shelf's "Show all" (DetailScreen.kt's ArtistShelfGridPage): the whole shelf as a grid,
 /// on the page's own background.
 struct ArtistShelfGridPage: View {
+    @Environment(PlayerController.self) private var player
     let shelf: HomeShelf
     let palette: ArtworkPalette
     let onOpen: (ShelfItem) -> Void
@@ -489,13 +493,14 @@ struct ArtistShelfGridPage: View {
     @State private var gridWidth: CGFloat = UIScreen.main.bounds.width
 
     var body: some View {
+        let playing = PlayingMatch.shelf(shelf.items, current: player.currentSong)
         let available = gridWidth - CollectionsMetrics.gutter * 2
         let count = CollectionsMetrics.gridColumns(available: available)
         let columns = Array(repeating: GridItem(.flexible(), spacing: CollectionsMetrics.gridSpacing, alignment: .top), count: count)
         ScrollView {
             LazyVGrid(columns: columns, spacing: 20) {
                 ForEach(IndexedShelfItem.list(shelf.items)) { entry in
-                    SectionCard(item: entry.item, palette: palette, width: nil)
+                    SectionCard(item: entry.item, isCurrent: playing.contains(entry.index), palette: palette, width: nil)
                         .onTapGesture { onOpen(entry.item) }
                         .onLongPressGesture(minimumDuration: 0.4) { onLongPress(entry.item) }
                 }

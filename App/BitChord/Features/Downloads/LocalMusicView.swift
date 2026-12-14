@@ -938,8 +938,14 @@ struct LocalMusicView: View {
         }
     }
 
+    private func currentIndex(in songs: [Song]) -> Int? {
+        PlayingMatch.index(in: songs, current: player.currentSong,
+                           preferredIndex: player.currentSong?.playbackSourceId == browseId ? player.currentIndex : nil)
+    }
+
     @ViewBuilder
     private func songsTab(_ rows: [Song]) -> some View {
+        let current = currentIndex(in: rows)
         if rows.isEmpty, !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             LocalMessageState(message: L10n.nothingMatches(state.query))
         } else if isGrid {
@@ -949,7 +955,7 @@ struct LocalMusicView: View {
                 LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                     ForEach(IndexedSong.list(rows)) { row in
                         let index = row.index, song = row.song
-                        songCard(song, in: rows, at: index, fromDrillDown: false)
+                        songCard(song, in: rows, at: index, current: current == index, fromDrillDown: false)
                             .prefetchingCovers(after: index, in: rows, pixels: ArtworkSize.card, covers: Self.cover)
                     }
                 }
@@ -965,7 +971,7 @@ struct LocalMusicView: View {
                     .padding(.vertical, 10)
                 ForEach(IndexedSong.list(rows)) { row in
                     let index = row.index, song = row.song
-                    songRow(song, in: rows, at: index, number: nil, fromDrillDown: false)
+                    songRow(song, in: rows, at: index, number: nil, current: current == index, fromDrillDown: false)
                         .prefetchingCovers(after: index, in: rows, covers: Self.cover)
                     if index < rows.count - 1 { LocalRowDivider() }
                 }
@@ -1043,7 +1049,8 @@ struct LocalMusicView: View {
     }
 
     private func drillDownList(_ drill: LocalMusicState.DrillDown) -> some View {
-        ScrollView {
+        let current = currentIndex(in: drill.songs)
+        return ScrollView {
             VStack(spacing: 0) {
                 if state.isSelecting {
                     Text(drill.label)
@@ -1060,7 +1067,7 @@ struct LocalMusicView: View {
                     LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                         ForEach(IndexedSong.list(drill.songs)) { row in
                             let index = row.index, song = row.song
-                            songCard(song, in: drill.songs, at: index, fromDrillDown: true)
+                            songCard(song, in: drill.songs, at: index, current: current == index, fromDrillDown: true)
                                 .prefetchingCovers(after: index, in: drill.songs, pixels: ArtworkSize.card, covers: Self.cover)
                         }
                     }
@@ -1070,7 +1077,7 @@ struct LocalMusicView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(IndexedSong.list(drill.songs)) { row in
                             let index = row.index, song = row.song
-                            songRow(song, in: drill.songs, at: index, number: index + 1, fromDrillDown: true)
+                            songRow(song, in: drill.songs, at: index, number: index + 1, current: current == index, fromDrillDown: true)
                             if index < drill.songs.count - 1 { LocalRowDivider() }
                         }
                     }
@@ -1088,16 +1095,14 @@ struct LocalMusicView: View {
         LocalArtwork.needsResolver(song) ? [] : [song.thumbnailUrl]
     }
 
-    private func songRow(_ song: Song, in list: [Song], at index: Int, number: Int?, fromDrillDown: Bool) -> some View {
-        let current = song.isSameTrackAs(player.currentSong)
-        return LocalSongRow(
+    private func songRow(_ song: Song, in list: [Song], at index: Int, number: Int?, current: Bool, fromDrillDown: Bool) -> some View {
+        LocalSongRow(
             song: song,
             selecting: state.isSelecting,
             trackNumber: number,
             fileURL: model.downloadLibrary.savedFileURL(for: song.videoId),
             selected: state.isSelected(song),
             isCurrent: current,
-            isPlaying: current && player.isPlaying,
             isDownloaded: isDownloaded(song.videoId),
             onTap: { tap(list, at: index) },
             onHold: { hold(song, fromDrillDown: fromDrillDown) },
@@ -1107,14 +1112,12 @@ struct LocalMusicView: View {
         )
     }
 
-    private func songCard(_ song: Song, in list: [Song], at index: Int, fromDrillDown: Bool) -> some View {
-        let current = song.isSameTrackAs(player.currentSong)
-        return LocalSongCard(
+    private func songCard(_ song: Song, in list: [Song], at index: Int, current: Bool, fromDrillDown: Bool) -> some View {
+        LocalSongCard(
             song: song,
             selecting: state.isSelecting,
             selected: state.isSelected(song),
             isCurrent: current,
-            isPlaying: current && player.isPlaying,
             onTap: { tap(list, at: index) },
             onHold: { hold(song, fromDrillDown: fromDrillDown) }
         )
