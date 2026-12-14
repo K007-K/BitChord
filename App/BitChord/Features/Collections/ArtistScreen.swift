@@ -1,4 +1,5 @@
 import BitChordCore
+import Canvas
 import InnerTube
 import PlaybackQueue
 import SwiftUI
@@ -18,10 +19,25 @@ struct ArtistScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @State private var opened = false
     @State private var loadedListener: String?
     @State private var bar = DetailBarState()
     @State private var activeShelf: HomeShelf?
+    @State private var headerArt: HeaderArt?
+
+    private struct HeaderArt {
+        let browseId: String
+        let portrait: String?
+        let canvas: CanvasArtwork?
+    }
+
+    private var canvasAllowed: Bool {
+        !systemReduceMotion && !settings.reduceAnimation && model.network.status.isOnline &&
+            CanvasPolicy.isAllowed(animatedCanvas: settings.animatedCanvas,
+                                   canvasOverCellular: settings.canvasOverCellular,
+                                   network: model.network.status)
+    }
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
 
@@ -34,7 +50,8 @@ struct ArtistScreen: View {
 
     var body: some View {
         let page = page
-        ArtworkPaletteReader(artwork: page.thumbnailUrl) { palette in
+        let requestID = canvasAllowed && !page.songs.isLoading ? page.browseId : nil
+        ArtworkPaletteReader(artwork: portrait(for: page)) { palette in
             GeometryReader { proxy in
                 content(page: page, palette: palette, size: proxy.size)
             }
@@ -48,6 +65,26 @@ struct ArtistScreen: View {
         }
         .modifier(DetailBar(state: bar, title: page.title))
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: requestID) {
+            guard let requestID else {
+                headerArt = nil
+                return
+            }
+            do {
+                let art = await AppleArtistArtRepository.shared.art(for: page)
+                try Task.checkCancellation()
+                // Keep the original portrait visible until its replacement has actually decoded.
+                var portrait: String?
+                if let url = art?.heroURL,
+                   await ArtworkImageCache.shared.image(for: url, pixels: ArtworkSize.header) != nil {
+                    portrait = url.absoluteString
+                }
+                try Task.checkCancellation()
+                headerArt = HeaderArt(browseId: requestID, portrait: portrait, canvas: art?.canvas)
+            } catch {
+                if !Task.isCancelled { DebugLog.w("ArtistScreen", "Artist artwork unavailable", error: error) }
+            }
+        }
         .task(id: store.service.listenerKey) {
             let listener = store.service.listenerKey
             let needsLoad = !opened
@@ -106,10 +143,19 @@ struct ArtistScreen: View {
         .ignoresSafeArea(edges: .top)
     }
 
+    private func portrait(for page: DetailPage) -> String? {
+        guard headerArt?.browseId == page.browseId else { return page.thumbnailUrl }
+        return headerArt?.portrait ?? page.thumbnailUrl
+    }
+
     private func header(page: DetailPage, palette: ArtworkPalette, artHeight: CGFloat) -> some View {
         ZStack(alignment: .bottom) {
-            DetailArtworkHeaderBackground(artwork: page.thumbnailUrl, palette: palette, artHeight: artHeight,
-                                          reduceBlur: settings.reduceDynamicBlur)
+            DetailArtworkHeaderBackground(
+                artwork: portrait(for: page), palette: palette, artHeight: artHeight,
+                reduceBlur: settings.reduceDynamicBlur,
+                canvas: canvasAllowed && headerArt?.browseId == page.browseId ? headerArt?.canvas : nil,
+                canvasPlaying: !bar.scrolled
+            )
             Text(page.title)
                 .font(CollectionsType.display)
                 .foregroundStyle(palette.onBackgroundColor)

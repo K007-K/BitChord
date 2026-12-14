@@ -206,10 +206,9 @@ struct DetailArtworkHeaderBackground: View {
     let palette: ArtworkPalette
     let artHeight: CGFloat
     let reduceBlur: Bool
-    /// An album's looping clip: above the still art, below the gradient that settles it onto the
-    /// page. Always running — there is no transport here to follow, and the page is only up while
-    /// it is being read.
+    /// Loop over the still image while the header is visible, underneath the page gradient.
     var canvas: CanvasArtwork?
+    var canvasPlaying = true
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -217,7 +216,7 @@ struct DetailArtworkHeaderBackground: View {
                 .frame(height: artHeight)
                 .overlay {
                     if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: true)
+                        PlayerCanvasView(canvas: canvas, isPlaying: canvasPlaying)
                             .accessibilityIdentifier("detail.canvas")
                     }
                 }
