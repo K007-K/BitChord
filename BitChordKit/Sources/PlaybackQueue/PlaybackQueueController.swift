@@ -378,16 +378,22 @@ public final class PlaybackQueueController {
     ///   keeping listening history intact.
     @discardableResult
     public func promoteInQueue(at index: Int) -> QueueEditResult {
+        promoteInQueue(at: index, next: settings.swipeToPlayNext)
+    }
+
+    /// The revealed action may target either end, independently of the full-swipe preference.
+    @discardableResult
+    public func promoteInQueue(at index: Int, next: Bool) -> QueueEditResult {
         guard !controlsLocked else { return .refusedByHost }
         guard state.songs.indices.contains(index), index != state.currentIndex else { return .ignored }
         if index < state.currentIndex {
-            return queueFromSwipe(state.songs[index])
+            return next ? playNext(state.songs[index]) : addToQueue(state.songs[index])
         }
         let item = state.songs[index]
         let insertion = QueueCoordinator.findUserQueueInsertionIndex(
             timeline: state.songs,
             currentIndex: state.currentIndex,
-            isNext: settings.swipeToPlayNext
+            isNext: next
         )
         let target = index < insertion ? insertion - 1 : insertion
         if item.queueTier == .userQueue && index == target {

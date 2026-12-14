@@ -35,12 +35,40 @@ struct QueueNotice: Identifiable, Hashable {
     var symbol: String?
 }
 
-/// Snapshot captured before a queue removal or Clear so the listener can undo it in one tap.
-struct QueueUndoState: Identifiable, Equatable {
-    let id = UUID()
-    let message: String
-    let songs: [Song]
+/// Only the removals are reversed. Keep live metadata and any newly loaded AutoPlay tail.
+struct QueueUndoState: Identifiable {
+    let notice: QueueNotice
+    let removed: IndexSet
+    let original: [Song]
     let currentIndex: Int
+    var id: UUID { notice.id }
+
+    /// A skip, reorder or another manual edit invalidates the old row positions.
+    func matches(_ state: PlaybackQueueState) -> Bool {
+        guard state.currentIndex == currentIndex - removed.count(in: 0..<currentIndex) else { return false }
+        var live = 0
+        for index in original.indices where !removed.contains(index) {
+            guard state.songs.indices.contains(live) else { return false }
+            let before = original[index]
+            let after = state.songs[live]
+            guard before.queueEntryId == after.queueEntryId, before.queueTier == after.queueTier,
+                  before.queueEntryId != nil || before.videoId == after.videoId else { return false }
+            live += 1
+        }
+        return state.songs.dropFirst(live).allSatisfy { $0.queueTier == .autoplay }
+    }
+
+    func restoring(in songs: [Song]) -> [Song] {
+        var live = songs.makeIterator()
+        var result: [Song] = []
+        result.reserveCapacity(songs.count + removed.count)
+        for index in original.indices {
+            if removed.contains(index) { result.append(original[index]) }
+            else if let song = live.next() { result.append(song) }
+        }
+        while let extra = live.next() { result.append(extra) }
+        return result
+    }
 }
 
 /// Told about playback as it happens: scrobbling, Discord, Replay, YouTube history, the widget.
@@ -116,7 +144,11 @@ final class PlayerController {
     /// The latest queue action's notice, for the toast above the mini player.
     var notice: QueueNotice?
     /// Latest removable queue edit snapshot surfaced in QueuePanel with an Undo button.
-    private(set) var queueUndo: QueueUndoState?
+    private var pendingQueueUndo: QueueUndoState?
+    var queueUndo: QueueUndoState? {
+        guard let undo = pendingQueueUndo, !controlsLocked, undo.matches(queue.state) else { return nil }
+        return undo
+    }
     @ObservationIgnored private var queueUndoTask: Task<Void, Never>?
     /// A version swap (song ↔ video, revert, upgrade) is under way.
     private(set) var isSwappingVersion = false
@@ -372,9 +404,9 @@ final class PlayerController {
     /// A swipe right on a row already inside Queue: promotes Context/AutoPlay rows into `Next in queue`
     /// without leaving a duplicate row behind, or queues a fresh copy from History.
     @discardableResult
-    func promoteFromSwipe(at index: Int) -> QueueEditResult {
-        let result = queue.promoteInQueue(at: index)
-        announce(result, next: settings.swipeToPlayNext)
+    func promoteFromSwipe(at index: Int, next: Bool) -> QueueEditResult {
+        let result = queue.promoteInQueue(at: index, next: next)
+        announce(result, next: next)
         return result
     }
 
@@ -386,73 +418,63 @@ final class PlayerController {
 
     @discardableResult
     func remove(at index: Int) -> QueueEditResult {
-        let snapshot = queue.state.songs
-        let snapshotIndex = queue.state.currentIndex
-        let removedTitle = snapshot.indices.contains(index) ? snapshot[index].title : nil
-        let result = refusalNotice(queue.removeFromQueue(at: index))
-        if result == .done {
-            recordQueueUndo(
-                message: removedTitle.map { "Removed \($0)" } ?? L10n.removeFromQueue,
-                songs: snapshot,
-                currentIndex: snapshotIndex
-            )
-        }
-        return result
+        guard songs.indices.contains(index) else { return .ignored }
+        return remove(at: IndexSet(integer: index))
     }
 
     @discardableResult
     func remove(at indices: IndexSet) -> QueueEditResult {
-        let snapshot = queue.state.songs
-        let snapshotIndex = queue.state.currentIndex
-        let validCount = indices.count { snapshot.indices.contains($0) }
-        let singleTitle = validCount == 1 ? indices.first.flatMap { snapshot.indices.contains($0) ? snapshot[$0].title : nil } : nil
-        let result = refusalNotice(queue.removeFromQueue(at: indices))
-        if result == .done {
-            let message = singleTitle.map { "Removed \($0)" } ?? "Removed \(validCount) \(validCount == 1 ? "song" : "songs")"
-            recordQueueUndo(message: message, songs: snapshot, currentIndex: snapshotIndex)
-        }
-        return result
+        let valid = indices.intersection(IndexSet(songs.indices))
+        guard let first = valid.first, !valid.contains(currentIndex) else { return .ignored }
+        let message = valid.count == 1
+            ? String(format: L10n.tr("queue_removed_song"), locale: LanguageBundle.locale, songs[first].title)
+            : String(format: L10n.tr("queue_removed_count"), locale: LanguageBundle.locale, valid.count)
+        return removeEntries(valid, message: message)
     }
 
     @discardableResult
     func clearQueue() -> QueueEditResult {
-        let snapshot = queue.state.songs
-        let snapshotIndex = queue.state.currentIndex
-        let clearedCount = QueueCoordinator.userQueueIndicesToClear(timeline: snapshot, currentIndex: snapshotIndex).count
-        let result = refusalNotice(queue.clearUserQueue())
-        if result == .done {
-            let message = clearedCount > 0
-                ? "Cleared \(clearedCount) \(clearedCount == 1 ? "song" : "songs")"
-                : "Cleared queue"
-            recordQueueUndo(message: message, songs: snapshot, currentIndex: snapshotIndex)
-        }
-        return result
+        let indices = QueueCoordinator.userQueueIndicesToClear(timeline: songs, currentIndex: currentIndex)
+        return removeEntries(IndexSet(indices), message: L10n.tr("queue_cleared"))
     }
 
     @discardableResult
     func undoQueueEdit() -> QueueEditResult {
         guard let undo = queueUndo else { return .ignored }
         dismissQueueUndo()
-        return refusalNotice(queue.restoreTimeline(undo.songs, currentIndex: undo.currentIndex))
+        return refusalNotice(queue.restoreTimeline(undo.restoring(in: songs), currentIndex: undo.currentIndex))
     }
 
     func dismissQueueUndo() {
         queueUndoTask?.cancel()
         queueUndoTask = nil
-        queueUndo = nil
+        pendingQueueUndo = nil
     }
 
-    private func recordQueueUndo(message: String, songs: [Song], currentIndex: Int) {
-        queueUndoTask?.cancel()
-        let entry = QueueUndoState(message: message, songs: songs, currentIndex: currentIndex)
-        queueUndo = entry
-        let entryId = entry.id
+    private func removeEntries(_ indices: IndexSet, message: String) -> QueueEditResult {
+        guard !indices.isEmpty else { return .ignored }
+        let entry = QueueUndoState(
+            notice: QueueNotice(message: message, symbol: "arrow.uturn.backward.circle.fill"),
+            removed: indices, original: songs, currentIndex: currentIndex
+        )
+        let result = refusalNotice(queue.removeFromQueue(at: indices))
+        guard result == .done else { return result }
+        dismissQueueUndo()
+        pendingQueueUndo = entry
+        let id = entry.id
         queueUndoTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled, let self, self.queueUndo?.id == entryId else { return }
-            self.queueUndo = nil
+            do {
+                try await Task.sleep(for: .seconds(5))
+            } catch is CancellationError {
+                return
+            } catch {
+                DebugLog.w("Queue", "Undo timeout interrupted", error: error)
+            }
+            guard !Task.isCancelled, let self, self.pendingQueueUndo?.id == id else { return }
+            self.pendingQueueUndo = nil
             self.queueUndoTask = nil
         }
+        return result
     }
 
     // MARK: - Transport
@@ -977,6 +999,7 @@ final class PlayerController {
     // MARK: - Queue → engine
 
     private func queueDidChangeItem(_ change: QueueItemChange) {
+        if pendingQueueUndo != nil { dismissQueueUndo() }
         transportGeneration &+= 1
         guard let song = change.song else {
             engine.stop()
