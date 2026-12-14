@@ -1741,10 +1741,14 @@ enum L10n {
     static var sortDateModified: String { tr("sort_date_modified") }
     /// Default order
     static var sortDefault: String { tr("sort_default") }
+    /// Largest first
+    static var sortLargestFirst: String { tr("sort_largest_first") }
     /// Sort
     static var sortLibrary: String { tr("sort_library") }
     /// Sort music
     static var sortMusic: String { tr("sort_music") }
+    /// Recently cached
+    static var sortRecentlyCached: String { tr("sort_recently_cached") }
     /// Sort songs
     static var sortSongs: String { tr("sort_songs") }
     /// Alphabetical (A to Z)

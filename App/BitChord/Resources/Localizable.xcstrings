@@ -90220,6 +90220,17 @@
         }
       }
     },
+    "sort_largest_first": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largest first"
+          }
+        }
+      }
+    },
     "sort_library": {
       "extractionState": "manual",
       "localizations": {
@@ -90418,6 +90429,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "排序方式"
+          }
+        }
+      }
+    },
+    "sort_recently_cached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recently cached"
           }
         }
       }
