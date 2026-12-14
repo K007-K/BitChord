@@ -219,6 +219,8 @@ final class AppModel {
         session: BitChordHTTP.session
     )
 
+    @ObservationIgnored private(set) lazy var localPlaylists = LocalPlaylistStore()
+
     /// Animated cover art (Apple Music, Tidal, community, Spotify).
     @ObservationIgnored private(set) lazy var canvas = CanvasRepository(
         session: BitChordHTTP.session,

@@ -172,6 +172,18 @@ struct BrowseActionsSheet: View {
                     withAnimation { confirmingDeleteDownload = true }
                 }
             }
+        } else if store.service.localPlaylist(item.browseId) != nil {
+            if confirmingDelete {
+                SheetActionRow(symbol: "trash.fill", label: L10n.deletePlaylistConfirmation(item.title), tint: .red,
+                               identifier: "browseActions.confirmDeleteLocalPlaylist") {
+                    close()
+                    store.service.deleteLocalPlaylist(item.browseId)
+                }
+            } else {
+                SheetActionRow(symbol: "trash", label: L10n.deletePlaylist, identifier: "browseActions.deleteLocalPlaylist") {
+                    withAnimation { confirmingDelete = true }
+                }
+            }
         }
     }
 

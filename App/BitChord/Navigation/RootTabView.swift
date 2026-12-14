@@ -431,6 +431,11 @@ struct RootTabView: View {
         case .spotify:
             router.selectedTab = .library
             router.open(.spotify)
+        case .spotifyImport:
+            router.selectedTab = .library
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            router.present(.spotifyImport)
         case nil:
             if let settingsTarget = SettingsDebugLaunch.take() {
                 try? await Task.sleep(for: .milliseconds(350))
@@ -652,6 +657,11 @@ struct SheetDestination: View {
                 .presentationDetents([.medium, .large])
         case .playlistPicker(let songs):
             PlaylistPickerSheet(songs: songs)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+                .presentationBackground(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }))
+        case .spotifyImport:
+            SpotifyImportSheet()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
                 .presentationBackground(Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }))

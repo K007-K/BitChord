@@ -36,8 +36,16 @@ struct SpotifyLibraryScreen: View {
         .navigationTitle(L10n.spotify)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            if isConnected {
-                ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    Haptics.shared.play(.tap)
+                    model.router.present(.spotifyImport)
+                } label: {
+                    Image(systemName: "link.badge.plus")
+                }
+                .accessibilityLabel(L10n.spotifyImportTitle)
+
+                if isConnected {
                     Button {
                         Haptics.shared.play(.tap)
                         Task { await reload(force: true) }

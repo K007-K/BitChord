@@ -662,6 +662,8 @@ enum L10n {
     /// Image cache cleared
     static var imageCacheCleared: String { tr("image_cache_cleared") }
     /// Import a backup?
+    /// Imported playlists
+    static var importedPlaylists: String { tr("imported_playlists") }
     static var importBackupTitle: String { tr("import_backup_title") }
     /// This replaces this device’s settings and listening history with the contents of the file. Export the
     static var importBackupWarning: String { tr("import_backup_warning") }
@@ -1806,10 +1808,32 @@ enum L10n {
     static var spotifyCanvasAutoHide: String { tr("spotify_canvas_auto_hide") }
     /// Collapse the half-player after 5 seconds while Spotify Canvas is playing
     static var spotifyCanvasAutoHideSubtitle: String { tr("spotify_canvas_auto_hide_subtitle") }
+    /// Saved to this device
+    static var savedToDevice: String { tr("saved_to_device") }
     /// Spotify
     static var spotify: String { tr("spotify") }
     /// Spotify Canvas setup
     static var spotifyCanvasSetup: String { tr("spotify_canvas_setup") }
+    /// Import
+    static var spotifyImportButton: String { tr("spotify_import_button") }
+    /// Paste a Spotify playlist link to match its tracks on YouTube Music and save it to your account.
+    static var spotifyImportDescription: String { tr("spotify_import_description") }
+    /// Paste a Spotify playlist link to match its tracks on YouTube Music and keep it on this device.
+    static var spotifyImportDescriptionLocal: String { tr("spotify_import_description_local") }
+    /// Fetching Spotify playlist…
+    static var spotifyImportFetching: String { tr("spotify_import_fetching") }
+    /// https://open.spotify.com/playlist/...
+    static var spotifyImportHint: String { tr("spotify_import_hint") }
+    /// Please enter a valid Spotify playlist link.
+    static var spotifyImportInvalid: String { tr("spotify_import_invalid") }
+    /// Enter language (e.g. Spanish, Korean)
+    static var spotifyImportLanguageHint: String { tr("spotify_import_language_hint") }
+    /// Track version preference
+    static var spotifyImportLanguagePreference: String { tr("spotify_import_language_preference") }
+    /// None of the tracks could be matched on YouTube Music.
+    static var spotifyImportNone: String { tr("spotify_import_none") }
+    /// Import from Spotify
+    static var spotifyImportTitle: String { tr("spotify_import_title") }
     /// Liked Songs
     static var spotifyLikedSongs: String { tr("spotify_liked_songs") }
     /// Matching tracks on YouTube Music…
@@ -2188,4 +2212,14 @@ enum L10n {
     static func trackCountPlural(_ count: Int) -> String { String(format: tr("track_count_plural"), locale: LanguageBundle.locale, count) }
     /// Uploading %1$d songs
     static func uploadingSongCount(_ count: Int) -> String { String(format: tr("uploading_song_count"), locale: LanguageBundle.locale, count) }
+    /// Imported “%1$@”
+    static func spotifyImportDone(_ title: String) -> String { String(format: tr("spotify_import_done"), locale: LanguageBundle.locale, title) }
+    /// Import failed: %1$@
+    static func spotifyImportFailed(_ message: String) -> String { String(format: tr("spotify_import_failed"), locale: LanguageBundle.locale, message) }
+    /// Saved “%1$@” to this device
+    static func spotifyImportLocalFallback(_ title: String) -> String { String(format: tr("spotify_import_local_fallback"), locale: LanguageBundle.locale, title) }
+    /// Matching tracks: %1$d / %2$d
+    static func spotifyImportMatching(_ done: Int, _ total: Int) -> String { String(format: tr("spotify_import_matching"), locale: LanguageBundle.locale, done, total) }
+    /// %1$d track(s) couldn't be matched on YouTube Music:
+    static func spotifyImportUnmatched(_ count: Int) -> String { String(format: tr("spotify_import_unmatched"), locale: LanguageBundle.locale, count) }
 }

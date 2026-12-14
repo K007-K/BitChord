@@ -49,6 +49,16 @@ protocol CollectionsService: AnyObject {
     func spotifyCover(playlistId: String) async -> String?
     func spotifyTracks(playlistId: String, onPage: @Sendable ([SpotifyTrack]) async -> Void) async throws
     func matchSpotifyTrack(_ track: SpotifyTrack) async -> Song?
+    func fetchImportedSpotifyPlaylist(playlistId: String) async throws -> SpotifyImportPlaylist
+    func resolveImportedSpotifyTracks(
+        _ tracks: [SpotifyImportTrack],
+        language: String?,
+        onProgress: @MainActor @Sendable (Int, Int) -> Void
+    ) async -> (songs: [Song], unmatched: [SpotifyImportTrack])
+    var localPlaylists: [LocalPlaylistStore.LocalPlaylist] { get }
+    func localPlaylist(_ browseId: String) -> LocalPlaylistStore.LocalPlaylist?
+    func saveLocalPlaylist(title: String, thumbnailUrl: String?, songs: [Song]) -> LocalPlaylistStore.LocalPlaylist
+    func deleteLocalPlaylist(_ browseId: String)
     func shelfItems(_ browseId: String) async throws -> [ShelfItem]
     func playlistOwned(_ browseId: String) async throws -> Bool?
 
@@ -108,6 +118,22 @@ extension CollectionsService {
         throw SpotifyLibraryError.notConnected
     }
     func matchSpotifyTrack(_ track: SpotifyTrack) async -> Song? { nil }
+    func fetchImportedSpotifyPlaylist(playlistId: String) async throws -> SpotifyImportPlaylist {
+        throw SpotifyImportError.invalidLink
+    }
+    func resolveImportedSpotifyTracks(
+        _ tracks: [SpotifyImportTrack],
+        language: String?,
+        onProgress: @MainActor @Sendable (Int, Int) -> Void
+    ) async -> (songs: [Song], unmatched: [SpotifyImportTrack]) {
+        ([], tracks)
+    }
+    var localPlaylists: [LocalPlaylistStore.LocalPlaylist] { [] }
+    func localPlaylist(_ browseId: String) -> LocalPlaylistStore.LocalPlaylist? { nil }
+    func saveLocalPlaylist(title: String, thumbnailUrl: String?, songs: [Song]) -> LocalPlaylistStore.LocalPlaylist {
+        LocalPlaylistStore.LocalPlaylist(id: "sp_local_stub", title: title, thumbnailUrl: thumbnailUrl, songs: songs)
+    }
+    func deleteLocalPlaylist(_ browseId: String) {}
 }
 
 /// The app's service: the shared repository, the account manager and the download library.
@@ -120,6 +146,7 @@ final class LiveCollectionsService: CollectionsService {
     private let downloads: () -> DownloadManager
     private let canvas: () -> CanvasRepository
     private let spotifyLibrary: () -> SpotifyLibraryClient
+    private let localPlaylistStore: () -> LocalPlaylistStore
 
     init(
         repository: YTMusicRepository,
@@ -128,7 +155,8 @@ final class LiveCollectionsService: CollectionsService {
         downloads: @escaping () -> DownloadManager,
         replayStats: @escaping () -> ReplayListeningStats,
         canvas: @escaping () -> CanvasRepository,
-        spotifyLibrary: @escaping () -> SpotifyLibraryClient
+        spotifyLibrary: @escaping () -> SpotifyLibraryClient,
+        localPlaylistStore: @escaping () -> LocalPlaylistStore
     ) {
         self.canvas = canvas
         self.repository = repository
@@ -137,6 +165,7 @@ final class LiveCollectionsService: CollectionsService {
         self.downloads = downloads
         self.replayStats = replayStats
         self.spotifyLibrary = spotifyLibrary
+        self.localPlaylistStore = localPlaylistStore
     }
 
     var isSignedIn: Bool { accounts.isSignedIn }
@@ -167,6 +196,22 @@ final class LiveCollectionsService: CollectionsService {
     func matchSpotifyTrack(_ track: SpotifyTrack) async -> Song? {
         await SpotifyTrackMatcher.match(track, using: repository)
     }
+    func fetchImportedSpotifyPlaylist(playlistId: String) async throws -> SpotifyImportPlaylist {
+        try await SpotifyImporter.fetchPlaylistTracks(playlistId: playlistId, session: BitChordHTTP.session)
+    }
+    func resolveImportedSpotifyTracks(
+        _ tracks: [SpotifyImportTrack],
+        language: String?,
+        onProgress: @MainActor @Sendable (Int, Int) -> Void
+    ) async -> (songs: [Song], unmatched: [SpotifyImportTrack]) {
+        await SpotifyTrackMatcher.resolveImportedTracks(tracks, language: language, using: repository, onProgress: onProgress)
+    }
+    var localPlaylists: [LocalPlaylistStore.LocalPlaylist] { localPlaylistStore().playlists }
+    func localPlaylist(_ browseId: String) -> LocalPlaylistStore.LocalPlaylist? { localPlaylistStore().playlist(for: browseId) }
+    func saveLocalPlaylist(title: String, thumbnailUrl: String?, songs: [Song]) -> LocalPlaylistStore.LocalPlaylist {
+        localPlaylistStore().savePlaylist(title: title, thumbnailUrl: thumbnailUrl, songs: songs)
+    }
+    func deleteLocalPlaylist(_ browseId: String) { localPlaylistStore().deletePlaylist(browseId) }
     func shelfItems(_ browseId: String) async throws -> [ShelfItem] { try await repository.shelfItems(browseId: browseId) }
     func playlistOwned(_ browseId: String) async throws -> Bool? { try await repository.playlistOwned(browseId: browseId) }
     func setSaved(playlistId: String, saved: Bool) async throws { try await repository.setSaved(playlistId: playlistId, saved: saved) }

@@ -198,6 +198,7 @@ private struct FolderTile: View {
 struct NewShelfCard: View {
     let label: String
     let subtitle: String
+    var symbol: String = AppSymbol.plus
     var width: CGFloat? = CollectionsMetrics.shelfCardWidth
     let action: () -> Void
 
@@ -211,7 +212,7 @@ struct NewShelfCard: View {
                     .fill(Color(.secondarySystemFill))
                     .aspectRatio(1, contentMode: .fit)
                     .overlay {
-                        Image(systemName: AppSymbol.plus)
+                        Image(systemName: symbol)
                             .font(.system(size: 30, weight: .semibold))
                             .foregroundStyle(Color.accentColor)
                     }

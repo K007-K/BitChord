@@ -35,6 +35,12 @@ struct LibraryShowAllScreen: View {
         if shelfTitle == L10n.onDevice {
             return .success(LibraryShelves.onDevice(settings: settings, downloadedPlaylists: store.service.downloadedPlaylists))
         }
+        if shelfTitle == L10n.downloadedPlaylist {
+            return .success(LibraryShelves.downloadedPlaylists(store.service.downloadedPlaylists))
+        }
+        if shelfTitle == L10n.importedPlaylists {
+            return .success(LibraryShelves.localPlaylists(store.service.localPlaylists))
+        }
         switch store.library {
         case .success(let page):
             return .success(page.shelves.first { $0.title == shelfTitle } ?? HomeShelf(title: shelfTitle, items: []))

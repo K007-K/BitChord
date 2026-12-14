@@ -66,7 +66,8 @@ final class CollectionsStore {
                                           downloads: { [unowned model] in model.downloads },
                                           replayStats: { [unowned model] in model.replayStats },
                                           canvas: { [unowned model] in model.canvas },
-                                          spotifyLibrary: { [unowned model] in model.spotifyLibrary })
+                                          spotifyLibrary: { [unowned model] in model.spotifyLibrary },
+                                          localPlaylistStore: { [unowned model] in model.localPlaylists })
         var service: CollectionsService = live
         #if DEBUG
         if CollectionsDemoService.isRequested { service = CollectionsDemoService(live: live, repository: model.repository) }
@@ -505,6 +506,59 @@ final class CollectionsStore {
         }
     }
 
+    /// Creates a YouTube Music playlist when signed in (chunked in 50-track batches), falling back
+    /// to an on-device `LocalPlaylistStore` playlist if signed out or remote creation fails.
+    func importSpotifyPlaylist(
+        title: String,
+        privacy: PlaylistPrivacy,
+        thumbnailUrl: String?,
+        songs: [Song]
+    ) async -> (browseId: String, title: String, savedLocally: Bool) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed.isEmpty ? L10n.newPlaylist : trimmed
+        let eligible = Self.remoteSongs(from: songs)
+
+        if service.isSignedIn, !eligible.isEmpty {
+            let listener = service.listenerKey
+            let batchSize = 50
+            let initial = Array(eligible.prefix(batchSize))
+            do {
+                let playlistId = try await service.createPlaylist(
+                    title: name,
+                    privacy: privacy,
+                    videoIds: initial.map(\.videoId)
+                )
+                if eligible.count > batchSize {
+                    for start in stride(from: batchSize, to: eligible.count, by: batchSize) {
+                        let chunk = Array(eligible[start..<min(start + batchSize, eligible.count)])
+                        _ = try? await service.addToPlaylist(playlistId: playlistId, videoIds: chunk.map(\.videoId))
+                    }
+                }
+                let created = UserPlaylist(
+                    playlistId: playlistId,
+                    title: name,
+                    subtitle: L10n.songCountPlural(eligible.count),
+                    thumbnailUrl: eligible.first?.thumbnailUrl ?? thumbnailUrl
+                )
+                if listener == service.listenerKey {
+                    setPlaylistOwned(created.browseId, true, askedBy: listener)
+                    libraryStale = true
+                    playlists = [created] + playlists.filter { $0.playlistId != created.playlistId }
+                    editPlaylistShelf { items in
+                        [ShelfItem(title: created.title, subtitle: created.subtitle, thumbnailUrl: created.thumbnailUrl,
+                                   videoId: nil, browseId: created.browseId)] + items.filter { $0.browseId != created.browseId }
+                    }
+                }
+                return (created.browseId, created.title, false)
+            } catch {
+                collectionsLog.error("Remote Spotify playlist import failed, falling back to local store: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+
+        let local = service.saveLocalPlaylist(title: name, thumbnailUrl: thumbnailUrl, songs: songs)
+        return (local.browseId, local.title, true)
+    }
+
     /// Whether `browseId` supports manual drag-and-drop song reordering: owned YouTube
     /// playlists when signed in, or downloaded playlists stored on-device.
     func isPlaylistReorderable(_ browseId: String) -> Bool {
@@ -755,6 +809,10 @@ final class CollectionsStore {
         var more: String?
         if let downloaded = service.downloadedPlaylistSongs(browseId) {
             loaded.songs = downloaded.isEmpty ? .error(L10n.downloadedPlaylistEmpty) : .success(downloaded)
+        } else if let local = service.localPlaylist(browseId) {
+            if loaded.title.isEmpty { loaded.title = local.title }
+            if loaded.thumbnailUrl == nil { loaded.thumbnailUrl = local.thumbnailUrl ?? local.songs.first?.thumbnailUrl }
+            loaded.songs = local.songs.isEmpty ? .error(L10n.noTracksHere) : .success(local.songs.withArtwork(loaded.thumbnailUrl))
         } else if let spotifyPlaylistId = SpotifyBrowse.playlistId(from: browseId) {
             await openSpotifyPlaylist(browseId: browseId, playlistId: spotifyPlaylistId, generation: generation)
             return

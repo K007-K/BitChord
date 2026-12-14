@@ -196,7 +196,7 @@ struct PlaylistPickerSelection: Equatable {
 }
 
 /// Leading back/close action on the left, checkmark confirmation on the right (PlaylistPickerSheet.kt's SheetTopBar).
-private struct SheetTopBar<Title: View>: View {
+struct SheetTopBar<Title: View>: View {
     let leadingSymbol: String
     let leadingLabel: String
     let leadingIdentifier: String

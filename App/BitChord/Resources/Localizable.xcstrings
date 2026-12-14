@@ -111533,6 +111533,193 @@
           }
         }
       }
+    },
+    "imported_playlists": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported playlists"
+          }
+        }
+      }
+    },
+    "saved_to_device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to this device"
+          }
+        }
+      }
+    },
+    "spotify_import_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        }
+      }
+    },
+    "spotify_import_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a Spotify playlist link to match its tracks on YouTube Music and save it to your account."
+          }
+        }
+      }
+    },
+    "spotify_import_description_local": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a Spotify playlist link to match its tracks on YouTube Music and keep it on this device."
+          }
+        }
+      }
+    },
+    "spotify_import_done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported “%1$@”"
+          }
+        }
+      }
+    },
+    "spotify_import_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import failed: %1$@"
+          }
+        }
+      }
+    },
+    "spotify_import_fetching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching Spotify playlist…"
+          }
+        }
+      }
+    },
+    "spotify_import_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://open.spotify.com/playlist/..."
+          }
+        }
+      }
+    },
+    "spotify_import_invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please enter a valid Spotify playlist link."
+          }
+        }
+      }
+    },
+    "spotify_import_language_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter language (e.g. Spanish, Korean)"
+          }
+        }
+      }
+    },
+    "spotify_import_language_preference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Track version preference"
+          }
+        }
+      }
+    },
+    "spotify_import_local_fallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved “%1$@” to this device"
+          }
+        }
+      }
+    },
+    "spotify_import_matching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching tracks: %1$d / %2$d"
+          }
+        }
+      }
+    },
+    "spotify_import_none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of the tracks could be matched on YouTube Music."
+          }
+        }
+      }
+    },
+    "spotify_import_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import from Spotify"
+          }
+        }
+      }
+    },
+    "spotify_import_unmatched": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d track(s) couldn't be matched on YouTube Music:"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
