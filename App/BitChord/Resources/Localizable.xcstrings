@@ -93575,46 +93575,90 @@
         }
       }
     },
-    "spicy_lyrics_api_key": {
+    "better_lyrics_connect": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SpicyLyrics API key"
+            "value": "Connect BetterLyrics"
           }
         }
       }
     },
-    "spicy_lyrics_api_key_configured": {
+    "better_lyrics_connect_detail": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configured"
+            "value": "Verify with Cloudflare to use SpicyLyrics"
           }
         }
       }
     },
-    "spicy_lyrics_api_key_optional": {
+    "better_lyrics_help": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Optional — add key to enable requests"
+            "value": "Complete the Cloudflare check to request SpicyLyrics from BetterLyrics. BetterLyrics receives the song’s video ID and track details. You may need to reconnect when your session expires."
           }
         }
       }
     },
-    "spicy_lyrics_api_key_placeholder": {
+    "better_lyrics_failed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste API key"
+            "value": "Couldn’t connect to BetterLyrics. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "better_lyrics_disconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect BetterLyrics"
+          }
+        }
+      }
+    },
+    "better_lyrics_verifying": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to BetterLyrics…"
+          }
+        }
+      }
+    },
+    "spicy_lyrics_uploaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploaded by"
+          }
+        }
+      }
+    },
+    "spicy_lyrics_made": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made by"
           }
         }
       }

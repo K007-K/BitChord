@@ -35,10 +35,10 @@ struct PlayerLyricStrip: View {
     private var content: some View {
         let lines = session.lines ?? []
         if !lines.isEmpty {
-            if PlayerLyricLine.isSynced(lines) {
+            if session.allowsExport && PlayerLyricLine.isSynced(lines) {
                 SyncedLyricStripLine(lines: lines, player: player, offsetMs: settings.lyricsOffsetMs, onOpen: onOpen)
             } else {
-                // Plain lyrics have no current line to show: the strip becomes the way in.
+                // Open the full panel for plain lyrics and for syncs that require contributor credits.
                 LyricStripRow(instrumental: true, onOpen: onOpen) {
                     Text(L10n.openLyrics)
                         .truncationMode(.tail)

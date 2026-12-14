@@ -1,2 +1,3 @@
 // Shared Xcode build configuration that optionally loads untracked Local.xcconfig overrides.
+BETTER_LYRICS_HOST = lyrics.api.dacubeking.com
 #include? "../../Local.xcconfig"

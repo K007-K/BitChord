@@ -496,11 +496,6 @@ public final class AppSettings {
         didSet { writeCredential(.paxSenixApiKey, paxSenixApiKey) }
     }
 
-    /// User-issued developer key for api.spicylyrics.org (Keychain). Set with ``setSpicyLyricsApiKey(_:)``.
-    public private(set) var spicyLyricsApiKey: String = "" {
-        didSet { writeCredential(.spicyLyricsApiKey, spicyLyricsApiKey) }
-    }
-
     // MARK: Library
 
     /// Whether Replay may look up genres by artist name (the one part of Replay that isn't local).
@@ -884,11 +879,6 @@ public final class AppSettings {
         paxSenixApiKey = Self.normalizedPaxSenixKey(value)
     }
 
-    /// Stores the SpicyLyrics developer key, trimmed and without a pasted `Bearer ` prefix.
-    public func setSpicyLyricsApiKey(_ value: String) {
-        spicyLyricsApiKey = Self.normalizedPaxSenixKey(value)
-    }
-
     /// Puts the lyrics source list, its order and ``prioritizeSyllableSync`` back the way a fresh
     /// install has them. ``syncedLyrics`` is left alone: this is "start over on *which* lyrics".
     public func resetLyricsSourceSettings() {
@@ -1166,7 +1156,6 @@ public final class AppSettings {
         lyricsSourceOrder = Self.completedOrder(Self.parseNames(readString(.lyricsSourceOrder)))
         prioritizeSyllableSync = readBool(.prioritizeSyllableSync, default: false)
         paxSenixApiKey = readCredential(.paxSenixApiKey)
-        spicyLyricsApiKey = readCredential(.spicyLyricsApiKey)
 
         replayGenres = readBool(.replayGenres, default: true)
         localMusicSort = readEnum(.localMusicSort, default: .titleAsc)

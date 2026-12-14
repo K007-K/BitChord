@@ -123,7 +123,9 @@ final class AppModel {
 
     /// Lyrics for a download's tags.
     @ObservationIgnored private lazy var downloadLyrics: DownloadLyricsProvider = { [lyrics, settings] song in
-        let preferences = await MainActor.run { LyricsPreferences(settings: settings) }
+        var preferences = await MainActor.run { LyricsPreferences(settings: settings) }
+        // Pick another enabled provider for file tags, even if Spicy Lyrics wins playback.
+        preferences.enabledSources.remove(.spicyLyrics)
         let track = LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName, durationMs: song.durationMillis)
         guard let result = await lyrics.lyrics(for: track, preferences: preferences, onEvent: { _ in }) else { return nil }
         return DownloadLyrics(plain: LRCFormat.lrc(from: result.lines), enhanced: result.isWordSynced ? LRCFormat.enhancedLRC(from: result.lines) : nil)
@@ -928,8 +930,7 @@ extension LyricsPreferences {
             prioritizeSyllableSync: settings.prioritizeSyllableSync,
             offsetMs: settings.lyricsOffsetMs,
             translationLanguage: settings.translationLanguage,
-            blurUnfocusedLines: settings.lyricsBlur,
-            spicyLyricsApiKey: settings.spicyLyricsApiKey
+            blurUnfocusedLines: settings.lyricsBlur
         )
     }
 }

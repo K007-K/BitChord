@@ -1791,14 +1791,14 @@ enum L10n {
     static var spatialAudioSubtitle: String { tr("spatial_audio_subtitle") }
     /// sp_dc token
     static var spdcToken: String { tr("spdc_token") }
-    /// SpicyLyrics API key
-    static var spicyLyricsApiKey: String { tr("spicy_lyrics_api_key") }
-    /// Configured
-    static var spicyLyricsApiKeyConfigured: String { tr("spicy_lyrics_api_key_configured") }
-    /// Optional — add key for SpicyLyrics
-    static var spicyLyricsApiKeyOptional: String { tr("spicy_lyrics_api_key_optional") }
-    /// Paste API key
-    static var spicyLyricsApiKeyPlaceholder: String { tr("spicy_lyrics_api_key_placeholder") }
+    static var betterLyricsConnect: String { tr("better_lyrics_connect") }
+    static var betterLyricsConnectDetail: String { tr("better_lyrics_connect_detail") }
+    static var betterLyricsHelp: String { tr("better_lyrics_help") }
+    static var betterLyricsFailed: String { tr("better_lyrics_failed") }
+    static var betterLyricsDisconnect: String { tr("better_lyrics_disconnect") }
+    static var betterLyricsVerifying: String { tr("better_lyrics_verifying") }
+    static var spicyLyricsUploaded: String { tr("spicy_lyrics_uploaded") }
+    static var spicyLyricsMade: String { tr("spicy_lyrics_made") }
     /// Auto-hide player controls
     static var spotifyCanvasAutoHide: String { tr("spotify_canvas_auto_hide") }
     /// Collapse the half-player after 5 seconds while Spotify Canvas is playing

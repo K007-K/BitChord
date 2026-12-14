@@ -206,7 +206,7 @@ struct PlayerMenuButton: View {
     /// to make here, and the panel has to hold something to pick.
     private var lyricsShareVisible: Bool {
         guard share != nil else { return false }
-        return model.panes.lyricsOpen && !(model.lyrics.lines?.isEmpty ?? true)
+        return model.panes.lyricsOpen && model.lyrics.allowsExport && !(model.lyrics.lines?.isEmpty ?? true)
     }
 
     private var entry: PlayerMenuEntry {
