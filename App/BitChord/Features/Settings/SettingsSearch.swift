@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
-         syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
+         artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -135,6 +135,7 @@ struct SettingsVisibility: Hashable {
     var fullScreenCoverArt = true
     /// The cellular and Spotify rows only mean something while animated covers are on.
     var animatedCanvas = true
+    var artistSignatures = false
     /// The lyrics blur, sources and translation rows only mean something while synced lyrics are on.
     var syncedLyrics = true
     /// The app icon row only where the system can change the icon: not on Mac Catalyst, which
@@ -233,6 +234,10 @@ enum SettingsCatalog {
                     L10n.spotifyCanvasAutoHide, L10n.prioritizeSpotifyCanvas, sub: true),
                 row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
+        }
+        appearance.append(row(.artistSignatures, L10n.tr("artist_signatures"), "autograph", L10n.tr("artist_signatures_url")))
+        if v.artistSignatures {
+            appearance.append(row(.signatureAPIURL, L10n.tr("artist_signatures_url"), L10n.tr("artist_signatures"), sub: true))
         }
         appearance.append(row(.syncedLyrics, L10n.syncedLyrics, "lyrics", "translation", "lrclib", L10n.hideLyricsPreview))
         if v.syncedLyrics {

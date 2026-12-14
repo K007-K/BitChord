@@ -1,3 +1,5 @@
+import BitChordCore
+import Canvas
 import SwiftUI
 import UIKit
 
@@ -483,5 +485,119 @@ struct SearchFieldRedraw: UIViewControllerRepresentable {
             super.viewDidAppear(animated)
             SearchFieldRedraw.redraw(in: navigationController)
         }
+    }
+}
+
+/// A successful health check applies only to the exact address submitted for verification.
+struct SignatureAPIEditor: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    @State var address: String
+    @State private var request: Action?
+    @State private var connected: Bool?
+    @FocusState private var focused: Bool
+
+    private enum Action { case test, save, remove }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(L10n.tr("artist_signatures_subtitle"))
+                        .foregroundStyle(.secondary)
+                    TextField(L10n.tr("artist_signatures_url"), text: $address)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit { focused = false }
+                        .padding(14)
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .disabled(request != nil)
+                        .onChange(of: address) { _, _ in connected = nil }
+                        .accessibilityIdentifier("signatures.address")
+                    if request != nil {
+                        ProgressView(L10n.testing)
+                    } else if let connected {
+                        Label(connected ? L10n.connected : L10n.tr("artist_signatures_test_failed"),
+                              systemImage: connected ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(connected ? Color.green : Color.red)
+                            .font(.subheadline)
+                    }
+                    VStack(spacing: 12) {
+                        Button {
+                            request = .test
+                        } label: {
+                            Text(L10n.tr("artist_signatures_test")).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        Button {
+                            request = .save
+                        } label: {
+                            Text(L10n.save)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color(uiColor: .systemBackground))
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .tint(Color.primary)
+                    .controlSize(.large)
+                    .disabled(!canSubmit)
+                    if !settings.signatureAPIURL.isEmpty {
+                        Button(role: .destructive) { request = .remove } label: {
+                            Text(L10n.remove).frame(maxWidth: .infinity)
+                        }
+                        .disabled(request != nil)
+                    }
+                }
+                .padding(22)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(L10n.tr("artist_signatures_url"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.cancel) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(.ultraThinMaterial)
+        .task(id: request) {
+            guard let action = request else { return }
+            focused = false
+            defer { request = nil }
+            do {
+                var verified = ""
+                if action != .remove {
+                    guard let base = ArtistSignatures.baseURL(address),
+                          await ArtistSignatures.shared.checkHealth(base) else {
+                        connected = false
+                        return
+                    }
+                    try Task.checkCancellation()
+                    connected = true
+                    if action == .test { return }
+                    verified = base.absoluteString
+                }
+                await ArtistSignatures.shared.clear()
+                try Task.checkCancellation()
+                settings.signatureAPIURL = verified
+                dismiss()
+            } catch {
+                if !Task.isCancelled {
+                    connected = false
+                    DebugLog.w("SignatureAPIEditor", "Unable to update the signature server", error: error)
+                }
+            }
+        }
+    }
+
+    private var canSubmit: Bool {
+        request == nil && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }

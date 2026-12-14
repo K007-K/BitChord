@@ -73,6 +73,8 @@ extension AppSettings {
 
         // Canvas
         case animatedCanvas = "animated_canvas"
+        case signatureAPIEnabled = "signature_api_enabled"
+        case signatureAPIURL = "signature_api_url"
         case canvasOverCellular = "canvas_over_cellular"
         case spotifyCanvasAutoHide = "spotify_canvas_auto_hide"
         case prioritizeSpotifyCanvas = "prioritize_spotify_canvas"
@@ -174,7 +176,7 @@ extension AppSettings {
                  .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
-                 .addonSearchHistory, .webdavUrl,
+                 .addonSearchHistory, .webdavUrl, .signatureAPIURL,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,
@@ -189,7 +191,7 @@ extension AppSettings {
         /// overwritten by an import (Android's `DEVICE_LOCAL`).
         var isDeviceLocal: Bool {
             switch self {
-            case .lastVersionCode, .keepDiagnosticLog,
+            case .lastVersionCode, .keepDiagnosticLog, .signatureAPIEnabled, .signatureAPIURL,
                  .localMusicFolderBookmark, .localMusicFolderName, .localMusicMediaLibraryEnabled:
                 return true
             default:

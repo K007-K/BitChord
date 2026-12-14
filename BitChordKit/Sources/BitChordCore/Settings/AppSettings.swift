@@ -394,6 +394,15 @@ public final class AppSettings {
 
     // MARK: Canvas
 
+    /// Opt-in stays local so restoring a backup cannot send artist names to a new server.
+    public var signatureAPIEnabled = false {
+        didSet { write(.signatureAPIEnabled, signatureAPIEnabled) }
+    }
+
+    public var signatureAPIURL = "" {
+        didSet { write(.signatureAPIURL, signatureAPIURL) }
+    }
+
     /// A looping video behind the cover when one is published for the track.
     public var animatedCanvas: Bool = true {
         didSet { write(.animatedCanvas, animatedCanvas) }
@@ -1141,6 +1150,8 @@ public final class AppSettings {
         liveActivityEnabled = readBool(.liveActivityEnabled, default: false)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
+        signatureAPIEnabled = readBool(.signatureAPIEnabled, default: false)
+        signatureAPIURL = readString(.signatureAPIURL) ?? ""
         canvasOverCellular = readBool(.canvasOverCellular, default: false)
         spotifyCanvasAutoHide = readBool(.spotifyCanvasAutoHide, default: true)
         prioritizeSpotifyCanvas = readBool(.prioritizeSpotifyCanvas, default: false)

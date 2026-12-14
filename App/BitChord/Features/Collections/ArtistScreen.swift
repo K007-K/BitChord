@@ -38,11 +38,31 @@ struct ArtistScreen: View {
     @State private var headerArt: HeaderArt?
     @State private var renderedVideo: String?
     @State private var loadedLogo: (url: URL, image: UIImage)?
+    @State private var signature: (request: SignatureRequest, ink: SignatureInk)?
+
+    private struct SignatureRequest: Equatable {
+        let browseID: String
+        let name: String
+        let base: URL
+    }
+
+    private func signatureRequest(for page: DetailPage) -> SignatureRequest? {
+        guard settings.signatureAPIEnabled, !page.songs.isLoading, !page.title.isEmpty,
+              let base = ArtistSignatures.baseURL(settings.signatureAPIURL) else { return nil }
+        return SignatureRequest(browseID: page.browseId, name: page.title, base: base)
+    }
+
+    private func ink(for page: DetailPage) -> SignatureInk? {
+        // Wait for the logo decision so a fast signature never jumps from the header into About.
+        guard headerArt?.browseId == page.browseId, let signature,
+              signature.request == signatureRequest(for: page) else { return nil }
+        return signature.ink
+    }
 
     private struct HeaderArt {
         let browseId: String
         let portrait: String?
-        let artwork: AppleArtistArt
+        let artwork: AppleArtistArt?
     }
 
     private var artwork: AppleArtistArt? {
@@ -89,6 +109,7 @@ struct ArtistScreen: View {
         let page = page
         // Motion preferences gate the video only. A still header has its own logo and colors.
         let requestID = model.network.status.isOnline && !page.songs.isLoading ? page.browseId : nil
+        let signatureID = requestID == nil ? nil : signatureRequest(for: page)
         let editorial = colors?.palette(dark: colorScheme == .dark)
         ArtworkPaletteReader(artwork: editorial == nil ? portrait(for: page) : nil) { fallback in
             let palette = editorial ?? fallback
@@ -125,11 +146,11 @@ struct ArtistScreen: View {
                 return
             }
             do {
-                guard let art = await AppleArtistArtRepository.shared.art(for: page) else { return }
+                let art = await AppleArtistArtRepository.shared.art(for: page)
                 try Task.checkCancellation()
                 // Keep the original portrait visible until its replacement has actually decoded.
                 var portrait: String?
-                if let url = art.heroURL,
+                if let url = art?.heroURL,
                    await ArtworkImageCache.shared.image(for: url, pixels: ArtworkSize.header) != nil {
                     portrait = url.absoluteString
                 }
@@ -137,6 +158,20 @@ struct ArtistScreen: View {
                 headerArt = HeaderArt(browseId: requestID, portrait: portrait, artwork: art)
             } catch {
                 if !Task.isCancelled { DebugLog.w("ArtistScreen", "Artist artwork unavailable", error: error) }
+            }
+        }
+        .task(id: signatureID) {
+            guard let signatureID else {
+                if signatureRequest(for: page) == nil { signature = nil }
+                return
+            }
+            guard signature?.request != signatureID else { return }
+            do {
+                let result = await ArtistSignatures.shared.signature(for: signatureID.name, base: signatureID.base)
+                try Task.checkCancellation()
+                signature = result.map { (signatureID, $0) }
+            } catch {
+                if !Task.isCancelled { DebugLog.w("ArtistScreen", "Artist signature unavailable", error: error) }
             }
         }
         .task(id: artwork?.wordmark?.url) {
@@ -180,6 +215,7 @@ struct ArtistScreen: View {
     private func content(page: DetailPage, palette: ArtworkPalette, size: CGSize) -> some View {
         let artHeight = detailArtHeight(size: size, isArtist: true)
         let songs = page.songs.value ?? []
+        let aboutInk = artwork?.wordmark == nil ? nil : ink(for: page)
         ScrollView {
             // The header outside the lazy stack, so its scroll reading survives it going out of
             // sight (see AlbumPlaylistScreen).
@@ -192,10 +228,18 @@ struct ArtistScreen: View {
                 if !songs.isEmpty {
                     actionRow(page: page, palette: palette, songs: songs)
                         // Halved when About follows directly; its own top inset makes up the rest.
-                        .padding(.bottom, (page.description ?? "").isEmpty ? 22 : 11)
+                        .padding(.bottom, (page.description ?? "").isEmpty && aboutInk == nil ? 22 : 11)
                 }
                 if let description = page.description, !description.isEmpty {
                     AboutSection(title: L10n.aboutArtist, text: description, palette: palette)
+                } else if aboutInk != nil {
+                    DetailSectionHeading(title: L10n.aboutArtist, palette: palette)
+                }
+                if let aboutInk {
+                    ArtistAutograph(ink: aboutInk, name: page.title, palette: palette, height: 56, inHeader: false)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, CollectionsMetrics.aboutGutter)
+                        .padding(.vertical, 14)
                 }
                 switch page.songs {
                 case .loading:
@@ -247,6 +291,10 @@ struct ArtistScreen: View {
                         .frame(maxHeight: maxHeight, alignment: .bottom)
                         .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
                         .padding(.bottom, 20)
+                } else if artwork?.wordmark == nil, let ink = ink(for: page) {
+                    ArtistAutograph(ink: ink, name: page.title, palette: palette, height: artHeight * 0.21, inHeader: true)
+                        .frame(maxWidth: width * 0.574)
+                        .padding(.bottom, 16)
                 } else {
                     Text(page.title)
                         .font(CollectionsType.display)
@@ -260,6 +308,7 @@ struct ArtistScreen: View {
                         .padding(.bottom, 7)
                 }
             }
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(page.title))
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("detail.title")
@@ -380,6 +429,33 @@ struct ArtistScreen: View {
         guard let browse = item.asBrowseItem(), browse.type != .artist else { return }
         Haptics.shared.play(.select)
         model.router.present(.browseActions(browse))
+    }
+}
+
+private struct ArtistAutograph: View {
+    let ink: SignatureInk
+    let name: String
+    let palette: ArtworkPalette
+    let height: CGFloat
+    let inHeader: Bool
+
+    var body: some View {
+        let caption = String(format: L10n.tr("signed_by"), locale: LanguageBundle.locale, name)
+        let width = height * CGFloat(ink.image.width) / CGFloat(ink.image.height)
+        VStack(alignment: inHeader ? .center : .leading, spacing: 6) {
+            Image(decorative: ink.image, scale: 1)
+                .renderingMode(ink.isTemplate ? .template : .original)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: width, maxHeight: height, alignment: inHeader ? .center : .leading)
+                .foregroundStyle(palette.onBackgroundColor)
+                .shadow(color: palette.washColor, radius: inHeader ? 4 : 0)
+            Text(caption)
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(inHeader ? .center : .leading)
+                .foregroundStyle(palette.onBackgroundColor)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

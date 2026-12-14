@@ -38,6 +38,7 @@ struct SettingsScreen: View {
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
     @State private var openingSpotifyCanvas = false
+    @State private var editingSignatureAPI = false
     @State private var openingWidgets = false
     @State private var openingUpdater = false
     @State private var openingDriveBackup = false
@@ -160,6 +161,7 @@ struct SettingsScreen: View {
         .sheet(item: $picking) { target in qualitySheet(target) }
         .sheet(isPresented: $pickingDownloadQuality) { downloadQualitySheet }
         .sheet(isPresented: $pickingSyncedPlaylists) { SyncedPlaylistsSheet() }
+        .sheet(isPresented: $editingSignatureAPI) { SignatureAPIEditor(address: settings.signatureAPIURL) }
         .sheet(isPresented: $pickingAutomixPerformance) { automixPerformanceSheet }
         .sheet(isPresented: $pickingYouTubeAudioCodec) { youtubeAudioCodecSheet }
         .sheet(isPresented: $pickingDirectSourceStream) { directSourceStreamSheet }
@@ -219,6 +221,7 @@ struct SettingsScreen: View {
         SettingsVisibility(automix: settings.smartFadeEnabled,
                            fullScreenCoverArt: UIDevice.current.userInterfaceIdiom != .pad || playerFillsWindow,
                            animatedCanvas: settings.animatedCanvas,
+                           artistSignatures: settings.signatureAPIEnabled,
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
                            diagnosticLog: settings.keepDiagnosticLog,
@@ -433,6 +436,15 @@ struct SettingsScreen: View {
                               subtitle: L10n.animatedCoverArtSubtitle, isOn: $settings.animatedCanvas)
         case .animatedCoverCellular:
             SettingsSubToggleRow(title: L10n.animatedCoverCellular, isOn: $settings.canvasOverCellular)
+        case .artistSignatures:
+            SettingsToggleRow(symbol: "signature", title: L10n.tr("artist_signatures"),
+                              subtitle: L10n.tr("artist_signatures_subtitle"), isOn: $settings.signatureAPIEnabled)
+        case .signatureAPIURL:
+            SettingsRow(title: L10n.tr("artist_signatures_url"),
+                        subtitle: settings.signatureAPIURL.isEmpty ? L10n.tr("artist_signatures_unconfigured") : settings.signatureAPIURL) {
+                editingSignatureAPI = true
+            }
+            .padding(.leading, SettingsMetrics.textInset)
         case .spotifyCanvas:
             Button { openingSpotifyCanvas = true } label: {
                 HStack {
