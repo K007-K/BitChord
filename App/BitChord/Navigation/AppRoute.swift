@@ -95,6 +95,7 @@ enum AppRoute: Hashable {
     case discord
     case listenTogether
     case replay
+    case spotify
     /// "Show all" on a library shelf.
     case libraryShowAll(browseId: String, title: String)
 

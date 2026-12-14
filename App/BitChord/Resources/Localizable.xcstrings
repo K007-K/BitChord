@@ -111467,6 +111467,72 @@
           }
         }
       }
+    },
+    "spotify": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotify"
+          }
+        }
+      }
+    },
+    "spotify_liked_songs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liked Songs"
+          }
+        }
+      }
+    },
+    "spotify_matching_tracks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching tracks on YouTube Music…"
+          }
+        }
+      }
+    },
+    "spotify_no_playlists": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Spotify playlists yet"
+          }
+        }
+      }
+    },
+    "spotify_track_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching track found on YouTube Music"
+          }
+        }
+      }
+    },
+    "spotify_use_spdc_token": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use sp_dc token"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

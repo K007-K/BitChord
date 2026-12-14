@@ -239,6 +239,7 @@ private struct LibraryOnDeviceList: View {
         var list: [RowItem] = [
             RowItem(id: "downloads", symbol: "arrow.down.to.line", title: L10n.downloads, route: .downloads),
             RowItem(id: "localMusic", symbol: "folder.fill", title: L10n.localMusic, route: .localMusic),
+            RowItem(id: "spotify", symbol: "music.note.list", title: L10n.spotify, route: .spotify),
         ]
         if settings.showCacheFolder {
             list.append(RowItem(id: "cachedSongs", symbol: nil, title: DownloadsText.offlineBackup, route: .offlineBackup))

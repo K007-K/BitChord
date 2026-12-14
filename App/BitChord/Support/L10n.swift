@@ -1806,12 +1806,24 @@ enum L10n {
     static var spotifyCanvasAutoHide: String { tr("spotify_canvas_auto_hide") }
     /// Collapse the half-player after 5 seconds while Spotify Canvas is playing
     static var spotifyCanvasAutoHideSubtitle: String { tr("spotify_canvas_auto_hide_subtitle") }
+    /// Spotify
+    static var spotify: String { tr("spotify") }
     /// Spotify Canvas setup
     static var spotifyCanvasSetup: String { tr("spotify_canvas_setup") }
+    /// Liked Songs
+    static var spotifyLikedSongs: String { tr("spotify_liked_songs") }
+    /// Matching tracks on YouTube Music…
+    static var spotifyMatchingTracks: String { tr("spotify_matching_tracks") }
+    /// No Spotify playlists yet
+    static var spotifyNoPlaylists: String { tr("spotify_no_playlists") }
     /// Read-only access to your playlists and Liked Songs.
     static var spotifyReadAccess: String { tr("spotify_read_access") }
     /// Sign in with Spotify
     static var spotifySignIn: String { tr("spotify_sign_in") }
+    /// No matching track found on YouTube Music
+    static var spotifyTrackUnavailable: String { tr("spotify_track_unavailable") }
+    /// Use sp_dc token
+    static var spotifyUseSpdcToken: String { tr("spotify_use_spdc_token") }
     /// To use Spotify Canvas, provide your Spotify sp_dc cookie.
     static var spotifyCanvasSetupDescription: String { tr("spotify_canvas_setup_description") }
     /// 1. Sign in at open.spotify.com in a browser.

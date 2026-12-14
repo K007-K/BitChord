@@ -276,14 +276,23 @@ struct AlbumPlaylistScreen: View {
     /// or `[Wide White ▶ Play | Glass Shuffle]` when the release is already local on-device.
     private func actionRow(page: DetailPage, songs: [Song]) -> some View {
         let library = store.service.isSignedIn ? page.library : nil
-        let isLocal = LocalBrowseID.isLocal(browseId)
+        let isLocal = LocalBrowseID.isLocal(browseId) || SpotifyBrowse.playlistId(from: browseId) != nil
+        let playable = SpotifySongMarker.playableSongs(in: songs)
         return HStack(spacing: 14) {
             if isLocal {
                 PlayPill(expanded: true, size: 50) {
-                    player.play(songs, startAt: 0, source: source(page))
+                    if playable.isEmpty {
+                        store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
+                    } else {
+                        player.play(playable, startAt: 0, source: source(page))
+                    }
                 }
                 DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 50, identifier: "detail.shuffle") {
-                    player.shufflePlay(songs, source: source(page))
+                    if playable.isEmpty {
+                        store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
+                    } else {
+                        player.shufflePlay(playable, source: source(page))
+                    }
                 }
             } else {
                 CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 50, haptic: .resume, identifier: "detail.shuffle") {
@@ -322,8 +331,12 @@ struct AlbumPlaylistScreen: View {
             if queue.isEmpty && !all.isEmpty {
                 MessageState(message: L10n.nothingMatches(query), textColor: palette.onBackgroundVariantColor)
             }
+            let playableQueue = SpotifySongMarker.playableSongs(in: queue)
             ForEach(IndexedSong.list(queue)) { entry in
                 let song = entry.song
+                let isPending = SpotifySongMarker.isPending(song)
+                let isMissing = SpotifySongMarker.isMissing(song)
+                let isUnplayable = isPending || isMissing
                 CollectionsSongRow(
                     song: numbered ? song : song.withFallbackArtwork(page.thumbnailUrl),
                     // The track's place on the release, not in what a filter or sort left.
@@ -331,12 +344,24 @@ struct AlbumPlaylistScreen: View {
                     subtitleColor: palette.onBackgroundVariantColor,
                     titleColor: palette.onBackgroundColor,
                     downloadedTint: downloadedTint,
-                    activeTint: palette.accentColor
+                    activeTint: palette.accentColor,
+                    swipeToQueue: !isUnplayable
                 ) {
-                    player.play(queue, startAt: entry.index, source: source(page))
+                    if isPending {
+                        store.notify(L10n.spotifyMatchingTracks, AppSymbol.musicNote)
+                    } else if isMissing {
+                        store.notify(L10n.spotifyTrackUnavailable, nil)
+                    } else if let targetIndex = playableQueue.firstIndex(where: { $0.videoId == song.videoId }) {
+                        player.play(playableQueue, startAt: targetIndex, source: source(page))
+                    } else {
+                        player.play([song], startAt: 0, source: source(page))
+                    }
                 } onMore: {
-                    openSongMenu(song, page: page)
+                    if !isUnplayable {
+                        openSongMenu(song, page: page)
+                    }
                 }
+                .opacity(isMissing ? 0.45 : (isPending ? 0.72 : 1.0))
                 // An album's rows are numbered and draw no cover.
                 .prefetchingCovers(after: entry.index, in: numbered ? [] : queue) {
                     [$0.withFallbackArtwork(page.thumbnailUrl).thumbnailUrl]

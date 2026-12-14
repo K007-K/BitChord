@@ -214,6 +214,11 @@ final class AppModel {
         harvester: SpotifyTokenHarvester()
     )
 
+    @ObservationIgnored private(set) lazy var spotifyLibrary = SpotifyLibraryClient(
+        tokens: spotifyTokens,
+        session: BitChordHTTP.session
+    )
+
     /// Animated cover art (Apple Music, Tidal, community, Spotify).
     @ObservationIgnored private(set) lazy var canvas = CanvasRepository(
         session: BitChordHTTP.session,

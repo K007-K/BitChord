@@ -3,6 +3,7 @@ import Canvas
 import Downloads
 import Foundation
 import InnerTube
+import os
 import Replay
 
 /// Only the signed-in history feed can supply per-row account actions.
@@ -44,6 +45,10 @@ protocol CollectionsService: AnyObject {
     func moreSongs(_ token: String) async throws -> YTMusicRepository.SongPage
     func artistPage(_ browseId: String) async throws -> ArtistPage
     func allSongs(_ browseId: String) async throws -> [Song]
+    func spotifyPlaylists() async throws -> [SpotifyPlaylist]
+    func spotifyCover(playlistId: String) async -> String?
+    func spotifyTracks(playlistId: String, onPage: @Sendable ([SpotifyTrack]) async -> Void) async throws
+    func matchSpotifyTrack(_ track: SpotifyTrack) async -> Song?
     func shelfItems(_ browseId: String) async throws -> [ShelfItem]
     func playlistOwned(_ browseId: String) async throws -> Bool?
 
@@ -96,6 +101,13 @@ extension CollectionsService {
 
     var historyEditor: (any HistoryEditing)? { nil }
     var playlistEditor: (any PlaylistEditing)? { nil }
+
+    func spotifyPlaylists() async throws -> [SpotifyPlaylist] { throw SpotifyLibraryError.notConnected }
+    func spotifyCover(playlistId: String) async -> String? { nil }
+    func spotifyTracks(playlistId: String, onPage: @Sendable ([SpotifyTrack]) async -> Void) async throws {
+        throw SpotifyLibraryError.notConnected
+    }
+    func matchSpotifyTrack(_ track: SpotifyTrack) async -> Song? { nil }
 }
 
 /// The app's service: the shared repository, the account manager and the download library.
@@ -107,6 +119,7 @@ final class LiveCollectionsService: CollectionsService {
     private let replayStats: () -> ReplayListeningStats
     private let downloads: () -> DownloadManager
     private let canvas: () -> CanvasRepository
+    private let spotifyLibrary: () -> SpotifyLibraryClient
 
     init(
         repository: YTMusicRepository,
@@ -114,7 +127,8 @@ final class LiveCollectionsService: CollectionsService {
         downloadLibrary: @escaping () -> DownloadLibrary,
         downloads: @escaping () -> DownloadManager,
         replayStats: @escaping () -> ReplayListeningStats,
-        canvas: @escaping () -> CanvasRepository
+        canvas: @escaping () -> CanvasRepository,
+        spotifyLibrary: @escaping () -> SpotifyLibraryClient
     ) {
         self.canvas = canvas
         self.repository = repository
@@ -122,6 +136,7 @@ final class LiveCollectionsService: CollectionsService {
         self.downloadLibrary = downloadLibrary
         self.downloads = downloads
         self.replayStats = replayStats
+        self.spotifyLibrary = spotifyLibrary
     }
 
     var isSignedIn: Bool { accounts.isSignedIn }
@@ -144,6 +159,14 @@ final class LiveCollectionsService: CollectionsService {
     func moreSongs(_ token: String) async throws -> YTMusicRepository.SongPage { try await repository.moreSongs(token: token) }
     func artistPage(_ browseId: String) async throws -> ArtistPage { try await repository.artistPage(browseId: browseId) }
     func allSongs(_ browseId: String) async throws -> [Song] { try await repository.allSongs(browseId: browseId) }
+    func spotifyPlaylists() async throws -> [SpotifyPlaylist] { try await spotifyLibrary().playlists() }
+    func spotifyCover(playlistId: String) async -> String? { await spotifyLibrary().cover(playlistId: playlistId) }
+    func spotifyTracks(playlistId: String, onPage: @Sendable ([SpotifyTrack]) async -> Void) async throws {
+        _ = try await spotifyLibrary().tracks(playlistId: playlistId, onPage: onPage)
+    }
+    func matchSpotifyTrack(_ track: SpotifyTrack) async -> Song? {
+        await SpotifyTrackMatcher.match(track, using: repository)
+    }
     func shelfItems(_ browseId: String) async throws -> [ShelfItem] { try await repository.shelfItems(browseId: browseId) }
     func playlistOwned(_ browseId: String) async throws -> Bool? { try await repository.playlistOwned(browseId: browseId) }
     func setSaved(playlistId: String, saved: Bool) async throws { try await repository.setSaved(playlistId: playlistId, saved: saved) }

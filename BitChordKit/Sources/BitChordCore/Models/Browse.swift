@@ -17,6 +17,7 @@ public enum BrowseType: String, Codable, Hashable, Sendable, CaseIterable {
     /// anything unrecognised returns `fallback`.
     public static func of(browseId: String, fallback: BrowseType = .other) -> BrowseType {
         if browseId.hasPrefix(LocalBrowseID.playlistPrefix) { return .playlist }
+        if browseId.hasPrefix("spotify:playlist:") { return .playlist }
         if browseId.hasPrefix("UC") { return .artist }
         if browseId.hasPrefix("MPREb") || browseId.hasPrefix("VLOLAK") || browseId.hasPrefix("OLAK") {
             return .album

@@ -428,6 +428,9 @@ struct RootTabView: View {
             router.present(.profileSwitcher)
         case .signIn: router.present(.googleSignIn)
         case .library: router.selectedTab = .library
+        case .spotify:
+            router.selectedTab = .library
+            router.open(.spotify)
         case nil:
             if let settingsTarget = SettingsDebugLaunch.take() {
                 try? await Task.sleep(for: .milliseconds(350))
@@ -625,6 +628,8 @@ struct RouteDestination: View {
             ListenTogetherScreen()
         case .replay:
             ReplayScreen()
+        case .spotify:
+            SpotifyLibraryScreen()
         case .libraryShowAll(let browseId, let title):
             LibraryShowAllScreen(browseId: browseId, title: title)
         }
