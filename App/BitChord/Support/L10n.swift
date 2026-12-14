@@ -1526,6 +1526,8 @@ enum L10n {
     static var secondButton: String { tr("second_button") }
     /// %1$d s
     static func secondsShort(_ a1: Int) -> String { String(format: tr("seconds_short"), locale: LanguageBundle.locale, a1) }
+    static var select: String { tr("select") }
+    static var deselectAll: String { tr("deselect_all") }
     /// Select all
     static var selectAll: String { tr("select_all") }
     /// Selected

@@ -145,9 +145,22 @@ private struct TapAndHold: ViewModifier {
 
 // MARK: - Song row
 
+private struct SongSelectionMark: View {
+    let selected: Bool
+
+    var body: some View {
+        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+            .font(.system(size: 23, weight: .medium))
+            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+            .frame(width: 26, height: 26)
+            .accessibilityHidden(true)
+    }
+}
+
 /// One track in a folder list (Common.kt's SongRow as LocalMusicScreen used it).
 struct LocalSongRow: View {
     let song: Song
+    var selecting = false
     var trackNumber: Int?
     var fileURL: URL? = nil
     var selected = false
@@ -164,25 +177,31 @@ struct LocalSongRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            if selecting { SongSelectionMark(selected: selected) }
             leading
             VStack(alignment: .leading, spacing: 3) {
                 ExplicitSongTitle(song: song, font: .callout.weight(.semibold), color: isCurrent ? .accentColor : .primary)
                 subtitleRow
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            trailing
+            if !selecting { trailing }
         }
         .padding(.horizontal, AppTheme.gutter)
         .padding(.vertical, 6)
-        .background((isCurrent || selected) ? Color.accentColor.opacity(0.12) : .clear)
+        .background((selecting ? selected : isCurrent) ? Color.accentColor.opacity(0.12) : .clear)
         .animation(.easeOut(duration: 0.2), value: selected)
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
-        .modifier(SwipeToQueue(enabled: true, playNext: settings.swipeToPlayNext, action: onSwipe))
+        .modifier(SwipeToQueue(enabled: !selecting, playNext: settings.swipeToPlayNext, action: onSwipe))
         .accessibilityElement(children: .combine)
         .accessibilityValue(effectiveSpecs.shortBadge ?? "")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction(named: Text(L10n.more), onMore)
-        .accessibilityAction(named: Text(settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue), onSwipe)
+        .accessibilityAction(.default, onTap)
+        .accessibilityActions {
+            if !selecting {
+                Button(L10n.more, action: onMore)
+                Button(settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue, action: onSwipe)
+            }
+        }
         .accessibilityIdentifier("songRow")
         .task(id: inspectionKey) {
             await inspectQualityIfNeeded()
@@ -272,12 +291,6 @@ struct LocalSongRow: View {
                     .foregroundStyle(Color.accentColor)
                     .accessibilityLabel(L10n.downloaded)
             }
-            if selected {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel(L10n.selected)
-            }
             if let duration = (song.durationText.flatMap { $0.isEmpty ? nil : $0 } ?? specs.formattedDuration) {
                 Text(duration)
                     .font(.caption.weight(.semibold).monospacedDigit())
@@ -304,6 +317,7 @@ struct LocalSongRow: View {
 /// A track as a grid card (SongGridCard).
 struct LocalSongCard: View {
     let song: Song
+    var selecting = false
     var selected = false
     var isCurrent = false
     var isPlaying = false
@@ -321,6 +335,14 @@ struct LocalSongCard: View {
                             .background(.ultraThinMaterial, in: Circle())
                     }
                 }
+                .overlay(alignment: .topTrailing) {
+                    if selecting {
+                        SongSelectionMark(selected: selected)
+                            .padding(3)
+                            .background(.regularMaterial, in: Circle())
+                            .padding(6)
+                    }
+                }
             ExplicitSongTitle(song: song, font: .callout.weight(.semibold))
                 .padding(.top, 8)
             Text(song.artist.isEmpty ? L10n.unknownArtist : song.artist)
@@ -333,6 +355,7 @@ struct LocalSongCard: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction(.default, onTap)
         .accessibilityIdentifier("songCard")
     }
 }

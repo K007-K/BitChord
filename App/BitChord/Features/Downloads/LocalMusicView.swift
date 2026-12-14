@@ -247,6 +247,10 @@ struct LocalMusicView: View {
     @State private var state: LocalMusicState
     @State private var showingQuality = false
     @State private var showingReorder = false
+    @State private var exportBatch: DownloadExportBatch?
+    @State private var exportError: String?
+    @State private var preparingExport = false
+    @State private var confirmingDelete = false
     @State private var searching = false
     @State private var showNavTitle = false
     @State private var qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]
@@ -321,25 +325,24 @@ struct LocalMusicView: View {
             ),
             LocalMusicListing.init(_:)
         )
-        Group {
+        VStack(spacing: 0) {
+            if state.isSelecting {
+                selectionBar
+                    .padding(.horizontal, AppTheme.gutter)
+                    .padding(.vertical, 8)
+            }
             if let drill = state.drillDown {
                 drillDownList(drill)
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                             removal: .move(edge: .trailing).combined(with: .opacity)))
             } else {
                 GeometryReader { proxy in
-                    VStack(spacing: 0) {
-                        if state.isSelecting {
-                            selectionBar(listing)
-                                .padding(.horizontal, AppTheme.gutter)
-                                .padding(.vertical, 8)
-                        }
-                        mainScrollContent(listing, containerSize: proxy.size)
-                    }
-                    .coordinateSpace(name: "localFolderScroll")
+                    mainScrollContent(listing, containerSize: proxy.size)
+                        .coordinateSpace(name: "localFolderScroll")
                 }
             }
         }
+        .onChange(of: songs) { _, available in state.refreshSelection(available: available) }
         .animation(.snappy(duration: 0.25), value: state.isSelecting)
         .background { FolderBackdrop() }
         .navigationTitle(showNavTitle || state.isSelecting || state.inDrillDown ? title : "")
@@ -349,12 +352,29 @@ struct LocalMusicView: View {
         .task(id: qualityTaskKey) {
             await inspectQualityRanksIfNeeded()
         }
-        // Android's BackHandlers: Back clears a selection, then leaves a drill-down, before it
-        // leaves the page. The system back button can't be intercepted, so it is swapped for one
-        // that asks the page first while there is something to undo.
+        // Cancel leaves the current album or artist open. Back then returns to the folder.
         .navigationBarBackButtonHidden(state.isSelecting || state.inDrillDown)
         .toolbar {
-            if state.isSelecting || state.inDrillDown {
+            if state.isSelecting {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L10n.cancel) { state.clearSelection() }
+                        .accessibilityIdentifier("downloads.cancelSelection")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    let all = selectingAlbums
+                        ? listing.albums.allSatisfy { state.isSelected($0) }
+                        : state.allSelected(of: state.selectionScope(listing))
+                    Button(all ? L10n.deselectAll : L10n.selectAll) {
+                        Haptics.shared.play(.select)
+                        if all {
+                            state.deselectAll()
+                        } else {
+                            state.selectAll(state.selectionScope(listing), albums: selectingAlbums ? listing.albums : [])
+                        }
+                    }
+                    .accessibilityIdentifier(all ? "downloads.deselectAll" : "downloads.selectAll")
+                }
+            } else if state.inDrillDown {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         withAnimation(.snappy(duration: 0.3)) { _ = state.back() }
@@ -364,6 +384,12 @@ struct LocalMusicView: View {
                     }
                     .accessibilityLabel(L10n.back)
                     .accessibilityIdentifier("downloads.back")
+                }
+                if state.isDownloads {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(L10n.select, action: startSelection)
+                            .accessibilityIdentifier("downloads.select")
+                    }
                 }
             }
             if !state.isSelecting && !state.inDrillDown {
@@ -448,16 +474,15 @@ struct LocalMusicView: View {
                                     .accessibilityIdentifier("downloads.mediaLibraryToggle")
                                 }
                             }
-                            if state.isDownloads, !listing.songs.isEmpty {
+                            if state.isDownloads, state.tab == .songs, !listing.songs.isEmpty {
+                                Button(action: startSelection) {
+                                    Label(L10n.select, systemImage: "checkmark.circle")
+                                }
                                 Button {
                                     Haptics.shared.play(.select)
-                                    if let first = listing.songs.first {
-                                        withAnimation(.snappy(duration: 0.25)) {
-                                            _ = state.hold(first, fromDrillDown: false)
-                                        }
-                                    }
+                                    state.selectAll(listing.songs)
                                 } label: {
-                                    Label(L10n.selectAll, systemImage: "checkmark.circle")
+                                    Label(L10n.selectAll, systemImage: "checkmark.circle.fill")
                                 }
                             }
                         }
@@ -469,6 +494,24 @@ struct LocalMusicView: View {
                     TopBarAccountButton()
                 }
             }
+        }
+        .disabled(preparingExport)
+        .task(id: preparingExport) {
+            guard preparingExport else { return }
+            await prepareExport()
+        }
+        .sheet(item: $exportBatch) { batch in
+            DownloadExportPicker(urls: batch.urls) {
+                state.clearSelection()
+            }
+        }
+        .alert(L10n.exportToFiles, isPresented: Binding(
+            get: { exportError != nil },
+            set: { if !$0 { exportError = nil } }
+        )) {
+            Button(L10n.done, role: .cancel) {}
+        } message: {
+            Text(exportError ?? "")
         }
         .sheet(isPresented: $showingQuality) {
             DownloadedQualitySheet(
@@ -559,65 +602,108 @@ struct LocalMusicView: View {
 
     // MARK: - Search & Selection Bar
 
-    /// DownloadSelectionBar: the Downloads folder's replacement for the search field.
-    private func selectionBar(_ listing: LocalMusicListing) -> some View {
-        let count = state.isSelecting ? songs.filter { state.isSelected($0) }.count : 0
-        return HStack(spacing: 4) {
-            Button {
-                withAnimation { state.selectAll(listing.sorted) }
-            } label: {
-                Image(systemName: AppSymbol.check)
-                    .fontWeight(.semibold)
-                    .frame(width: 40, height: 40)
-                    .contentShape(Rectangle())
+    private var selectingAlbums: Bool { state.tab == .albums && !state.inDrillDown }
+
+    private func startSelection() {
+        Haptics.shared.play(.select)
+        state.startSelection()
+    }
+
+    private func prepareExport() async {
+        defer { preparingExport = false }
+        let library = model.downloadLibrary
+        let store = library.store
+        do {
+            let chosen = songs.filter { state.isSelected($0) }
+            guard !chosen.isEmpty, chosen.count == state.selectedIds.count else {
+                throw CocoaError(.fileReadNoSuchFile)
             }
-            .disabled(state.allSelected(of: listing.sorted))
-            .accessibilityLabel(L10n.selectAll)
-            .accessibilityIdentifier("downloads.selectAll")
+            let records = try chosen.map { song in
+                guard let record = library.records[song.videoId], record.path == library.saved[song.videoId] else {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                return record
+            }
+            let work = Task.detached(priority: .userInitiated) {
+                try DownloadExportBatch(records: records, store: store)
+            }
+            let batch = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
+            try Task.checkCancellation()
+            exportBatch = batch
+        } catch is CancellationError {
+            return
+        } catch {
+            localMusicViewLog.error("Could not prepare selected audio files for export: \((error as NSError).code)")
+            exportError = L10n.exportFailed(error.localizedDescription)
+        }
+    }
+
+    private var selectionBar: some View {
+        let count = state.selectedIds.count
+        return HStack(spacing: 4) {
             Text("\(count) \(L10n.selected)")
                 .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("downloads.selectedCount")
+            Button {
+                preparingExport = true
+            } label: {
+                if preparingExport {
+                    ProgressView().frame(width: 44, height: 44)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        Label(L10n.exportToFiles, systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize()
+                        Image(systemName: "square.and.arrow.up")
+                            .frame(width: 44)
+                    }
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
+                }
+            }
+            .disabled(count == 0)
+            .accessibilityLabel(L10n.exportToFiles)
+            .accessibilityIdentifier("downloads.export")
             if let onUpload {
                 Button {
                     onUpload(state.takeSelection(from: songs))
                 } label: {
-                    // Android's text button, falling back to its icon alone when "Upload to WebDAV"
-                    // and "Delete" don't both fit (large text sizes); VoiceOver reads the label.
-                    ViewThatFits(in: .horizontal) {
-                        Label(L10n.uploadToWebdav, systemImage: "square.and.arrow.up")
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                        Label(L10n.uploadToWebdav, systemImage: "square.and.arrow.up")
-                            .labelStyle(.iconOnly)
-                            .frame(width: 36, height: 40)
-                    }
-                    .contentShape(Rectangle())
+                    Image(systemName: "icloud.and.arrow.up")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .disabled(count == 0)
+                .accessibilityLabel(L10n.uploadToWebdav)
                 .accessibilityIdentifier("downloads.upload")
             }
             Button(role: .destructive) {
-                let chosen = state.takeSelection(from: songs)
-                onDelete?(chosen)
+                confirmingDelete = true
             } label: {
-                Label(L10n.delete, systemImage: "trash")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color(red: 1, green: 0x45 / 255, blue: 0x3A / 255))
+                Image(systemName: "trash")
+                    .foregroundStyle(.red)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(count == 0)
+            .accessibilityLabel(L10n.delete)
             .accessibilityIdentifier("downloads.delete")
-            Button(L10n.cancel) {
-                withAnimation { state.clearSelection() }
+            .confirmationDialog(L10n.deleteDownloadConfirmation(L10n.songCountPlural(count)),
+                                isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button(L10n.delete, role: .destructive) {
+                    onDelete?(state.takeSelection(from: songs))
+                }
+                Button(L10n.cancel, role: .cancel) {}
             }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 8)
-            .accessibilityIdentifier("downloads.cancelSelection")
         }
-        .padding(.horizontal, 4)
-        .frame(minHeight: 44)
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
         .liquidGlassSurface(
             in: RoundedRectangle(cornerRadius: 14, style: .continuous),
             interactive: false,
@@ -690,7 +776,7 @@ struct LocalMusicView: View {
                     .padding(.horizontal, CollectionsMetrics.headerGutter)
             }
 
-            if !queue.isEmpty, !state.isSelecting {
+            if !queue.isEmpty {
                 HStack(spacing: 12) {
                     PlayPill(expanded: true, size: 48) {
                         play(queue, at: 0)
@@ -741,7 +827,9 @@ struct LocalMusicView: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
-                    heroHeader(listing: listing, containerSize: containerSize)
+                    if !state.isSelecting {
+                        heroHeader(listing: listing, containerSize: containerSize)
+                    }
                     if searching, !state.isSelecting {
                         FolderSearchField(query: $state.query, searching: $searching, focus: $searchFocused,
                                           identifier: "downloads.search")
@@ -759,18 +847,20 @@ struct LocalMusicView: View {
                             LocalMessageState(message: emptyMessage)
                         }
                     } else {
-                        PillSegmentedControl(
-                            options: LocalMusicState.Tab.allCases.map {
-                                PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "downloads.tab.\($0)")
-                            },
-                            selection: state.tab
-                        ) { tab in
-                            if tab != state.tab { Haptics.shared.play(.select) }
-                            withAnimation(.snappy(duration: 0.25)) { state.select(tab) }
+                        if !state.isSelecting {
+                            PillSegmentedControl(
+                                options: LocalMusicState.Tab.allCases.map {
+                                    PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "downloads.tab.\($0)")
+                                },
+                                selection: state.tab
+                            ) { tab in
+                                if tab != state.tab { Haptics.shared.play(.select) }
+                                withAnimation(.snappy(duration: 0.25)) { state.select(tab) }
+                            }
+                            .padding(.horizontal, AppTheme.gutter)
+                            .padding(.top, 18)
+                            .padding(.bottom, 10)
                         }
-                        .padding(.horizontal, AppTheme.gutter)
-                        .padding(.top, 18)
-                        .padding(.bottom, 10)
 
                         switch state.tab {
                         case .songs: songsTab(listing.songs)
@@ -818,7 +908,13 @@ struct LocalMusicView: View {
                 .accessibilityLabel(DownloadsText.importAudioFiles)
                 .accessibilityIdentifier("downloads.importButton")
             }
-            if count > 0 {
+            if count > 0, !state.isSelecting {
+                if state.isDownloads {
+                    Button(L10n.select, action: startSelection)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("downloads.select")
+                }
                 Button {
                     Haptics.shared.play(.tap)
                     showingQuality = true
@@ -949,10 +1045,17 @@ struct LocalMusicView: View {
     private func drillDownList(_ drill: LocalMusicState.DrillDown) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                DrillDownHeader(drill: drill,
-                                onBack: { withAnimation(.snappy(duration: 0.3)) { state.leaveDrillDown() } },
-                                onMore: { openMenu(drill.label, drill.songs) })
-                DrillDownActions(onShuffle: { shuffle(drill.songs) }, onPlay: { play(drill.songs, at: 0) })
+                if state.isSelecting {
+                    Text(drill.label)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .padding(.vertical, 12)
+                } else {
+                    DrillDownHeader(drill: drill,
+                                    onBack: { withAnimation(.snappy(duration: 0.3)) { state.leaveDrillDown() } },
+                                    onMore: { openMenu(drill.label, drill.songs) })
+                    DrillDownActions(onShuffle: { shuffle(drill.songs) }, onPlay: { play(drill.songs, at: 0) })
+                }
                 if isGrid {
                     LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                         ForEach(IndexedSong.list(drill.songs)) { row in
@@ -989,6 +1092,7 @@ struct LocalMusicView: View {
         let current = song.isSameTrackAs(player.currentSong)
         return LocalSongRow(
             song: song,
+            selecting: state.isSelecting,
             trackNumber: number,
             fileURL: model.downloadLibrary.savedFileURL(for: song.videoId),
             selected: state.isSelected(song),
@@ -1007,6 +1111,7 @@ struct LocalMusicView: View {
         let current = song.isSameTrackAs(player.currentSong)
         return LocalSongCard(
             song: song,
+            selecting: state.isSelecting,
             selected: state.isSelected(song),
             isCurrent: current,
             isPlaying: current && player.isPlaying,

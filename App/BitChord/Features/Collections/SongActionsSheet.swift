@@ -824,13 +824,11 @@ struct SongDownloadRow: View {
     private func exportSong() {
         let library = model.downloadLibrary
         do {
-            guard library.records[song.videoId]?.origin == .download,
-                  let url = library.savedFileURL(for: song.videoId),
-                  url.resolvingSymlinksInPath().deletingLastPathComponent().standardizedFileURL
-                    == library.store.tracksDirectory.resolvingSymlinksInPath().standardizedFileURL else {
+            guard let record = library.records[song.videoId], record.path == library.saved[song.videoId] else {
                 throw CocoaError(.fileReadNoSuchFile)
             }
-            document = try DownloadedAudioDocument(song: song, url: url)
+            let audio = try library.store.exportAudio(record)
+            document = DownloadedAudioDocument(song: song, url: audio.url, type: audio.type)
             exporting = true
         } catch {
             report(error)
@@ -853,12 +851,7 @@ private struct DownloadedAudioDocument: FileDocument {
     let type: UTType
     let filename: String
 
-    init(song: Song, url: URL) throws {
-        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        guard values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? 0) > 0,
-              let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .audio) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
+    init(song: Song, url: URL, type: UTType) {
         self.url = url
         self.type = type
         filename = DownloadStore.fileName(for: song, extension: url.pathExtension)
