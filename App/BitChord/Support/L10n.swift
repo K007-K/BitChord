@@ -224,6 +224,8 @@ enum L10n {
     static var buttons: String { tr("buttons") }
     /// Connect to the internet to play this partial song.
     static var cachedSongNeedsConnection: String { tr("cached_song_needs_connection") }
+    /// Partial songs need internet to download.
+    static var cachedDownloadNeedsInternet: String { tr("cached_download_needs_internet") }
     /// Partial
     static var cachedSongPartial: String { tr("cached_song_partial") }
     /// Cancel

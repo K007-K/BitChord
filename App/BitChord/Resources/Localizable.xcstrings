@@ -11742,6 +11742,17 @@
         }
       }
     },
+    "cached_download_needs_internet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial songs need internet to download."
+          }
+        }
+      }
+    },
     "cached_song_partial": {
       "extractionState": "manual",
       "localizations": {

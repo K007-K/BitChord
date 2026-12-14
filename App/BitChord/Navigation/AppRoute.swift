@@ -152,7 +152,7 @@ enum AppRoute: Hashable {
 
 /// A sheet over the whole app.
 enum AppSheet: Identifiable, Hashable {
-    case songActions(Song)
+    case songActions(Song, fromCache: Bool = false)
     case browseActions(BrowseItem)
     case playlistPicker([Song])
     case spotifyImport
@@ -171,7 +171,7 @@ enum AppSheet: Identifiable, Hashable {
 
     var id: String {
         switch self {
-        case .songActions(let song): return "song:\(song.id)"
+        case .songActions(let song, _): return "song:\(song.id)"
         case .browseActions(let item): return "browse:\(item.browseId)"
         case .playlistPicker(let songs): return "picker:\(songs.map(\.id).joined(separator: ","))"
         case .spotifyImport: return "spotifyImport"

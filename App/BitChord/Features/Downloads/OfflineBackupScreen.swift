@@ -345,7 +345,7 @@ private struct CachedSongsPage: View {
                     DetailSecondaryPill(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: 48, identifier: "cachedSongs.shuffle") {
                         play(listing.songs, shuffle: true)
                     }
-                    CacheDownloadButton(songs: songs, folder: true)
+                    CacheDownloadButton(rows: listing.songs, folder: true)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -413,7 +413,7 @@ private struct CachedSongsPage: View {
             LocalSongCard(song: row.song, isCurrent: current) {
                 play(songs, startingAt: row)
             } onHold: {
-                model.router.present(.songActions(row.song))
+                model.router.present(.songActions(row.song, fromCache: true))
             }
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -428,7 +428,7 @@ private struct CachedSongsPage: View {
                 .font(.caption)
                 .padding(.leading, 4)
                 Spacer(minLength: 0)
-                CacheDownloadButton(songs: [row.song], folder: false)
+                CacheDownloadButton(rows: [row], folder: false)
             }
         }
     }
@@ -617,7 +617,7 @@ private struct CachedSongRow: View {
             .accessibilityAction(named: Text(player.settings.swipeToPlayNext ? L10n.playNext : L10n.addToQueue)) {
                 player.queueFromSwipe(song)
             }
-            CacheDownloadButton(songs: [song], folder: false)
+            CacheDownloadButton(rows: [row], folder: false)
             MenuAnchorButton(showsPreviewCard: false, action: showMenu) {
                 Image(systemName: AppSymbol.more)
                     .font(.system(size: 16, weight: .bold))
@@ -637,21 +637,21 @@ private struct CachedSongRow: View {
 
     private func showMenu() {
         Haptics.shared.play(.tap)
-        model.router.present(.songActions(row.song))
+        model.router.present(.songActions(row.song, fromCache: true))
     }
 }
 
 /// The folder action and each track use the same queue, including Wi-Fi holds and retry.
 private struct CacheDownloadButton: View {
-    let songs: [Song]
+    let rows: [CachedRow]
     let folder: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let active = model.downloads.active
-        let busy = songs.allSatisfy { active[$0.videoId]?.isInFlight == true }
-        let state = folder ? nil : songs.first.flatMap { active[$0.videoId] }
+        let busy = rows.allSatisfy { active[$0.id]?.isInFlight == true }
+        let state = folder ? nil : rows.first.flatMap { active[$0.id] }
         let label: String = if busy { L10n.downloading }
             else if folder { L10n.downloadAll }
             else if state == nil { L10n.download }
@@ -694,19 +694,19 @@ private struct CacheDownloadButton: View {
     }
 
     private func enqueue() {
-        guard model.network.status.isOnline else {
-            model.player.notice = QueueNotice(message: L10n.noInternetConnection, symbol: AppSymbol.offline)
-            return
+        let online = model.network.status.isOnline
+        let candidates = rows.filter {
+            !model.downloadLibrary.isDownloaded($0.id) && model.downloads.active[$0.id]?.isInFlight != true
         }
-        let tracks = songs.filter {
-            !model.downloadLibrary.isDownloaded($0.videoId) && model.downloads.active[$0.videoId]?.isInFlight != true
-        }.map { song in
-            var track = song
-            track.downloadFormat = nil
-            track.localDateAddedSeconds = nil
-            return track
+        let tracks = candidates.filter { online || $0.isComplete }.map(\.song)
+        let outcome = model.downloads.download(tracks, preferCache: true)
+        if tracks.count < candidates.count {
+            let message = outcome.queued > 0
+                ? L10n.downloadingSongCount(outcome.queued) + " · " + L10n.cachedDownloadNeedsInternet
+                : L10n.cachedDownloadNeedsInternet
+            model.player.notice = QueueNotice(message: message, symbol: AppSymbol.offline)
+        } else if let line = DownloadNotice.make(for: outcome, requested: tracks.count) {
+            model.player.notice = QueueNotice(message: line.message, symbol: line.symbol)
         }
-        guard !tracks.isEmpty else { return }
-        CollectionsStore.shared(for: model).enqueueDownloads(tracks, nil)
     }
 }

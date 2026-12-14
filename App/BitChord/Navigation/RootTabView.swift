@@ -165,7 +165,7 @@ struct RootTabView: View {
     }
 
     private var requestedSongItem: Song? {
-        guard !router.nowPlaying.isPresented, case .songActions(let song) = router.sheet else { return nil }
+        guard !router.nowPlaying.isPresented, case .songActions(let song, _) = router.sheet else { return nil }
         return song
     }
 
@@ -650,7 +650,7 @@ struct SheetDestination: View {
 
     var body: some View {
         switch sheet {
-        case .songActions(let song):
+        case .songActions(let song, _):
             SongActionsSheet(song: song)
         case .browseActions(let item):
             BrowseActionsSheet(item: item)

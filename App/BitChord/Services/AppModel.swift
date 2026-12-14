@@ -132,6 +132,26 @@ final class AppModel {
         return DownloadLyrics(plain: LRCFormat.lrc(from: result.lines), enhanced: result.isWordSynced ? LRCFormat.enhancedLRC(from: result.lines) : nil)
     }
 
+    /// Saving a cache hit needs no connection, including when preparing embedded metadata.
+    private nonisolated static func cachedDownloadTags(
+        for song: Song, preferences: LyricsPreferences
+    ) -> (DownloadLyrics?, DownloadArtwork?) {
+        var lyrics: DownloadLyrics?
+        if preferences.syncedLyricsEnabled, let result = LyricsDiskStore.standard.load(song.videoId),
+           result.source != .spicyLyrics, preferences.activeSources.contains(result.source) {
+            lyrics = DownloadLyrics(plain: LRCFormat.lrc(from: result.lines),
+                                    enhanced: result.isWordSynced ? LRCFormat.enhancedLRC(from: result.lines) : nil)
+        }
+        let images = ArtworkImageCache.shared
+        for size in [ArtworkSize.player, ArtworkSize.header, ArtworkSize.lockScreen, ArtworkSize.card, ArtworkSize.row] {
+            guard let url = song.artworkURL(at: size),
+                  let image = images.memoryImage(for: url, pixels: size) ?? images.diskImage(for: url, pixels: size),
+                  let data = image.jpegData(compressionQuality: 0.9) else { continue }
+            return (lyrics, DownloadArtwork(data: data, mime: "image/jpeg"))
+        }
+        return (lyrics, nil)
+    }
+
     /// Downloads: a background URLSession plus the library in Application Support. Created on
     /// first use, and at the latest shortly after launch (``start()``), before iOS can ask about
     /// finished background transfers.
@@ -147,6 +167,15 @@ final class AppModel {
             lyricsProvider: downloadLyrics,
             refusalHandler: { url, status in await resolver.onPlaybackRefused(url: url, statusCode: status) }
         )
+        manager.cachedAudio = { [offlineBackup] song in
+            try await offlineBackup.downloadSource(for: song)
+        }
+        manager.cachedTags = { [settings] song in
+            let preferences = LyricsPreferences(settings: settings)
+            return await Task.detached(priority: .utility) {
+                AppModel.cachedDownloadTags(for: song, preferences: preferences)
+            }.value
+        }
         // An add-on's DASH stream arrives as a converted playlist on this device (`bitchord-hls://`).
         manager.localPlaylist = { SourceManifestFiles.standard.playlistText(for: $0) }
         manager.isForeground = { [weak self] in self?.isInForeground ?? false }

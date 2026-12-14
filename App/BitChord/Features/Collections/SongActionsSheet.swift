@@ -714,7 +714,8 @@ struct SongDownloadRowState {
     let action: () -> Void
 
     @MainActor
-    static func resolve(song: Song, isOffline: Bool, accent: Color, store: CollectionsStore) -> SongDownloadRowState? {
+    static func resolve(song: Song, isOffline: Bool, accent: Color, store: CollectionsStore,
+                        download: @escaping () -> Void) -> SongDownloadRowState? {
         let service = store.service
         switch service.downloadState(song.videoId) {
         case .queued:
@@ -743,7 +744,7 @@ struct SongDownloadRowState {
                 tint: .red,
                 accent: .red,
                 action: {
-                    if !service.retryDownload(song.videoId) { store.download(song) }
+                    if !service.retryDownload(song.videoId) { download() }
                 }
             )
         case nil:
@@ -764,7 +765,7 @@ struct SongDownloadRowState {
                     value: nil,
                     tint: nil,
                     accent: accent,
-                    action: { store.download(song) }
+                    action: download
                 )
             } else {
                 return nil
@@ -784,10 +785,18 @@ struct SongDownloadRow: View {
     @State private var exporting = false
     @State private var exportError: String?
 
+    private var downloadAction: () -> Void {
+        if case .songActions(let selected, true) = model.router.sheet, selected.videoId == song.videoId {
+            return { _ = model.downloads.download([song], preferCache: true) }
+        }
+        return { CollectionsStore.shared(for: model).download(song) }
+    }
+
     var body: some View {
         let store = CollectionsStore.shared(for: model)
         VStack(spacing: 0) {
-            if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent, store: store) {
+            if let row = SongDownloadRowState.resolve(song: song, isOffline: isOffline, accent: accent,
+                                                      store: store, download: downloadAction) {
                 FrostedMenuRow(
                     symbol: row.symbol,
                     label: row.label,
