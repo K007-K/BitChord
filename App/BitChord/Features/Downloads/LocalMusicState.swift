@@ -81,6 +81,7 @@ final class LocalMusicState {
         /// tag-derived grouping's "artwork" is just whichever of its rows happened to be first.
         var artworkUrl: String?
         var playlistID: String? = nil
+        var isLikedMusic: Bool { playlistID == LocalPlaylistStore.DevicePlaylist.likedID }
         var folderParent: String? = nil
     }
 

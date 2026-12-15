@@ -248,7 +248,13 @@ final class AppModel {
         session: BitChordHTTP.session
     )
 
-    @ObservationIgnored private(set) lazy var localPlaylists = LocalPlaylistStore()
+    @ObservationIgnored private(set) lazy var localPlaylists: LocalPlaylistStore = {
+        let store = LocalPlaylistStore()
+        store.onDeviceLikesChanged = { [weak player] ids in
+            player?.deviceLikesChanged(ids)
+        }
+        return store
+    }()
 
     /// Animated cover art (Apple Music, Tidal, community, Spotify).
     @ObservationIgnored private(set) lazy var canvas = CanvasRepository(
@@ -459,6 +465,7 @@ final class AppModel {
         offlineBackup.atmosAllowed = sources.atmosAllowed
         sources.networkSource = { [weak self] song in self?.networkSource(for: song) }
         sources.canSubstitute = { [sourceResolver] request in sourceResolver.canSubstituteForYouTube(request) }
+        player.localPlaylistStore = { [weak self] in self?.localPlaylists }
         player.rate = { [weak self] videoId, status in
             guard let self, await self.innerTube.isSignedIn else { return }
             try await self.repository.rate(videoId: videoId, status: status)

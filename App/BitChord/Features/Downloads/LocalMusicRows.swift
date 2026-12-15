@@ -442,15 +442,19 @@ struct CollectionArtwork: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(Color.secondary.opacity(0.18))
-            Image(systemName: album.folderParent != nil ? "folder.fill" : (album.playlist ? "music.note.list" : "square.stack.fill"))
-                .font(.system(size: glyphSize))
-                .foregroundStyle(.secondary)
-            if let cover = album.thumbnailUrl {
-                ArtworkImage(cover, pixels: pixels, cornerRadius: cornerRadius)
-            } else if let first = album.songs.first, first.thumbnailUrl != nil || isRemote(first) {
-                // Albums grouped off tags have no cover of their own; the first track's picture
-                // stands in until the real one exists.
-                LocalArtwork(song: first, pixels: pixels, cornerRadius: cornerRadius)
+            if album.playlist && album.key == LocalPlaylistStore.DevicePlaylist.likedID {
+                Image(systemName: AppSymbol.heartFilled)
+                    .font(.system(size: glyphSize))
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: album.folderParent != nil ? "folder.fill" : (album.playlist ? "music.note.list" : "square.stack.fill"))
+                    .font(.system(size: glyphSize))
+                    .foregroundStyle(.secondary)
+                if let cover = album.thumbnailUrl {
+                    ArtworkImage(cover, pixels: pixels, cornerRadius: cornerRadius)
+                } else if let first = album.songs.first, first.thumbnailUrl != nil || isRemote(first) {
+                    LocalArtwork(song: first, pixels: pixels, cornerRadius: cornerRadius)
+                }
             }
         }
         .accessibilityHidden(true)
@@ -465,7 +469,7 @@ struct LocalAlbumRow: View {
     let album: LocalAlbumGroup
     var selected = false
     let onTap: () -> Void
-    let onHold: () -> Void
+    let onHold: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -501,7 +505,7 @@ struct LocalAlbumCard: View {
     let album: LocalAlbumGroup
     var selected = false
     let onTap: () -> Void
-    let onHold: () -> Void
+    let onHold: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

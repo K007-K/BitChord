@@ -327,7 +327,7 @@ struct LocalMusicView: View {
         guard let playlist = activePlaylist else { return state.drillDown }
         let available = availableSongs
         let tracks = playlist.songIDs.compactMap { available[$0] }
-        return .init(label: playlist.title, songs: tracks, artworkUrl: tracks.lazy.compactMap(\.thumbnailUrl).first,
+        return .init(label: playlist.displayTitle, songs: tracks, artworkUrl: playlist.isLiked ? nil : tracks.lazy.compactMap(\.thumbnailUrl).first,
                      playlistID: playlist.id)
     }
 
@@ -440,7 +440,7 @@ struct LocalMusicView: View {
             }
             if !state.isSelecting && !state.inDrillDown {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !songs.isEmpty || (isLocalMusic && !model.localPlaylists.devicePlaylists.isEmpty) {
+                    if !songs.isEmpty || (isLocalMusic && model.localPlaylists.devicePlaylists.count > 1) {
                         FolderSearchToggle(searching: $searching, query: $state.query, focus: $searchFocused,
                                            identifier: "downloads.searchToggle")
                     }
@@ -1126,7 +1126,7 @@ struct LocalMusicView: View {
         let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
         let available = availableSongs
         let playlists = model.localPlaylists.devicePlaylists.filter {
-            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
+            query.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(query)
         }
         if query.isEmpty {
             SheetActionRow(symbol: AppSymbol.plus, label: L10n.newPlaylist, identifier: "localMusic.newPlaylist") {
@@ -1135,21 +1135,22 @@ struct LocalMusicView: View {
             }
         }
         if playlists.isEmpty {
-            LocalMessageState(message: query.isEmpty ? L10n.noPlaylistsYet : L10n.noPlaylistsMatch(query))
+            LocalMessageState(message: L10n.noPlaylistsMatch(query))
         } else {
             let columns = isGrid ? grid(minimum: 140) : [GridItem(.flexible())]
             LazyVGrid(columns: columns, spacing: isGrid ? 16 : 0) {
                 ForEach(playlists) { playlist in
-                    let group = LocalAlbumGroup.devicePlaylist(id: playlist.id, title: playlist.title,
+                    let group = LocalAlbumGroup.devicePlaylist(id: playlist.id, title: playlist.displayTitle,
                                                                songs: playlist.songIDs.compactMap { available[$0] })
+                    let edit: (() -> Void)? = playlist.isLiked ? nil : { editingPlaylist = playlist }
                     let open = {
                         searchFocused = false
                         withAnimation(.snappy(duration: 0.3)) { state.openPlaylist(playlist.id) }
                     }
                     if isGrid {
-                        LocalAlbumCard(album: group, onTap: open, onHold: { editingPlaylist = playlist })
+                        LocalAlbumCard(album: group, onTap: open, onHold: edit)
                     } else {
-                        LocalAlbumRow(album: group, onTap: open, onHold: { editingPlaylist = playlist })
+                        LocalAlbumRow(album: group, onTap: open, onHold: edit)
                         LocalRowDivider()
                     }
                 }
@@ -1172,13 +1173,15 @@ struct LocalMusicView: View {
                     DrillDownHeader(drill: drill,
                                     onBack: { withAnimation(.snappy(duration: 0.3)) { state.leaveDrillDown() } },
                                     onMore: {
-                                        if let playlist = activePlaylist { editingPlaylist = playlist }
+                                        if let playlist = activePlaylist, !playlist.isLiked { editingPlaylist = playlist }
                                         else { openMenu(drill.label, drill.songs) }
                                     })
                     if !drill.songs.isEmpty {
                         DrillDownActions(onShuffle: { shuffle(drill.songs) }, onPlay: { play(drill.songs, at: 0) })
+                    } else if drill.isLikedMusic {
+                        LocalMessageState(message: L10n.autoEmptyLikedSubtitle)
                     }
-                    if let playlist = activePlaylist {
+                    if let playlist = activePlaylist, !playlist.isLiked {
                         Button { editingPlaylist = playlist } label: {
                             Label(L10n.tr("edit_playlist"), systemImage: "pencil")
                                 .font(.subheadline.weight(.semibold))
@@ -1251,7 +1254,7 @@ struct LocalMusicView: View {
     // MARK: - Actions (MainActivity's callbacks)
 
     private var source: QueueSource {
-        let name = state.folderID != nil ? currentDrill?.label : activePlaylist?.title
+        let name = state.folderID != nil ? currentDrill?.label : activePlaylist?.displayTitle
         return QueueSource(title: name ?? title, type: .browse, id: browseId)
     }
 
@@ -1415,16 +1418,18 @@ private struct DrillDownHeader: View {
                 .accessibilityLabel(L10n.back)
                 .accessibilityIdentifier("downloads.drillDown.back")
                 Spacer()
-                Button(action: onMore) {
-                    Image(systemName: AppSymbol.more)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
+                if !drill.isLikedMusic {
+                    Button(action: onMore) {
+                        Image(systemName: AppSymbol.more)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.more)
+                    .accessibilityIdentifier("downloads.drillDown.more")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.more)
-                .accessibilityIdentifier("downloads.drillDown.more")
             }
             .padding(.leading, 6)
             .padding(.trailing, AppTheme.gutter)
@@ -1459,6 +1464,7 @@ private struct DrillDownHeader: View {
     }
 
     private var placeholder: String {
+        if drill.isLikedMusic { return AppSymbol.heartFilled }
         if drill.folderParent != nil { return "folder.fill" }
         if drill.playlistID != nil { return "music.note.list" }
         return drill.artworkUrl == nil ? "person.fill" : "square.stack.fill"

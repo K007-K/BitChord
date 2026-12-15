@@ -729,6 +729,8 @@ enum L10n {
     static var light: String { tr("light") }
     /// Like
     static var like: String { tr("like") }
+    /// Liked Music
+    static var likedMusic: String { tr("liked_music") }
     /// Liquid Glass
     static var liquidGlass: String { tr("liquid_glass") }
     /// Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU.

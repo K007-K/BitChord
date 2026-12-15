@@ -211,7 +211,7 @@ private struct PlayerSongMenuOverlay: View {
     @State private var overlayGlobalOrigin: CGPoint = .zero
 
     private var store: CollectionsStore { CollectionsStore.shared(for: app) }
-    private var isOffline: Bool { song.localUri != nil }
+    private var isOffline: Bool { song.localUri != nil || LocalPlaylistStore.isDeviceSong(song) }
     private var isRegularWidth: Bool { size.width >= 680 }
     private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(loader.links?.albumId) }
     private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
@@ -383,6 +383,7 @@ private struct PlayerSongMenuOverlay: View {
         let canAdd = canRate || LocalPlaylistStore.isDeviceSong(song)
         if canAdd {
             if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
+            if LocalPlaylistStore.isDeviceSong(song) { DeviceLikeRow(song: song) }
             FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                 onRequestDismiss(true) {
                     app.router.present(.playlistPicker([song]))

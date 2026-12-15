@@ -230,7 +230,7 @@ struct SongActionsSheet: View {
 
     /// A local file or a finished download has no YouTube identity to rate, save, fetch again or
     /// share a link for.
-    private var isOffline: Bool { song.localUri != nil }
+    private var isOffline: Bool { song.localUri != nil || LocalPlaylistStore.isDeviceSong(song) }
 
     private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(loader.links?.albumId) }
     private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
@@ -336,6 +336,7 @@ struct SongActionsSheet: View {
 
         if hasAccountGroup {
             if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
+            if LocalPlaylistStore.isDeviceSong(song) { DeviceLikeRow(song: song) }
             if canAdd {
                 FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                     model.router.present(.playlistPicker([song]))
@@ -701,6 +702,22 @@ enum SongMenuActions {
         UIPasteboard.general.string = text
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
         player.notice = QueueNotice(message: L10n.logCopiedLineCount(lines), symbol: nil)
+    }
+}
+
+/// A local file has a heart and no account rating or dislike action.
+struct DeviceLikeRow: View {
+    let song: Song
+    @Environment(PlayerController.self) private var player
+
+    var body: some View {
+        let liked = player.likeStatus(of: song) == .like
+        FrostedMenuRow(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart,
+                       label: liked ? L10n.removeFromLiked : L10n.like,
+                       identifier: "songActions.like") {
+            Haptics.shared.play(liked ? .toggleOff : .toggleOn)
+            player.toggleLike(song)
+        }
     }
 }
 

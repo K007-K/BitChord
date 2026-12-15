@@ -23,12 +23,19 @@ final class LocalPlaylistStore {
 
     /// Store stable import IDs and Media Library asset IDs, never sandbox paths.
     struct DevicePlaylist: Codable, Identifiable, Hashable {
+        static let likedID = "liked"
         var id = UUID().uuidString
         var title: String
         var songIDs: [String] = []
+
+        var isLiked: Bool { id == Self.likedID }
+        var displayTitle: String { isLiked ? L10n.likedMusic : title }
     }
 
-    private(set) var devicePlaylists: [DevicePlaylist] = []
+    // The built-in playlist keeps a stable ID across language changes, including when empty.
+    private(set) var devicePlaylists = [DevicePlaylist(id: DevicePlaylist.likedID, title: "")]
+    private(set) var likedDeviceIDs = Set<String>()
+    @ObservationIgnored var onDeviceLikesChanged: ((Set<String>) -> Void)?
     private(set) var playlists: [LocalPlaylist] = []
     @ObservationIgnored private let storageURL: URL
 
@@ -44,7 +51,12 @@ final class LocalPlaylistStore {
         load()
         do {
             if FileManager.default.fileExists(atPath: deviceURL.path) {
-                devicePlaylists = try JSONDecoder().decode([DevicePlaylist].self, from: Data(contentsOf: deviceURL))
+                let saved = try JSONDecoder().decode([DevicePlaylist].self, from: Data(contentsOf: deviceURL))
+                if let liked = saved.first(where: \.isLiked) {
+                    devicePlaylists[0].songIDs = liked.songIDs
+                    likedDeviceIDs = Set(liked.songIDs)
+                }
+                devicePlaylists.append(contentsOf: saved.filter { !$0.isLiked })
             }
         } catch {
             deviceStoreReadable = false
@@ -62,7 +74,19 @@ final class LocalPlaylistStore {
         LocalMusicImporter.isImportedID(song.videoId) || PlaybackSourceFactory.mediaLibraryURL(of: song) != nil
     }
 
+    func toggleDeviceLike(_ song: Song) -> Bool {
+        guard Self.isDeviceSong(song) else { return false }
+        var updated = devicePlaylists
+        if likedDeviceIDs.contains(song.videoId) {
+            updated[0].songIDs.removeAll { $0 == song.videoId }
+        } else {
+            updated[0].songIDs.insert(song.videoId, at: 0)
+        }
+        return commitDevicePlaylists(updated)
+    }
+
     func saveDevicePlaylist(_ draft: DevicePlaylist) -> Bool {
+        guard !draft.isLiked else { return false }
         var playlist = draft
         playlist.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !playlist.title.isEmpty else { return false }
@@ -78,7 +102,8 @@ final class LocalPlaylistStore {
     }
 
     func deleteDevicePlaylist(_ id: String) -> Bool {
-        commitDevicePlaylists(devicePlaylists.filter { $0.id != id })
+        guard id != DevicePlaylist.likedID else { return false }
+        return commitDevicePlaylists(devicePlaylists.filter { $0.id != id })
     }
 
     /// Returns the number of lists changed, zero for duplicates, or nil on a storage failure.
@@ -90,7 +115,11 @@ final class LocalPlaylistStore {
             var known = Set(updated[index].songIDs)
             let fresh = incoming.filter { known.insert($0).inserted }
             guard !fresh.isEmpty else { continue }
-            updated[index].songIDs.append(contentsOf: fresh)
+            if updated[index].isLiked {
+                updated[index].songIDs.insert(contentsOf: fresh, at: 0)
+            } else {
+                updated[index].songIDs.append(contentsOf: fresh)
+            }
             changed += 1
         }
         return commitDevicePlaylists(updated) ? changed : nil
@@ -102,7 +131,14 @@ final class LocalPlaylistStore {
         do {
             try FileManager.default.createDirectory(at: deviceURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(updated).write(to: deviceURL, options: .atomic)
+            let likesChanged = devicePlaylists[0].songIDs != updated[0].songIDs
             devicePlaylists = updated
+            if likesChanged {
+                let next = Set(updated[0].songIDs)
+                let changed = likedDeviceIDs.symmetricDifference(next)
+                likedDeviceIDs = next
+                onDeviceLikesChanged?(changed)
+            }
             return true
         } catch {
             localPlaylistLog.error("Failed to save device playlists: \(error.localizedDescription, privacy: .public)")

@@ -110,6 +110,7 @@ final class PlayerController {
     @ObservationIgnored let settings: AppSettings
     @ObservationIgnored let sources: PlaybackSourceFactory
     @ObservationIgnored let likeState: LikeState
+    @ObservationIgnored var localPlaylistStore: () -> LocalPlaylistStore? = { nil }
     @ObservationIgnored let processors: [AudioDSPProcessor]
     /// Sends a rating to YouTube Music; nil keeps likes on the device (signed out, tests).
     @ObservationIgnored var rate: (@Sendable (String, LikeStatus) async throws -> Void)?
@@ -325,6 +326,9 @@ final class PlayerController {
     /// The like status of `song` (the current track by default), as this device last knew it.
     func likeStatus(of song: Song? = nil) -> LikeStatus {
         guard let song = song ?? currentSong else { return .indifferent }
+        if LocalPlaylistStore.isDeviceSong(song) {
+            return localPlaylistStore()?.likedDeviceIDs.contains(song.videoId) == true ? .like : .indifferent
+        }
         return likeState.status(for: song.videoId) ?? .indifferent
     }
 
@@ -602,6 +606,12 @@ final class PlayerController {
     @discardableResult
     func toggleLike(_ song: Song? = nil) -> LikeStatus {
         guard let song = song ?? currentSong else { return .indifferent }
+        if LocalPlaylistStore.isDeviceSong(song) {
+            if localPlaylistStore()?.toggleDeviceLike(song) != true {
+                notice = QueueNotice(message: L10n.tr("playlist_save_failed"), symbol: nil)
+            }
+            return likeStatus(of: song)
+        }
         let next: LikeStatus = likeStatus(of: song) == .like ? .indifferent : .like
         setLike(next, for: song)
         return next
@@ -611,11 +621,23 @@ final class PlayerController {
     @discardableResult
     func toggleDislike(_ song: Song? = nil) -> LikeStatus {
         guard let song = song ?? currentSong else { return .indifferent }
+        guard !LocalPlaylistStore.isDeviceSong(song) else { return likeStatus(of: song) }
         let previous = likeStatus(of: song)
         let next: LikeStatus = previous == .dislike ? .indifferent : .dislike
         setLike(next, for: song)
         queue.dislikeToggled(previousStatus: previous, videoId: song.videoId)
         return next
+    }
+
+    /// The picker and the heart both write the same playlist. Publish only committed changes.
+    func deviceLikesChanged(_ ids: Set<String>) {
+        guard let song = currentSong, ids.contains(song.videoId), LocalPlaylistStore.isDeviceSong(song) else { return }
+        publishFeedback(likeStatus(of: song), for: song)
+    }
+
+    private func publishFeedback(_ status: LikeStatus, for song: Song) {
+        engine.setFeedback(status)
+        observers.values.forEach { $0.playback(didChangeLike: status, song: song) }
     }
 
     private func setLike(_ status: LikeStatus, for song: Song) {
@@ -624,8 +646,7 @@ final class PlayerController {
             onSongLiked?(song)
         }
         if song.videoId == currentSong?.videoId {
-            engine.setFeedback(status)
-            observers.values.forEach { $0.playback(didChangeLike: status, song: song) }
+            publishFeedback(status, for: song)
         }
         guard let rate else { return }
         let videoId = song.videoId

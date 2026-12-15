@@ -70,7 +70,6 @@ struct PlaylistPickerSheet: View {
         .presentationDragIndicator(.hidden)
         .task(id: deviceOnly) {
             if deviceOnly {
-                guard !model.localPlaylists.devicePlaylists.isEmpty else { return }
                 let library = await DownloadsContext.shared(for: model).service.songs(in: .localMusic)
                 guard !Task.isCancelled else { return }
                 availableDeviceIDs = Set(library.map(\.videoId))
@@ -162,7 +161,8 @@ struct PlaylistPickerSheet: View {
                                 .padding(.vertical, 18)
                         } else {
                             ForEach(displayed) { playlist in
-                                PlaylistRow(playlist: playlist, selected: selection.isTicked(playlist.playlistId)) {
+                                PlaylistRow(playlist: playlist, selected: selection.isTicked(playlist.playlistId),
+                                            isLikedMusic: deviceOnly && playlist.playlistId == LocalPlaylistStore.DevicePlaylist.likedID) {
                                     selection.toggle(playlist.playlistId)
                                 }
                             }
@@ -182,7 +182,7 @@ struct PlaylistPickerSheet: View {
                 let subtitle = availableDeviceIDs.map { available in
                     L10n.songCountPlural(playlist.songIDs.lazy.filter(available.contains).count)
                 }
-                return UserPlaylist(playlistId: playlist.id, title: playlist.title, subtitle: subtitle ?? "", thumbnailUrl: nil)
+                return UserPlaylist(playlistId: playlist.id, title: playlist.displayTitle, subtitle: subtitle ?? "", thumbnailUrl: nil)
             }
         }
         return store.playlists.filter { store.playlistOwned[$0.browseId] != false }
@@ -366,17 +366,27 @@ private struct PlaylistSearchField: View {
 private struct PlaylistRow: View {
     let playlist: UserPlaylist
     let selected: Bool
+    let isLikedMusic: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 16) {
-                ArtworkImage(playlist.thumbnailUrl, pixels: ArtworkSize.row, cornerRadius: 7)
-                    .artworkFrame(44, cornerRadius: 7)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                    )
+                if isLikedMusic {
+                    Image(systemName: AppSymbol.heartFilled)
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .background(Color.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 7))
+                        .accessibilityHidden(true)
+                } else {
+                    ArtworkImage(playlist.thumbnailUrl, pixels: ArtworkSize.row, cornerRadius: 7)
+                        .artworkFrame(44, cornerRadius: 7)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                        )
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
                         .font(CollectionsType.body)
