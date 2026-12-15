@@ -140,10 +140,9 @@ struct BrowseActionsSheet: View {
             }
         }
         if store.isPlaylistReorderable(item.browseId), (context == nil || songs.count >= 2) {
-            SheetActionRow(symbol: "arrow.up.and.down.text.horizontal", label: "Reorder songs", identifier: "browseActions.reorder") {
-                settings.setDetailSongSort(.default, for: item.browseId)
+            SheetActionRow(symbol: "arrow.up.and.down.text.horizontal", label: L10n.reorderSongs, identifier: "browseActions.reorder") {
                 close()
-                model.router.presentAfterTransition(.reorderPlaylist(item))
+                model.router.startPlaylistReorder(item)
             }
         }
         if let playlist {

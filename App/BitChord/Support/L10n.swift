@@ -1310,6 +1310,8 @@ enum L10n {
     static var playlistAction: String { tr("playlist_action") }
     /// Playlist name
     static var playlistName: String { tr("playlist_name") }
+    /// Playlist order saved
+    static var playlistReordered: String { tr("playlist_reordered") }
     /// Playlists
     static var playlists: String { tr("playlists") }
     /// Polish
@@ -1388,6 +1390,10 @@ enum L10n {
     static var rename: String { tr("rename") }
     /// Rename playlist
     static var renamePlaylist: String { tr("rename_playlist") }
+    /// Couldn't save the new order
+    static var reorderFailed: String { tr("reorder_failed") }
+    /// Reorder songs
+    static var reorderSongs: String { tr("reorder_songs") }
     /// Repeat all
     static var repeatAll: String { tr("repeat_all") }
     /// Repeat off

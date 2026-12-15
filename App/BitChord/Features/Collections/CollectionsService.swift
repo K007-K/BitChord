@@ -17,7 +17,12 @@ protocol PlaylistEditing: Sendable {
     func updatePlaylist(playlistId: String, from original: PlaylistMetadata, to draft: PlaylistMetadata) async throws
 }
 
-extension YTMusicRepository: HistoryEditing, PlaylistEditing {}
+protocol PlaylistReordering: Sendable {
+    func playlistEntries(browseId: String) async throws -> [Song]
+    func movePlaylistItems(playlistId: String, moves: [PlaylistMove]) async throws
+}
+
+extension YTMusicRepository: HistoryEditing, PlaylistEditing, PlaylistReordering {}
 
 // What the Collections screens ask of the outside world: YouTube Music (YTMusicRepository), the
 // account's sign-in state and the download library. A protocol so the view models are tested
@@ -68,7 +73,7 @@ protocol CollectionsService: AnyObject {
     func addToPlaylist(playlistId: String, videoIds: [String]) async throws -> [String: String]
     func removeFromPlaylist(playlistId: String, entries: [PlaylistEntryRef]) async throws
     func renamePlaylist(playlistId: String, title: String) async throws
-    func moveInPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?) async throws
+    var playlistReorderer: (any PlaylistReordering)? { get }
     func deletePlaylist(playlistId: String) async throws
     func songMenu(videoId: String) async throws -> SongMenu
     func setLibraryStatus(token: String) async throws
@@ -107,6 +112,7 @@ protocol CollectionsService: AnyObject {
 }
 
 extension CollectionsService {
+    var playlistReorderer: (any PlaylistReordering)? { nil }
     func retryDownload(_ videoId: String) -> Bool { false }
 
     var historyEditor: (any HistoryEditing)? { nil }
@@ -228,9 +234,7 @@ final class LiveCollectionsService: CollectionsService {
         try await repository.removeFromPlaylist(playlistId: playlistId, entries: entries)
     }
     func renamePlaylist(playlistId: String, title: String) async throws { try await repository.renamePlaylist(playlistId: playlistId, title: title) }
-    func moveInPlaylist(playlistId: String, setVideoId: String, successorSetVideoId: String?) async throws {
-        try await repository.moveInPlaylist(playlistId: playlistId, setVideoId: setVideoId, successorSetVideoId: successorSetVideoId)
-    }
+    var playlistReorderer: (any PlaylistReordering)? { repository }
     func deletePlaylist(playlistId: String) async throws { try await repository.deletePlaylist(playlistId: playlistId) }
     func songMenu(videoId: String) async throws -> SongMenu { try await repository.songMenu(videoId: videoId) }
     func setLibraryStatus(token: String) async throws { try await repository.setLibraryStatus(token: token) }

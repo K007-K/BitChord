@@ -558,24 +558,27 @@ public enum InnerTubeParser {
     /// it sits in. ``collectSongsDeep(_:)`` has no notion of any of this, so a plain walk reads
     /// suggestions as songs the user added.
     ///
-    /// Returns nil off a page with nothing playlist-shaped in scope (an album, say, or a
-    /// continuation delivered as `onResponseReceivedActions`), so callers fall back to the generic
-    /// walk.
-    static func parsePlaylistShelf(_ root: InnerTubeJSON) -> PlaylistShelfPage? {
-        guard let scope = root.o("continuationContents")
+    /// The order editor also accepts appended page actions, retaining every entry ID.
+    static func parsePlaylistShelf(_ root: InnerTubeJSON, preservingEntries: Bool = false) -> PlaylistShelfPage? {
+        let continuation = root.o("continuationContents")
+        let appended = preservingEntries && continuation == nil
+            ? root.a("onResponseReceivedActions")?.lazy.compactMap { $0.o("appendContinuationItemsAction") }.first
+            : nil
+        guard let scope = continuation ?? appended
             ?? root.o("contents").o("twoColumnBrowseResultsRenderer").o("secondaryContents") else { return nil }
         let playlistScope = scope.o("musicPlaylistShelfContinuation")
+            ?? appended
             ?? collectRenderers(scope, "musicPlaylistShelfRenderer").first
         let suggestionShelves = collectRenderers(scope, "musicShelfRenderer")
             .filter { $0.o("title").runs() == "Suggestions" }
         if playlistScope == nil && suggestionShelves.isEmpty { return nil }
 
         let credit = pageCredit(root)
-        let songs = playlistScope.map { playlist in
+        let entries = playlistScope.map { playlist in
             collectRenderers(playlist, "musicResponsiveListItemRenderer")
                 .compactMap { parseResponsiveListItem($0, fallback: credit) }
-                .distinct(by: \.videoId)
         } ?? []
+        let songs = preservingEntries ? entries : entries.distinct(by: \.videoId)
         let known = Set(songs.map(\.videoId))
         let suggested = suggestionShelves
             .flatMap { collectRenderers($0, "musicResponsiveListItemRenderer") }

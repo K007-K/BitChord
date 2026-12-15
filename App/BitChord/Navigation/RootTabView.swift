@@ -669,8 +669,6 @@ struct SheetDestination: View {
             EditPlaylistSheet(playlist: playlist, listener: listener)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
-        case .reorderPlaylist(let item):
-            PlaylistReorderSheet(item: item)
         case .downloadManager:
             DownloadManagerSheet()
         case .lyricsSources:

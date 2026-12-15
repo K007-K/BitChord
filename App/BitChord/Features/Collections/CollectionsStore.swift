@@ -286,7 +286,7 @@ final class CollectionsStore {
     /// Which playlists the account made, by browse id; absent means nobody has asked yet.
     private(set) var playlistOwned: [String: Bool] = [:]
     @ObservationIgnored private var ownershipInFlight: Set<String> = []
-    @ObservationIgnored private var reorderQueue: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var savingOrders: Set<String> = []
     /// Whose `playlists` and `playlistOwned` these are.
     @ObservationIgnored private var playlistsListener: String?
     /// The load that is out, joined by anyone who asks meanwhile rather than turned away empty.
@@ -308,8 +308,6 @@ final class CollectionsStore {
         playlistsLoad = nil
         playlistOwned = [:]
         ownershipInFlight = []
-        reorderQueue.values.forEach { $0.cancel() }
-        reorderQueue.removeAll()
     }
 
     /// Re-fetched rather than cached for the session: playlists are edited here.
@@ -567,71 +565,64 @@ final class CollectionsStore {
         return playlistOwned[browseId] == true
     }
 
-    /// Reorders tracks inside an owned or downloaded playlist optimistically, persisting
-    /// downloaded order on-device and serializing remote `ACTION_MOVE_VIDEO_BEFORE` edits per list.
-    func reorderPlaylist(_ browseId: String, fromOffsets source: IndexSet, toOffset destination: Int) {
-        guard isPlaylistReorderable(browseId) else { return }
-        guard source.count == 1, let from = source.first else { return }
-        guard let currentPage = pages[browseId], let before = currentPage.songs.value else { return }
-        guard from >= 0, from < before.count else { return }
-        let to = destination > from ? destination - 1 : destination
-        guard to >= 0, to < before.count, to != from else { return }
+    /// Read the source order independently of the visible list's sort, search and paging.
+    func playlistEntries(_ browseId: String) async throws -> [Song] {
+        do {
+            if let downloaded = service.downloadedPlaylistSongs(browseId) { return downloaded }
+            guard isPlaylistReorderable(browseId), let editor = service.playlistReorderer else {
+                throw InnerTubeError.notSignedIn
+            }
+            let generation = playlistsGeneration
+            let entries = try await editor.playlistEntries(browseId: browseId)
+            guard generation == playlistsGeneration, isPlaylistReorderable(browseId) else {
+                throw CancellationError()
+            }
+            return entries.withArtwork(pages[browseId]?.thumbnailUrl)
+        } catch {
+            if !(error is CancellationError) { collectionsLog.error("Playlist order unavailable: \(error.localizedDescription)") }
+            throw error
+        }
+    }
 
-        var updated = before
-        let movedSong = updated.remove(at: from)
-        updated.insert(movedSong, at: to)
-
-        if DownloadLibrary.recordId(of: browseId) != nil {
+    /// Save one draft, leaving the displayed playlist and downloads unchanged until confirmed.
+    func savePlaylistOrder(_ browseId: String, listener: String?, entries: [Song], order: [Int]) async throws {
+        do {
+            guard order.count == entries.count, Set(order) == Set(entries.indices),
+                  isPlaylistReorderable(browseId), savingOrders.insert(browseId).inserted else {
+                throw InnerTubeError.refused("Playlist order unavailable")
+            }
+            defer { savingOrders.remove(browseId) }
+            let updated = order.map { entries[$0] }
+            if DownloadLibrary.recordId(of: browseId) != nil {
+                guard service.downloadedPlaylistSongs(browseId)?.map(\.videoId) == entries.map(\.videoId) else {
+                    throw InnerTubeError.refused("Downloaded playlist changed")
+                }
+            } else {
+                guard let listener, let editor = service.playlistReorderer else { throw InnerTubeError.notSignedIn }
+                let generation = playlistsGeneration
+                let moves = try PlaylistMove.plan(entries: entries, order: order)
+                let playlistId = browseId.hasPrefix("VL") ? String(browseId.dropFirst(2)) : browseId
+                let batchSize = 50
+                for start in stride(from: 0, to: moves.count, by: batchSize) {
+                    try Task.checkCancellation()
+                    guard listener == service.listenerKey, generation == playlistsGeneration,
+                          isPlaylistReorderable(browseId) else { throw CancellationError() }
+                    let batch = Array(moves[start...].prefix(batchSize))
+                    try await editor.movePlaylistItems(playlistId: playlistId, moves: batch)
+                }
+                guard listener == service.listenerKey, generation == playlistsGeneration else { throw CancellationError() }
+                libraryStale = true
+            }
+            // An older page continuation must not append tracks to the new order.
+            pageGeneration[browseId, default: 0] += 1
+            loadingPages.remove(browseId)
             updatePage(browseId) { $0.songs = .success(updated) }
             service.reorderDownloadedCollection(browseId, videoIds: updated.map(\.videoId))
-            return
+            notify(L10n.playlistReordered, AppSymbol.check)
+        } catch {
+            if !(error is CancellationError) { collectionsLog.error("Playlist reorder failed: \(error.localizedDescription)") }
+            throw error
         }
-
-        guard let setVideoId = movedSong.setVideoId, !setVideoId.isEmpty else {
-            collectionsLog.error("Playlist reorder skipped for \(browseId, privacy: .public): missing setVideoId")
-            notify(L10n.somethingWentWrong, AppSymbol.error)
-            return
-        }
-        let successorSetVideoId: String?
-        if to + 1 < updated.count {
-            guard let nextId = updated[to + 1].setVideoId, !nextId.isEmpty else {
-                collectionsLog.error("Playlist reorder skipped for \(browseId, privacy: .public): missing successor setVideoId")
-                notify(L10n.somethingWentWrong, AppSymbol.error)
-                return
-            }
-            successorSetVideoId = nextId
-        } else {
-            successorSetVideoId = nil
-        }
-
-        updatePage(browseId) { $0.songs = .success(updated) }
-        service.reorderDownloadedCollection(browseId, videoIds: updated.map(\.videoId))
-
-        let playlistId = browseId.hasPrefix("VL") ? String(browseId.dropFirst(2)) : browseId
-        let listener = service.listenerKey
-        let expectedIds = updated.map(\.id)
-        let previous = reorderQueue[browseId]
-
-        let task = Task { @MainActor [weak self] in
-            if let previous { await previous.value }
-            guard let self, listener == self.service.listenerKey else { return }
-            do {
-                try await self.service.moveInPlaylist(
-                    playlistId: playlistId,
-                    setVideoId: setVideoId,
-                    successorSetVideoId: successorSetVideoId
-                )
-                self.libraryStale = true
-            } catch {
-                collectionsLog.error("Playlist reorder failed for \(browseId, privacy: .public): \(error.localizedDescription, privacy: .public)")
-                if self.pages[browseId]?.songs.value?.map(\.id) == expectedIds {
-                    self.updatePage(browseId) { $0.songs = .success(before) }
-                    self.service.reorderDownloadedCollection(browseId, videoIds: before.map(\.videoId))
-                }
-                self.notify(L10n.somethingWentWrong, AppSymbol.error)
-            }
-        }
-        reorderQueue[browseId] = task
     }
 
     /// Drops `song` from the playlist page it is being read on, taking the row out from under the

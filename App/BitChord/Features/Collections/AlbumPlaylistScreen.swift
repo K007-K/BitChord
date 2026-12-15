@@ -33,6 +33,7 @@ struct AlbumPlaylistScreen: View {
     @FocusState private var searchFocused: Bool
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
+    private var reordering: Bool { model.router.detailReorderingBrowseId == browseId }
     private var searching: Bool { model.router.detailSearchingBrowseId == browseId }
     private var reduceMotion: Bool { settings.reduceAnimation || systemReduceMotion }
 
@@ -52,8 +53,15 @@ struct AlbumPlaylistScreen: View {
                 ReleaseBlurBackdrop(artwork: page.thumbnailUrl, palette: palette, reduceBlur: settings.reduceDynamicBlur)
                     .ignoresSafeArea()
                 GeometryReader { proxy in
-                    content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
-                            bottomInset: proxy.safeAreaInsets.bottom)
+                    if reordering {
+                        PlaylistReorderView(page: page, palette: palette,
+                                            bottomInset: detailBottomInset(bottomInset: proxy.safeAreaInsets.bottom,
+                                                                          isPlaying: player.currentSong != nil))
+                            .toolbar(.hidden, for: .navigationBar)
+                    } else {
+                        content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
+                                bottomInset: proxy.safeAreaInsets.bottom)
+                    }
                 }
                 // Named outside the scroll view: named on it, the space scrolls with the content and the
                 // header's reading never moves.
@@ -65,6 +73,7 @@ struct AlbumPlaylistScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: page.thumbnailUrl) { failedCover = nil }
         .onDisappear {
+            if reordering { model.router.detailReorderingBrowseId = nil }
             if model.router.detailSearchingBrowseId == browseId {
                 model.router.detailSearchingBrowseId = nil
             }
