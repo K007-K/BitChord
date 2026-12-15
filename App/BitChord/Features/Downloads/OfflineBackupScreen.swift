@@ -361,7 +361,7 @@ private struct CachedSongsPage: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             if group == nil, rows?.isEmpty == false {
-                PillSegmentedControl(options: LocalMusicState.Tab.allCases.map {
+                PillSegmentedControl(options: LocalMusicState.Tab.basic.map {
                     PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "cachedSongs.tab.\($0)")
                 }, selection: tab, highContrast: true) { tab = $0 }
                 .frame(maxWidth: 480)

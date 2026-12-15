@@ -245,6 +245,7 @@ struct LocalMusicView: View {
     var isDownloaded: (String) -> Bool = { _ in false }
 
     @State private var state: LocalMusicState
+    @State private var editingPlaylist: LocalPlaylistStore.DevicePlaylist?
     @State private var showingQuality = false
     @State private var showingReorder = false
     @State private var exportBatch: DownloadExportBatch?
@@ -286,6 +287,30 @@ struct LocalMusicView: View {
         self.onToggleMediaLibrary = onToggleMediaLibrary
         self.isDownloaded = isDownloaded
         _state = State(initialValue: LocalMusicState(isDownloads: isDownloads))
+    }
+
+    private var isLocalMusic: Bool { browseId == LocalBrowseID.all }
+
+    private var tabs: [LocalMusicState.Tab] {
+        isLocalMusic ? LocalMusicState.Tab.allCases : LocalMusicState.Tab.basic
+    }
+
+    private var activePlaylist: LocalPlaylistStore.DevicePlaylist? {
+        guard let id = state.playlistID else { return nil }
+        return model.localPlaylists.devicePlaylists.first { $0.id == id }
+    }
+
+    /// Resolve current file URLs on each library refresh without losing temporarily missing IDs.
+    private var availableSongs: [String: Song] {
+        Dictionary(songs.map { ($0.videoId, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private var currentDrill: LocalMusicState.DrillDown? {
+        guard let playlist = activePlaylist else { return state.drillDown }
+        let available = availableSongs
+        let tracks = playlist.songIDs.compactMap { available[$0] }
+        return .init(label: playlist.title, songs: tracks, artworkUrl: tracks.lazy.compactMap(\.thumbnailUrl).first,
+                     playlistID: playlist.id)
     }
 
     private var sort: LocalMusicSort {
@@ -331,7 +356,7 @@ struct LocalMusicView: View {
                     .padding(.horizontal, AppTheme.gutter)
                     .padding(.vertical, 8)
             }
-            if let drill = state.drillDown {
+            if let drill = currentDrill {
                 drillDownList(drill)
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                             removal: .move(edge: .trailing).combined(with: .opacity)))
@@ -394,7 +419,7 @@ struct LocalMusicView: View {
             }
             if !state.isSelecting && !state.inDrillDown {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !songs.isEmpty {
+                    if !songs.isEmpty || (isLocalMusic && !model.localPlaylists.devicePlaylists.isEmpty) {
                         FolderSearchToggle(searching: $searching, query: $state.query, focus: $searchFocused,
                                            identifier: "downloads.searchToggle")
                     }
@@ -512,6 +537,11 @@ struct LocalMusicView: View {
             Button(L10n.done, role: .cancel) {}
         } message: {
             Text(exportError ?? "")
+        }
+        .sheet(item: $editingPlaylist) { draft in
+            DevicePlaylistEditor(draft: draft, songs: listing.sorted) {
+                if state.playlistID == draft.id { state.leaveDrillDown() }
+            }
         }
         .sheet(isPresented: $showingQuality) {
             DownloadedQualitySheet(
@@ -842,14 +872,14 @@ struct LocalMusicView: View {
                     if isLoading {
                         ListSkeleton(rows: 8)
                             .padding(.top, 16)
-                    } else if listing.sorted.isEmpty {
+                    } else if listing.sorted.isEmpty && !isLocalMusic {
                         if let emptyMessage {
                             LocalMessageState(message: emptyMessage)
                         }
                     } else {
                         if !state.isSelecting {
                             PillSegmentedControl(
-                                options: LocalMusicState.Tab.allCases.map {
+                                options: tabs.map {
                                     PillSegmentedOption(value: $0, title: $0.title, accessibilityIdentifier: "downloads.tab.\($0)")
                                 },
                                 selection: state.tab
@@ -862,10 +892,15 @@ struct LocalMusicView: View {
                             .padding(.bottom, 10)
                         }
 
-                        switch state.tab {
-                        case .songs: songsTab(listing.songs)
-                        case .artists: artistsTab(listing.artists)
-                        case .albums: albumsTab(listing.albums)
+                        if listing.sorted.isEmpty, state.tab != .playlists, let emptyMessage {
+                            LocalMessageState(message: emptyMessage)
+                        } else {
+                            switch state.tab {
+                            case .songs: songsTab(listing.songs)
+                            case .artists: artistsTab(listing.artists)
+                            case .albums: albumsTab(listing.albums)
+                            case .playlists: playlistsTab
+                            }
                         }
                     }
                 }
@@ -1048,6 +1083,44 @@ struct LocalMusicView: View {
         }
     }
 
+    @ViewBuilder
+    private var playlistsTab: some View {
+        let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let available = availableSongs
+        let playlists = model.localPlaylists.devicePlaylists.filter {
+            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
+        }
+        if query.isEmpty {
+            SheetActionRow(symbol: AppSymbol.plus, label: L10n.newPlaylist, identifier: "localMusic.newPlaylist") {
+                searchFocused = false
+                editingPlaylist = .init(title: "")
+            }
+        }
+        if playlists.isEmpty {
+            LocalMessageState(message: query.isEmpty ? L10n.noPlaylistsYet : L10n.noPlaylistsMatch(query))
+        } else {
+            let columns = isGrid ? grid(minimum: 140) : [GridItem(.flexible())]
+            LazyVGrid(columns: columns, spacing: isGrid ? 16 : 0) {
+                ForEach(playlists) { playlist in
+                    let group = LocalAlbumGroup.devicePlaylist(id: playlist.id, title: playlist.title,
+                                                               songs: playlist.songIDs.compactMap { available[$0] })
+                    let open = {
+                        searchFocused = false
+                        withAnimation(.snappy(duration: 0.3)) { state.openPlaylist(playlist.id) }
+                    }
+                    if isGrid {
+                        LocalAlbumCard(album: group, onTap: open, onHold: { editingPlaylist = playlist })
+                    } else {
+                        LocalAlbumRow(album: group, onTap: open, onHold: { editingPlaylist = playlist })
+                        LocalRowDivider()
+                    }
+                }
+            }
+            .padding(.horizontal, isGrid ? AppTheme.gutter : 0)
+            .accessibilityIdentifier("localMusic.playlists")
+        }
+    }
+
     private func drillDownList(_ drill: LocalMusicState.DrillDown) -> some View {
         let current = currentIndex(in: drill.songs)
         return ScrollView {
@@ -1060,8 +1133,22 @@ struct LocalMusicView: View {
                 } else {
                     DrillDownHeader(drill: drill,
                                     onBack: { withAnimation(.snappy(duration: 0.3)) { state.leaveDrillDown() } },
-                                    onMore: { openMenu(drill.label, drill.songs) })
-                    DrillDownActions(onShuffle: { shuffle(drill.songs) }, onPlay: { play(drill.songs, at: 0) })
+                                    onMore: {
+                                        if let playlist = activePlaylist { editingPlaylist = playlist }
+                                        else { openMenu(drill.label, drill.songs) }
+                                    })
+                    if !drill.songs.isEmpty {
+                        DrillDownActions(onShuffle: { shuffle(drill.songs) }, onPlay: { play(drill.songs, at: 0) })
+                    }
+                    if let playlist = activePlaylist {
+                        Button { editingPlaylist = playlist } label: {
+                            Label(L10n.tr("edit_playlist"), systemImage: "pencil")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("localMusic.editPlaylist")
+                    }
                 }
                 if isGrid {
                     LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
@@ -1125,7 +1212,7 @@ struct LocalMusicView: View {
 
     // MARK: - Actions (MainActivity's callbacks)
 
-    private var source: QueueSource { QueueSource(title: title, type: .browse, id: browseId) }
+    private var source: QueueSource { QueueSource(title: activePlaylist?.title ?? title, type: .browse, id: browseId) }
 
     private func tap(_ list: [Song], at index: Int) {
         guard list.indices.contains(index) else { return }
@@ -1188,7 +1275,7 @@ struct LocalTabRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(LocalMusicState.Tab.allCases) { tab in
+            ForEach(LocalMusicState.Tab.basic) { tab in
                 let selected = tab == selection
                 Button {
                     onSelect(tab)
@@ -1301,7 +1388,7 @@ private struct DrillDownHeader: View {
             .padding(.trailing, AppTheme.gutter)
             ZStack {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.secondary.opacity(0.18))
-                Image(systemName: drill.artworkUrl == nil ? "person.fill" : "square.stack.fill")
+                Image(systemName: drill.playlistID != nil ? "music.note.list" : (drill.artworkUrl == nil ? "person.fill" : "square.stack.fill"))
                     .font(.system(size: 56))
                     .foregroundStyle(.secondary)
                 if let artwork = drill.artworkUrl {
@@ -1332,6 +1419,7 @@ private struct DrillDownHeader: View {
     /// "Artist · 12 tracks" for an artist (no cover), "12 tracks" for a release.
     private var subtitle: String {
         let count = L10n.trackCountPlural(drill.songs.count)
+        if drill.playlistID != nil { return L10n.playlist + " · " + count }
         return drill.artworkUrl == nil ? L10n.artist + " · " + count : count
     }
 }

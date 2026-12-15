@@ -322,7 +322,8 @@ struct SongActionsSheet: View {
         )
         let offersVersion = fromPlayer && !player.isInParty && !isOffline
         let hasVersionGroup = quality != nil || offersVersion
-        let hasAccountGroup = canRate || editablePlaylist != nil
+        let canAdd = canRate || LocalPlaylistStore.isDeviceSong(song)
+        let hasAccountGroup = canAdd || editablePlaylist != nil
 
         if hasQuickActions {
             quickActionsHeader(canRate: canRate, shareURL: shareURL)
@@ -335,7 +336,7 @@ struct SongActionsSheet: View {
 
         if hasAccountGroup {
             if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
-            if canRate {
+            if canAdd {
                 FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                     model.router.present(.playlistPicker([song]))
                 }

@@ -27,6 +27,12 @@ public struct LocalAlbumGroup: Hashable, Sendable, Identifiable {
     /// an album and a playlist can share one, and two rows sharing a key breaks a `ForEach`.
     public var key: String
     public var id: String { key }
+
+    /// Device playlists use the same covers, counts and layouts as downloaded playlists.
+    public static func devicePlaylist(id: String, title: String, songs: [Song]) -> Self {
+        Self(title: title, artist: "", thumbnailUrl: songs.lazy.compactMap(\.thumbnailUrl).first,
+             playlist: true, songs: songs, asked: false, key: id)
+    }
 }
 
 /// Sorting, searching and grouping the Downloads page's songs into its Songs / Artists / Albums tabs.

@@ -380,7 +380,8 @@ private struct PlayerSongMenuOverlay: View {
             versionGroupRows(quality: quality, offersVersion: offersVersion)
         }
 
-        if canRate {
+        let canAdd = canRate || LocalPlaylistStore.isDeviceSong(song)
+        if canAdd {
             if hasQuickActions || hasVersionGroup { FrostedMenuGroupDivider() }
             FrostedMenuRow(symbol: AppSymbol.playlistAdd, label: L10n.addToPlaylist, identifier: "songActions.addToPlaylist") {
                 onRequestDismiss(true) {
@@ -389,7 +390,7 @@ private struct PlayerSongMenuOverlay: View {
             }
         }
 
-        if hasQuickActions || hasVersionGroup || canRate { FrostedMenuGroupDivider() }
+        if hasQuickActions || hasVersionGroup || canAdd { FrostedMenuGroupDivider() }
         FrostedMenuRow(symbol: AppSymbol.radio, label: L10n.startRadio, identifier: "songActions.radio") {
             onRequestDismiss(false) {
                 Task { await player.startRadio(from: song) }

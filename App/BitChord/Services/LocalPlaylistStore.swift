@@ -1,13 +1,14 @@
-// Persists imported Spotify playlists locally when signed out of YouTube Music or offline.
+// Keeps imported Spotify playlists and on-device Local Music playlists in separate files.
 
 import BitChordCore
+import Downloads
 import Foundation
 import Observation
 import os
 
 private let localPlaylistLog = Logger(subsystem: "com.music.bitchord", category: "LocalPlaylistStore")
 
-/// Locally saved playlist created from an import flow (ports `LocalPlaylistStore.kt`).
+/// Local storage for imported playlists and playlists of device files.
 @MainActor
 @Observable
 final class LocalPlaylistStore {
@@ -20,6 +21,14 @@ final class LocalPlaylistStore {
         var browseId: String { LocalBrowseID.playlistPrefix + id }
     }
 
+    /// Store stable import IDs and Media Library asset IDs, never sandbox paths.
+    struct DevicePlaylist: Codable, Identifiable, Hashable {
+        var id = UUID().uuidString
+        var title: String
+        var songIDs: [String] = []
+    }
+
+    private(set) var devicePlaylists: [DevicePlaylist] = []
     private(set) var playlists: [LocalPlaylist] = []
     @ObservationIgnored private let storageURL: URL
 
@@ -33,6 +42,72 @@ final class LocalPlaylistStore {
                 .appendingPathComponent("local_playlists.json")
         }
         load()
+        do {
+            if FileManager.default.fileExists(atPath: deviceURL.path) {
+                devicePlaylists = try JSONDecoder().decode([DevicePlaylist].self, from: Data(contentsOf: deviceURL))
+            }
+        } catch {
+            deviceStoreReadable = false
+            localPlaylistLog.error("Failed to load device playlists: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    // Android's OfflinePlaylists are independent of imported playlists and the signed-in account.
+    @ObservationIgnored private var deviceStoreReadable = true
+    private var deviceURL: URL {
+        storageURL.deletingLastPathComponent().appending(path: "offline_playlists.json")
+    }
+
+    static func isDeviceSong(_ song: Song) -> Bool {
+        LocalMusicImporter.isImportedID(song.videoId) || PlaybackSourceFactory.mediaLibraryURL(of: song) != nil
+    }
+
+    func saveDevicePlaylist(_ draft: DevicePlaylist) -> Bool {
+        var playlist = draft
+        playlist.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !playlist.title.isEmpty else { return false }
+        var seen = Set<String>()
+        playlist.songIDs = draft.songIDs.filter { seen.insert($0).inserted }
+        var updated = devicePlaylists
+        if let index = updated.firstIndex(where: { $0.id == playlist.id }) {
+            updated[index] = playlist
+        } else {
+            updated.append(playlist)
+        }
+        return commitDevicePlaylists(updated)
+    }
+
+    func deleteDevicePlaylist(_ id: String) -> Bool {
+        commitDevicePlaylists(devicePlaylists.filter { $0.id != id })
+    }
+
+    /// Returns the number of lists changed, zero for duplicates, or nil on a storage failure.
+    func addDeviceSongs(_ songs: [Song], to ids: Set<String>) -> Int? {
+        let incoming = songs.filter(Self.isDeviceSong).map(\.videoId)
+        var updated = devicePlaylists
+        var changed = 0
+        for index in updated.indices where ids.contains(updated[index].id) {
+            var known = Set(updated[index].songIDs)
+            let fresh = incoming.filter { known.insert($0).inserted }
+            guard !fresh.isEmpty else { continue }
+            updated[index].songIDs.append(contentsOf: fresh)
+            changed += 1
+        }
+        return commitDevicePlaylists(updated) ? changed : nil
+    }
+
+    private func commitDevicePlaylists(_ updated: [DevicePlaylist]) -> Bool {
+        guard deviceStoreReadable else { return false }
+        guard updated != devicePlaylists else { return true }
+        do {
+            try FileManager.default.createDirectory(at: deviceURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(updated).write(to: deviceURL, options: .atomic)
+            devicePlaylists = updated
+            return true
+        } catch {
+            localPlaylistLog.error("Failed to save device playlists: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
     }
 
     @discardableResult

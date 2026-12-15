@@ -45,9 +45,10 @@ enum DownloadsText {
 @MainActor
 @Observable
 final class LocalMusicState {
-    /// LOCAL_TAB_SONGS / _ARTISTS / _ALBUMS.
+    /// Only Local Music includes playlists.
     enum Tab: Int, CaseIterable, Identifiable {
-        case songs, artists, albums
+        case songs, artists, albums, playlists
+        static let basic: [Self] = [.songs, .artists, .albums]
         var id: Int { rawValue }
 
         var title: String {
@@ -55,6 +56,7 @@ final class LocalMusicState {
             case .songs: return L10n.songs
             case .artists: return L10n.artists
             case .albums: return L10n.albums
+            case .playlists: return L10n.playlists
             }
         }
 
@@ -64,6 +66,7 @@ final class LocalMusicState {
             case .songs: return "music.note"
             case .artists: return "person.fill"
             case .albums: return "square.stack.fill"
+            case .playlists: return "music.note.list"
             }
         }
     }
@@ -75,6 +78,7 @@ final class LocalMusicState {
         /// The release's own cover. Only a downloaded album or playlist has one worth showing — a
         /// tag-derived grouping's "artwork" is just whichever of its rows happened to be first.
         var artworkUrl: String?
+        var playlistID: String? = nil
     }
 
     /// Whether this is the Downloads folder, where holding a row selects it.
@@ -88,6 +92,12 @@ final class LocalMusicState {
     /// album's selection from its track ids made one held playlist appear to select unrelated albums.
     private var selectedAlbums: [String: Set<String>] = [:]
     private(set) var drillDown: DrillDown?
+    private(set) var playlistID: String?
+
+    func openPlaylist(_ id: String) {
+        drillDown = nil
+        playlistID = id
+    }
 
     init(isDownloads: Bool) {
         self.isDownloads = isDownloads
@@ -95,7 +105,7 @@ final class LocalMusicState {
 
     /// Deselect All keeps song taps in selection mode until the listener cancels.
     private(set) var isSelecting = false
-    var inDrillDown: Bool { drillDown != nil }
+    var inDrillDown: Bool { drillDown != nil || playlistID != nil }
 
     /// A tab tap: switches, and always leaves a drill-down.
     func select(_ tab: Tab) {
@@ -104,6 +114,7 @@ final class LocalMusicState {
     }
 
     func leaveDrillDown() {
+        playlistID = nil
         drillDown = nil
     }
 
