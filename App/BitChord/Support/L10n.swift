@@ -90,6 +90,18 @@ enum L10n {
     static var animatedCoverCellular: String { tr("animated_cover_cellular") }
     /// API token
     static var apiToken: String { tr("api_token") }
+    /// Share app usage
+    static var appAnalytics: String { tr("app_analytics") }
+    /// Allow
+    static var appAnalyticsAllow: String { tr("app_analytics_allow") }
+    /// No thanks
+    static var appAnalyticsDecline: String { tr("app_analytics_decline") }
+    /// Share when BitChord is open, a random installation ID, app version, and device type to help count active installations. No songs or account details are sent. You can change this in Settings at any time.
+    static var appAnalyticsMessage: String { tr("app_analytics_message") }
+    /// Share open and close activity, a random installation ID, app version, and device type. Turning this off clears the ID on this device.
+    static var appAnalyticsSubtitle: String { tr("app_analytics_subtitle") }
+    /// Help improve BitChord?
+    static var appAnalyticsTitle: String { tr("app_analytics_title") }
     /// App icon
     static var appIcon: String { tr("app_icon") }
     /// Default

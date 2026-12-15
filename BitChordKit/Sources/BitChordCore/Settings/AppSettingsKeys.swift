@@ -150,6 +150,9 @@ extension AppSettings {
         case discordInfoDismissed = "discord_info_dismissed"
 
         // Device-local
+        case appAnalyticsChoice = "app_analytics_choice"
+        case appAnalyticsID = "app_analytics_id"
+        case appAnalyticsReported = "app_analytics_reported"
         case lastVersionCode = "last_version_code"
         case keepDiagnosticLog = "keep_diagnostic_log"
         case localMusicFolderBookmark = "local_music_folder_bookmark"
@@ -170,7 +173,8 @@ extension AppSettings {
                 return .long
             case .playbackSpeed, .equalizerBalance, .scrobbleDelayPercent:
                 return .float
-            case .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
+            case .appAnalyticsChoice, .appAnalyticsID,
+                 .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
                  .youtubeAudioCodec, .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
@@ -192,7 +196,8 @@ extension AppSettings {
         /// overwritten by an import (Android's `DEVICE_LOCAL`).
         var isDeviceLocal: Bool {
             switch self {
-            case .lastVersionCode, .keepDiagnosticLog, .signatureAPIEnabled, .signatureAPIURL,
+            case .appAnalyticsChoice, .appAnalyticsID, .appAnalyticsReported,
+                 .lastVersionCode, .keepDiagnosticLog, .signatureAPIEnabled, .signatureAPIURL,
                  .localMusicFolderBookmark, .localMusicFolderName, .localMusicMediaLibraryEnabled:
                 return true
             default:

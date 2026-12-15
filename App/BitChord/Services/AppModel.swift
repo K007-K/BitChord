@@ -65,6 +65,7 @@ final class AppModel {
     // MARK: Core state
 
     let settings: AppSettings
+    let appUsage = AppUsageReporter()
     let likeState: LikeState
     let searchHistory: SearchHistory
     let router: AppRouter

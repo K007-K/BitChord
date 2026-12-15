@@ -4544,6 +4544,72 @@
         }
       }
     },
+    "app_analytics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share app usage"
+          }
+        }
+      }
+    },
+    "app_analytics_allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        }
+      }
+    },
+    "app_analytics_decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No thanks"
+          }
+        }
+      }
+    },
+    "app_analytics_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share when BitChord is open, a random installation ID, app version, and device type to help count active installations. No songs or account details are sent. You can change this in Settings at any time."
+          }
+        }
+      }
+    },
+    "app_analytics_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share open and close activity, a random installation ID, app version, and device type. Turning this off clears the ID on this device."
+          }
+        }
+      }
+    },
+    "app_analytics_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help improve BitChord?"
+          }
+        }
+      }
+    },
     "app_icon": {
       "extractionState": "manual",
       "localizations": {

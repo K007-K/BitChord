@@ -324,6 +324,34 @@ public final class AppSettings {
         didSet { write(.showNerdStats, showNerdStats) }
     }
 
+    public enum AnalyticsChoice: String { case undecided, allowed, declined }
+
+    public var appAnalyticsChoice: AnalyticsChoice = .undecided {
+        didSet {
+            write(.appAnalyticsChoice, appAnalyticsChoice.rawValue)
+            if !isLoading, appAnalyticsChoice != .allowed {
+                defaults.removeObject(forKey: Key.appAnalyticsID.rawValue)
+                defaults.removeObject(forKey: Key.appAnalyticsReported.rawValue)
+            }
+        }
+    }
+
+    func analyticsID() -> String? {
+        guard appAnalyticsChoice == .allowed else { return nil }
+        if let stored = readString(.appAnalyticsID), UUID(uuidString: stored) != nil { return stored }
+        let id = UUID().uuidString
+        write(.appAnalyticsReported, false)
+        write(.appAnalyticsID, id)
+        return id
+    }
+
+    var hasReportedUsage: Bool { readBool(.appAnalyticsReported, default: false) }
+
+    func markUsageReported(for id: String) {
+        guard appAnalyticsChoice == .allowed, readString(.appAnalyticsID) == id else { return }
+        write(.appAnalyticsReported, true)
+    }
+
     /// Keep a log file on this device (``DiagnosticLog``). On by default; off deletes it.
     public var keepDiagnosticLog: Bool = true {
         didSet { write(.keepDiagnosticLog, keepDiagnosticLog) }
@@ -1140,6 +1168,7 @@ public final class AppSettings {
 
         themeMode = readEnum(.themeMode, default: .dark)
         showNerdStats = readBool(.showNerdStats, default: false)
+        appAnalyticsChoice = readEnum(.appAnalyticsChoice, default: .undecided)
         keepDiagnosticLog = readBool(.keepDiagnosticLog, default: true)
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)

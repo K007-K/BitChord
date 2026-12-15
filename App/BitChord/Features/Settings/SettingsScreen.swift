@@ -622,6 +622,12 @@ struct SettingsScreen: View {
         case .showNerdStats:
             SettingsToggleRow(symbol: "chart.bar.xaxis", title: L10n.showNerdStats,
                               subtitle: L10n.showNerdStatsSubtitle, isOn: $settings.showNerdStats)
+        case .appAnalytics:
+            SettingsToggleRow(symbol: "chart.bar.fill", title: L10n.appAnalytics,
+                              subtitle: L10n.appAnalyticsSubtitle, isOn: Binding(
+                                get: { settings.appAnalyticsChoice == .allowed },
+                                set: { settings.appAnalyticsChoice = $0 ? .allowed : .declined }
+                              ))
         case .keepDiagnosticLog:
             SettingsToggleRow(symbol: "doc.text", title: L10n.keepDiagnosticLog,
                               subtitle: L10n.keepDiagnosticLogSubtitle, isOn: $settings.keepDiagnosticLog)

@@ -1,3 +1,4 @@
+import BitChordCore
 import Foundation
 
 // Ports SettingsSearch / SettingsGroupScope / SearchableSettingsGroup from ui/screens/SettingsSheet.kt.
@@ -69,7 +70,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // About
     case about
     // Advanced
-    case smartVersionAlignment, showBestPart, showNerdStats, appIcon, keepDiagnosticLog, shareDiagnosticLog
+    case smartVersionAlignment, showBestPart, showNerdStats, appAnalytics, appIcon, keepDiagnosticLog, shareDiagnosticLog
 }
 
 /// The grouped Settings pages opened from the main Settings Hub (Android `SettingsCategory`).
@@ -314,7 +315,9 @@ enum SettingsCatalog {
                 row(.showBestPart, "Best Part button", "best part", "chorus", "skip", "replayed", "highlight"),
                 row(.showNerdStats, L10n.showNerdStats, "debug", "bitrate", "codec"),
                 row(.keepDiagnosticLog, L10n.keepDiagnosticLog, "debug", "logs", "bug report", "support"),
-            ] + (v.diagnosticLog ? [row(.shareDiagnosticLog, L10n.shareDiagnosticLog, "debug", "logs", "bug report", "support", "export")] : [])
+            ] + (AppUsageReporter.isConfigured ? [
+                row(.appAnalytics, L10n.appAnalytics, "analytics", "privacy", "usage", "statistics"),
+            ] : []) + (v.diagnosticLog ? [row(.shareDiagnosticLog, L10n.shareDiagnosticLog, "debug", "logs", "bug report", "support", "export")] : [])
               + (v.alternateIcons ? [row(.appIcon, L10n.appIcon, "icon", "launcher", "logo")] : [])),
             SettingsGroupSpec(id: "about", header: "About", rows: [
                 row(.about, "About & Developer", "developer", "karthik", "k007-k", "github", "discord", "website", "version", "info"),
