@@ -51,7 +51,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, sleepTimerFadeOut, spatialAudio, equalizer
     // Appearance
-    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, showTotalDuration, legacyMeshGradient,
+    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, legacyMeshGradient,
          hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Storage
@@ -219,6 +219,7 @@ enum SettingsCatalog {
             appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
         }
         appearance += [
+            row(.fullScreenDetailCover, L10n.fullScreenDetailCover, "artwork", "album", "playlist", "cover"),
             row(.showTotalDuration, L10n.showTotalDuration, L10n.showTotalDurationSubtitle,
                 "player", "progress bar", "seek bar", "remaining time", "duration", "song length"),
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),

@@ -58,6 +58,7 @@ struct SettingsRowText: View {
     let title: String
     var subtitle: String?
     var badge: String?
+    var titleLineLimit = 1
     var subtitleColor: Color = .secondary
     /// At accessibility text sizes the row's value moves under the text rather than squeezing
     /// the title to an ellipsis beside it.
@@ -81,7 +82,7 @@ struct SettingsRowText: View {
                     Text(title)
                         .font(.body)
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .lineLimit(titleLineLimit)
                     if let badge { SettingsBadge(text: badge) }
                 }
             }
@@ -192,6 +193,7 @@ struct SettingsToggleRow: View {
     let title: String
     var subtitle: String?
     var badge: String?
+    var titleLineLimit = 1
     var enabled = true
     @Binding var isOn: Bool
 
@@ -202,7 +204,7 @@ struct SettingsToggleRow: View {
                     SettingsIcon(symbol: symbol)
                     Spacer().frame(width: SettingsMetrics.iconGap)
                 }
-                SettingsRowText(title: title, subtitle: subtitle, badge: badge)
+                SettingsRowText(title: title, subtitle: subtitle, badge: badge, titleLineLimit: titleLineLimit)
             }
         }
         .tint(AppTheme.switchTint)

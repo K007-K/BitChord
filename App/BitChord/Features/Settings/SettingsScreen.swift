@@ -422,6 +422,9 @@ struct SettingsScreen: View {
         case .fullScreenCoverArt:
             SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenCoverArt,
                               subtitle: L10n.fullScreenCoverArtSubtitle, isOn: $settings.fullBleedArtwork)
+        case .fullScreenDetailCover:
+            SettingsToggleRow(symbol: "arrow.up.left.and.arrow.down.right", title: L10n.fullScreenDetailCover,
+                              subtitle: L10n.fullScreenDetailCoverSubtitle, titleLineLimit: 2, isOn: $settings.fullBleedDetailArtwork)
         case .showTotalDuration:
             SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
                               subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)

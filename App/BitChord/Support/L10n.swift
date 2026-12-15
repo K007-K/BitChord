@@ -587,6 +587,10 @@ enum L10n {
     static var fullScreenCoverArt: String { tr("full_screen_cover_art") }
     /// Runs the cover to the edges of the player instead of a square sleeve
     static var fullScreenCoverArtSubtitle: String { tr("full_screen_cover_art_subtitle") }
+    /// Full-screen album/playlist cover
+    static var fullScreenDetailCover: String { tr("full_screen_detail_cover") }
+    /// Extend album and playlist covers to the edges of the page.
+    static var fullScreenDetailCoverSubtitle: String { tr("full_screen_detail_cover_subtitle") }
     /// Genres will appear as your listening history grows
     static var genresPending: String { tr("genres_pending") }
     /// German

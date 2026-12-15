@@ -332,6 +332,7 @@ extension View {
 /// into its fixed square box.
 struct ArtworkImage: View {
     let url: URL?
+    private var onLoadFailure: (() -> Void)?
     /// The box's long edge in pixels, which the cover is decoded to; nil decodes it whole.
     var pixels: Int?
     var cornerRadius: CGFloat = AppTheme.artCorner
@@ -343,8 +344,9 @@ struct ArtworkImage: View {
 
     /// A raw artwork string, resized to `pixels` on its long edge.
     init(_ raw: String?, pixels: Int, cornerRadius: CGFloat = AppTheme.artCorner, placeholderSymbol: String = AppSymbol.musicNote,
-         contentMode: ContentMode = .fill) {
+         contentMode: ContentMode = .fill, onLoadFailure: (() -> Void)? = nil) {
         self.url = Artwork.resized(raw, to: pixels).flatMap(URL.init(string:))
+        self.onLoadFailure = onLoadFailure
         self.pixels = pixels
         self.cornerRadius = cornerRadius
         self.placeholderSymbol = placeholderSymbol
@@ -400,12 +402,16 @@ struct ArtworkImage: View {
             .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .task(id: url) {
                 guard let url else {
-                    if !keepsImage { image = nil }
+                    if !keepsImage {
+                        image = nil
+                        onLoadFailure?()
+                    }
                     return
                 }
                 if loadedURL == url, image != nil { return }
                 let fetched = await ArtworkImageCache.shared.image(for: url, pixels: pixels)
                 guard !Task.isCancelled else { return }
+                if fetched == nil { onLoadFailure?() }
                 withAnimation(.easeOut(duration: 0.2)) {
                     image = fetched
                     loadedURL = url

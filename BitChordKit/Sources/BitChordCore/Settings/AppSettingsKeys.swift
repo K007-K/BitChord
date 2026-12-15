@@ -66,6 +66,7 @@ extension AppSettings {
         case hideSongStatus = "hide_song_status"
         case hideTopPicks = "hide_top_picks"
         case fullBleedArtwork = "full_bleed_artwork"
+        case fullBleedDetailArtwork = "full_bleed_detail_artwork"
         case showTotalDuration = "show_total_duration"
         case legacyMeshGradient = "legacy_mesh_gradient"
         case lastPlayerScreen = "last_player_screen"

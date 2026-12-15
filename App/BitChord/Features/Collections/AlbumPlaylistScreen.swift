@@ -8,8 +8,8 @@ import Theming
 /// An album or playlist page (ports ui/screens/DetailScreen.kt's release half, placed the way
 /// MainActivity.kt places it).
 ///
-/// The sleeve is framed on a single flat artwork background color cleanly below the navigation
-/// bar (keeping full-bleed heroes strictly for Artist pages). Under the sleeve: title, credit,
+/// The sleeve sits below the navigation bar or extends behind it in full-screen mode.
+/// Under the sleeve: title, credit,
 /// metadata line, and `[Shuffle | Play | + Library]` across one bar, while Search, Sort, and More
 /// live in the trailing navigation bar without the profile photo.
 struct AlbumPlaylistScreen: View {
@@ -29,6 +29,7 @@ struct AlbumPlaylistScreen: View {
     @State private var trackList = ViewMemo<DetailTrackList.Input, DetailTrackList>()
     /// The album's looping clip over the sleeve, when its label published one.
     @State private var canvas: CanvasArtwork?
+    @State private var failedCover: String?
     @FocusState private var searchFocused: Bool
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
@@ -53,9 +54,6 @@ struct AlbumPlaylistScreen: View {
                 GeometryReader { proxy in
                     content(page: page, palette: palette, size: proxy.size, topInset: proxy.safeAreaInsets.top,
                             bottomInset: proxy.safeAreaInsets.bottom)
-                        .overlay(alignment: .top) {
-                            DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: proxy.safeAreaInsets.top)
-                        }
                 }
                 // Named outside the scroll view: named on it, the space scrolls with the content and the
                 // header's reading never moves.
@@ -65,6 +63,7 @@ struct AlbumPlaylistScreen: View {
         }
         .modifier(DetailBar(state: bar, title: page.title, showsSystemBackground: false))
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: page.thumbnailUrl) { failedCover = nil }
         .onDisappear {
             if model.router.detailSearchingBrowseId == browseId {
                 model.router.detailSearchingBrowseId = nil
@@ -93,7 +92,11 @@ struct AlbumPlaylistScreen: View {
 
     @ViewBuilder
     private func content(page: DetailPage, palette: ArtworkPalette, size: CGSize, topInset: CGFloat, bottomInset: CGFloat) -> some View {
-        let sleeveSize = framedSleeveSize(for: size)
+        // Keep the title visible in wide windows, and never expand a placeholder.
+        let viewportHeight = size.height + topInset + bottomInset
+        let fullBleed = settings.fullBleedDetailArtwork && size.width <= viewportHeight * 0.62
+            && page.thumbnailUrl?.isEmpty == false && page.thumbnailUrl != failedCover
+        let sleeveSize = fullBleed ? size.width : framedSleeveSize(for: size)
         let tracks = trackList.value(for: DetailTrackList.Input(songs: page.songs.value ?? [], suggested: page.suggestedSongs,
                                                                 sort: settings.detailSongSort(for: browseId), query: query),
                                      DetailTrackList.init)
@@ -108,7 +111,8 @@ struct AlbumPlaylistScreen: View {
                 // and a lazy stack drops it once it is out of sight — which put the bar's title
                 // back to hidden just as the header's own title had gone under it.
                 VStack(spacing: 0) {
-                    header(page: page, palette: palette, sleeveSize: sleeveSize, topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
+                    header(page: page, palette: palette, sleeveSize: sleeveSize, fullBleed: fullBleed,
+                           topInset: topInset, songs: tracks.sorted, playtime: tracks.playtime)
                         .id("header")
                         .zIndex(1)
                     if searching {
@@ -165,9 +169,8 @@ struct AlbumPlaylistScreen: View {
                     return
                 }
                 guard !Task.isCancelled, searching else { return }
-                let viewport = size.height + topInset + bottomInset
                 let topClearance = topInset + 58
-                let fraction = viewport > 56 ? min(0.45, max(0, topClearance / (viewport - 56))) : 0
+                let fraction = viewportHeight > 56 ? min(0.45, max(0, topClearance / (viewportHeight - 56))) : 0
                 withAnimation(reduceMotion ? .linear(duration: 0.12) : .easeInOut(duration: 0.28)) {
                     reader.scrollTo("search", anchor: UnitPoint(x: 0.5, y: fraction))
                 }
@@ -180,6 +183,9 @@ struct AlbumPlaylistScreen: View {
                 searchFocused = true
             }
         }
+        .overlay(alignment: .top) {
+            DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: topInset, fullBleed: fullBleed)
+        }
     }
 
     private func framedSleeveSize(for size: CGSize) -> CGFloat {
@@ -188,32 +194,38 @@ struct AlbumPlaylistScreen: View {
         return max(140, min(widthCap, min(heightCap, 380)))
     }
 
-    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
+    private func header(page: DetailPage, palette: ArtworkPalette, sleeveSize: CGFloat, fullBleed: Bool,
+                        topInset: CGFloat, songs: [Song], playtime: String?) -> some View {
         let lines = DetailText.headerLines(subtitle: page.subtitle, type: page.type, trackCount: songs.count,
                                            playtime: playtime)
         // A browse card's subtitle sometimes omits the artist; the tracks know who it is.
         let credit = lines.credit.isEmpty ? (songs.first?.artist ?? "") : lines.credit
         let artist = songs.first
-        let sleeveShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        let overlap: CGFloat = fullBleed ? 44 : 0
+        let artwork = ArtworkImage(page.thumbnailUrl, pixels: fullBleed ? ArtworkSize.player : ArtworkSize.header,
+                                   cornerRadius: 0, onLoadFailure: { failedCover = page.thumbnailUrl })
+            .frame(width: sleeveSize, height: sleeveSize)
+            .overlay {
+                if let canvas {
+                    PlayerCanvasView(canvas: canvas, isPlaying: true)
+                        .accessibilityIdentifier("detail.canvas")
+                }
+            }
+            .background(palette.elevatedColor)
         return VStack(spacing: 0) {
-            Color.clear
-                .frame(width: sleeveSize, height: sleeveSize)
-                .overlay {
-                    ArtworkImage(page.thumbnailUrl, pixels: ArtworkSize.header, cornerRadius: 0)
-                        .scaledToFill()
-                        .frame(width: sleeveSize, height: sleeveSize)
-                }
-                .overlay {
-                    if let canvas {
-                        PlayerCanvasView(canvas: canvas, isPlaying: true)
-                            .accessibilityIdentifier("detail.canvas")
-                    }
-                }
-                .background(palette.elevatedColor)
-                .clipShape(sleeveShape)
-                .overlay(sleeveShape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65))
-                .shadow(color: .black.opacity(0.38), radius: 18, y: 10)
-                .padding(.top, topInset + 56)
+            if fullBleed {
+                artwork
+                    .clipped()
+                    .mask(Self.coverFade)
+                    .padding(.bottom, -overlap)
+            } else {
+                let sleeveShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+                artwork
+                    .clipShape(sleeveShape)
+                    .overlay(sleeveShape.strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.65))
+                    .shadow(color: .black.opacity(0.38), radius: 18, y: 10)
+                    .padding(.top, topInset + 56)
+            }
 
             VStack(spacing: 0) {
                 Text(page.title)
@@ -246,16 +258,28 @@ struct AlbumPlaylistScreen: View {
         }
         .frame(maxWidth: .infinity)
         // Hysteresis prevents rapid toggling at the scroll threshold (e.g. during search scroll).
-        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("detail")).minY }) { minY in
+        .onGeometryChange(for: CGFloat.self, of: { geometry in
+            let inset = fullBleed ? topInset + 56 + overlap : 0
+            return -geometry.frame(in: .named("detail")).minY + inset - sleeveSize
+        }) { offset in
             guard sleeveSize > 0 else { return }
-            let scrolledOffset = -minY
-            if !bar.scrolled, scrolledOffset > sleeveSize + 28 {
+            if !bar.scrolled, offset > 28 {
                 bar.scrolled = true
-            } else if bar.scrolled, scrolledOffset < sleeveSize + 10 {
+            } else if bar.scrolled, offset < 10 {
                 bar.scrolled = false
             }
         }
     }
+
+    /// Fade the still and the canvas together over the bottom 42% of the square.
+    private static let coverFade = LinearGradient(
+        stops: (0...16).map { index in
+            let t = Double(index) / 16
+            let opacity = 1 - t * t * t * (t * (6 * t - 15) + 10)
+            return Gradient.Stop(color: .black.opacity(opacity), location: 0.58 + 0.42 * t)
+        },
+        startPoint: .top, endPoint: .bottom
+    )
 
     @ViewBuilder
     private func creditLine(_ credit: String, artist: Song?, palette: ArtworkPalette) -> some View {
@@ -488,11 +512,12 @@ struct DetailBar: ViewModifier {
     }
 }
 
-/// Soft top-edge fade under the transparent navigation bar once scrolled past the sleeve.
+/// Keep status icons readable over bright artwork, then strengthen the fade for the scrolled title.
 private struct DetailTopBarFadeScrim: View {
     let bar: DetailBarState
     let palette: ArtworkPalette
     let topInset: CGFloat
+    let fullBleed: Bool
 
     var body: some View {
         let dark = palette.background.luminance < 0.5
@@ -508,7 +533,7 @@ private struct DetailTopBarFadeScrim: View {
         )
         .frame(height: topInset + 58)
         .ignoresSafeArea(edges: .top)
-        .opacity(bar.scrolled ? 1 : 0)
+        .opacity(bar.scrolled ? 1 : (fullBleed ? 0.55 : 0))
         .animation(.easeInOut(duration: 0.22), value: bar.scrolled)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

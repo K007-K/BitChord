@@ -369,6 +369,11 @@ public final class AppSettings {
         didSet { write(.fullBleedArtwork, fullBleedArtwork) }
     }
 
+    /// Extend album and playlist covers to the page edges in tall windows.
+    public var fullBleedDetailArtwork: Bool = false {
+        didSet { write(.fullBleedDetailArtwork, fullBleedDetailArtwork) }
+    }
+
     /// Show the full song length at the trailing end of the Now Playing progress bar.
     public var showTotalDuration: Bool = false {
         didSet { write(.showTotalDuration, showTotalDuration) }
@@ -1144,6 +1149,7 @@ public final class AppSettings {
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
+        fullBleedDetailArtwork = readBool(.fullBleedDetailArtwork, default: false)
         showTotalDuration = readBool(.showTotalDuration, default: false)
         legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
