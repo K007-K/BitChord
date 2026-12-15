@@ -17,6 +17,21 @@ extension AudioPlayerEngine {
         }
         artwork.load(item.artworkURL) { [weak self] _ in self?.publishNowPlaying() }
         let art = artwork.loadedURL == item.artworkURL ? artwork.artwork : nil
+        // Wait for the still preview to settle before publishing a Canvas under its stable ID.
+        var clips = (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
+            ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            let needsPortrait = prefersPortraitCover && art != nil && !clips.contains {
+                NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil
+            }
+            if let portrait = artwork.portrait(enabled: needsPortrait, onReady: { [weak self] in
+                self?.publishNowPlaying()
+            }) {
+                clips.append(portrait)
+            }
+        }
+        #endif
         let info = NowPlayingInfoBuilder.info(.init(
             item: item,
             position: position,
@@ -25,14 +40,7 @@ extension AudioPlayerEngine {
             rate: rate,
             subtitleOverride: nowPlayingSubtitle,
             artwork: art,
-            // The system re-reads the preview only behind a changed artworkID, and the id
-            // already counted the cover it was resolved with — so the first offer to the system
-            // must not go out while the still cover is still loading: that would lock a nil
-            // preview behind an id that never changes. The load's own re-publish below lands it
-            // the moment the still is there. A track with no cover, or whose cover failed to load,
-            // has no still left to wait for.
-            animatedArtworks: (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
-                ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
+            animatedArtworks: clips
         ))
         publisher.publish(info)
         publisher.publishPlaybackState(isPlaying: playWhenReady, hasItem: true)

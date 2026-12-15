@@ -30797,97 +30797,97 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zieht das Cover bis an die Ränder des Players statt es quadratisch darzustellen"
+            "value": "Füllt den Player aus und bietet auf unterstützten iPhones ein Hochformat für den Sperrbildschirm an"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Runs the cover to the edges of the player instead of a square sleeve"
+            "value": "Fills the player and offers a portrait cover for the Lock Screen on supported iPhones"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lleva la portada a los bordes del reproductor en lugar de mostrarla cuadrada"
+            "value": "Llena el reproductor y ofrece una portada vertical para la pantalla de bloqueo en iPhone compatibles"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Étend la pochette jusqu'aux bords du lecteur au lieu d'un carré"
+            "value": "Remplit le lecteur et propose une pochette verticale sur l’écran verrouillé des iPhone compatibles"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מותח את העטיפה עד לקצוות הנגן במקום עטיפה מרובעת"
+            "value": "ממלא את הנגן ומציע עטיפה אנכית למסך הנעילה בדגמי iPhone נתמכים"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "चौकोर स्लीव के बजाय कवर को प्लेयर के किनारों तक ले जाता है"
+            "value": "कवर पूरे प्लेयर में दिखता है और समर्थित iPhone की लॉक स्क्रीन के लिए पोर्ट्रेट कवर उपलब्ध होता है"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Membuat sampul memenuhi tepi pemutar alih-alih berbentuk persegi"
+            "value": "Memenuhi pemutar dan menyediakan sampul potret untuk Layar Terkunci pada iPhone yang didukung"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estende la copertina fino ai bordi del player invece di un quadrato"
+            "value": "Riempie il lettore e propone una copertina verticale per la schermata di blocco sugli iPhone compatibili"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "正方形のジャケットの代わりにカバーをプレイヤーの端まで広げます"
+            "value": "プレーヤー全体にカバーを表示し、対応するiPhoneのロック画面用に縦長のカバーを用意します"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wyświetla okładkę na całym ekranie odtwarzacza zamiast kwadratowej okładki"
+            "value": "Wypełnia odtwarzacz i udostępnia pionową okładkę na ekranie blokady obsługiwanych iPhone’ów"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Estende a capa até as bordas do player em vez de um quadrado"
+            "value": "Preenche o reprodutor e oferece uma capa vertical para a Tela Bloqueada nos iPhones compatíveis"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Растягивает обложку до краёв плеера вместо квадратного варианта"
+            "value": "Заполняет экран плеера и предлагает вертикальную обложку для экрана блокировки на поддерживаемых iPhone"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ขยายปกอัลบั้มเต็มขอบเครื่องเล่นแทนปกสี่เหลี่ยมจัตุรัส"
+            "value": "แสดงปกเต็มเครื่องเล่นและส่งปกแนวตั้งให้หน้าจอล็อกบน iPhone ที่รองรับ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kapağı kare bir kılıf yerine oynatıcının kenarlarına kadar uzatır"
+            "value": "Oynatıcıyı kaplar ve desteklenen iPhone’larda Kilitli Ekran için dikey kapak sunar"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở rộng ảnh bìa ra các cạnh của trình phát thay vì khung vuông"
+            "value": "Hiển thị ảnh bìa kín trình phát và cung cấp ảnh bìa dọc cho Màn hình khóa trên iPhone được hỗ trợ"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "让封面延伸至播放器边缘，而不是显示为方形"
+            "value": "让封面铺满播放器，并在支持的 iPhone 上为锁定屏幕提供竖版封面"
           }
         }
       }

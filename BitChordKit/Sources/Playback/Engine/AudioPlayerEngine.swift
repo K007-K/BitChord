@@ -170,6 +170,13 @@ public final class AudioPlayerEngine {
         }
     }
 
+    /// Allow a locally composed still portrait when the phone supports tall artwork.
+    @ObservationIgnored public var prefersPortraitCover = false {
+        didSet {
+            if oldValue != prefersPortraitCover { publishNowPlaying() }
+        }
+    }
+
     /// The item's animated covers for the lock screen (``NowPlayingAnimatedArtwork``): the app
     /// resolves its clips (Canvas on Wi-Fi terms; a square and a 3:4 tall one when the provider
     /// has both) and hands them in; the builder places each under the system's animated-artwork

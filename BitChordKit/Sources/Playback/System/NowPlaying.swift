@@ -1,4 +1,5 @@
 import AVFoundation
+import BitChordCore
 import CryptoKit
 import Foundation
 import ImageIO
@@ -273,6 +274,46 @@ final class NowPlayingArtworkLoader {
     /// A cover that could not be fetched or decoded: settled, so it is not retried on every
     /// publish, and nothing waits on it any longer.
     private(set) var failedURL: URL?
+    #if os(iOS)
+    private var coverData: Data?
+    private var portraitTask: Task<Void, Never>?
+    private var preparedPortrait: NowPlayingAnimatedArtwork?
+
+    private func clearPortrait() {
+        portraitTask?.cancel()
+        portraitTask = nil
+        preparedPortrait = nil
+    }
+
+    /// Start at most one render per cover, even when the player republishes each tick.
+    @available(iOS 26.0, *)
+    func portrait(enabled: Bool, onReady: @escaping @MainActor () -> Void) -> NowPlayingAnimatedArtwork? {
+        guard enabled, let coverData, let loadedURL else {
+            clearPortrait()
+            return nil
+        }
+        guard portraitTask == nil else { return preparedPortrait }
+        portraitTask = Task(priority: .utility) { [weak self] in
+            do {
+                // Skip transient items and let a cached Canvas arrive first.
+                try await Task.sleep(for: .milliseconds(450))
+                let portrait = try await StillCoverPortrait.make(from: coverData)
+                try Task.checkCancellation()
+                guard let self, self.loadedURL == loadedURL else { return }
+                self.preparedPortrait = portrait
+                DebugLog.d("LockArtwork", "Prepared a 3:4 still portrait")
+                onReady()
+            } catch is CancellationError {
+                return
+            } catch {
+                if !Task.isCancelled {
+                    DebugLog.w("LockArtwork", "Retaining the standard cover after portrait preparation failed", error: error)
+                }
+            }
+        }
+        return nil
+    }
+    #endif
 
     init(session: URLSession) {
         self.session = session
@@ -284,14 +325,12 @@ final class NowPlayingArtworkLoader {
     /// success, with nil when the cover cannot be fetched or decoded.
     func load(_ url: URL?, completion: @escaping @MainActor (MPMediaItemArtwork?) -> Void) {
         guard url != loadedURL else { return }
-        task?.cancel()
+        cancel()
         loadedURL = url
-        artwork = nil
-        failedURL = nil
         guard let url else { return }
         let session = self.session
         task = Task { [weak self] in
-            let data = try? await session.data(from: url).0
+            let data = await Self.coverBytes(at: url, session: session)
             guard !Task.isCancelled, let self, self.loadedURL == url else { return }
             guard let data, let artwork = Self.artwork(from: data) else {
                 self.failedURL = url
@@ -299,6 +338,9 @@ final class NowPlayingArtworkLoader {
                 return
             }
             self.artwork = artwork
+            #if os(iOS)
+            self.coverData = data
+            #endif
             completion(artwork)
         }
     }
@@ -312,11 +354,25 @@ final class NowPlayingArtworkLoader {
     }
 
     func cancel() {
+        #if os(iOS)
+        clearPortrait()
+        coverData = nil
+        #endif
         task?.cancel()
         task = nil
         loadedURL = nil
         artwork = nil
         failedURL = nil
+    }
+
+    nonisolated private static func coverBytes(at url: URL, session: URLSession) async -> Data? {
+        do {
+            if url.isFileURL { return try Data(contentsOf: url, options: .mappedIfSafe) }
+            return try await session.data(from: url).0
+        } catch {
+            if !Task.isCancelled { DebugLog.d("LockArtwork", "Unable to load cover") }
+            return nil
+        }
     }
 
     nonisolated static func artwork(from data: Data) -> MPMediaItemArtwork? {
