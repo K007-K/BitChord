@@ -256,7 +256,13 @@ struct LocalMusicView: View {
     @State private var showNavTitle = false
     @State private var qualityOverrides: [String: LocalLibraryListing.QualityRank] = [:]
     @FocusState private var searchFocused: Bool
-    /// The three tabs, kept until the songs, the sort, measured quality or the filter change.
+    /// Keep directory grouping independent of the song filter and playback updates.
+    private struct FolderInput: Equatable {
+        let songs: [Song]
+        let paths: [String: String]
+        let importedTitle: String
+    }
+    @State private var folderGroups = ViewMemo<FolderInput, [LocalAlbumGroup]>()
     @State private var listings = ViewMemo<LocalMusicListing.Input, LocalMusicListing>()
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -305,7 +311,19 @@ struct LocalMusicView: View {
         Dictionary(songs.map { ($0.videoId, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
+    private var folders: [LocalAlbumGroup] {
+        guard state.tab == .folders else { return [] }
+        let paths = DownloadsContext.shared(for: model).service.importFolders
+        return folderGroups.value(for: FolderInput(songs: songs, paths: paths, importedTitle: L10n.importedMusic)) {
+            LocalLibraryListing.folders(in: $0.songs, paths: $0.paths, importedTitle: $0.importedTitle)
+        }
+    }
+
     private var currentDrill: LocalMusicState.DrillDown? {
+        if let id = state.folderID, let folder = folders.first(where: { $0.key == id }) {
+            return .init(label: folder.title, songs: folder.songs, artworkUrl: folder.thumbnailUrl,
+                         folderParent: folder.folderParent)
+        }
         guard let playlist = activePlaylist else { return state.drillDown }
         let available = availableSongs
         let tracks = playlist.songIDs.compactMap { available[$0] }
@@ -368,6 +386,9 @@ struct LocalMusicView: View {
             }
         }
         .onChange(of: songs) { _, available in state.refreshSelection(available: available) }
+        .onChange(of: state.folderID != nil && currentDrill == nil) { _, missing in
+            if missing { state.leaveDrillDown() }
+        }
         .animation(.snappy(duration: 0.25), value: state.isSelecting)
         .background { FolderBackdrop() }
         .navigationTitle(showNavTitle || state.isSelecting || state.inDrillDown ? title : "")
@@ -575,6 +596,8 @@ struct LocalMusicView: View {
     /// `-downloadsOpen` targets that set the page up (see ``DownloadsDemoService``).
     private func applyDebugTargets(_ listing: LocalMusicListing) {
         guard !songs.isEmpty else { return }
+        // Let the destination consume layout options after the initial Downloads screen opens.
+        if state.isDownloads && DownloadsDemoService.openTargets.contains("local") { return }
         if DownloadsDemoService.take("grid") {
             if state.isDownloads { settings.downloadedMusicViewType = .grid } else { settings.localMusicViewType = .grid }
         }
@@ -583,6 +606,7 @@ struct LocalMusicView: View {
         }
         if DownloadsDemoService.take("artists") { state.select(.artists) }
         if DownloadsDemoService.take("albums") { state.select(.albums) }
+        if isLocalMusic, DownloadsDemoService.take("folders") { state.select(.folders) }
         if DownloadsDemoService.take("drill"), let album = listing.albums.first { state.tap(album) }
         if state.isDownloads, DownloadsDemoService.take("select") {
             for song in listing.songs.prefix(3) { _ = state.hold(song, fromDrillDown: true) }
@@ -892,7 +916,7 @@ struct LocalMusicView: View {
                             .padding(.bottom, 10)
                         }
 
-                        if listing.sorted.isEmpty, state.tab != .playlists, let emptyMessage {
+                        if listing.sorted.isEmpty, state.tab != .playlists, state.tab != .folders, let emptyMessage {
                             LocalMessageState(message: emptyMessage)
                         } else {
                             switch state.tab {
@@ -900,6 +924,7 @@ struct LocalMusicView: View {
                             case .artists: artistsTab(listing.artists)
                             case .albums: albumsTab(listing.albums)
                             case .playlists: playlistsTab
+                            case .folders: foldersTab
                             }
                         }
                     }
@@ -1047,16 +1072,27 @@ struct LocalMusicView: View {
         }
     }
 
+    private var foldersTab: some View {
+        let query = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = folders.filter {
+            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)
+                || $0.folderParent?.localizedCaseInsensitiveContains(query) == true
+        }
+        return albumsTab(matches, directories: true)
+    }
+
     @ViewBuilder
-    private func albumsTab(_ albums: [LocalAlbumGroup]) -> some View {
+    private func albumsTab(_ albums: [LocalAlbumGroup], directories: Bool = false) -> some View {
         if albums.isEmpty {
             LocalMessageState(message: state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                              ? L10n.noLocalAlbums
+                              ? (directories ? L10n.noLocalFolders : L10n.noLocalAlbums)
                               : L10n.nothingMatches(state.query))
         } else if isGrid {
             VStack(spacing: 0) {
-                LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
-                    .padding(.vertical, 10)
+                if !directories {
+                    LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
+                        .padding(.vertical, 10)
+                }
                 LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                     ForEach(albums) { album in
                         LocalAlbumCard(album: album, selected: state.isSelected(album),
@@ -1067,19 +1103,21 @@ struct LocalMusicView: View {
             .padding(.horizontal, AppTheme.gutter)
             .padding(.top, 6)
             .padding(.bottom, 8)
-            .accessibilityIdentifier("downloads.albums")
+            .accessibilityIdentifier(directories ? "localMusic.folders" : "downloads.albums")
         } else {
             LazyVStack(spacing: 0) {
-                LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
-                    .padding(.horizontal, AppTheme.gutter)
-                    .padding(.vertical, 12)
+                if !directories {
+                    LocalSectionHeader(symbol: "square.stack.fill", title: L10n.albumCount(albums.count))
+                        .padding(.horizontal, AppTheme.gutter)
+                        .padding(.vertical, 12)
+                }
                 ForEach(albums) { album in
                     LocalAlbumRow(album: album, selected: state.isSelected(album),
                                   onTap: { tap(album) }, onHold: { hold(album) })
                     LocalRowDivider()
                 }
             }
-            .accessibilityIdentifier("downloads.albums")
+            .accessibilityIdentifier(directories ? "localMusic.folders" : "downloads.albums")
         }
     }
 
@@ -1212,7 +1250,10 @@ struct LocalMusicView: View {
 
     // MARK: - Actions (MainActivity's callbacks)
 
-    private var source: QueueSource { QueueSource(title: activePlaylist?.title ?? title, type: .browse, id: browseId) }
+    private var source: QueueSource {
+        let name = state.folderID != nil ? currentDrill?.label : activePlaylist?.title
+        return QueueSource(title: name ?? title, type: .browse, id: browseId)
+    }
 
     private func tap(_ list: [Song], at index: Int) {
         guard list.indices.contains(index) else { return }
@@ -1225,6 +1266,7 @@ struct LocalMusicView: View {
     }
 
     private func tap(_ album: LocalAlbumGroup) {
+        if album.folderParent != nil { searchFocused = false }
         withAnimation(.snappy(duration: 0.3)) { state.tap(album) }
     }
 
@@ -1388,7 +1430,7 @@ private struct DrillDownHeader: View {
             .padding(.trailing, AppTheme.gutter)
             ZStack {
                 RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.secondary.opacity(0.18))
-                Image(systemName: drill.playlistID != nil ? "music.note.list" : (drill.artworkUrl == nil ? "person.fill" : "square.stack.fill"))
+                Image(systemName: placeholder)
                     .font(.system(size: 56))
                     .foregroundStyle(.secondary)
                 if let artwork = drill.artworkUrl {
@@ -1416,9 +1458,15 @@ private struct DrillDownHeader: View {
         .padding(.bottom, 12)
     }
 
-    /// "Artist · 12 tracks" for an artist (no cover), "12 tracks" for a release.
+    private var placeholder: String {
+        if drill.folderParent != nil { return "folder.fill" }
+        if drill.playlistID != nil { return "music.note.list" }
+        return drill.artworkUrl == nil ? "person.fill" : "square.stack.fill"
+    }
+
     private var subtitle: String {
         let count = L10n.trackCountPlural(drill.songs.count)
+        if let parent = drill.folderParent { return parent.isEmpty ? count : parent + " · " + count }
         if drill.playlistID != nil { return L10n.playlist + " · " + count }
         return drill.artworkUrl == nil ? L10n.artist + " · " + count : count
     }

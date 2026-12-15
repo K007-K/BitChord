@@ -379,6 +379,16 @@ public final class DownloadLibrary {
         persist()
     }
 
+    /// A linked folder can be reorganized. Refresh those paths together without moving the audio.
+    func updateImportFolders(_ folders: [String: String]) {
+        var changed = false
+        for (id, folder) in folders where records[id]?.origin == .imported && records[id]?.sourceFolder != folder {
+            records[id]?.sourceFolder = folder
+            changed = true
+        }
+        if changed { persist() }
+    }
+
     /// Registers a restored downloaded audio file (and any owning release collections) back into `library.json`.
     @discardableResult
     public func restoreDownloadedTrack(_ record: SavedTrackRecord, collections restoredCollections: [SavedCollection] = []) -> Bool {

@@ -424,6 +424,7 @@ struct LocalArtistCard: View {
 /// for it — the kind of thing it is says more, and is true.
 func albumCredit(_ album: LocalAlbumGroup) -> String {
     let count = L10n.songCountPlural(album.songs.count)
+    if let parent = album.folderParent { return parent.isEmpty ? count : parent + " · " + count }
     if album.playlist { return L10n.playlist + " · " + count }
     if !album.artist.isEmpty, album.artist != album.title { return album.artist + " · " + count }
     return count
@@ -441,7 +442,7 @@ struct CollectionArtwork: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(Color.secondary.opacity(0.18))
-            Image(systemName: album.playlist ? "music.note.list" : "square.stack.fill")
+            Image(systemName: album.folderParent != nil ? "folder.fill" : (album.playlist ? "music.note.list" : "square.stack.fill"))
                 .font(.system(size: glyphSize))
                 .foregroundStyle(.secondary)
             if let cover = album.thumbnailUrl {
@@ -492,7 +493,7 @@ struct LocalAlbumRow: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("albumRow")
+        .accessibilityIdentifier(album.folderParent == nil ? "albumRow" : "localMusic.folderRow")
     }
 }
 
@@ -520,6 +521,6 @@ struct LocalAlbumCard: View {
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("albumCard")
+        .accessibilityIdentifier(album.folderParent == nil ? "albumCard" : "localMusic.folderCard")
     }
 }

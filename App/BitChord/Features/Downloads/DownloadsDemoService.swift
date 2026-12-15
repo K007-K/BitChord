@@ -11,7 +11,7 @@ import NetworkLibrary
 /// libraries stay live (point them at a real server). `-downloadsOpen <what>` then drives the
 /// Downloads page once it is shown: `manager` opens the manager sheet, `select` selects three rows,
 /// `albums` / `artists` pick that tab, `grid` switches to the grid, `drill` opens the first album,
-/// `smb` / `webdav` push that library, `local` pushes the Local Music folder. Release builds have
+/// `smb` / `webdav` push that library, `local` opens Local Music, `local,folders` shows directories. Release builds have
 /// none of this.
 @MainActor
 final class DownloadsDemoService: DownloadsService {
@@ -56,6 +56,12 @@ final class DownloadsDemoService: DownloadsService {
     }
 
     var libraryVersion: Int { revision }
+
+    // Same-named directories under different parents and one legacy import.
+    var importFolders: [String: String] {
+        [LocalMusicImporter.idPrefix + "imported_1": "Music/Electronic/Live",
+         LocalMusicImporter.idPrefix + "imported_2": "Music/Soundtracks/Live"]
+    }
 
     func songs(in folder: LocalFolder) -> [Song] {
         switch folder {

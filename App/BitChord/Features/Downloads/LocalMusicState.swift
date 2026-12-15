@@ -45,9 +45,9 @@ enum DownloadsText {
 @MainActor
 @Observable
 final class LocalMusicState {
-    /// Only Local Music includes playlists.
+    /// Only Local Music includes playlists and directories.
     enum Tab: Int, CaseIterable, Identifiable {
-        case songs, artists, albums, playlists
+        case songs, artists, albums, playlists, folders
         static let basic: [Self] = [.songs, .artists, .albums]
         var id: Int { rawValue }
 
@@ -57,6 +57,7 @@ final class LocalMusicState {
             case .artists: return L10n.artists
             case .albums: return L10n.albums
             case .playlists: return L10n.playlists
+            case .folders: return L10n.folders
             }
         }
 
@@ -67,6 +68,7 @@ final class LocalMusicState {
             case .artists: return "person.fill"
             case .albums: return "square.stack.fill"
             case .playlists: return "music.note.list"
+            case .folders: return "folder.fill"
             }
         }
     }
@@ -79,6 +81,7 @@ final class LocalMusicState {
         /// tag-derived grouping's "artwork" is just whichever of its rows happened to be first.
         var artworkUrl: String?
         var playlistID: String? = nil
+        var folderParent: String? = nil
     }
 
     /// Whether this is the Downloads folder, where holding a row selects it.
@@ -93,6 +96,7 @@ final class LocalMusicState {
     private var selectedAlbums: [String: Set<String>] = [:]
     private(set) var drillDown: DrillDown?
     private(set) var playlistID: String?
+    private(set) var folderID: String?
 
     func openPlaylist(_ id: String) {
         drillDown = nil
@@ -105,7 +109,7 @@ final class LocalMusicState {
 
     /// Deselect All keeps song taps in selection mode until the listener cancels.
     private(set) var isSelecting = false
-    var inDrillDown: Bool { drillDown != nil || playlistID != nil }
+    var inDrillDown: Bool { drillDown != nil || playlistID != nil || folderID != nil }
 
     /// A tab tap: switches, and always leaves a drill-down.
     func select(_ tab: Tab) {
@@ -114,6 +118,7 @@ final class LocalMusicState {
     }
 
     func leaveDrillDown() {
+        folderID = nil
         playlistID = nil
         drillDown = nil
     }
@@ -197,6 +202,8 @@ final class LocalMusicState {
     func tap(_ album: LocalAlbumGroup) {
         if isSelecting {
             toggle(album)
+        } else if album.folderParent != nil {
+            folderID = album.key
         } else {
             drillDown = DrillDown(label: album.title, songs: album.songs, artworkUrl: album.thumbnailUrl)
         }

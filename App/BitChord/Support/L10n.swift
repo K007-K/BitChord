@@ -579,6 +579,8 @@ enum L10n {
     static var findAPlaylist: String { tr("find_a_playlist") }
     /// First button
     static var firstButton: String { tr("first_button") }
+    /// Folders
+    static var folders: String { tr("folders") }
     /// French
     static var french: String { tr("french") }
     /// Full-screen cover art
@@ -663,9 +665,11 @@ enum L10n {
     static func hoursMinutesShort(_ a1: Int, _ a2: Int) -> String { String(format: tr("hours_minutes_short"), locale: LanguageBundle.locale, a1, a2) }
     /// Image cache cleared
     static var imageCacheCleared: String { tr("image_cache_cleared") }
-    /// Import a backup?
+    /// Imported Music
+    static var importedMusic: String { tr("imported_music") }
     /// Imported playlists
     static var importedPlaylists: String { tr("imported_playlists") }
+    /// Import a backup?
     static var importBackupTitle: String { tr("import_backup_title") }
     /// This replaces this device’s settings and listening history with the contents of the file. Export the
     static var importBackupWarning: String { tr("import_backup_warning") }
@@ -1119,6 +1123,8 @@ enum L10n {
     static var noLocalAlbums: String { tr("no_local_albums") }
     /// No audio files found on this device
     static var noLocalAudioFound: String { tr("no_local_audio_found") }
+    /// No folders with music in them
+    static var noLocalFolders: String { tr("no_local_folders") }
     /// No lyrics for this track
     static var noLyricsForTrack: String { tr("no_lyrics_for_track") }
     /// No lyrics found
