@@ -29,8 +29,7 @@ struct BrowseActionsSheet: View {
 
     private var store: CollectionsStore { CollectionsStore.shared(for: model) }
 
-    /// The page's own rows, when the page's More circle opened this (see
-    /// ``CollectionsStore/pageMenuContext``).
+    /// Rows supplied by an open page or a held Local Music group.
     private var context: [Song]? {
         guard let pending = store.pageMenuContext, pending.browseId == item.browseId else { return nil }
         return pending.songs
@@ -38,6 +37,7 @@ struct BrowseActionsSheet: View {
 
     /// False when opened from the page it would navigate to (BrowseTarget's `fromCard`).
     private var fromCard: Bool { context == nil }
+    private var localGroup: Bool { item.browseId == LocalBrowseID.all && context != nil }
     private var songs: [Song] { context ?? [] }
     private var remote: Bool { !LocalBrowseID.isLocal(item.browseId) }
     /// Whose playlist this is, read live: only a playlist the account made can be edited or deleted,
@@ -68,6 +68,7 @@ struct BrowseActionsSheet: View {
             store.pageMenuContext = nil
         }
         .task(id: item.browseId) {
+            guard !localGroup else { return }
             await store.loadPlaylistsIfNeeded()
             await store.resolvePlaylistOwnership(item.browseId)
         }
@@ -78,13 +79,17 @@ struct BrowseActionsSheet: View {
 
     @ViewBuilder
     private var rows: some View {
-        if showsHeader {
+        if showsHeader || localGroup {
             BrowseSheetHeader(item: item, songCount: songs.count)
             SheetDivider()
         }
-        if fromCard {
+        if fromCard || localGroup {
             SheetActionRow(symbol: AppSymbol.play, label: L10n.play, identifier: "browseActions.play") {
-                act { player.play($0, startAt: 0, source: source) }
+                let ordered = localGroup
+                act { tracks in
+                    if ordered { player.queue.setShuffleForNextQueue(false) }
+                    player.play(tracks, startAt: 0, source: source)
+                }
             }
             SheetActionRow(symbol: AppSymbol.shuffle, label: L10n.shuffle, identifier: "browseActions.shuffle") {
                 // Shuffle goes on before the queue is built, so it is built shuffled.
@@ -98,7 +103,7 @@ struct BrowseActionsSheet: View {
         SheetActionRow(symbol: AppSymbol.addToQueue, label: L10n.addToQueue, identifier: "browseActions.addToQueue") {
             act { player.addToQueue($0) }
         }
-        if embeddedInOverlay { overlayDivider }
+        if embeddedInOverlay && !localGroup { overlayDivider }
         if remote, item.type == .album || item.type == .playlist {
             addToPlaylistRow
         }
@@ -108,7 +113,7 @@ struct BrowseActionsSheet: View {
         if remote, item.type == .playlist {
             autoSyncRow
         }
-        if embeddedInOverlay { overlayDivider }
+        if embeddedInOverlay && !localGroup { overlayDivider }
         if fromCard {
             SheetActionRow(symbol: AppSymbol.chevronRight, label: DetailText.openLabel(of: item.type), identifier: "browseActions.open") {
                 close()

@@ -254,9 +254,15 @@ public final class PlaybackQueueController {
     /// playlist page, where the queue it applies to is the one about to replace this one. Call
     /// ``playFrom(_:index:source:)`` (with a random index) right after; that queue is built shuffled.
     public func enableShuffleForNextQueue() {
+        setShuffleForNextQueue(true)
+    }
+
+    /// Select the next queue's order without rearranging the current timeline or its queued tracks.
+    public func setShuffleForNextQueue(_ enabled: Bool) {
+        guard !controlsLocked else { return }
         shuffleOriginal = []
-        state.shuffleEnabled = true
-        settings.shuffleEnabled = true
+        state.shuffleEnabled = enabled
+        settings.shuffleEnabled = enabled
     }
 
     // MARK: - Stations

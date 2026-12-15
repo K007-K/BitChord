@@ -1166,10 +1166,8 @@ final class CollectionsStore {
 
     // MARK: - Whole releases
 
-    /// The tracks a release page hands its own overflow menu: the sheet opened from the page it
-    /// would navigate to has the rows already, and leaves off Play, Shuffle and Open — the buttons
-    /// beside the one that opened it (BrowseTarget's `fromCard = false`). Set just before the page
-    /// presents the sheet; a card's long-press never sets it.
+    /// A page or held Local Music group supplies its own rows. A local group shares the folder's
+    /// browse ID, so the supplied songs are the only source for its playback actions.
     @ObservationIgnored var pageMenuContext: (browseId: String, songs: [Song])?
 
     /// Hands `action` the release's whole track list (MainActivity's `withBrowseSongs`): the rows

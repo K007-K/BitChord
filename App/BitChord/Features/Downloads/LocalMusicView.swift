@@ -1050,7 +1050,7 @@ struct LocalMusicView: View {
                     .padding(.vertical, 10)
                 LazyVGrid(columns: grid(minimum: 130), spacing: 16) {
                     ForEach(artists) { artist in
-                        LocalArtistCard(artist: artist, onTap: { open(artist) }, onHold: { openMenu(artist.name, artist.songs) })
+                        LocalArtistCard(artist: artist, onTap: { open(artist) }, onHold: { hold(artist) })
                     }
                 }
             }
@@ -1064,7 +1064,7 @@ struct LocalMusicView: View {
                     .padding(.horizontal, AppTheme.gutter)
                     .padding(.vertical, 12)
                 ForEach(artists) { artist in
-                    LocalArtistRow(artist: artist, onTap: { open(artist) }, onHold: { openMenu(artist.name, artist.songs) })
+                    LocalArtistRow(artist: artist, onTap: { open(artist) }, onHold: { hold(artist) })
                     LocalRowDivider()
                 }
             }
@@ -1096,6 +1096,7 @@ struct LocalMusicView: View {
                 LazyVGrid(columns: grid(minimum: 140), spacing: 16) {
                     ForEach(albums) { album in
                         LocalAlbumCard(album: album, selected: state.isSelected(album),
+                                       offersMenu: isLocalMusic && !directories,
                                        onTap: { tap(album) }, onHold: { hold(album) })
                     }
                 }
@@ -1113,6 +1114,7 @@ struct LocalMusicView: View {
                 }
                 ForEach(albums) { album in
                     LocalAlbumRow(album: album, selected: state.isSelected(album),
+                                  offersMenu: isLocalMusic && !directories,
                                   onTap: { tap(album) }, onHold: { hold(album) })
                     LocalRowDivider()
                 }
@@ -1275,7 +1277,30 @@ struct LocalMusicView: View {
 
     private func hold(_ album: LocalAlbumGroup) {
         let selected = withAnimation(.snappy(duration: 0.25)) { state.hold(album) }
-        if !selected { openMenu(album.title, album.songs) }
+        guard !selected else { return }
+        if isLocalMusic, album.folderParent == nil {
+            openGroupMenu(album.title, album.songs, type: .album)
+        } else {
+            openMenu(album.title, album.songs)
+        }
+    }
+
+    private func hold(_ artist: LocalArtistGroup) {
+        if isLocalMusic {
+            openGroupMenu(artist.name, artist.songs, type: .artist)
+        } else {
+            openMenu(artist.name, artist.songs)
+        }
+    }
+
+    /// Return Now Playing to Local Music while keeping the exact tracks of the held row or card.
+    private func openGroupMenu(_ label: String, _ tracks: [Song], type: BrowseType) {
+        guard !tracks.isEmpty else { return }
+        searchFocused = false
+        let item = BrowseItem(browseId: LocalBrowseID.all, title: label, subtitle: L10n.songCountPlural(tracks.count),
+                              thumbnailUrl: tracks.lazy.compactMap(\.thumbnailUrl).first, type: type)
+        CollectionsStore.shared(for: model).pageMenuContext = (item.browseId, tracks)
+        router.present(.browseActions(item))
     }
 
     private func open(_ artist: LocalArtistGroup) {
@@ -1302,9 +1327,6 @@ struct LocalMusicView: View {
         let credit = first?.artist ?? ""
         let item = BrowseItem(browseId: browseId, title: label, subtitle: credit == label ? "" : credit,
                               thumbnailUrl: record?.thumbnailUrl ?? first?.thumbnailUrl, type: .other)
-        // The rows go through the Collections menu's page context. That also leaves Play and Shuffle
-        // off, which Android kept for these groupings (BrowseTarget with `songs` and no browse id is
-        // still `fromCard`); the fix is in Collections — see the Downloads UI report's requested change.
         CollectionsStore.shared(for: model).pageMenuContext = (browseId, grouped)
         router.present(.browseActions(item))
     }

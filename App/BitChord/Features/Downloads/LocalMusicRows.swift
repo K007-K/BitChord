@@ -386,6 +386,7 @@ struct LocalArtistRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("artistRow")
+        .accessibilityAction(named: Text(L10n.more), onHold)
     }
 }
 
@@ -414,6 +415,7 @@ struct LocalArtistCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("artistCard")
+        .accessibilityAction(named: Text(L10n.more), onHold)
     }
 }
 
@@ -468,6 +470,7 @@ struct CollectionArtwork: View {
 struct LocalAlbumRow: View {
     let album: LocalAlbumGroup
     var selected = false
+    var offersMenu = false
     let onTap: () -> Void
     let onHold: (() -> Void)?
 
@@ -498,12 +501,16 @@ struct LocalAlbumRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(album.folderParent == nil ? "albumRow" : "localMusic.folderRow")
+        .accessibilityActions {
+            if offersMenu, let onHold { Button(L10n.more, action: onHold) }
+        }
     }
 }
 
 struct LocalAlbumCard: View {
     let album: LocalAlbumGroup
     var selected = false
+    var offersMenu = false
     let onTap: () -> Void
     let onHold: (() -> Void)?
 
@@ -526,5 +533,8 @@ struct LocalAlbumCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(album.folderParent == nil ? "albumCard" : "localMusic.folderCard")
+        .accessibilityActions {
+            if offersMenu, let onHold { Button(L10n.more, action: onHold) }
+        }
     }
 }
