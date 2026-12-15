@@ -89,22 +89,8 @@ struct UpdaterScreen: View {
 
     var body: some View {
         List {
-            // Current version header
-            Section {
-                HStack(spacing: 14) {
-                    Image(systemName: "arrow.down.app.fill")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.tint)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("BitChord")
-                            .font(.headline)
-                        Text("Installed: v\(currentVersion)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                .padding(.vertical, 4)
+            if !showingRelease {
+                installedVersion
             }
 
             // State-driven body
@@ -153,38 +139,22 @@ struct UpdaterScreen: View {
 
             case .updateAvailable(let release, let asset):
                 releaseHeaderSection(release: release, asset: asset)
-                releaseNotesSection(body: release.body)
-
                 if let asset {
-                    Section {
-                        Button {
-                            Task { await startDownload(release: release, asset: asset) }
-                        } label: {
-                            Label("Download IPA", systemImage: "arrow.down.circle.fill")
-                                .font(.headline)
-                        }
-                        ForEach(DirectInstaller.allCases) { installer in
-                            if let directURL = installer.installURL(for: asset.browserDownloadURL) {
-                                Button {
-                                    UIApplication.shared.open(directURL)
-                                } label: {
+                    let installers = DirectInstaller.allCases.compactMap { installer in
+                        installer.installURL(for: asset.browserDownloadURL).map { (installer, $0) }
+                    }
+                    if !installers.isEmpty {
+                        Section {
+                            ForEach(installers, id: \.0.id) { installer, url in
+                                Button { UIApplication.shared.open(url) } label: {
                                     Label(installer.label, systemImage: installer.symbol)
                                 }
                             }
                         }
-                    } footer: {
-                        Text("Downloads and verifies the IPA, then opens it in eSign or Files. Direct install buttons appear when TrollStore, AltStore, or SideStore is detected.")
-                    }
-                } else if let url = URL(string: release.htmlURL.isEmpty ? releasesPageURL : release.htmlURL) {
-                    Section {
-                        Link(destination: url) {
-                            Label("Open Release on GitHub", systemImage: "arrow.up.right")
-                                .font(.headline)
-                        }
-                    } footer: {
-                        Text("No IPA asset is attached to this release yet.")
                     }
                 }
+                ReleaseNotesSection(notes: UpdateReleaseNotes(release.body), url: releaseURL(for: release))
+                    .id(release.tagName)
 
             case .downloading(let progress, let writtenBytes, let expectedBytes, _, let asset):
                 Section(header: Text("Downloading Update")) {
@@ -286,16 +256,11 @@ struct UpdaterScreen: View {
                     }
                 }
             }
-
-            // Footer note
-            Section(footer: Text("Updates are hosted on GitHub (K007-K/BitChord). iOS requires your signing tool (eSign, SideStore, AltStore, or TrollStore) to install downloaded IPAs.")) {
-                EmptyView()
-            }
         }
         .listStyle(.insetGrouped)
         .collectionsListBottomInset()
         .navigationTitle("Check for Updates")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             updater.dismissToast()
             if case .idle = state, let cached = updater.availableUpdate {
@@ -308,36 +273,89 @@ struct UpdaterScreen: View {
 
     // MARK: - Subviews
 
-    @ViewBuilder
-    private func releaseHeaderSection(release: GitHubRelease, asset: GitHubAsset?) -> some View {
-        Section(header: Text("New Version Available")) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(release.name.isEmpty ? release.tagName : release.name)
-                    .font(.headline)
-                HStack(spacing: 8) {
-                    Text("Installed: v\(currentVersion)")
-                    if let asset, asset.size > 0 {
-                        Text("·")
-                        Text(formatBytes(asset.size))
-                    }
+    private var showingRelease: Bool {
+        if case .updateAvailable = state { return true }
+        return false
+    }
+
+    private var installedVersion: some View {
+        Section {
+            HStack(spacing: 14) {
+                appIcon
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("BitChord").font(.headline)
+                    Text("Installed: v\(currentVersion)").font(.subheadline).foregroundStyle(.secondary)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
         }
     }
 
-    @ViewBuilder
-    private func releaseNotesSection(body: String) -> some View {
-        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            Section(header: Text("What's New")) {
-                Text(Self.formattedNotes(trimmed))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 4)
+    private var appIcon: some View {
+        Image(AppIconChoice(alternateName: UIApplication.shared.alternateIconName).preview)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 56, height: 56)
+            .accessibilityHidden(true)
+    }
+
+    private func releaseURL(for release: GitHubRelease) -> URL? {
+        if let url = URL(string: release.htmlURL), url.scheme == "https" { return url }
+        return URL(string: releasesPageURL)
+    }
+
+    private func releaseHeaderSection(release: GitHubRelease, asset: GitHubAsset?) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let version = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+        return Section {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 14) {
+                    appIcon
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("BitChord v\(version)")
+                            .font(.title2.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Installed: v\(currentVersion)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if let asset {
+                    Button {
+                        Task { await startDownload(release: release, asset: asset) }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.down.circle.fill").accessibilityHidden(true)
+                            Text(L10n.downloadNow)
+                            if asset.size > 0 {
+                                Text("· \(formatBytes(asset.size))")
+                                    .font(.subheadline)
+                                    .monospacedDigit()
+                            }
+                        }
+                        .font(.headline)
+                        .foregroundStyle(Color(uiColor: .systemBackground))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 14)
+                        .frame(maxWidth: .infinity)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .background(Color(uiColor: .label), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("updater.download")
+                } else {
+                    Text("No IPA asset is attached to this release yet.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .liquidGlassSurface(in: shape, interactive: false)
+            .background(LinearGradient(colors: [.indigo.opacity(0.32), .cyan.opacity(0.12), .clear],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -447,15 +465,94 @@ struct UpdaterScreen: View {
     private func formatBytes(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
     }
+}
 
-    private static func formattedNotes(_ raw: String) -> AttributedString {
-        if let parsed = try? AttributedString(
-            markdown: raw,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        ) {
-            return parsed
+/// A compact overview with the complete user-facing changes one tap away.
+private struct ReleaseNotesSection: View {
+    let notes: UpdateReleaseNotes
+    let url: URL?
+    @State private var expanded = false
+
+    var body: some View {
+        Section {
+            if !notes.highlights.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Label(L10n.whatsNew, systemImage: "sparkles")
+                            .font(.title3.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        if notes.hasMore {
+                            Button {
+                                expanded.toggle()
+                            } label: {
+                                Label(expanded ? L10n.less : L10n.showAll,
+                                      systemImage: expanded ? "chevron.up" : "chevron.down")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(minHeight: 44)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("updater.notes.toggle")
+                        }
+                    }
+                    if expanded {
+                        ForEach(notes.groups.indices, id: \.self) { index in
+                            let group = notes.groups[index]
+                            if !group.title.isEmpty {
+                                Text(group.title).font(.headline).accessibilityAddTraits(.isHeader)
+                            }
+                            bullets(group.items)
+                        }
+                    } else {
+                        bullets(notes.highlights, compact: true)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            ForEach(notes.warnings.indices, id: \.self) { index in
+                let group = notes.warnings[index]
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            .accessibilityHidden(true)
+                        Text(group.title).font(.headline).accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(group.items.indices, id: \.self) { item in
+                        let text = group.items[item]
+                        Text(expanded || notes.highlights.isEmpty ? text : UpdateReleaseNotes.firstSentence(text))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            if let url {
+                Link(destination: url) {
+                    HStack {
+                        Text(L10n.updateFullNotes)
+                        Spacer()
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                }
+            }
         }
-        return AttributedString(raw)
+    }
+
+    private func bullets(_ items: [String], compact: Bool = false) -> some View {
+        ForEach(items.indices, id: \.self) { index in
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: "circle.fill")
+                    .font(.system(size: 6))
+                    .foregroundStyle(.secondary)
+                    .baselineOffset(3)
+                    .accessibilityHidden(true)
+                Text(items[index])
+                    .font(.subheadline)
+                    .lineLimit(compact && items[index].count > 110 ? 3 : nil)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

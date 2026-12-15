@@ -2024,6 +2024,8 @@ enum L10n {
     static func updateDownloadingBody(_ a1: String) -> String { String(format: tr("update_downloading_body"), locale: LanguageBundle.locale, a1) }
     /// Couldn’t download bitchord %1$s.
     static func updateFailedBody(_ a1: String) -> String { String(format: tr("update_failed_body"), locale: LanguageBundle.locale, a1) }
+    /// Full release notes on GitHub
+    static var updateFullNotes: String { tr("update_full_notes") }
     /// bitchord %1$s is ready to install.
     static func updateReadyBody(_ a1: String) -> String { String(format: tr("update_ready_body"), locale: LanguageBundle.locale, a1) }
     /// Track length tolerance
