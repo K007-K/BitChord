@@ -117,6 +117,11 @@ public final class AppSettings {
         didSet { write(.wifiOnlyDownloads, wifiOnlyDownloads) }
     }
 
+    /// Keep available Canvas clips alongside audio when animated covers are enabled.
+    public var downloadCanvas: Bool = true {
+        didSet { write(.downloadCanvas, downloadCanvas) }
+    }
+
     /// Automatically download tracks when liked and keep the Liked Music feed downloaded offline.
     public var keepLikedDownloaded: Bool = false {
         didSet { write(.keepLikedDownloaded, keepLikedDownloaded) }
@@ -1128,6 +1133,7 @@ public final class AppSettings {
         youtubePremiumAudio = readBool(.youtubePremiumAudio, default: false)
         youtubeAudioCodec = readEnum(.youtubeAudioCodec, default: .auto)
         wifiOnlyDownloads = readBool(.wifiOnlyDownloads, default: true)
+        downloadCanvas = readBool(.downloadCanvas, default: true)
         keepLikedDownloaded = readBool(.keepLikedDownloaded, default: false)
         autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)
 

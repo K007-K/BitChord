@@ -60,7 +60,14 @@ final class PlayerCanvasModel {
     /// policy inputs.
     ///
     /// - Parameter allowed: the switch and the Wi-Fi-only rule (``CanvasPolicy``) together.
-    func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false, lookup: PlayerCanvasLookup) async {
+    func load(for song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false,
+              saved: CanvasArtwork? = nil, lookup: PlayerCanvasLookup) async {
+        // Downloaded clips need no network permission. Never carry a file into another track.
+        if let saved {
+            identity = nil
+            setCanvas(saved)
+            return
+        }
         guard let song, allowed, song.localUri == nil else {
             setCanvas(nil)
             identity = nil

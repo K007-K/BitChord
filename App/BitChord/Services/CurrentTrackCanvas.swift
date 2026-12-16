@@ -1,6 +1,7 @@
 import AVFoundation
 import BitChordCore
 import Canvas
+import Downloads
 import Foundation
 import MediaPlayer
 import Observation
@@ -27,6 +28,7 @@ final class LockArtDiagnostic {
 
 @MainActor
 final class CurrentTrackCanvas {
+    let saved = CanvasDownloads()
     /// The last decision, for the nerd-stats overlay.
     let diagnostic = LockArtDiagnostic()
     /// Publishes to the engine: `app.player.engine.nowPlayingAnimatedArtworks`.
@@ -57,12 +59,14 @@ final class CurrentTrackCanvas {
         var allowed: Bool
         var spotifyFirst: Bool
         var spotifyDisabled: Bool = false
+        var offline: CanvasArtwork?
     }
 
     /// The key for what one turn of policy and track state asks about, as the tracker reads it.
-    static func key(itemID: String? = nil, song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false) -> Key {
+    static func key(itemID: String? = nil, song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false,
+                    offline: CanvasArtwork? = nil) -> Key {
         Key(itemID: itemID, videoId: song?.videoId, hasAlbum: song?.albumName?.isEmpty == false,
-            allowed: allowed, spotifyFirst: spotifyFirst, spotifyDisabled: spotifyDisabled)
+            allowed: allowed, spotifyFirst: spotifyFirst, spotifyDisabled: spotifyDisabled, offline: offline)
     }
 
     private var tracker: ChangeTracker?
@@ -99,13 +103,15 @@ final class CurrentTrackCanvas {
     /// tracked separately (``NetworkStatusProviding/statusUpdates()``) because the network is
     /// not itself observed.
     func follow(app: AppModel) {
+        saved.follow(app)
         tracker?.cancel()
-        tracker = ChangeTracker.track({ [weak app] in
+        tracker = ChangeTracker.track({ [weak app, weak self] in
             Self.key(itemID: app?.player.engine.currentItem?.id,
                      song: app?.player.currentSong,
                      allowed: Self.allowed(for: app),
                      spotifyFirst: app?.settings.prioritizeSpotifyCanvas ?? false,
-                     spotifyDisabled: app?.settings.disableSpotifyCanvas ?? false)
+                     spotifyDisabled: app?.settings.disableSpotifyCanvas ?? false,
+                     offline: self?.saved.artwork(for: app?.player.currentSong))
         }) { [weak self, weak app] key in
             guard let self, let app else { return }
             // Re-keyed here, in the same turn as the change, not in the task below: a resolve
@@ -128,6 +134,7 @@ final class CurrentTrackCanvas {
     }
 
     func stopFollowing() {
+        saved.stop()
         tracker?.cancel()
         tracker = nil
         networkTask?.cancel()
@@ -142,7 +149,8 @@ final class CurrentTrackCanvas {
         let song = app.player.currentSong
         let allowed = Self.allowed(for: app)
         await update(itemID: app.player.engine.currentItem?.id, song: song, allowed: allowed,
-                     spotifyFirst: app.settings.prioritizeSpotifyCanvas, spotifyDisabled: app.settings.disableSpotifyCanvas)
+                     spotifyFirst: app.settings.prioritizeSpotifyCanvas, spotifyDisabled: app.settings.disableSpotifyCanvas,
+                     offline: saved.artwork(for: song))
     }
 
     /// Makes `key` the wanted one; on a change, drops the in-flight resolve and the last clip.
@@ -157,16 +165,15 @@ final class CurrentTrackCanvas {
     }
 
     /// What one turn of policy and track state resolves to. Test entry point.
-    func update(itemID: String? = nil, song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false) async {
+    func update(itemID: String? = nil, song: Song?, allowed: Bool, spotifyFirst: Bool, spotifyDisabled: Bool = false,
+                offline: CanvasArtwork? = nil) async {
         let key = Self.key(itemID: itemID, song: song, allowed: allowed,
-                           spotifyFirst: spotifyFirst, spotifyDisabled: spotifyDisabled)
+                           spotifyFirst: spotifyFirst, spotifyDisabled: spotifyDisabled, offline: offline)
         rekey(key)
-        // Nothing without canvas: the switch off, Wi-Fi-only on a metered network, or a local
-        // file (the same rule the player screen's canvas follows). Nothing at all is reached,
-        // let alone downloaded.
+        // A saved clip requires neither the catalogue nor a network connection.
         guard let song else { diagnostic.decision = "no song"; return }
-        guard allowed else { diagnostic.decision = "skipped: canvas off or Wi-Fi-only on a metered network"; return }
-        guard song.localUri == nil else { diagnostic.decision = "skipped: a local file"; return }
+        guard offline != nil || allowed else { diagnostic.decision = "skipped: canvas off or network unavailable"; return }
+        guard offline != nil || song.localUri == nil else { diagnostic.decision = "skipped: a local file"; return }
         // Nor below iOS 26, where the system takes no animated artwork at all: resolving here
         // would only spend downloads the dictionary has nowhere to put.
         guard #available(iOS 26.0, *) else { diagnostic.decision = "skipped: iOS below 26"; return }
@@ -182,7 +189,8 @@ final class CurrentTrackCanvas {
     }
 
     private func resolve(_ song: Song, spotifyFirst: Bool, for tag: Key) async {
-        let canvas = await lookup.lookUpCanvas(for: song, spotifyFirst: spotifyFirst)
+        var canvas = tag.offline
+        if canvas == nil { canvas = await lookup.lookUpCanvas(for: song, spotifyFirst: spotifyFirst) }
         guard stillWanted(tag) else { return }
         guard let canvas else { diagnostic.decision = "no clip for this track"; return }
 
@@ -351,7 +359,7 @@ final class CurrentTrackCanvas {
 
     private static func allowed(for app: AppModel?) -> Bool {
         guard let app else { return false }
-        return CanvasPolicy.isAllowed(
+        return app.network.status.isOnline && CanvasPolicy.isAllowed(
             animatedCanvas: app.settings.animatedCanvas,
             canvasOverCellular: app.settings.canvasOverCellular,
             network: app.network.status)
@@ -370,3 +378,154 @@ final class CurrentTrackCanvas {
     }
 }
 
+// MARK: - Offline Canvas
+
+/// Serial, best-effort artwork downloads. Audio has already committed before a job is queued.
+@MainActor
+@Observable
+final class CanvasDownloads {
+    private struct Policy: Equatable {
+        let enabled: Bool
+        let allowed: Bool
+        let spotifyFirst: Bool
+        let spotifyDisabled: Bool
+
+        @MainActor init(_ app: AppModel) {
+            let settings = app.settings
+            let network = app.network.status
+            enabled = settings.downloadCanvas && settings.animatedCanvas
+            allowed = enabled && network.isOnline && settings.downloadsAllowed(on: network)
+                && settings.animatedCanvasAllowed(on: network)
+            spotifyFirst = settings.prioritizeSpotifyCanvas
+            spotifyDisabled = settings.disableSpotifyCanvas
+        }
+    }
+
+    private struct Selection: Equatable {
+        var id: String
+        var artwork: CanvasArtwork?
+        var playing: Bool
+        var album: String?
+    }
+
+    private var current: Selection?
+    @ObservationIgnored private weak var app: AppModel?
+    @ObservationIgnored private var trackers: [ChangeTracker] = []
+    @ObservationIgnored private var pending: [String: Song] = [:]
+    @ObservationIgnored private var worker: Task<Void, Never>?
+
+    func artwork(for song: Song?) -> CanvasArtwork? {
+        guard let song, current?.id == song.videoId else { return nil }
+        return current?.artwork
+    }
+
+    func follow(_ app: AppModel) {
+        stop()
+        self.app = app
+        app.downloadLibrary.onDownloadSaved = { [weak self] song in self?.enqueue(song) }
+        trackers.append(ChangeTracker.track({ [weak app] in app.map { Policy($0) } }) { [weak self] policy in
+            guard let self, let policy else { return }
+            self.worker?.cancel()
+            self.worker = nil
+            if !policy.enabled { self.pending.removeAll() }
+            if let app = self.app, app.player.playWhenReady, let song = app.player.currentSong {
+                self.enqueue(song)
+            }
+            self.startIfAllowed()
+        })
+        trackers.append(ChangeTracker.track({ [weak app] () -> Selection? in
+            guard let app, let song = app.player.currentSong else { return nil }
+            let artwork = Self.localArtwork(app, id: song.videoId)
+            return Selection(id: song.videoId, artwork: artwork, playing: app.player.playWhenReady, album: song.albumName)
+        }) { [weak self, weak app] selection in
+            self?.current = selection
+            if selection?.playing == true, selection?.artwork == nil, let song = app?.player.currentSong {
+                self?.enqueue(song)
+            }
+        })
+    }
+
+    func stop() {
+        trackers.forEach { $0.cancel() }
+        trackers.removeAll()
+        worker?.cancel()
+        worker = nil
+        pending.removeAll()
+        app?.downloadLibrary.onDownloadSaved = nil
+        current = nil
+    }
+
+    private static func localArtwork(_ app: AppModel, id: String) -> CanvasArtwork? {
+        guard app.settings.animatedCanvas, let files = app.downloadLibrary.canvasFiles(for: id) else { return nil }
+        let cover = files.cover.map { CanvasArtwork(url: $0.absoluteString, tallUrl: files.tall?.absoluteString) }
+        let spotify = app.settings.disableSpotifyCanvas ? nil : files.spotify.map {
+            CanvasArtwork(url: $0.absoluteString, source: .spotify)
+        }
+        guard var main = app.settings.prioritizeSpotifyCanvas ? spotify ?? cover : cover ?? spotify else { return nil }
+        if let other = main.source == .spotify ? cover : spotify {
+            main.companion = .init(url: other.url, tallUrl: other.tallUrl, source: other.source)
+        }
+        return main
+    }
+
+    private func enqueue(_ song: Song) {
+        guard let app, Policy(app).enabled,
+              let record = app.downloadLibrary.records[song.videoId], record.origin == .download,
+              Self.localArtwork(app, id: song.videoId) == nil else { return }
+        var request = song
+        if request.albumName?.isEmpty != false { request.albumName = record.albumName }
+        pending[record.path] = request
+        startIfAllowed()
+    }
+
+    private func startIfAllowed() {
+        guard worker == nil, !pending.isEmpty, let app, Policy(app).allowed else { return }
+        worker = Task(priority: .utility) { [weak self, weak app] in
+            guard let self, let app else { return }
+            while !Task.isCancelled, let (path, song) = self.pending.first {
+                let policy = Policy(app)
+                guard policy.allowed else { break }
+                if app.downloadLibrary.saved[song.videoId] == path {
+                    await self.save(song, path: path, policy: policy, app: app)
+                }
+                guard !Task.isCancelled else { return }
+                self.pending[path] = nil
+            }
+            if !Task.isCancelled { self.worker = nil }
+        }
+    }
+
+    /// A missing or invalid rendition shouldn't discard the other clips for this song.
+    private func fetch(_ candidate: CanvasArtwork?) async -> URL? {
+        do {
+            guard !Task.isCancelled, let candidate,
+                  candidate.playbackURLs.allSatisfy({ $0.scheme == "https" }),
+                  let file = await PlayerCanvasClips.cache.fetchLocalClip(for: candidate) else { return nil }
+            guard await CurrentTrackCanvas.assetSize(of: file) != nil else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            return file
+        } catch {
+            if !Task.isCancelled { DebugLog.w("Canvas", "Skipping an unreadable video", error: error) }
+            return nil
+        }
+    }
+
+    private func save(_ song: Song, path: String, policy: Policy, app: AppModel) async {
+        do {
+            guard let artwork = await app.canvas.canvasFor(song, spotifyFirst: policy.spotifyFirst) else { return }
+            let square = artwork.squareCoverArtwork
+            let vertical = artwork.lyricsBackdropCanvas
+            let cover = await fetch(square)
+            let spotify = await fetch(vertical.source == .spotify && !policy.spotifyDisabled ? vertical : nil)
+            let tall = await fetch(cover == nil ? nil : square?.tallUrl.map { CanvasArtwork(url: $0) })
+            try Task.checkCancellation()
+            guard Policy(app) == policy else { return }
+            app.downloadLibrary.saveCanvas(for: song.videoId, audioPath: path, cover: cover, tall: tall, spotify: spotify)
+        } catch is CancellationError {
+            return
+        } catch {
+            DebugLog.w("Canvas", "Offline artwork unavailable", error: error)
+        }
+    }
+}

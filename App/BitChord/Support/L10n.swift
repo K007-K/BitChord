@@ -428,6 +428,10 @@ enum L10n {
     static var download: String { tr("download") }
     /// Download all
     static var downloadAll: String { tr("download_all") }
+    /// Download animated Canvas
+    static var downloadCanvas: String { tr("download_canvas") }
+    /// Save available animations with songs for offline playback.
+    static var downloadCanvasSubtitle: String { tr("download_canvas_subtitle") }
     /// Songs being saved to your Music folder
     static var downloadChannelDescription: String { tr("download_channel_description") }
     /// Downloads

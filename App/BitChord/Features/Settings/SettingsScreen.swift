@@ -314,6 +314,11 @@ struct SettingsScreen: View {
             SettingsSubToggleRow(title: L10n.downloadWifiOnly,
                                  badge: settings.wifiOnlyDownloads && metered == true ? L10n.blocking : nil,
                                  isOn: $settings.wifiOnlyDownloads)
+        case .downloadCanvas:
+            SettingsToggleRow(symbol: "play.square.stack", title: L10n.downloadCanvas,
+                              subtitle: settings.animatedCanvas ? L10n.downloadCanvasSubtitle : "\(L10n.animatedCoverArt) · \(L10n.off)",
+                              isOn: $settings.downloadCanvas)
+                .disabled(!settings.animatedCanvas)
         case .keepLikedDownloaded:
             SettingsToggleRow(symbol: "heart.fill",
                               title: "Keep liked songs downloaded",

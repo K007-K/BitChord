@@ -135,6 +135,7 @@ struct NowPlayingScreen: View {
                 allowed: canvasAllowed,
                 spotifyFirst: settings.prioritizeSpotifyCanvas,
                 spotifyDisabled: settings.disableSpotifyCanvas,
+                saved: app.currentCanvas.saved.artwork(for: player.currentSong),
                 lookup: app.canvas
             )
         }
@@ -270,12 +271,23 @@ struct NowPlayingScreen: View {
     }
 
     private var canvasAllowed: Bool {
-        CanvasPolicy.isAllowed(animatedCanvas: settings.animatedCanvas, canvasOverCellular: settings.canvasOverCellular, network: app.network.status)
+        app.network.status.isOnline && settings.animatedCanvasAllowed(on: app.network.status)
     }
 
-    private var canvasKey: String {
+    private struct CanvasKey: Equatable {
+        let id: String?
+        let album: String?
+        let allowed: Bool
+        let spotifyFirst: Bool
+        let spotifyDisabled: Bool
+        let saved: CanvasArtwork?
+    }
+
+    private var canvasKey: CanvasKey {
         let song = player.currentSong
-        return "\(song?.videoId ?? "")|\(song?.albumName ?? "")|\(canvasAllowed)|\(settings.prioritizeSpotifyCanvas)|\(settings.disableSpotifyCanvas)"
+        return CanvasKey(id: song?.videoId, album: song?.albumName, allowed: canvasAllowed,
+                         spotifyFirst: settings.prioritizeSpotifyCanvas, spotifyDisabled: settings.disableSpotifyCanvas,
+                         saved: app.currentCanvas.saved.artwork(for: song))
     }
 
     private var bestPartKey: String {
