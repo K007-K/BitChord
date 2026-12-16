@@ -729,6 +729,7 @@ struct SongDownloadRowState {
     let tint: Color?
     let accent: Color
     var isSaved = false
+    var isFailed = false
     let action: () -> Void
 
     @MainActor
@@ -761,6 +762,7 @@ struct SongDownloadRowState {
                 value: L10n.retry,
                 tint: .red,
                 accent: .red,
+                isFailed: true,
                 action: {
                     if !service.retryDownload(song.videoId) { download() }
                 }
@@ -818,6 +820,7 @@ struct SongDownloadRow: View {
                 FrostedMenuRow(
                     symbol: row.symbol,
                     label: row.label,
+                    labelLines: row.isFailed ? nil : 2,
                     value: row.value,
                     tint: row.tint,
                     valueColor: row.accent,

@@ -307,6 +307,12 @@ final class PlayerController {
     }
     var isSmartMixInProgress: Bool { engine.isSmartMixInProgress }
 
+    var playbackRestriction: String? {
+        guard let error = engine.lastError, error.isPermanent, error.itemID == engine.currentItem?.id,
+              !engine.isPlaying, !engine.isLoadingItem else { return nil }
+        return error.message
+    }
+
     var pipelineStatus: PipelineStatus {
         guard currentSong != nil, engine.currentItem != nil else { return .idle }
         if let error = engine.lastError, !engine.isPlaying, engine.lastError?.itemID == engine.currentItem?.id {
@@ -1386,6 +1392,9 @@ extension PlayerController: AudioPlayerEngineDelegate {
         // Filed under the track, so its pasted log says why it stopped.
         TrackLog.w("Player", "playback failed (\(willRetry ? "retrying" : "giving up")): \(error.message)",
                    about: song(forEngineItemID: error.itemID)?.videoId ?? TrackLog.currentTrack)
+        if error.isPermanent, error.itemID == engine.currentItem?.id {
+            notice = QueueNotice(message: error.message, symbol: AppSymbol.error)
+        }
         // Read now: the engine's own retry captured the same playhead a moment ago.
         failedAt = (error.itemID, engine.position)
     }

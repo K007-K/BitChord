@@ -59,8 +59,12 @@ struct NowPlayingScreen: View {
                 .dockStage()
                 .ignoresSafeArea()
 
-                QueueNoticeOverlay(bottomPadding: max(proxy.safeAreaInsets.bottom, 12) + 78)
-                    .frame(width: fullSize.width, height: fullSize.height, alignment: .bottom)
+                let isError = player.notice?.symbol == AppSymbol.error
+                QueueNoticeOverlay(bottomPadding: isError ? 0 : max(proxy.safeAreaInsets.bottom, 12) + 78)
+                    .padding(.top, isError ? proxy.safeAreaInsets.top + 42 : 0)
+                    .frame(width: fullSize.width, height: fullSize.height, alignment: isError ? .top : .bottom)
+                    .opacity(isError && player.playbackRestriction == player.notice?.message ? 0 : 1)
+                    .allowsHitTesting(false)
                     .ignoresSafeArea()
 
                 PlayerSongMenuOverlayHost(

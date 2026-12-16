@@ -295,7 +295,15 @@ struct PlayerDeck: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.panes.lyricsOpen {
+            if let restriction = player.playbackRestriction {
+                Label(restriction, systemImage: "exclamationmark.circle")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+                    .accessibilityIdentifier("nowPlaying.restriction")
+            } else if model.panes.lyricsOpen {
                 PlayerLyricsStatus(session: model.lyrics) { model.sheet = .lyricsProvider }
             } else {
                 PlayerLyricStrip(session: model.lyrics) {
@@ -451,7 +459,7 @@ enum PlayerQuality {
 
     /// Both players use the same measured quality. Only the full player shows pending upgrades.
     static func badge(player: PlayerController, app: AppModel) -> PlaybackQualityBadge? {
-        guard let song = player.currentSong else { return nil }
+        guard let song = player.currentSong, player.playbackRestriction == nil else { return nil }
         let stats = snapshot(player: player)
         let ceiling = app.qualityCeiling.effectiveQuality
         // Seeking a measured stream or opening a cached copy is not an upgrade search.

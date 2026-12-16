@@ -710,6 +710,7 @@ struct FrostedMenuGroupDivider: View {
 struct FrostedMenuRow: View {
     let symbol: String
     let label: String
+    var labelLines: Int? = 2
     var subtitle: String?
     var value: String?
     var tint: Color?
@@ -733,7 +734,7 @@ struct FrostedMenuRow: View {
                     Text(label)
                         .font(.system(size: 16, weight: .regular))
                         .foregroundStyle(ink.opacity(enabled ? 0.92 : 0.38))
-                        .lineLimit(2)
+                        .lineLimit(labelLines)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.system(size: 13, weight: .regular))

@@ -521,6 +521,9 @@ final class AppModel {
         configuration.catalog = streamCatalog
         configuration.playbackCeilingKbps = { ceiling.effectiveQuality.maxKbps ?? Int.max }
         configuration.preferAuthenticatedClients = { Self.premiumAudioSetting.value }
+        configuration.ageRestrictionMessage = { signedIn in
+            L10n.tr(signedIn ? "age_restricted_account" : "age_restricted_sign_in")
+        }
         configuration.preferredAudioCodec = { Self.youtubeCodecSetting.value }
         configuration.language = { InnerTubeLocale.currentLanguage() }
         return configuration
@@ -559,11 +562,10 @@ final class AppModel {
             let resolver = self.streamResolver
             Task { await resolver.forgetResolved() }
         })
-        trackers.append(ChangeTracker.track({ [accounts] in accounts.listenerKey }, initial: false) { [weak self] _ in
-            guard let self else { return }
-            let resolver = self.streamResolver
-            Task { await resolver.onSessionChanged() }
-        })
+        // A renewed sign-in may have the same listener key. Reset only after the session is active.
+        accounts.onIdentityChange = { [weak self] _ in
+            Task { [weak self] in await self?.refreshStreamSession() }
+        }
         if let audioCache { _ = audioCache.followLimit(of: settings) }
         // The settings switch: off deletes the log file, on starts a fresh one.
         trackers.append(ChangeTracker.track({ [settings] in settings.keepDiagnosticLog }, initial: false) { on in
@@ -714,6 +716,7 @@ final class AppModel {
             guard let self else { return }
             await self.accounts.restore()
             if self.accounts.isSignedIn {
+                await self.refreshStreamSession()
                 Task { await self.accounts.loadChannels() }
             }
             // Downloads re-attach to their background session soon after launch, off the first frame.
@@ -724,6 +727,17 @@ final class AppModel {
         }
         Task.detached(priority: .utility) { [streamResolver] in
             await streamResolver.prewarm()
+        }
+    }
+
+    private func refreshStreamSession() async {
+        do {
+            player.sources.invalidateReadAhead()
+            await streamResolver.onSessionChanged()
+            try Task.checkCancellation()
+            player.refreshPrefetch()
+        } catch {
+            DebugLog.d("Playback", "Session refresh interrupted")
         }
     }
 
