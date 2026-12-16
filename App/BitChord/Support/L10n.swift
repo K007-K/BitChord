@@ -1905,8 +1905,11 @@ enum L10n {
     static var savedToDevice: String { tr("saved_to_device") }
     /// Spotify
     static var spotify: String { tr("spotify") }
+    static var spotifyAccessRestricted: String { tr("spotify_access_restricted") }
+    static var spotifyBrowserSignIn: String { tr("spotify_browser_sign_in") }
     /// Spotify Canvas setup
     static var spotifyCanvasSetup: String { tr("spotify_canvas_setup") }
+    static var spotifyConfigurationError: String { tr("spotify_configuration_error") }
     /// Import
     static var spotifyImportButton: String { tr("spotify_import_button") }
     /// Paste a Spotify playlist link to match its tracks on YouTube Music and save it to your account.
@@ -1929,6 +1932,7 @@ enum L10n {
     static var spotifyImportTitle: String { tr("spotify_import_title") }
     /// YouTube Music didn’t confirm these tracks. Check the playlist before adding them again.
     static var spotifyImportUnconfirmed: String { tr("spotify_import_unconfirmed") }
+    static var spotifyLibraryLoading: String { tr("spotify_library_loading") }
     /// Liked Songs
     static var spotifyLikedSongs: String { tr("spotify_liked_songs") }
     /// Matching tracks on YouTube Music…

@@ -3,6 +3,7 @@ import Canvas
 import Downloads
 import Foundation
 import InnerTube
+import Integrations
 import Observation
 import os
 import Replay
@@ -951,8 +952,9 @@ final class CollectionsStore {
 
         do {
             try await service.spotifyTracks(playlistId: playlistId) { [weak self] pageTracks in
+                guard let self else { return }
                 await MainActor.run {
-                    guard let self, self.pageGeneration[browseId] == generation else { return }
+                    guard self.pageGeneration[browseId] == generation else { return }
                     let baseIndex = placeholders.count
                     var added: [Song] = []
                     added.reserveCapacity(pageTracks.count)
@@ -971,9 +973,16 @@ final class CollectionsStore {
             return
         } catch {
             guard pageGeneration[browseId] == generation else { return }
-            if placeholders.isEmpty {
-                updatePage(browseId) { $0.songs = .error(error.localizedDescription) }
+            // Matching only starts once all pages arrive. A partial list would never finish.
+            DebugLog.w("SpotifyLibrary", "Could not load Spotify playlist tracks")
+            let message: String
+            switch error {
+            case let failure as SpotifyAccount.Failure: message = failure.message
+            case SpotifyLibraryError.notConnected, SpotifyLibraryError.httpError(401):
+                message = L10n.tr("spotify_expired")
+            default: message = L10n.tr("spotify_retry")
             }
+            updatePage(browseId) { $0.songs = .error(message) }
             return
         }
 
