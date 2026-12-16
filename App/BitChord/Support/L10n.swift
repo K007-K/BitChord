@@ -480,6 +480,21 @@ enum L10n {
     static func downloadsProgress(_ a1: Int) -> String { String(format: tr("downloads_progress"), locale: LanguageBundle.locale, a1) }
     /// Drag to reorder
     static var dragToReorder: String { tr("drag_to_reorder") }
+    static var driveChooseDevice: String { tr("drive_choose_device") }
+    static var driveChooseDeviceSubtitle: String { tr("drive_choose_device_subtitle") }
+    static var driveDevicesChecking: String { tr("drive_devices_checking") }
+    static func driveDevicesFailed(_ value: String) -> String { String(format: tr("drive_devices_failed"), locale: LanguageBundle.locale, value) }
+    static var driveDevicesNoneOther: String { tr("drive_devices_none_other") }
+    static var driveDevicesTitle: String { tr("drive_devices_title") }
+    static var driveNewDevice: String { tr("drive_new_device") }
+    static var driveNewDeviceFooter: String { tr("drive_new_device_footer") }
+    static var driveRestoreAction: String { tr("drive_restore_action") }
+    static var driveRestoreAsHeader: String { tr("drive_restore_as_header") }
+    static var driveRestoreAsSubtitle: String { tr("drive_restore_as_subtitle") }
+    static var driveRestoreAsTitle: String { tr("drive_restore_as_title") }
+    static func driveRestoreConfirmBody(_ value: String) -> String { String(format: tr("drive_restore_confirm_body"), locale: LanguageBundle.locale, value) }
+    static func driveRestoreConfirmTitle(_ value: String) -> String { String(format: tr("drive_restore_confirm_title"), locale: LanguageBundle.locale, value) }
+    static var driveRestoreFirst: String { tr("drive_restore_first") }
     /// Enable
     static var enable: String { tr("enable") }
     /// Enable anyway

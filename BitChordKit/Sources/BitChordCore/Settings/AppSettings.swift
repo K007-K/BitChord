@@ -1124,17 +1124,18 @@ public final class AppSettings {
         return out
     }
 
-    /// Replaces the stored settings with `values` and re-reads them.
-    ///
-    /// A replace, not a merge: a partial restore leaves the device holding half of one
-    /// configuration and half of another. Credentials and device-local keys survive untouched (the
+    /// File imports replace the stored settings. Pass `replacing: false` to apply just the
+    /// compatible values supplied by a Drive device snapshot, preserving missing preferences.
+    /// Credentials and device-local keys survive untouched (the
     /// backup has nothing to say about them). Unknown keys — Android-only settings, or ones from a
     /// newer build — and values that can't be the key's type are skipped. Returns the number of
     /// settings applied. Call ``SearchHistory/reload()`` afterwards.
     @discardableResult
-    public func importPrefs(_ values: [String: SettingValue]) -> Int {
-        for key in Key.allCases where !key.isDeviceLocal {
-            defaults.removeObject(forKey: key.rawValue)
+    public func importPrefs(_ values: [String: SettingValue], replacing: Bool = true) -> Int {
+        if replacing {
+            for key in Key.allCases where !key.isDeviceLocal {
+                defaults.removeObject(forKey: key.rawValue)
+            }
         }
         var applied = 0
         for (name, value) in values {

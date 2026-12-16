@@ -133,6 +133,8 @@ struct SettingsScreen: View {
                 query = presetQuery
             } else if category == nil, SettingsDebugLaunch.takeCachedSongs() {
                 openingCachedSongs = true
+            } else if category == nil, SettingsDebugLaunch.takeDriveBackup() {
+                openingDriveBackup = true
             } else if category == nil, SettingsDebugLaunch.takeAbout() {
                 openingAbout = true
             }
@@ -910,6 +912,7 @@ enum SettingsDebugLaunch {
     @MainActor private static var consumedQuery = false
     @MainActor private static var consumedAbout = false
     @MainActor private static var consumedCachedSongs = false
+    @MainActor private static var consumedDriveBackup = false
 
     static var rawTarget: String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -932,6 +935,12 @@ enum SettingsDebugLaunch {
     @MainActor static func takeCachedSongs() -> Bool {
         guard !consumedCachedSongs, rawTarget == "cachedSongs" else { return false }
         consumedCachedSongs = true
+        return true
+    }
+
+    @MainActor static func takeDriveBackup() -> Bool {
+        guard !consumedDriveBackup, rawTarget == "driveBackup" || rawTarget == "driveDevices" else { return false }
+        consumedDriveBackup = true
         return true
     }
 
