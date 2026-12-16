@@ -391,6 +391,9 @@ struct SettingsScreen: View {
             // iOS the detector runs in the app's own tap, so the plain subtitle is always true.
             SettingsToggleRow(symbol: "speaker.slash.fill", title: L10n.skipSilence,
                               subtitle: L10n.skipSilenceSubtitle, isOn: $settings.skipSilence)
+        case .hapticFeedback:
+            SettingsToggleRow(symbol: "iphone.radiowaves.left.and.right", title: L10n.hapticFeedback,
+                              subtitle: L10n.hapticFeedbackSubtitle, titleLineLimit: 2, isOn: $settings.hapticFeedbackEnabled)
         case .sleepTimerFadeOut:
             SettingsToggleRow(symbol: AppSymbol.sleepTimer, title: L10n.sleepTimerFadeOut,
                               subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)

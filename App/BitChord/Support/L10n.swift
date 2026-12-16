@@ -646,6 +646,10 @@ enum L10n {
     static var gotIt: String { tr("got_it") }
     /// Grid
     static var gridView: String { tr("grid_view") }
+    /// Haptic feedback
+    static var hapticFeedback: String { tr("haptic_feedback") }
+    /// Feel taps when you use controls, pause, resume or skip tracks
+    static var hapticFeedbackSubtitle: String { tr("haptic_feedback_subtitle") }
     /// HDMI
     static var hdmiOutput: String { tr("hdmi_output") }
     /// Hebrew

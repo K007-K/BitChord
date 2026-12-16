@@ -159,6 +159,11 @@ public final class AppSettings {
         didSet { write(.skipSilence, skipSilence) }
     }
 
+    /// Allow BitChord to play haptics for controls, playback commands and Replay.
+    public var hapticFeedbackEnabled: Bool = true {
+        didSet { write(.hapticFeedbackEnabled, hapticFeedbackEnabled) }
+    }
+
     /// Fade the player during the final ten seconds of a timed sleep countdown.
     public var sleepTimerFadeOut: Bool = true {
         didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
@@ -1186,6 +1191,7 @@ public final class AppSettings {
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
+        hapticFeedbackEnabled = readBool(.hapticFeedbackEnabled, default: true)
         sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         loudnessOffOnSpeaker = readBool(.loudnessOffOnSpeaker, default: true)

@@ -485,7 +485,7 @@ struct AccountSwitchRow: View {
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .tint(AppTheme.switchTint)
-                .sensoryFeedback(.selection, trigger: isOn)
+                .selectionHaptic(trigger: isOn)
         }
         .frame(minHeight: 28)
     }
