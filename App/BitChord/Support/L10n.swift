@@ -662,6 +662,10 @@ enum L10n {
     static var hideLyricsPreview: String { tr("hide_lyrics_preview") }
     /// Hide the line above the progress bar. Tap the Lyrics button to see the full lyrics.
     static var hideLyricsPreviewSubtitle: String { tr("hide_lyrics_preview_subtitle") }
+    /// Hide player handle
+    static var hidePlayerHandle: String { tr("hide_player_handle") }
+    /// Removes the dash at the top of the main player
+    static var hidePlayerHandleSubtitle: String { tr("hide_player_handle_subtitle") }
     /// Hide Recents
     static var hideRecents: String { tr("hide_recents") }
     /// Hide Song Status

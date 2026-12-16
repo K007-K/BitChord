@@ -377,6 +377,11 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
+    /// Hide the handle at the top of Now Playing while keeping the close action available.
+    public var hidePlayerHandle: Bool = false {
+        didSet { write(.hidePlayerHandle, hidePlayerHandle) }
+    }
+
     /// Prevent Auto-Lock during playback while Now Playing is expanded.
     public var keepScreenOn: Bool = false {
         didSet { write(.keepScreenOn, keepScreenOn) }
@@ -1219,6 +1224,7 @@ public final class AppSettings {
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
+        hidePlayerHandle = readBool(.hidePlayerHandle, default: false)
         keepScreenOn = readBool(.keepScreenOn, default: false)
         hideStatusBarInPlayer = readBool(.hideStatusBarInPlayer, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)

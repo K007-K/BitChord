@@ -644,6 +644,9 @@ struct SettingsScreen: View {
         case .hideVolumeBar:
             SettingsToggleRow(symbol: "speaker.slash", title: L10n.hideVolumeBar,
                               subtitle: L10n.hideVolumeBarSubtitle, isOn: $settings.hideVolumeBar)
+        case .hidePlayerHandle:
+            SettingsToggleRow(symbol: "minus", title: L10n.hidePlayerHandle,
+                              subtitle: L10n.hidePlayerHandleSubtitle, isOn: $settings.hidePlayerHandle)
         case .keepScreenOn:
             SettingsToggleRow(symbol: "sun.max", title: L10n.keepScreenOn,
                               subtitle: L10n.keepScreenOnSubtitle, isOn: $settings.keepScreenOn)
