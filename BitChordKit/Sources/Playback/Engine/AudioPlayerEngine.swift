@@ -34,6 +34,8 @@ public final class AudioPlayerEngine {
         public var remoteCommandCenter: RemoteCommandRegistering?
         /// Fetches lock-screen artwork.
         public var artworkSession: URLSession
+        /// Join the full player's cached or in-flight image load when preparing a portrait.
+        public var playerCoverData: (@Sendable (URL) async -> Data?)?
         public var skipSilencePolicy: SkipSilencePolicy
         /// Decode each track ahead with `AVAssetReader` to find silent spans before the playhead
         /// reaches them. Off leaves skip silence to the tap's live detector alone.
@@ -51,6 +53,7 @@ public final class AudioPlayerEngine {
             nowPlayingPublisher: NowPlayingPublishing? = nil,
             remoteCommandCenter: RemoteCommandRegistering? = nil,
             artworkSession: URLSession = BitChordHTTP.session,
+            playerCoverData: (@Sendable (URL) async -> Data?)? = nil,
             skipSilencePolicy: SkipSilencePolicy = .standard,
             scansAheadForSilence: Bool = true,
             positionUpdateInterval: TimeInterval = 0.25,
@@ -61,6 +64,7 @@ public final class AudioPlayerEngine {
             self.nowPlayingPublisher = nowPlayingPublisher
             self.remoteCommandCenter = remoteCommandCenter
             self.artworkSession = artworkSession
+            self.playerCoverData = playerCoverData
             self.skipSilencePolicy = skipSilencePolicy
             self.scansAheadForSilence = scansAheadForSilence
             self.positionUpdateInterval = positionUpdateInterval
@@ -175,7 +179,11 @@ public final class AudioPlayerEngine {
 
     @ObservationIgnored public var portraitStyle: PortraitStyle = .disabled {
         didSet {
-            if oldValue != portraitStyle { publishNowPlaying() }
+            guard oldValue != portraitStyle else { return }
+            #if os(iOS)
+            artwork.clearUpcoming()
+            #endif
+            publishNowPlaying()
         }
     }
 
@@ -280,7 +288,7 @@ public final class AudioPlayerEngine {
         deckB = PlaybackDeck(id: .b, processor: processors[.b])
         active = deckA
         standby = deckB
-        artwork = NowPlayingArtworkLoader(session: configuration.artworkSession)
+        artwork = NowPlayingArtworkLoader(session: configuration.artworkSession, playerCoverData: configuration.playerCoverData)
         nowPlaying = configuration.nowPlayingPublisher
             ?? (configuration.integratesWithSystem ? SystemNowPlayingCenter() : nil)
         remoteCommands = configuration.remoteCommandCenter

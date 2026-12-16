@@ -1,9 +1,19 @@
 import AVFoundation
 import BitChordCore
+import Foundation
 import MediaPlayer
 
 extension AudioPlayerEngine {
     // MARK: - Now Playing
+
+    #if os(iOS)
+    /// Reuse the queue's existing cover download for the next Lock Screen update.
+    public func warmLockScreenPortrait(for song: Song, coverData: Data) {
+        guard #available(iOS 26.0, *), nowPlaying != nil,
+              let url = song.artworkURL(at: ArtworkSize.lockScreen) else { return }
+        artwork.warmPortrait(url: url, data: coverData, style: portraitStyle)
+    }
+    #endif
 
     /// Publishes the current item, position and rate to the lock screen. Called on every change
     /// that the system can't extrapolate (item, play/pause, seek, rate) and every sample interval.
@@ -21,21 +31,9 @@ extension AudioPlayerEngine {
         }
         let art = artwork.loadedURL == item.artworkURL ? artwork.artwork : nil
         // Wait for the still preview to settle before publishing a Canvas under its stable ID.
-        var clips = (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
+        let clips = (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
             ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            let needsPortrait = art != nil && !clips.contains {
-                NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil
-            }
-            if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled, onReady: { [weak self] in
-                self?.publishNowPlaying()
-            }) {
-                clips.append(portrait)
-            }
-        }
-        #endif
-        let info = NowPlayingInfoBuilder.info(.init(
+        var info = NowPlayingInfoBuilder.info(.init(
             item: item,
             position: position,
             duration: duration,
@@ -45,6 +43,14 @@ extension AudioPlayerEngine {
             artwork: art,
             animatedArtworks: clips
         ))
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            let needsPortrait = art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }
+            if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled) {
+                info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = portrait
+            }
+        }
+        #endif
         publisher.publish(info)
         publisher.publishPlaybackState(isPlaying: playWhenReady, hasItem: true)
     }

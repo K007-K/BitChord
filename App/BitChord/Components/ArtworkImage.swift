@@ -125,6 +125,17 @@ final class ArtworkImageCache: @unchecked Sendable {
         await fetchTask(url, priority: .userInitiated).value
     }
 
+    /// Read an already warmed cover for Lock Screen pre-rendering without starting a download.
+    func cachedCoverData(for url: URL) async -> Data? {
+        do {
+            try Task.checkCancellation()
+            return try Data(contentsOf: url.isFileURL ? url : diskURL(for: url), options: .mappedIfSafe)
+        } catch {
+            if !Task.isCancelled { DebugLog.d("LockArtwork", "No cached cover to pre-render") }
+            return nil
+        }
+    }
+
     /// The decode of `url` for `pixels`, joined if one is running. Detached, so it runs off the
     /// main thread and finishes into the cache even when the row that asked has scrolled away.
     private func decodeTask(_ url: URL, pixels: Int?, priority: TaskPriority) -> Task<UIImage?, Never> {

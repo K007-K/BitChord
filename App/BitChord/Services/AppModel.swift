@@ -377,7 +377,8 @@ final class AppModel {
             audioProcessorFactory: { deck in processors[deck == .a ? 0 : 1] },
             integratesWithSystem: launch.integratesWithSystem,
             remoteCommandCenter: launch.integratesWithSystem ? SystemRemoteCommandCenter(showsSkipIntervals: false, showsFeedbackCommands: true) : nil,
-            artworkSession: BitChordHTTP.session
+            artworkSession: BitChordHTTP.session,
+            playerCoverData: { await ArtworkImageCache.shared.data(for: $0) }
         ))
         queue = PlaybackQueueController(
             settings: settings,
@@ -603,7 +604,12 @@ final class AppModel {
         // And the lock screen's animated cover is resolved on the same trigger, for the
         // `MPMediaItemAnimatedArtwork` the engine publishes.
         currentCanvas.follow(app: self)
-        // Still covers need no Canvas lookup or extra network access.
+        // A change of style also refreshes the portrait queued for the next skip.
+        let warmCovers = { [player, artworkWarmer] in
+            let queue = player.queueState
+            let next = queue.nextIndex.flatMap { queue.songs.indices.contains($0) ? queue.songs[$0] : nil }
+            artworkWarmer.schedule(PlayerArtworkWarmer.neighbours(in: queue), next: next, engine: player.engine)
+        }
         trackers.append(ChangeTracker.track({ [settings] in
             guard settings.fullBleedArtwork, CurrentTrackCanvas.systemTallSkip() == nil else {
                 return AudioPlayerEngine.PortraitStyle.disabled
@@ -611,13 +617,15 @@ final class AppModel {
             return settings.reduceAnimation ? .still : .ambient
         }) { [player] style in
             player.engine.portraitStyle = style
+            warmCovers()
         })
         // The covers a skip lands on are warmed while this track plays.
         trackers.append(ChangeTracker.track({ [player] in
-            PlayerArtworkWarmer.neighbours(in: player.queueState).map(\.videoId)
-        }) { [player, artworkWarmer] _ in
-            artworkWarmer.schedule(PlayerArtworkWarmer.neighbours(in: player.queueState))
-        })
+            let queue = player.queueState
+            return [queue.previousIndex, queue.nextIndex].map { index in
+                index.flatMap { queue.songs.indices.contains($0) ? queue.songs[$0].thumbnailUrl : nil }
+            }
+        }, initial: false) { _ in warmCovers() })
 
         let liveActivity = LiveActivityController(settings: settings)
         self.liveActivityController = liveActivity

@@ -7,6 +7,68 @@ import CoreImage.CIFilterBuiltins
 import CoreVideo
 import CryptoKit
 import Foundation
+import MediaPlayer
+import os
+import UIKit
+
+/// Gives iOS the portrait identity up front. The first frame and the movie become ready independently.
+final class LockScreenPortrait: Sendable {
+    let motion: Bool
+    private let identifier: String
+    private let video: Task<URL?, Never>
+
+    // MediaPlayer can request the same preview concurrently, including before rendering starts.
+    private struct Preview {
+        var image: UIImage?
+        var waiting: [(UIImage?) -> Void]? = []
+    }
+    private let preview = OSAllocatedUnfairLock(uncheckedState: Preview())
+
+    @available(iOS 26.0, *)
+    init(data: Data, motion: Bool, priority: TaskPriority) {
+        self.motion = motion
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        let id = (motion ? "ambient-v5-" : "still-v5-") + digest
+        identifier = id
+        video = Task.detached(priority: priority) { [preview] in
+            func finish(_ frame: CGImage?) {
+                let image = frame.map { UIImage(cgImage: $0) }
+                let waiting = preview.withLockUnchecked { state -> [(UIImage?) -> Void] in
+                    guard let callbacks = state.waiting else { return [] }
+                    state.image = image
+                    state.waiting = nil
+                    return callbacks
+                }
+                for callback in waiting { callback(image) }
+            }
+            do {
+                return try await StillCoverPortrait.make(from: data, motion: motion, identifier: id, onPreview: finish)
+            } catch {
+                finish(nil)
+                if !Task.isCancelled {
+                    DebugLog.w("LockArtwork", "Retaining the standard cover after portrait preparation failed", error: error)
+                }
+                return nil
+            }
+        }
+    }
+
+    func cancel() { video.cancel() }
+
+    @available(iOS 26.0, *)
+    func mediaArtwork() -> MPMediaItemAnimatedArtwork {
+        MPMediaItemAnimatedArtwork(artworkID: identifier, previewImageRequestHandler: { [preview] _, completion in
+            let ready = preview.withLockUnchecked { state -> Bool in
+                guard state.waiting != nil else { return true }
+                state.waiting?.append(completion)
+                return false
+            }
+            if ready { completion(preview.withLockUnchecked { $0.image }) }
+        }, videoAssetFileURLRequestHandler: { [video] _, completion in
+            Task { completion(await video.value) }
+        })
+    }
+}
 
 @available(iOS 26.0, *)
 enum StillCoverPortrait {
@@ -21,17 +83,16 @@ enum StillCoverPortrait {
     ], locations: [0, 0.36, 0.78, 1], count: 4)
     private enum Failure: Error { case invalidImage, missingBuffer, unsupportedEncoder, incompleteVideo }
 
-    static func make(from data: Data, motion: Bool) async throws -> NowPlayingAnimatedArtwork {
+    static func make(from data: Data, motion: Bool, identifier: String, onPreview: (CGImage?) -> Void) async throws -> URL {
         let files = FileManager.default
         let directory = URL.cachesDirectory.appending(path: "com.music.bitchord/lock-portraits", directoryHint: .isDirectory)
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let identifier = (motion ? "ambient-v5-" : "still-v5-") + digest
         let destination = directory.appending(path: identifier + ".mp4")
         let temporary = directory.appending(path: UUID().uuidString + ".partial.mp4")
         do {
             try Task.checkCancellation()
             try files.createDirectory(at: directory, withIntermediateDirectories: true)
             if files.fileExists(atPath: destination.path) {
+                onPreview(await NowPlayingInfoBuilder.firstFrame(of: destination, fitting: canvas.size))
                 try files.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
             } else {
                 defer {
@@ -39,7 +100,7 @@ enum StillCoverPortrait {
                 }
                 let image = try render(data)
                 try Task.checkCancellation()
-                try await encode(image, motion: motion, to: temporary)
+                try await encode(image, motion: motion, to: temporary, onPreview: onPreview)
                 try Task.checkCancellation()
                 // Only expose completed files. Another player may have finished the same cover.
                 if !files.fileExists(atPath: destination.path) {
@@ -47,7 +108,7 @@ enum StillCoverPortrait {
                 }
             }
             trim(directory, keeping: destination)
-            return NowPlayingAnimatedArtwork(fileURL: destination, pixels: canvas.size, artworkID: identifier)
+            return destination
         } catch {
             if Task.isCancelled { throw CancellationError() }
             throw error
@@ -161,7 +222,7 @@ enum StillCoverPortrait {
         return CVReadOnlyPixelBuffer(unsafeBuffer: buffer)
     }
 
-    private static func encode(_ image: CGImage, motion: Bool, to url: URL) async throws {
+    private static func encode(_ image: CGImage, motion: Bool, to url: URL, onPreview: (CGImage?) -> Void) async throws {
         let fps: Int32 = motion ? 8 : 4
         let count = Int(fps) * 6
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -190,6 +251,12 @@ enum StillCoverPortrait {
                 try Task.checkCancellation()
                 let light = sin(2 * CGFloat.pi * CGFloat(index) / CGFloat(count))
                 let sample = try still ?? autoreleasepool { try frame(image, light: light) }
+                if index == 0 {
+                    let first = sample.withUnsafeBuffer { buffer in
+                        context.createCGImage(CIImage(cvPixelBuffer: buffer), from: canvas, format: .BGRA8, colorSpace: colorSpace)
+                    }
+                    onPreview(first)
+                }
                 try await receiver.append(sample, with: CMTime(value: Int64(index), timescale: fps))
             }
             writer.endSession(atSourceTime: CMTime(seconds: 6, preferredTimescale: 4))
