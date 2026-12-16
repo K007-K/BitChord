@@ -377,6 +377,11 @@ public final class AppSettings {
         didSet { write(.hideVolumeBar, hideVolumeBar) }
     }
 
+    /// Prevent Auto-Lock during playback while Now Playing is expanded.
+    public var keepScreenOn: Bool = false {
+        didSet { write(.keepScreenOn, keepScreenOn) }
+    }
+
     /// Hide the system status bar while Now Playing is expanded.
     public var hideStatusBarInPlayer: Bool = false {
         didSet { write(.hideStatusBarInPlayer, hideStatusBarInPlayer) }
@@ -1214,6 +1219,7 @@ public final class AppSettings {
         reduceAnimation = readBool(.reduceAnimation, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
+        keepScreenOn = readBool(.keepScreenOn, default: false)
         hideStatusBarInPlayer = readBool(.hideStatusBarInPlayer, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)

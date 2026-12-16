@@ -680,6 +680,10 @@ enum L10n {
     static var keepDiagnosticLog: String { tr("keep_diagnostic_log") }
     /// Writes what BitChord does to a file on this device, to help find bugs.
     static var keepDiagnosticLogSubtitle: String { tr("keep_diagnostic_log_subtitle") }
+    /// Keep screen on
+    static var keepScreenOn: String { tr("keep_screen_on") }
+    /// Prevents Auto-Lock while music plays with Now Playing open
+    static var keepScreenOnSubtitle: String { tr("keep_screen_on_subtitle") }
     /// Share diagnostic log
     static var shareDiagnosticLog: String { tr("share_diagnostic_log") }
     /// Send the log file when no Mac is around

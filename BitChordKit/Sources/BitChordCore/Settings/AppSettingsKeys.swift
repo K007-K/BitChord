@@ -66,6 +66,7 @@ extension AppSettings {
         case reduceAnimation = "reduce_animation"
         case reduceDynamicBlur = "reduce_dynamic_blur"
         case hideVolumeBar = "hide_volume_bar"
+        case keepScreenOn = "keep_screen_on"
         case hideStatusBarInPlayer = "hide_status_bar_in_player"
         case showQueueHistory = "show_queue_history"
         case hideSongStatus = "hide_song_status"
