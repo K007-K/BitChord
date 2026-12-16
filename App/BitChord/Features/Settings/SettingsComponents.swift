@@ -3,6 +3,29 @@ import Canvas
 import SwiftUI
 import UIKit
 
+extension AppFont {
+    var settingsLabel: String { self == .legacy ? L10n.fontLegacy : L10n.fontDefault }
+    var settingsDetail: String { self == .legacy ? L10n.fontLegacySubtitle : L10n.fontDefaultSubtitle }
+}
+
+extension PlayerTheme {
+    var settingsLabel: String {
+        switch self {
+        case .default: L10n.playerThemeDefault
+        case .legacy: L10n.playerThemeLegacy
+        case .simple: L10n.playerThemeSimple
+        }
+    }
+
+    var settingsDetail: String {
+        switch self {
+        case .default: L10n.playerThemeDefaultSubtitle
+        case .legacy: L10n.playerThemeLegacySubtitle
+        case .simple: L10n.playerThemeSimpleSubtitle
+        }
+    }
+}
+
 // Ports the building blocks at the foot of ui/screens/SettingsSheet.kt (SettingsGroup, SettingsRow,
 // SettingsSubRow, SliderRow, Badge, Chevron, SegmentedControl, DestructiveRow) and the three
 // picker sheets (QualitySheet, DownloadQualitySheet, AutomixPerformanceSheet, PresetSheet).

@@ -58,6 +58,10 @@ extension AppSettings {
 
         // Appearance and player
         case themeMode = "theme_mode"
+        case appFont = "app_font"
+        case playerTheme = "player_theme"
+        case disableBlendEffects = "disable_blend_effects"
+        case showListenTogetherButton = "show_listen_together_button"
         case showNerdStats = "show_nerd_stats"
         case reduceAnimation = "reduce_animation"
         case reduceDynamicBlur = "reduce_dynamic_blur"
@@ -182,6 +186,7 @@ extension AppSettings {
             case .appAnalyticsChoice, .appAnalyticsID,
                  .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,
                  .youtubeAudioCodec, .directSourceStream, .automixPerformanceMode, .equalizerMode, .equalizerBands, .themeMode,
+                 .appFont, .playerTheme,
                  .lastPlayerScreen, .translationLanguage, .lyricsSources, .lyricsSourcesSeen,
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
                  .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,

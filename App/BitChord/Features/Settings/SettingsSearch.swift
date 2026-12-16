@@ -52,7 +52,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, sleepTimerFadeOut, spatialAudio, equalizer
     // Appearance
-    case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, legacyMeshGradient,
+    case theme, appFont, reduceAnimation, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
+         fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Content Preferences
@@ -218,8 +219,13 @@ enum SettingsCatalog {
 
         var appearance = [
             row(.theme, L10n.theme, "dark mode", "light mode"),
+            row(.appFont, L10n.appFont, L10n.fontDefault, L10n.fontLegacy, "font", "typography", "weight", "text"),
+            row(.playerTheme, L10n.playerTheme, L10n.legacyMeshGradient, L10n.playerThemeSimple, L10n.playerThemeDefault, L10n.playerThemeLegacy,
+                "player", "background", "mesh", "gradient", "legacy", "simple", "blur"),
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
+            row(.disableBlendEffects, L10n.disableBlendEffects, L10n.disableBlendEffectsSubtitle, "blend", "tint", "menu", "player"),
+            row(.showListenTogetherButton, L10n.showListenTogetherButton, L10n.listenTogether, "player", "party", "jam"),
         ]
         if v.fullScreenCoverArt {
             appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
@@ -228,7 +234,6 @@ enum SettingsCatalog {
             row(.fullScreenDetailCover, L10n.fullScreenDetailCover, "artwork", "album", "playlist", "cover"),
             row(.showTotalDuration, L10n.showTotalDuration, L10n.showTotalDurationSubtitle,
                 "player", "progress bar", "seek bar", "remaining time", "duration", "song length"),
-            row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),

@@ -219,12 +219,12 @@ private struct TopPickCardView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if !eyebrow.isEmpty {
                     Text(eyebrow)
-                        .font(.subheadline.weight(.medium))
+                        .font(AppTheme.Typeface.styled(.subheadline, .medium))
                         .foregroundStyle(eyebrowColor)
                         .lineLimit(1)
                 }
                 Text(title)
-                    .font(.headline.weight(.semibold))
+                    .font(AppTheme.Typeface.styled(.headline, .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                 if !subtitle.isEmpty {

@@ -125,7 +125,7 @@ struct PlayerSongMenuOverlayHost: View {
                     snapshot = MenuBackdropRenderer.capture(
                         window: hostWindow,
                         blurPoints: 22.0,
-                        saturation: 1.25
+                        saturation: settings.disableBlendEffects ? 0 : 1.25
                     )
                 }
                 if presentedSong?.videoId != current.videoId {
@@ -601,10 +601,12 @@ struct FrostedMenuQuickTile: View {
             Image(systemName: symbol)
                 .font(.system(size: 20, weight: .regular))
                 .foregroundStyle(highlighted ? ink : ink.opacity(0.90))
+                .artworkInk(darkMenu: true)
                 .frame(height: 22)
             Text(label)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(ink.opacity(highlighted ? 0.96 : 0.80))
+                .artworkInk(darkMenu: true)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -728,17 +730,20 @@ struct FrostedMenuRow: View {
                 Image(systemName: symbol)
                     .font(.system(size: 18, weight: .regular))
                     .foregroundStyle((tint ?? ink.opacity(0.90)).opacity(enabled ? 1 : 0.38))
+                    .artworkInk(darkMenu: true)
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(.system(size: 16, weight: .regular))
                         .foregroundStyle(ink.opacity(enabled ? 0.92 : 0.38))
+                        .artworkInk(darkMenu: true)
                         .lineLimit(labelLines)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(ink.opacity(enabled ? 0.58 : 0.30))
+                            .artworkInk(darkMenu: true)
                             .lineLimit(1)
                     }
                 }
@@ -805,6 +810,7 @@ struct FrostedMenuRowButtonStyle: ButtonStyle {
 /// Static CoreImage pre-blurred smoked-glass backdrop locked to window coordinates so opening or
 /// closing the menu fades smoothly with zero blur halo or background zoom.
 private struct MenuFrostedBackdrop: View {
+    @Environment(AppSettings.self) private var settings
     let shape: RoundedRectangle
     let origin: CGPoint
     let overlayGlobalOrigin: CGPoint
@@ -814,7 +820,7 @@ private struct MenuFrostedBackdrop: View {
     let reduceBlur: Bool
 
     var body: some View {
-        let veilOpacity: Double = 0.56
+        let veilOpacity: Double = settings.disableBlendEffects ? 0.70 : 0.56
 
         if reduceBlur {
             shape.fill(Color(red: 0.11, green: 0.11, blue: 0.12).opacity(0.96))
@@ -838,7 +844,7 @@ private struct MenuFrostedBackdrop: View {
                                 .scaledToFill()
                                 .frame(width: canvasSize.width, height: canvasSize.height)
                                 .offset(x: -origin.x, y: -origin.y)
-                                .saturation(1.3)
+                                .saturation(settings.disableBlendEffects ? 0 : 1.3)
                                 .blur(radius: 24, opaque: true)
                         } else {
                             Color(red: 0.08, green: 0.08, blue: 0.09)

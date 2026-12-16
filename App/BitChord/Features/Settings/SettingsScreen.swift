@@ -34,6 +34,7 @@ struct SettingsScreen: View {
     @State private var pickingDownloadQuality = false
     @State private var pickingSyncedPlaylists = false
     @State private var pickingAutomixPerformance = false
+    @State private var pickingFont = false
     @State private var pickingYouTubeAudioCodec = false
     @State private var pickingDirectSourceStream = false
     @State private var pickingLanguage = false
@@ -163,6 +164,13 @@ struct SettingsScreen: View {
         .sheet(isPresented: $pickingSyncedPlaylists) { SyncedPlaylistsSheet() }
         .sheet(isPresented: $editingSignatureAPI) { SignatureAPIEditor(address: settings.signatureAPIURL) }
         .sheet(isPresented: $pickingAutomixPerformance) { automixPerformanceSheet }
+        .sheet(isPresented: $pickingFont) {
+            SettingsChoiceSheet(
+                symbol: "textformat", title: L10n.appFont,
+                options: AppFont.allCases.map { SettingsChoice(value: $0, label: $0.settingsLabel, detail: $0.settingsDetail) },
+                selected: settings.appFont
+            ) { settings.appFont = $0 }
+        }
         .sheet(isPresented: $pickingYouTubeAudioCodec) { youtubeAudioCodecSheet }
         .sheet(isPresented: $pickingDirectSourceStream) { directSourceStreamSheet }
         .sheet(isPresented: $pickingLanguage) {
@@ -418,6 +426,31 @@ struct SettingsScreen: View {
                 .padding(.leading, SettingsMetrics.textInset)
             }
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+        case .appFont:
+            SettingsRow(symbol: "textformat", title: L10n.appFont, subtitle: settings.appFont.settingsDetail,
+                        value: settings.appFont.settingsLabel) { pickingFont = true }
+        case .playerTheme:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: SettingsMetrics.iconGap) {
+                    SettingsIcon(symbol: "circle.hexagongrid.fill")
+                    SettingsRowText(title: L10n.playerTheme, subtitle: settings.playerTheme.settingsDetail)
+                        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                }
+                PillSegmentedControl(
+                    options: PlayerTheme.allCases.map { theme in
+                        PillSegmentedOption(value: theme, title: theme.settingsLabel,
+                                            accessibilityIdentifier: "settings.playerTheme.\(theme.rawValue)")
+                    },
+                    selection: settings.playerTheme
+                ) { settings.playerTheme = $0 }
+            }
+            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
+        case .disableBlendEffects:
+            SettingsToggleRow(symbol: "circle.lefthalf.filled.inverse", title: L10n.disableBlendEffects,
+                              subtitle: L10n.disableBlendEffectsSubtitle, titleLineLimit: 2, isOn: $settings.disableBlendEffects)
+        case .showListenTogetherButton:
+            SettingsToggleRow(symbol: "person.2", title: L10n.showListenTogetherButton,
+                              subtitle: L10n.showListenTogetherButtonSubtitle, titleLineLimit: 2, isOn: $settings.showListenTogetherButton)
         case .reduceAnimation:
             SettingsToggleRow(symbol: "circle.dashed", title: L10n.reduceAnimation,
                               subtitle: L10n.reduceAnimationSubtitle, isOn: $settings.reduceAnimation)
@@ -433,9 +466,6 @@ struct SettingsScreen: View {
         case .showTotalDuration:
             SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
                               subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
-        case .legacyMeshGradient:
-            SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
-                              subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
         case .hideRecents:
             SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.hideRecents, titleLineLimit: 2, isOn: $settings.hideRecents)
         case .hideHomeVideos:

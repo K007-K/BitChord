@@ -126,10 +126,13 @@ struct NowPlayingScreen: View {
         }
         .task(id: meshKey) {
             let url = PlayerArtworkLoader.url(for: player.currentSong)
-            if settings.legacyMeshGradient {
+            switch settings.playerTheme {
+            case .legacy:
                 await model.legacyPalette.load(url)
-            } else {
+            case .default:
                 await model.mesh.load(url, trackID: player.currentSong?.videoId, artPixels: ArtworkSize.player)
+            case .simple:
+                break
             }
             await model.tint.load(url, artPixels: ArtworkSize.player)
         }
@@ -225,7 +228,7 @@ struct NowPlayingScreen: View {
 
     @ViewBuilder
     private func sheetContent(_ sheet: NowPlayingSheet) -> some View {
-        let washTint = model.tint.currentSeed(for: PlayerArtworkLoader.url(for: player.currentSong))?
+        let washTint = settings.disableBlendEffects ? nil : model.tint.currentSeed(for: PlayerArtworkLoader.url(for: player.currentSong))?
             .palette(dark: true)
             .wash
             .color
@@ -271,7 +274,7 @@ struct NowPlayingScreen: View {
     }
 
     private var meshKey: String {
-        "\(player.currentSong?.videoId ?? "")|\(player.currentSong?.thumbnailUrl ?? "")|\(settings.legacyMeshGradient)"
+        "\(player.currentSong?.videoId ?? "")|\(player.currentSong?.thumbnailUrl ?? "")|\(settings.playerTheme.rawValue)"
     }
 
     private var canvasAllowed: Bool {
@@ -511,20 +514,23 @@ private struct PortraitPlayer: View {
         ZStack {
             ArtworkMeshBackdropStyle.fallback.color
             if fillsWindow {
-                if settings.legacyMeshGradient {
+                switch settings.playerTheme {
+                case .legacy:
                     PlayerLegacyMeshBackdrop(palette: model.legacyPalette.palette, trackKey: song.videoId, reduceMotion: reduceAnimation)
-                } else {
+                case .default:
                     PlayerMeshBackdrop(
                         mesh: model.mesh.currentMesh(for: url),
                         seam: seam,
                         reduceBlur: settings.reduceDynamicBlur,
                         reduceMotion: reduceAnimation
                     )
+                case .simple:
+                    EmptyView()
                 }
             }
             // Wide portrait windows keep the same blur behind the centered sleeve, lyrics and queue.
             PlayerArtworkBlurBackdrop(url: url, palettes: app.palettes)
-                .opacity(main && fillsWindow ? 0 : 1)
+                .opacity(main && fillsWindow && settings.playerTheme != .simple ? 0 : 1)
                 .animation(.easeInOut(duration: 0.36), value: main)
 
             if !main, model.panes.lyricsOpen, let canvas = model.canvas.canvas, !settings.reduceDynamicBlur {
@@ -813,7 +819,7 @@ private struct PortraitPlayer: View {
 
     /// Frames off a playing clip re-tint the mesh, while the mesh is what's on screen.
     private func canvasFrameHandler(main: Bool) -> ((ArtworkPixels) -> Void)? {
-        guard main, !settings.legacyMeshGradient else { return nil }
+        guard main, fillsWindow, settings.playerTheme == .default else { return nil }
         let mesh = model.mesh
         return { frame in Task { await mesh.receiveCanvasFrame(frame) } }
     }

@@ -10,6 +10,29 @@ import SwiftUI
 // player is drawn in white alphas over its artwork-coloured backdrop whatever the app's theme, as
 // on Android and in Apple Music.
 
+/// Apply additive artwork color only to the foreground, leaving glass and button states intact.
+private struct ArtworkInk: ViewModifier {
+    @Environment(AppSettings.self) private var settings: AppSettings?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    let darkMenu: Bool
+
+    func body(content: Content) -> some View {
+        let blend = settings?.disableBlendEffects == false && !reduceTransparency && contrast != .increased
+            && (!darkMenu || scheme == .dark)
+        content
+            .opacity(blend ? 0.88 : 1)
+            .blendMode(blend ? .plusLighter : .normal)
+    }
+}
+
+extension View {
+    func artworkInk(darkMenu: Bool = false) -> some View {
+        modifier(ArtworkInk(darkMenu: darkMenu))
+    }
+}
+
 // MARK: - Thin slider
 
 /// A hairline capsule with no thumb that thickens under the finger and settles back on release.
@@ -153,8 +176,9 @@ struct PlayerScrubberView: View {
                     Spacer()
                     Text(duration > 0 ? trailing : "--:--")
                 }
-                .font(.caption.weight(.medium).monospacedDigit())
+                .font(AppTheme.Typeface.styled(.caption, .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
+                .artworkInk()
                 // Reserve the pill's vertical padding while the decoder is still measuring.
                 .padding(.vertical, 2)
                 if let badge {
@@ -364,6 +388,7 @@ struct PlayerTransportRow: View {
         }
         .buttonStyle(PlayerGlyphButtonStyle())
         .foregroundStyle(.white)
+        .artworkInk()
         .animation(.easeOut(duration: 0.2), value: previousEnabled)
         .animation(.easeOut(duration: 0.2), value: nextEnabled)
     }
@@ -411,6 +436,7 @@ struct PlayerVolumeRow: View {
         }
         .font(.footnote)
         .foregroundStyle(.white.opacity(0.55))
+        .artworkInk()
         .accessibilityElement(children: .contain)
     }
 }
@@ -610,6 +636,7 @@ struct PlayerCircleGlyph: View {
             .font(.system(size: 16, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
+            .artworkInk()
             .frame(width: 34, height: 34)
             .background {
                 if #available(iOS 26.0, *) {
@@ -657,6 +684,7 @@ struct PlayerTapThrottle {
 /// (output and party) normally, and how the queue plays (shuffle, repeat, AutoPlay) while the
 /// queue is up — that's when those are what you're about to reach for.
 struct PlayerActionRow: View {
+    @Environment(AppSettings.self) private var settings
     let panes: PlayerPaneState
     var shuffleEnabled: Bool
     var repeatMode: RepeatMode
@@ -685,8 +713,14 @@ struct PlayerActionRow: View {
             ZStack {
                 if panes.queueOpen {
                     queueModes.transition(.opacity.combined(with: .scale(scale: 0.96)))
-                } else {
+                } else if settings.showListenTogetherButton || party.inParty {
                     outputPill.transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    BottomGlyph(symbol: "headphones", label: L10n.audioOutput) {
+                        Haptics.shared.play(.tap)
+                        onOpenOutput()
+                    }
+                    .accessibilityIdentifier("nowPlaying.output")
                 }
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.82), value: panes.queueOpen)
@@ -770,6 +804,7 @@ private struct BottomGlyph: View {
             Image(systemName: symbol)
                 .font(.system(size: 21, weight: .medium))
                 .foregroundStyle(.white.opacity(highlighted ? 1 : 0.78))
+                .artworkInk()
                 .frame(width: 44, height: 44)
                 .background {
                     if highlighted {
@@ -853,6 +888,7 @@ private struct PillSegment: View {
                 }
             }
             .foregroundStyle(.white.opacity(highlighted ? 1 : 0.75))
+            .artworkInk()
             .frame(width: width, height: 44)
             .background(Color.white.opacity(highlighted ? 0.14 : 0))
             .contentShape(Rectangle())
@@ -905,6 +941,7 @@ struct PlayerOutputCaption: View {
                     Text(party.inParty ? party.jamName : outputName)
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.55))
+                        .artworkInk()
                 }
             }
             .lineLimit(1)

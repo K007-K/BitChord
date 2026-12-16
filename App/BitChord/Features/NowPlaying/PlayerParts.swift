@@ -104,7 +104,7 @@ struct PlayerCredits: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: compact ? 0 : 1) {
                 HStack(spacing: 6) {
-                    PlayerMarqueeText(text: song.title, font: compact ? .headline : creditFont.weight(.bold), enabled: !compact,
+                    PlayerMarqueeText(text: song.title, font: AppTheme.Typeface.styled(compact ? .headline : creditFont, compact ? .semibold : .bold), enabled: !compact,
                                 onOverflowChange: { titleOverflowing = $0 })
                         .accessibilityIdentifier("nowPlaying.title")
                     if song.isExplicit == true {
@@ -119,7 +119,7 @@ struct PlayerCredits: View {
                 .onTapGesture { open(song.albumId) }
                 .accessibilityAddTraits(song.albumId == nil ? [] : .isLink)
                 PlayerMarqueeText(
-                    text: song.artist, font: compact ? .subheadline.weight(.medium) : creditFont.weight(.medium),
+                    text: song.artist, font: AppTheme.Typeface.styled(compact ? .subheadline : creditFont, .medium),
                     color: .white.opacity(0.55), enabled: !compact,
                     startDelay: titleOverflowing ? PlayerMarqueeText.artistStagger : 0,
                     credits: PlayerArtistSegment.line(for: song), onArtist: openArtist
@@ -130,6 +130,7 @@ struct PlayerCredits: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .artworkInk()
             .id("\(song.title)\u{1F}\(song.artist)")
             .onChange(of: song.videoId) { _, _ in pendingArtist = nil }
             .transition(.opacity)

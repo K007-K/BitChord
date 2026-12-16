@@ -102,6 +102,8 @@ enum L10n {
     static var appAnalyticsSubtitle: String { tr("app_analytics_subtitle") }
     /// Help improve BitChord?
     static var appAnalyticsTitle: String { tr("app_analytics_title") }
+    /// Font
+    static var appFont: String { tr("font") }
     /// App icon
     static var appIcon: String { tr("app_icon") }
     /// Default
@@ -378,6 +380,10 @@ enum L10n {
     static var directSourceStreamQueueOnlySubtitle: String { tr("direct_source_stream_queue_only_subtitle") }
     /// Start on a higher priority source; YouTube remains the fallback.
     static var directSourceStreamSubtitle: String { tr("direct_source_stream_subtitle") }
+    /// Disable blend effects
+    static var disableBlendEffects: String { tr("disable_blend_effects") }
+    /// Keep player text, icons and dark menus neutral as artwork changes.
+    static var disableBlendEffectsSubtitle: String { tr("disable_blend_effects_subtitle") }
     /// Disable Spotify Canvas
     static var disableSpotifyCanvas: String { tr("disable_spotify_canvas") }
     /// Use animated artwork from Apple Music, Tidal and the community. Your Spotify login stays saved.
@@ -599,6 +605,14 @@ enum L10n {
     static var firstButton: String { tr("first_button") }
     /// Folders
     static var folders: String { tr("folders") }
+    /// Default
+    static var fontDefault: String { tr("font_default") }
+    /// SF Pro · Lighter headings and labels
+    static var fontDefaultSubtitle: String { tr("font_default_subtitle") }
+    /// Legacy
+    static var fontLegacy: String { tr("font_legacy") }
+    /// SF Pro · Original heavier weights
+    static var fontLegacySubtitle: String { tr("font_legacy_subtitle") }
     /// French
     static var french: String { tr("french") }
     /// Full-screen cover art
@@ -1326,6 +1340,20 @@ enum L10n {
     static var playbackSpeed: String { tr("playback_speed") }
     /// Played by %1$s
     static func playedBy(_ a1: String) -> String { String(format: tr("played_by"), locale: LanguageBundle.locale, a1) }
+    /// Player theme
+    static var playerTheme: String { tr("player_theme") }
+    /// Default
+    static var playerThemeDefault: String { tr("player_theme_default") }
+    /// Extend the cover’s colors below the artwork.
+    static var playerThemeDefaultSubtitle: String { tr("player_theme_default_subtitle") }
+    /// Legacy Mesh
+    static var playerThemeLegacy: String { tr("player_theme_legacy") }
+    /// Let colors from the cover drift behind the player.
+    static var playerThemeLegacySubtitle: String { tr("player_theme_legacy_subtitle") }
+    /// Simple
+    static var playerThemeSimple: String { tr("player_theme_simple") }
+    /// Use a soft blur of the cover behind the player.
+    static var playerThemeSimpleSubtitle: String { tr("player_theme_simple_subtitle") }
     /// Playing from %1$s
     static func playingFrom(_ a1: String) -> String { String(format: tr("playing_from"), locale: LanguageBundle.locale, a1) }
     /// Playing %1$s Radio
@@ -1678,6 +1706,10 @@ enum L10n {
     static var shelfYoutubeCharts: String { tr("shelf_youtube_charts") }
     /// Show all
     static var showAll: String { tr("show_all") }
+    /// Show Listen Together button
+    static var showListenTogetherButton: String { tr("show_listen_together_button") }
+    /// Show the shortcut beside audio output. It stays visible during a session.
+    static var showListenTogetherButtonSubtitle: String { tr("show_listen_together_button_subtitle") }
     /// Show stats for nerds
     static var showNerdStats: String { tr("show_nerd_stats") }
     /// Codec, bitrate and sample rate on the player

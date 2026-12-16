@@ -694,13 +694,14 @@ struct FrostedBrowseMenuOverlay: View {
 
 /// Smoked dark/light glass plate shared by floating browse and song context menus.
 struct FrostedMenuSurface: View {
+    @Environment(AppSettings.self) private var settings
     let shape: RoundedRectangle
     let dark: Bool
     let reduceBlur: Bool
 
     var body: some View {
         let baseFill: Color = if dark {
-            Color.black.opacity(reduceBlur ? 0.90 : 0.48)
+            Color.black.opacity(reduceBlur ? 0.90 : (settings.disableBlendEffects ? 0.70 : 0.48))
         } else {
             Color.white.opacity(reduceBlur ? 0.94 : 0.72)
         }

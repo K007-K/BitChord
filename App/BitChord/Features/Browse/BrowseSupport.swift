@@ -193,19 +193,20 @@ enum BrowseMetrics {
 
 /// The Material type roles the Android screens use, as Dynamic Type text styles so they scale with
 /// the reader's text size (Theme.kt's sizes are the default-size equivalents).
+@MainActor
 enum BrowseFont {
     /// `headlineMedium`: section headings.
-    static let headline = Font.title2.weight(.bold)
+    static var headline: Font { AppTheme.Typeface.styled(.title2, .bold) }
     /// `titleLarge`: hero card and top-result titles.
-    static let titleLarge = Font.title3.weight(.bold)
+    static var titleLarge: Font { AppTheme.Typeface.styled(.title3, .bold) }
     /// `titleMedium`: row and card titles.
-    static let title = Font.body.weight(.semibold)
+    static var title: Font { AppTheme.Typeface.styled(.body, .semibold) }
     /// `titleSmall`: the "Show all" link and search section titles.
-    static let titleSmall = Font.subheadline.weight(.semibold)
+    static var titleSmall: Font { AppTheme.Typeface.styled(.subheadline, .semibold) }
     /// `bodyMedium`: subtitles.
     static let body = Font.subheadline
     /// `labelLarge`: filter pills and the "Top result" label.
-    static let label = Font.subheadline.weight(.semibold)
+    static var label: Font { AppTheme.Typeface.styled(.subheadline, .semibold) }
 }
 
 extension ShelfItem {

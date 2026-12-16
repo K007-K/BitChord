@@ -428,11 +428,29 @@ public final class AppSettings {
         didSet { write(.showTotalDuration, showTotalDuration) }
     }
 
-    /// v1.5's backdrop: four quantised blobs drifting behind the player. Off by default (a mostly
-    /// black cover with a red stripe quantises to a red screen, and drifting blobs are a full-screen
-    /// blur redrawn while they move); kept because people asked for the old look.
-    public var legacyMeshGradient: Bool = false {
-        didSet { write(.legacyMeshGradient, legacyMeshGradient) }
+    public var appFont: AppFont = .default {
+        didSet { write(.appFont, appFont.rawValue) }
+    }
+
+    public var playerTheme: PlayerTheme = .default {
+        didSet {
+            write(.playerTheme, playerTheme.rawValue)
+            write(.legacyMeshGradient, playerTheme == .legacy)
+        }
+    }
+
+    /// Older callers and backups use the original two-state mesh setting.
+    public var legacyMeshGradient: Bool {
+        get { playerTheme == .legacy }
+        set { playerTheme = newValue ? .legacy : .default }
+    }
+
+    public var disableBlendEffects = false {
+        didSet { write(.disableBlendEffects, disableBlendEffects) }
+    }
+
+    public var showListenTogetherButton = false {
+        didSet { write(.showListenTogetherButton, showListenTogetherButton) }
     }
 
     /// Restores the expanded player to the surface the listener left open.
@@ -1206,7 +1224,10 @@ public final class AppSettings {
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         fullBleedDetailArtwork = readBool(.fullBleedDetailArtwork, default: false)
         showTotalDuration = readBool(.showTotalDuration, default: false)
-        legacyMeshGradient = readBool(.legacyMeshGradient, default: false)
+        appFont = readEnum(.appFont, default: .default)
+        playerTheme = readEnum(.playerTheme, default: readBool(.legacyMeshGradient, default: false) ? .legacy : .default)
+        disableBlendEffects = readBool(.disableBlendEffects, default: false)
+        showListenTogetherButton = readBool(.showListenTogetherButton, default: false)
         lastPlayerScreen = readEnum(.lastPlayerScreen, default: .main)
         liveActivityEnabled = readBool(.liveActivityEnabled, default: false)
 
