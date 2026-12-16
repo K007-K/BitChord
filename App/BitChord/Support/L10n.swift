@@ -1927,6 +1927,8 @@ enum L10n {
     static var spotifyImportNone: String { tr("spotify_import_none") }
     /// Import from Spotify
     static var spotifyImportTitle: String { tr("spotify_import_title") }
+    /// YouTube Music didn’t confirm these tracks. Check the playlist before adding them again.
+    static var spotifyImportUnconfirmed: String { tr("spotify_import_unconfirmed") }
     /// Liked Songs
     static var spotifyLikedSongs: String { tr("spotify_liked_songs") }
     /// Matching tracks on YouTube Music…
@@ -2319,6 +2321,10 @@ enum L10n {
     static func spotifyImportLocalFallback(_ title: String) -> String { String(format: tr("spotify_import_local_fallback"), locale: LanguageBundle.locale, title) }
     /// Matching tracks: %1$d / %2$d
     static func spotifyImportMatching(_ done: Int, _ total: Int) -> String { String(format: tr("spotify_import_matching"), locale: LanguageBundle.locale, done, total) }
+    /// %1$d of %2$d tracks confirmed
+    static func spotifyImportPartial(_ saved: Int, _ requested: Int) -> String {
+        String(format: tr("spotify_import_partial"), locale: LanguageBundle.locale, saved, requested)
+    }
     /// %1$d track(s) couldn't be matched on YouTube Music:
     static func spotifyImportUnmatched(_ count: Int) -> String { String(format: tr("spotify_import_unmatched"), locale: LanguageBundle.locale, count) }
 }

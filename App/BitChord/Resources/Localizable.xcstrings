@@ -117719,6 +117719,107 @@
         }
       }
     },
+    "spotify_import_partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d von %2$d Titeln bestätigt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d of %2$d tracks confirmed"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d de %2$d canciones confirmadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d titres confirmés sur %2$d"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אושרו %1$d מתוך %2$d שירים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$d में से %1$d गानों की पुष्टि हुई"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d dari %2$d lagu dikonfirmasi"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d brani confermati su %2$d"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$d 曲中 %1$d 曲を確認済み"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potwierdzono %1$d z %2$d utworów"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d de %2$d músicas confirmadas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждено треков %1$d из %2$d"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ยืนยันแล้ว %1$d จาก %2$d เพลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$d parçadan %1$d tanesi doğrulandı"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã xác nhận %1$d trong số %2$d bài hát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已确认 %1$d 首，共 %2$d 首"
+          }
+        }
+      }
+    },
     "spotify_import_title": {
       "extractionState": "manual",
       "localizations": {
@@ -117730,13 +117831,114 @@
         }
       }
     },
+    "spotify_import_unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music hat diese Titel nicht bestätigt. Prüfe die Playlist, bevor du sie erneut hinzufügst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music didn’t confirm these tracks. Check the playlist before adding them again."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music no confirmó estas canciones. Revisa la lista antes de volver a añadirlas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music n’a pas confirmé ces titres. Vérifiez la playlist avant de les ajouter à nouveau."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music לא אישר את הוספת השירים האלה. כדאי לבדוק את הפלייליסט לפני שמוסיפים אותם שוב."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music ने इन गानों के जुड़ने की पुष्टि नहीं की। इन्हें दोबारा जोड़ने से पहले प्लेलिस्ट देखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music belum mengonfirmasi lagu berikut. Periksa playlist sebelum menambahkannya lagi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music non ha confermato questi brani. Controlla la playlist prima di aggiungerli di nuovo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music で以下の曲の追加を確認できませんでした。再度追加する前にプレイリストをご確認ください。"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music nie potwierdził dodania tych utworów. Sprawdź playlistę, zanim dodasz je ponownie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O YouTube Music não confirmou estas músicas. Confira a playlist antes de adicioná-las novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music не подтвердил добавление этих треков. Проверьте плейлист, прежде чем добавлять их снова."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music ยังไม่ได้ยืนยันการเพิ่มเพลงเหล่านี้ โปรดตรวจสอบเพลย์ลิสต์ก่อนเพิ่มอีกครั้ง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music bu parçaların eklendiğini doğrulamadı. Tekrar eklemeden önce oynatma listesini kontrol edin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music chưa xác nhận việc thêm các bài hát này. Hãy kiểm tra danh sách phát trước khi thêm lại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube Music 未确认是否已添加以下歌曲。请先检查播放列表，再决定是否重新添加。"
+          }
+        }
+      }
+    },
     "spotify_import_unmatched": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$d track(s) couldn't be matched on YouTube Music:"
+            "value": "No match on YouTube Music (%1$d)"
           }
         }
       }
