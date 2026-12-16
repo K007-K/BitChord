@@ -75,7 +75,8 @@ struct TypeaheadSongRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CroppedArtwork(raw: song.thumbnailUrl, pixels: ArtworkSize.row, width: 48)
+            ArtworkImage(song: song, pixels: ArtworkSize.row)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 48)
                 .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: song, font: BrowseFont.title, color: isCurrent ? .accentColor : .primary)
@@ -160,9 +161,10 @@ struct RecentSearchRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CroppedArtwork(raw: entity.artworkUrl, pixels: ArtworkSize.row, width: 48,
-                           cornerRadius: entity.entityType == .artist ? 24 : AppTheme.artCorner,
-                           placeholderSymbol: entity.entityType == .artist ? AppSymbol.artist : AppSymbol.musicNote)
+            ArtworkImage(entity.artworkUrl, pixels: ArtworkSize.row,
+                         cornerRadius: entity.entityType == .artist ? 24 : AppTheme.artCorner,
+                         placeholderSymbol: entity.entityType == .artist ? AppSymbol.artist : AppSymbol.musicNote)
+                .trackThumbnailFrame(isVideo: entity.isVideo, height: 48)
                 .playingOverlay(entity.entityType == .track ? entity.id == player.currentSong?.videoId
                                 : entity.entityType != .artist && PlayingMatch.isParent(entity.id, of: player.currentSong))
             VStack(alignment: .leading, spacing: 2) {
@@ -259,7 +261,8 @@ struct TopResultCard: View {
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 14) {
-                CroppedArtwork(raw: song.thumbnailUrl, pixels: ArtworkSize.row, width: 72, cornerRadius: 10)
+                ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 10)
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: 72)
                     .playingOverlay(isCurrent)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(song.title)

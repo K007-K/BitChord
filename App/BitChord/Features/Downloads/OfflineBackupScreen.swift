@@ -576,7 +576,7 @@ private struct CachedSongRow: View {
         HStack(spacing: 0) {
             HStack(spacing: 12) {
                 ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                    .artworkFrame(50, cornerRadius: AppTheme.artCorner)
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: 50)
                     .playingOverlay(current)
                 VStack(alignment: .leading, spacing: 2) {
                     ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)

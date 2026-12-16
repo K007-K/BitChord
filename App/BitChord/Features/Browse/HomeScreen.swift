@@ -34,6 +34,10 @@ struct HomeScreen: View {
     @State private var contentWidth: CGFloat = UIScreen.main.bounds.width
 
     private var showTopPicks: Bool { !settings.hideTopPicks }
+    private var loadingRecents: Bool { !settings.hideRecents && feed.recentlyPlayedLoading }
+    private var visibleShelves: [HomeShelf] {
+        feed.visibleShelves(hideRecents: settings.hideRecents, hideVideos: settings.hideHomeVideos)
+    }
 
     var body: some View {
         let state = feed.state
@@ -52,7 +56,7 @@ struct HomeScreen: View {
                 switch state {
                 case .loading:
                     VStack(alignment: .leading, spacing: 0) {
-                        if feed.recentlyPlayedLoading {
+                        if loadingRecents {
                             RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: contentWidth)
                             // Recents owns the leading layout while it loads, so the feed
                             // behind it starts with ordinary shelves rather than a hero.
@@ -70,8 +74,8 @@ struct HomeScreen: View {
                         .buttonStyle(MonochromeCapsuleButtonStyle())
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("home.offlineBackup")
-                case .success(let shelves):
-                    shelfList(shelves, width: contentWidth)
+                case .success:
+                    shelfList(visibleShelves, width: contentWidth)
                 }
             }
             .frame(width: contentWidth, alignment: .leading)
@@ -221,19 +225,12 @@ struct HomeScreen: View {
 
     private func shelfList(_ shelves: [HomeShelf], width: CGFloat) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            if feed.recentlyPlayedLoading {
+            if loadingRecents {
                 RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: width)
             }
             // Keyed by position and title, like HomeScreen.kt's `shelf.title + index`.
             ForEach(Array(shelves.enumerated()), id: \.element.feedKey) { index, shelf in
-                if index == 1 {
-                    FindYourMoodShelf(
-                        onMoodTap: { mood, title in
-                            openTopPick(TopPicksModel.moodStation(for: mood), title: title)
-                        },
-                        onShowAll: { model.router.open(.moodGrid) }
-                    )
-                }
+                if index == 1 { moodShelf }
                 shelfView(index: index, shelf: shelf, width: width, topPicksVisible: showTopPicks && !(topPicks.picks?.isEmpty ?? true))
                     .onAppear {
                         onScreen.insert(shelf.feedKey)
@@ -245,23 +242,19 @@ struct HomeScreen: View {
                     .onDisappear { onScreen.remove(shelf.feedKey) }
                     .prefetchingShelfCovers(after: index, in: shelves)
             }
-            if shelves.count == 1 {
-                FindYourMoodShelf(
-                    onMoodTap: { mood, title in
-                        openTopPick(TopPicksModel.moodStation(for: mood), title: title)
-                    },
-                    onShowAll: { model.router.open(.moodGrid) }
-                )
-            }
+            if shelves.count <= 1 { moodShelf }
             if feed.loadingMore {
                 ShelfCardsSkeleton()
             }
+        }
+        .onChange(of: shelves.map(\.feedKey), initial: true) { _, _ in
+            loadMoreIfNearEnd()
         }
         .onChange(of: feed.loadingMore) { _, busy in
             // A page that settled with the tail still on screen asks for the next one straight
             // away (HomeScreen.kt restarts its check on `loadingMore`). Only with the tail in view:
             // asking whenever a page settled would walk the whole feed with the reader at the top.
-            if !busy { loadMoreIfNearEnd() }
+            if !busy && !feed.pageFailed { loadMoreIfNearEnd() }
         }
         .onChange(of: feed.refreshing) { _, busy in
             if !busy { loadMoreIfNearEnd() }
@@ -272,11 +265,23 @@ struct HomeScreen: View {
     }
 
     @ViewBuilder
+    private var moodShelf: some View {
+        if !settings.hideHomeMoods {
+            FindYourMoodShelf(
+                onMoodTap: { mood, title in
+                    openTopPick(TopPicksModel.moodStation(for: mood), title: title)
+                },
+                onShowAll: { model.router.open(.moodGrid) }
+            )
+        }
+    }
+
+    @ViewBuilder
     private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat, topPicksVisible: Bool) -> some View {
         let open: (ShelfItem) -> Void = { item in openItem(item, shelfTitle: shelf.title) }
         if index == 0 && shelf.title.caseInsensitiveCompare(Self.recentsTitle) == .orderedSame {
             RecentShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
-        } else if index == 0 && !feed.recentlyPlayedLoading && !topPicksVisible {
+        } else if index == 0 && !loadingRecents && !topPicksVisible {
             // The loading skeleton or Top Picks owns the hero slot when present.
             HeroShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
         } else {
@@ -300,8 +305,9 @@ struct HomeScreen: View {
     /// HomeScreen.kt's paging check: nothing in flight (a continuation page or a first-page
     /// request), a page left to ask for, and one of the last three shelves on screen.
     private func loadMoreIfNearEnd() {
-        guard !feed.loadingMore, feed.continuation != nil, let shelves = feed.state.value else { return }
-        guard shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
+        guard !feed.loadingMore, !feed.refreshing, feed.continuation != nil else { return }
+        let shelves = visibleShelves
+        guard shelves.isEmpty || shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
         let catalog = model.repository
         Task { await feed.loadMore(catalog) }
     }

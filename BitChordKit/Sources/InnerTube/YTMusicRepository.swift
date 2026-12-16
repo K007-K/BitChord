@@ -52,7 +52,7 @@ public final class YTMusicRepository: Sendable {
     public func home() async throws -> HomeFeed {
         try await call("home") {
             let home = try await self.client.browse("FEmusic_home")
-            return HomeFeed(shelves: InnerTubeParser.parseHome(home), continuation: InnerTubeParser.continuationToken(home))
+            return HomeFeed(shelves: InnerTubeParser.parseHome(home, includeVideos: true), continuation: InnerTubeParser.continuationToken(home))
         }
     }
 
@@ -64,7 +64,9 @@ public final class YTMusicRepository: Sendable {
 
     /// Extra Home shelves, independently fetchable so each can appear as soon as it arrives.
     public func homeSupplement(browseId: String) async throws -> [HomeShelf] {
-        try await call("home:\(browseId)") { try await self.shelves(of: browseId) }
+        try await call("home:\(browseId)") {
+            InnerTubeParser.parseHome(try await self.client.browse(browseId), includeVideos: true)
+        }
     }
 
     public static let homeSupplementBrowseIds = ["FEmusic_new_releases", "FEmusic_explore"]
@@ -179,7 +181,8 @@ public final class YTMusicRepository: Sendable {
         if recent.isEmpty { return nil }
         return HomeShelf(
             title: Self.recentTitle,
-            items: recent.map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl, videoId: $0.videoId, browseId: nil) }
+            items: recent.map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl,
+                                          videoId: $0.videoId, browseId: nil, isVideo: $0.isVideo) }
         )
     }
 

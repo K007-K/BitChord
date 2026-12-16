@@ -233,7 +233,7 @@ struct SongRow: View {
             .frame(width: 28)
         } else {
             ArtworkImage(song: song, pixels: ArtworkSize.row)
-                .frame(width: 48, height: 48)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 48)
                 .playingOverlay(isCurrent)
         }
     }

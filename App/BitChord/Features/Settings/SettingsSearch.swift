@@ -53,8 +53,10 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          automixPerformance, skipSilence, sleepTimerFadeOut, spatialAudio, equalizer
     // Appearance
     case theme, reduceAnimation, reduceDynamicBlur, fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, legacyMeshGradient,
-         hideTopPicks, animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
+         animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
+    // Content Preferences
+    case hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -78,6 +80,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
     case downloads
     case playback
     case appearance
+    case contentPreferences
     case storage
     case yourData
     case miscellaneous
@@ -91,6 +94,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         case .downloads: L10n.downloads
         case .playback: L10n.playback
         case .appearance: L10n.appearance
+        case .contentPreferences: L10n.contentPreferences
         case .storage: L10n.storage
         case .yourData: L10n.yourData
         case .miscellaneous: L10n.miscellaneous
@@ -104,6 +108,7 @@ enum SettingsCategory: String, CaseIterable, Hashable, Identifiable {
         case .downloads: "arrow.down.circle"
         case .playback: "play.circle"
         case .appearance: "circle.lefthalf.filled"
+        case .contentPreferences: "slider.horizontal.3"
         case .storage: "internaldrive"
         case .yourData: "chart.bar.fill"
         case .miscellaneous: "ellipsis.circle"
@@ -224,7 +229,6 @@ enum SettingsCatalog {
             row(.showTotalDuration, L10n.showTotalDuration, L10n.showTotalDurationSubtitle,
                 "player", "progress bar", "seek bar", "remaining time", "duration", "song length"),
             row(.legacyMeshGradient, L10n.legacyMeshGradient, "background", "player"),
-            row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
             // Carries the keywords of the rows that only appear once it is on, so searching
             // "spotify" with animated covers off turns up the switch that brings that row back.
             row(.animatedCoverArt, L10n.animatedCoverArt, "canvas", "video", "spotify", L10n.disableSpotifyCanvas),
@@ -276,6 +280,14 @@ enum SettingsCatalog {
             ] + (v.offlineSyncEnabled ? [row(.syncNow, "Sync downloads now", "sync", "liked", "playlists", sub: true)] : [])),
             SettingsGroupSpec(id: "playback", header: L10n.playback, rows: playback),
             SettingsGroupSpec(id: "appearance", header: L10n.appearance, rows: appearance),
+            SettingsGroupSpec(id: "contentPreferences", header: L10n.contentPreferences, rows: [
+                row(.hideRecents, L10n.hideRecents, "recent", "history", "feed", "home"),
+                row(.hideHomeVideos, L10n.hideHomeVideos, L10n.hideHomeVideosSubtitle, "video", "feed", "home"),
+                row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),
+                row(.hideHomeMoods, L10n.hideHomeMoods, "mood", "feed", "home"),
+                row(.squareVideoThumbnails, L10n.squareVideoThumbnails, L10n.squareVideoThumbnailsSubtitle,
+                    "video", "thumbnail", "cover", "artwork", "player"),
+            ]),
             SettingsGroupSpec(id: "storage", header: L10n.storage, rows: [
                 row(.cachedSongs, DownloadsText.offlineBackup, DownloadsText.offlineBackupSubtitle, "cache", "offline", "songs"),
                 row(.showCacheFolder, DownloadsText.showCacheFolder, DownloadsText.showCacheFolderSubtitle, "library", "folder", "cache"),

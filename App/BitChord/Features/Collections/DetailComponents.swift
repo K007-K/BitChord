@@ -554,7 +554,7 @@ struct CollectionsSongRow: View {
             .frame(width: 52, height: 52)
         } else {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(52, cornerRadius: AppTheme.artCorner)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 52)
                 .playingOverlay(isCurrent)
         }
     }
@@ -572,7 +572,7 @@ struct CompactSongRow: View {
     var body: some View {
         HStack(spacing: 12) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 7)
-                .artworkFrame(48, cornerRadius: 7)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 48)
                 .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 0) {
                 ExplicitSongTitle(song: song, font: CollectionsType.title, color: isCurrent ? palette.accentColor : palette.onBackgroundColor)
@@ -640,7 +640,7 @@ struct SuggestedSongRow: View {
     var body: some View {
         HStack(spacing: 0) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(52, cornerRadius: AppTheme.artCorner)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 52)
                 .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: song, font: CollectionsType.title, color: isCurrent ? palette.accentColor : palette.onBackgroundColor)

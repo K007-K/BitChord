@@ -482,7 +482,7 @@ private struct PortraitPlayer: View {
     /// flip the screen between the banner and the sleeve (NowPlayingScreen.kt's `heroT`).
     private var heroMode: Bool {
         model.hero.isHero(
-            fullBleedArtwork: settings.fullBleedArtwork,
+            fullBleedArtwork: settings.fullBleedArtwork && !song.isVideo,
             fillsWindow: fillsWindow,
             // The mini player's cover counts: the banner draws it until the player's own arrives.
             // A fresh player waiting on its own took a pull's first frame for a sleeve, flew the
@@ -581,7 +581,7 @@ private struct PortraitPlayer: View {
     /// The card's place in the layout. The artwork itself is drawn by ``artworkOverlay``.
     private func sleeve(side: CGFloat) -> some View {
         Color.clear
-            .frame(width: side, height: side)
+            .frame(width: side, height: side / settings.thumbnailAspect(isVideo: song.isVideo))
             .artworkSlot(.card)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Self.space)) }) { frame in
                 if frame != sleeveFrame { sleeveFrame = frame }
@@ -659,7 +659,7 @@ private struct PortraitPlayer: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Color.clear
-                    .frame(width: NowPlayingLayout.thumbSize, height: NowPlayingLayout.thumbSize)
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: NowPlayingLayout.thumbSize)
                     .artworkSlot(.thumb)
                     .contentShape(Rectangle())
                     .onTapGesture { withAnimation(NowPlayingMotion.collapse) { model.panes.showMain() } }

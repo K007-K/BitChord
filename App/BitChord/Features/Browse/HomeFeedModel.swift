@@ -32,11 +32,26 @@ final class HomeFeedModel {
 
     private(set) var continuation: String?
     private var pagingMore = false
+    private(set) var pageFailed = false
     private var pendingShelves = 0
     private var seenTitles: Set<String> = []
     private var generation = 0
     private let supplementIds: [String]
     private static let recentsFeedKey = "recents"
+
+    /// Keep the fetched shelves intact so changing preferences never needs a reload.
+    func visibleShelves(hideRecents: Bool, hideVideos: Bool) -> [HomeShelf] {
+        guard let shelves = state.value else { return [] }
+        guard hideRecents || hideVideos else { return shelves }
+        return shelves.compactMap { shelf in
+            if hideRecents && shelf.feedKey == Self.recentsFeedKey { return nil }
+            guard hideVideos else { return shelf }
+            guard shelf.layout != .video else { return nil }
+            var filtered = shelf
+            filtered.items.removeAll { $0.isVideo }
+            return filtered.items.isEmpty ? nil : filtered
+        }
+    }
 
     init(supplementIds: [String] = BrowseCatalogDefaults.homeSupplementBrowseIds) {
         self.supplementIds = supplementIds
@@ -59,6 +74,7 @@ final class HomeFeedModel {
         let snapshot = listener.flatMap { snapshots.removeValue(forKey: $0) }
         state = snapshot.map { LoadState.success($0) } ?? .loading
         continuation = nil
+        pageFailed = false
         // Only what this load has published: a snapshot's shelves are stand-ins, each replaced in
         // place by its fresh copy as it lands, never a reason to drop that copy.
         seenTitles.removeAll()
@@ -130,6 +146,7 @@ final class HomeFeedModel {
         let mine = generation
         loadedFor = .some(listener)
         pagingMore = false
+        pageFailed = false
         pendingShelves = 0
 
         let preservedRecents = signedIn
@@ -240,11 +257,22 @@ final class HomeFeedModel {
     /// The next page, as the list nears its end. A no-op while a page is in flight, once the feed
     /// is exhausted, or before the first page landed — `continuation` covers all three.
     func loadMore(_ catalog: BrowseCatalog) async {
-        guard let token = continuation, !pagingMore else { return }
+        guard let token = continuation, !pagingMore, !refreshing else { return }
         let mine = generation
         pagingMore = true
+        pageFailed = false
         defer { if generation == mine { pagingMore = false } }
-        guard let feed = try? await catalog.moreHome(token: token), generation == mine else { return }
+        let feed: HomeFeed
+        do {
+            feed = try await catalog.moreHome(token: token)
+        } catch {
+            guard generation == mine else { return }
+            // If a filter hid the last visible shelf, an automatic retry would never scroll away.
+            pageFailed = true
+            homeFeedLog.error("Home pagination failed: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        guard generation == mine else { return }
         let existing = (state.value ?? []).filter { seenTitles.contains($0.feedKey) }
         var published = existing
         var added: [HomeShelf] = []

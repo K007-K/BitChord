@@ -74,14 +74,17 @@ extension View {
     }
 }
 
-/// `ShelfCard`: square artwork, one-line title, one-line subtitle.
+/// Equal-height cards with room for a video's full thumbnail.
 struct HomeShelfCard: View {
+    @Environment(AppSettings.self) private var settings
     let item: ShelfItem
     let isCurrent: Bool
 
     var body: some View {
+        let height = BrowseMetrics.shelfCardWidth
+        let width = height * settings.thumbnailAspect(isVideo: item.isVideo)
         VStack(alignment: .leading, spacing: 0) {
-            CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.card, width: BrowseMetrics.shelfCardWidth, cornerRadius: 12)
+            CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.card, width: width, height: height, cornerRadius: 12)
                 .playingOverlay(isCurrent)
             Text(item.title)
                 .font(BrowseFont.title)
@@ -93,7 +96,7 @@ struct HomeShelfCard: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .frame(width: BrowseMetrics.shelfCardWidth, alignment: .leading)
+        .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityValue(isCurrent ? L10n.nowPlaying : "")
         .accessibilityAddTraits(.isButton)
@@ -143,16 +146,16 @@ private struct HeroCardsRow: View {
 
 /// `HeroCard`: artwork with the caption laid over a dark scrim, as on Apple Music's Listen Now.
 struct HeroCard: View {
+    @Environment(AppSettings.self) private var settings
     let item: ShelfItem
     let width: CGFloat
     let isCurrent: Bool
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        // The artwork is square and the card isn't: it fills the card's own frame and is cropped
-        // to it, rather than sizing the card.
+        let aspect = item.isVideo ? settings.thumbnailAspect(isVideo: true) : BrowseMetrics.heroCardRatio
         Color.clear
-            .frame(width: width, height: width / BrowseMetrics.heroCardRatio)
+            .frame(width: width, height: width / aspect)
             .overlay { ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.header, cornerRadius: 0) }
             .overlay(alignment: .bottomLeading) { caption }
             .playingOverlay(isCurrent)
@@ -287,7 +290,8 @@ private struct RecentTrackRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.row, width: 48, cornerRadius: 7)
+            ArtworkImage(item.thumbnailUrl, pixels: ArtworkSize.row, cornerRadius: 7)
+                .trackThumbnailFrame(isVideo: item.isVideo, height: 48)
                 .playingOverlay(isCurrent)
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title)

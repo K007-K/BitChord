@@ -397,6 +397,22 @@ public final class AppSettings {
         didSet { write(.hideTopPicks, hideTopPicks) }
     }
 
+    public var hideRecents = false {
+        didSet { write(.hideRecents, hideRecents) }
+    }
+
+    public var hideHomeVideos = false {
+        didSet { write(.hideHomeVideos, hideHomeVideos) }
+    }
+
+    public var hideHomeMoods = false {
+        didSet { write(.hideHomeMoods, hideHomeMoods) }
+    }
+
+    public var squareVideoThumbnails = false {
+        didSet { write(.squareVideoThumbnails, squareVideoThumbnails) }
+    }
+
     /// Cover art as a full-bleed banner off the top of the screen rather than a square card.
     public var fullBleedArtwork: Bool = true {
         didSet { write(.fullBleedArtwork, fullBleedArtwork) }
@@ -1183,6 +1199,10 @@ public final class AppSettings {
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)
+        hideRecents = readBool(.hideRecents, default: false)
+        hideHomeVideos = readBool(.hideHomeVideos, default: false)
+        hideHomeMoods = readBool(.hideHomeMoods, default: false)
+        squareVideoThumbnails = readBool(.squareVideoThumbnails, default: false)
         fullBleedArtwork = readBool(.fullBleedArtwork, default: true)
         fullBleedDetailArtwork = readBool(.fullBleedDetailArtwork, default: false)
         showTotalDuration = readBool(.showTotalDuration, default: false)

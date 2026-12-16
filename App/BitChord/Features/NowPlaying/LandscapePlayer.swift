@@ -138,14 +138,14 @@ struct LandscapePlayer: View {
         }
     }
 
-    /// The sleeve's place: this column's square, the same in every state. The artwork itself is
+    /// The sleeve's place in the left column stays the same in every state. The artwork itself is
     /// drawn by ``artworkOverlay``: the still cover with the clip over it, which keeps playing
     /// whichever pane is up. With a panel up, tapping it is the way back. Sideways drags skip,
     /// vertical drags dismiss: here only, because the right column is full of horizontal sliders.
     private func sleeve(side: CGFloat) -> some View {
         let panelOpen = model.panes.panelOpen
         return Color.clear
-            .frame(width: side, height: side)
+            .frame(width: side, height: side / settings.thumbnailAspect(isVideo: song.isVideo))
             .artworkSlot(.landscape)
             .contentShape(Rectangle())
             .onTapGesture {

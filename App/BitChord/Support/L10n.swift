@@ -298,6 +298,8 @@ enum L10n {
     static var connected: String { tr("connected") }
     /// Connected, presence off
     static var connectedPresenceOff: String { tr("connected_presence_off") }
+    /// Content Preferences
+    static var contentPreferences: String { tr("content_preferences") }
     /// Next Track
     static var controlNextTrack: String { tr("control_next_track") }
     /// Play/Pause
@@ -621,10 +623,18 @@ enum L10n {
     static var hebrew: String { tr("hebrew") }
     /// Hi-Res Lossless
     static var hiResLossless: String { tr("hi_res_lossless") }
+    /// Hide Find Your Mood
+    static var hideHomeMoods: String { tr("hide_home_moods") }
+    /// Hide videos from Home
+    static var hideHomeVideos: String { tr("hide_home_videos") }
+    /// Videos still appear in Search, on artist pages and in playlists.
+    static var hideHomeVideosSubtitle: String { tr("hide_home_videos_subtitle") }
     /// Hide Lyrics Preview
     static var hideLyricsPreview: String { tr("hide_lyrics_preview") }
     /// Hide the line above the progress bar. Tap the Lyrics button to see the full lyrics.
     static var hideLyricsPreviewSubtitle: String { tr("hide_lyrics_preview_subtitle") }
+    /// Hide Recents
+    static var hideRecents: String { tr("hide_recents") }
     /// Hide Song Status
     static var hideSongStatus: String { tr("hide_song_status") }
     /// Hides the “Playing from” or “Played by” text in the main player
@@ -1888,6 +1898,10 @@ enum L10n {
     static var spotifyCanvasSetupDescription: String { tr("spotify_canvas_setup_description") }
     /// 1. Sign in at open.spotify.com in a browser.
     static var spotifyCanvasSetupSteps: String { tr("spotify_canvas_setup_steps") }
+    /// Square video thumbnails
+    static var squareVideoThumbnails: String { tr("square_video_thumbnails") }
+    /// Crop music video artwork to a square throughout the app, including the player.
+    static var squareVideoThumbnailsSubtitle: String { tr("square_video_thumbnails_subtitle") }
     /// Standard
     static var standard: String { tr("standard") }
     /// Start radio

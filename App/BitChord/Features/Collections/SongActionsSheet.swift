@@ -143,7 +143,7 @@ struct FrostedSongMenuOverlay: View {
         } label: {
             HStack(spacing: 12) {
                 ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: 10)
-                    .artworkFrame(56, cornerRadius: 10)
+                    .trackThumbnailFrame(isVideo: song.isVideo, height: 56)
                 VStack(alignment: .leading, spacing: 3) {
                     ExplicitSongTitle(song: song, font: CollectionsType.title, color: .primary)
                     if !song.artist.isEmpty {

@@ -436,6 +436,16 @@ struct SettingsScreen: View {
         case .legacyMeshGradient:
             SettingsToggleRow(symbol: "circle.hexagongrid.fill", title: L10n.legacyMeshGradient,
                               subtitle: L10n.legacyMeshGradientSubtitle, isOn: $settings.legacyMeshGradient)
+        case .hideRecents:
+            SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.hideRecents, titleLineLimit: 2, isOn: $settings.hideRecents)
+        case .hideHomeVideos:
+            SettingsToggleRow(symbol: "video.slash", title: L10n.hideHomeVideos,
+                              subtitle: L10n.hideHomeVideosSubtitle, titleLineLimit: 2, isOn: $settings.hideHomeVideos)
+        case .hideHomeMoods:
+            SettingsToggleRow(symbol: "face.smiling", title: L10n.hideHomeMoods, titleLineLimit: 2, isOn: $settings.hideHomeMoods)
+        case .squareVideoThumbnails:
+            SettingsToggleRow(symbol: "square", title: L10n.squareVideoThumbnails,
+                              subtitle: L10n.squareVideoThumbnailsSubtitle, titleLineLimit: 2, isOn: $settings.squareVideoThumbnails)
         case .hideTopPicks:
             SettingsToggleRow(symbol: "sparkles.rectangle.stack", title: BrowseStrings.hideTopPicks,
                               subtitle: BrowseStrings.hideTopPicksSubtitle, isOn: $settings.hideTopPicks)

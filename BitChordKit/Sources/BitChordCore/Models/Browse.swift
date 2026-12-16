@@ -134,17 +134,32 @@ public struct ShelfItem: Codable, Hashable, Sendable {
     public var videoId: String?
     public var browseId: String?
 
-    public init(title: String, subtitle: String, thumbnailUrl: String?, videoId: String?, browseId: String?) {
+    public var isVideo: Bool
+
+    public init(title: String, subtitle: String, thumbnailUrl: String?, videoId: String?, browseId: String?, isVideo: Bool = false) {
         self.title = title
         self.subtitle = subtitle
         self.thumbnailUrl = thumbnailUrl
         self.videoId = videoId
         self.browseId = browseId
+        self.isVideo = isVideo
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        title = try values.decode(String.self, forKey: .title)
+        subtitle = try values.decode(String.self, forKey: .subtitle)
+        thumbnailUrl = try values.decodeIfPresent(String.self, forKey: .thumbnailUrl)
+        videoId = try values.decodeIfPresent(String.self, forKey: .videoId)
+        browseId = try values.decodeIfPresent(String.self, forKey: .browseId)
+        isVideo = try values.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
     }
 }
 
 /// One carousel of the Home feed, Library or an artist page.
 public struct HomeShelf: Codable, Hashable, Sendable {
+    public enum Layout: String, Codable, Sendable { case cards, list, video }
+    public var layout: Layout?
     public var title: String
     public var items: [ShelfItem]
     /// YouTube's "strapline": the grey line Apple Music runs under a heading.
@@ -157,8 +172,10 @@ public struct HomeShelf: Codable, Hashable, Sendable {
         items: [ShelfItem],
         subtitle: String = "",
         moreBrowseId: String? = nil,
-        moreParams: String? = nil
+        moreParams: String? = nil,
+        layout: Layout? = nil
     ) {
+        self.layout = layout
         self.title = title
         self.items = items
         self.subtitle = subtitle

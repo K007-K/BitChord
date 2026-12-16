@@ -6,6 +6,29 @@ import SwiftUI
 import Theming
 import UIKit
 
+extension AppSettings {
+    /// Only music videos use widescreen artwork. Audio covers keep their original layout.
+    func thumbnailAspect(isVideo: Bool) -> CGFloat {
+        isVideo && !squareVideoThumbnails ? 16.0 / 9.0 : 1
+    }
+}
+
+private struct TrackThumbnailFrame: ViewModifier {
+    @Environment(AppSettings.self) private var settings
+    let isVideo: Bool
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.frame(width: height * settings.thumbnailAspect(isVideo: isVideo), height: height)
+    }
+}
+
+extension View {
+    func trackThumbnailFrame(isVideo: Bool, height: CGFloat) -> some View {
+        modifier(TrackThumbnailFrame(isVideo: isVideo, height: height))
+    }
+}
+
 // Ports ui/components/RemoteArtwork.kt and the image loader BitChordApplication.kt configured for
 // Coil: a memory cache sized to a share of RAM under an absolute ceiling, a 100 MB disk cache
 // under Caches, and a short fade so covers develop rather than flicker in.

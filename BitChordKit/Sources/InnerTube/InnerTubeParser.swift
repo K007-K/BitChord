@@ -199,10 +199,15 @@ public enum InnerTubeParser {
 
     // MARK: - Home feed
 
+    /// Quick Picks and Explore also consume this response shape and keep their audio-only defaults.
     static func parseHome(_ response: InnerTubeJSON) -> [HomeShelf] {
+        parseHome(response, includeVideos: false)
+    }
+
+    static func parseHome(_ response: InnerTubeJSON, includeVideos: Bool) -> [HomeShelf] {
         sectionListContents(response).compactMap { section in
-            if let carousel = section.o("musicCarouselShelfRenderer"), let shelf = carouselShelf(carousel) { return shelf }
-            if let plain = section.o("musicShelfRenderer") { return plainShelf(plain) }
+            if let carousel = section.o("musicCarouselShelfRenderer"), let shelf = carouselShelf(carousel, includeVideos: includeVideos) { return shelf }
+            if let plain = section.o("musicShelfRenderer") { return plainShelf(plain, includeVideos: includeVideos) }
             return nil
         }
     }
@@ -261,10 +266,10 @@ public enum InnerTubeParser {
             switch node {
             case .object(let object):
                 if let carousel = object["musicCarouselShelfRenderer"], case .object = carousel,
-                   let shelf = carouselShelf(carousel) {
+                   let shelf = carouselShelf(carousel, includeVideos: true) {
                     out.append(shelf)
                 }
-                if let plain = object["musicShelfRenderer"], case .object = plain, let shelf = plainShelf(plain) {
+                if let plain = object["musicShelfRenderer"], case .object = plain, let shelf = plainShelf(plain, includeVideos: true) {
                     out.append(shelf)
                 }
                 for value in object.values { walk(value) }
@@ -278,36 +283,45 @@ public enum InnerTubeParser {
         return out
     }
 
-    private static func carouselShelf(_ carousel: InnerTubeJSON) -> HomeShelf? {
+    private static func carouselShelf(_ carousel: InnerTubeJSON, includeVideos: Bool) -> HomeShelf? {
         let header = carousel.o("header").o("musicCarouselShelfBasicHeaderRenderer")
         let title = header.o("title").runs()
         let strapline = header.o("strapline").runs()
-        // Whole shelves like "Video charts" carry nothing but video compilations — each card would
-        // fail its own video check on the way to a dead-end page, so the shelf is dropped outright.
-        if Patterns.videoWord.containsMatch(in: title) { return nil }
-        let items: [ShelfItem] = (carousel.a("contents") ?? []).compactMap { item in
-            if let card = parseTwoRowItem(item.o("musicTwoRowItemRenderer")) { return card }
-            if let song = parseResponsiveListItem(item.o("musicResponsiveListItemRenderer")), !song.isVideo {
-                return ShelfItem(title: song.title, subtitle: song.artist, thumbnailUrl: song.thumbnailUrl, videoId: song.videoId, browseId: nil)
+        let videoChart = Patterns.videoWord.containsMatch(in: title)
+        if videoChart && !includeVideos { return nil }
+        let contents = carousel.a("contents") ?? []
+        var items: [ShelfItem] = contents.compactMap { item in
+            if let card = parseTwoRowItem(item.o("musicTwoRowItemRenderer"), includeVideos: includeVideos) { return card }
+            if let song = parseResponsiveListItem(item.o("musicResponsiveListItemRenderer")) {
+                guard includeVideos || !song.isVideo else { return nil }
+                return ShelfItem(title: song.title, subtitle: song.artist, thumbnailUrl: song.thumbnailUrl,
+                                 videoId: song.videoId, browseId: nil, isVideo: song.isVideo)
             }
             // A chart row with nothing to play — "Top artists" lists the artist alone, no track —
             // falls through parseResponsiveListItem (it demands a videoId) and used to drop the
             // whole shelf.
             return parseArtistRow(item.o("musicResponsiveListItemRenderer"))
         }
-        if items.isEmpty { return nil }
-        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items, subtitle: strapline)
+        // Video charts can link to empty compilations. Only keep directly playable items.
+        if videoChart { items.removeAll { $0.videoId == nil } }
+        guard let first = items.first else { return nil }
+        let isList = (contents.first.o("musicResponsiveListItemRenderer") != nil && first.videoId != nil)
+            || title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "listen again"
+        let videoLayout = items.filter(\.isVideo).count * 2 > items.count
+        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items, subtitle: strapline,
+                         layout: isList ? .list : (videoLayout ? .video : .cards))
     }
 
-    private static func plainShelf(_ shelf: InnerTubeJSON) -> HomeShelf? {
+    private static func plainShelf(_ shelf: InnerTubeJSON, includeVideos: Bool) -> HomeShelf? {
         let title = shelf.o("title").runs()
-        if Patterns.videoWord.containsMatch(in: title) { return nil }
+        if !includeVideos && Patterns.videoWord.containsMatch(in: title) { return nil }
         let items = (shelf.a("contents") ?? [])
             .compactMap { parseResponsiveListItem($0.o("musicResponsiveListItemRenderer")) }
-            .filter { !$0.isVideo }
-            .map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl, videoId: $0.videoId, browseId: nil) }
+            .filter { includeVideos || !$0.isVideo }
+            .map { ShelfItem(title: $0.title, subtitle: $0.artist, thumbnailUrl: $0.thumbnailUrl,
+                             videoId: $0.videoId, browseId: nil, isVideo: $0.isVideo) }
         if items.isEmpty { return nil }
-        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items)
+        return HomeShelf(title: title.isBlankText ? "For you" : title, items: items, layout: .list)
     }
 
     // MARK: - Artist page
@@ -1283,7 +1297,7 @@ public enum InnerTubeParser {
         }
     }
 
-    private static func parseTwoRowItem(_ renderer: InnerTubeJSON?) -> ShelfItem? {
+    private static func parseTwoRowItem(_ renderer: InnerTubeJSON?, includeVideos: Bool = false) -> ShelfItem? {
         guard let renderer else { return nil }
         let title = renderer.o("title").runs()
         if title.isBlankText { return nil }
@@ -1297,9 +1311,9 @@ public enum InnerTubeParser {
         let resolvedBrowseId = browseId.flatMap { $0.hasPrefix("MPED") ? nil : $0 }
         let thumbnails = renderer.o("thumbnailRenderer").o("musicThumbnailRenderer").o("thumbnail").a("thumbnails")
         let subtitle = renderer.o("subtitle").runs()
-        // A card with no browse target is a playable track; widescreen art on one of those means
-        // it's a music-video upload rather than the catalogue track — drop it.
-        if resolvedBrowseId == nil, videoId != nil, thumbnails.isNotSquare() { return nil }
+        let isVideo = resolvedBrowseId == nil && videoId != nil
+            && (thumbnails.isNotSquare() || renderer.s("aspectRatio")?.contains("16_9") == true)
+        if isVideo && !includeVideos { return nil }
         // An album/playlist billed as a video chart/compilation is the same dead-end as in
         // parseBrowseItem. A plain track card is exempt: a song can legitimately be titled "Video
         // Games" without being a music-video upload.
@@ -1309,7 +1323,8 @@ public enum InnerTubeParser {
            Patterns.videoWord.containsMatch(in: title) || Patterns.videoWord.containsMatch(in: subtitle) {
             return nil
         }
-        return ShelfItem(title: title, subtitle: subtitle, thumbnailUrl: thumbnails.bestThumbnail(), videoId: videoId, browseId: resolvedBrowseId)
+        return ShelfItem(title: title, subtitle: subtitle, thumbnailUrl: thumbnails.bestThumbnail(),
+                         videoId: videoId, browseId: resolvedBrowseId, isVideo: isVideo)
     }
 
     /// The credit out of a shelf card's subtitle, which reads "Song • Chelsea Wolfe" rather than just

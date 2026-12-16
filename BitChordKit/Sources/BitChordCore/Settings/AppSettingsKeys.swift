@@ -66,6 +66,10 @@ extension AppSettings {
         case showQueueHistory = "show_queue_history"
         case hideSongStatus = "hide_song_status"
         case hideTopPicks = "hide_top_picks"
+        case hideRecents = "hide_recents"
+        case hideHomeVideos = "hide_home_videos"
+        case hideHomeMoods = "hide_home_moods"
+        case squareVideoThumbnails = "square_video_thumbnails"
         case fullBleedArtwork = "full_bleed_artwork"
         case fullBleedDetailArtwork = "full_bleed_detail_artwork"
         case showTotalDuration = "show_total_duration"
@@ -110,6 +114,7 @@ extension AppSettings {
         case homeRecentsViewType = "home_recents_view_type"
         case pinnedPlaylists = "pinned_playlists"
         case searchHistory = "search_history"
+        case searchVideoIDs = "search_video_ids"
         case addonSearchHistory = "addon_search_history"
 
         // Network libraries (passwords are credentials, not here)
@@ -182,7 +187,7 @@ extension AppSettings {
                  .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
                  .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
-                 .addonSearchHistory, .webdavUrl, .signatureAPIURL,
+                 .searchVideoIDs, .addonSearchHistory, .webdavUrl, .signatureAPIURL,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,
                  .discordActivityType, .discordActivityName, .discordButton1Text,

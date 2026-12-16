@@ -364,7 +364,7 @@ private struct QueueRowView: View {
             }
             // Clipped to its 44pt square flush-left (aligned with section headers, matching Android).
             ArtworkImage(song: row.song, pixels: ArtworkSize.row, cornerRadius: 6)
-                .frame(width: 44, height: 44)
+                .trackThumbnailFrame(isVideo: row.song.isVideo, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: row.song, font: .body.weight(.semibold), color: .white.opacity(0.92))

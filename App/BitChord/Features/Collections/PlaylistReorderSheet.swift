@@ -166,7 +166,7 @@ private struct ReorderTrackRow: View {
     var body: some View {
         HStack(spacing: 12) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: AppTheme.artCorner)
-                .artworkFrame(44, cornerRadius: 7)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: 44)
             VStack(alignment: .leading, spacing: 2) {
                 ExplicitSongTitle(song: song, font: CollectionsType.title)
                     .foregroundStyle(palette.onBackgroundColor)

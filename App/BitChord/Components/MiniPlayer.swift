@@ -67,7 +67,7 @@ struct MiniPlayer: View {
 
         let row = HStack(spacing: isInline ? 8 : 10) {
             ArtworkImage(song: song, pixels: ArtworkSize.row, cornerRadius: artCorner)
-                .frame(width: artSize, height: artSize)
+                .trackThumbnailFrame(isVideo: song.isVideo, height: artSize)
                 .overlay(
                     RoundedRectangle(cornerRadius: artCorner, style: .continuous)
                         .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
