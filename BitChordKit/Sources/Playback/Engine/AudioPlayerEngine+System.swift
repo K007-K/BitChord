@@ -15,17 +15,20 @@ extension AudioPlayerEngine {
             publisher.publishPlaybackState(isPlaying: false, hasItem: false)
             return
         }
-        artwork.load(item.artworkURL) { [weak self] _ in self?.publishNowPlaying() }
+        artwork.load(item.artworkURL,
+                     preferredURL: portraitStyle == .disabled ? nil : item.song?.artworkURL(at: ArtworkSize.player)) { [weak self] _ in
+            self?.publishNowPlaying()
+        }
         let art = artwork.loadedURL == item.artworkURL ? artwork.artwork : nil
         // Wait for the still preview to settle before publishing a Canvas under its stable ID.
         var clips = (art != nil || item.artworkURL == nil || artwork.failedURL == item.artworkURL)
             ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
         #if os(iOS)
         if #available(iOS 26.0, *) {
-            let needsPortrait = prefersPortraitCover && art != nil && !clips.contains {
+            let needsPortrait = art != nil && !clips.contains {
                 NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil
             }
-            if let portrait = artwork.portrait(enabled: needsPortrait, onReady: { [weak self] in
+            if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled, onReady: { [weak self] in
                 self?.publishNowPlaying()
             }) {
                 clips.append(portrait)

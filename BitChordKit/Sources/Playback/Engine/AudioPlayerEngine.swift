@@ -171,9 +171,11 @@ public final class AudioPlayerEngine {
     }
 
     /// Allow a locally composed still portrait when the phone supports tall artwork.
-    @ObservationIgnored public var prefersPortraitCover = false {
+    public enum PortraitStyle: Sendable { case disabled, still, ambient }
+
+    @ObservationIgnored public var portraitStyle: PortraitStyle = .disabled {
         didSet {
-            if oldValue != prefersPortraitCover { publishNowPlaying() }
+            if oldValue != portraitStyle { publishNowPlaying() }
         }
     }
 

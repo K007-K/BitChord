@@ -604,8 +604,13 @@ final class AppModel {
         // `MPMediaItemAnimatedArtwork` the engine publishes.
         currentCanvas.follow(app: self)
         // Still covers need no Canvas lookup or extra network access.
-        trackers.append(ChangeTracker.track({ [settings] in settings.fullBleedArtwork }) { [player] enabled in
-            player.engine.prefersPortraitCover = enabled && CurrentTrackCanvas.systemTallSkip() == nil
+        trackers.append(ChangeTracker.track({ [settings] in
+            guard settings.fullBleedArtwork, CurrentTrackCanvas.systemTallSkip() == nil else {
+                return AudioPlayerEngine.PortraitStyle.disabled
+            }
+            return settings.reduceAnimation ? .still : .ambient
+        }) { [player] style in
+            player.engine.portraitStyle = style
         })
         // The covers a skip lands on are warmed while this track plays.
         trackers.append(ChangeTracker.track({ [player] in

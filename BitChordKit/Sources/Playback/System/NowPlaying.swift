@@ -278,6 +278,7 @@ final class NowPlayingArtworkLoader {
     private var coverData: Data?
     private var portraitTask: Task<Void, Never>?
     private var preparedPortrait: NowPlayingAnimatedArtwork?
+    private var renderingMotion = false
 
     private func clearPortrait() {
         portraitTask?.cancel()
@@ -287,17 +288,22 @@ final class NowPlayingArtworkLoader {
 
     /// Start at most one render per cover, even when the player republishes each tick.
     @available(iOS 26.0, *)
-    func portrait(enabled: Bool, onReady: @escaping @MainActor () -> Void) -> NowPlayingAnimatedArtwork? {
-        guard enabled, let coverData, let loadedURL else {
+    func portrait(style: AudioPlayerEngine.PortraitStyle, onReady: @escaping @MainActor () -> Void) -> NowPlayingAnimatedArtwork? {
+        guard style != .disabled, let coverData, let loadedURL else {
             clearPortrait()
             return nil
+        }
+        let motion = style == .ambient && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        if renderingMotion != motion {
+            clearPortrait()
+            renderingMotion = motion
         }
         guard portraitTask == nil else { return preparedPortrait }
         portraitTask = Task(priority: .utility) { [weak self] in
             do {
                 // Skip transient items and let a cached Canvas arrive first.
                 try await Task.sleep(for: .milliseconds(450))
-                let portrait = try await StillCoverPortrait.make(from: coverData)
+                let portrait = try await StillCoverPortrait.make(from: coverData, motion: motion)
                 try Task.checkCancellation()
                 guard let self, self.loadedURL == loadedURL else { return }
                 self.preparedPortrait = portrait
@@ -323,16 +329,31 @@ final class NowPlayingArtworkLoader {
     /// engine calls this on every publish, and restarting an in-flight fetch on each tick would
     /// never let a slow cover finish. Calls `completion` once it settles: with the artwork on
     /// success, with nil when the cover cannot be fetched or decoded.
-    func load(_ url: URL?, completion: @escaping @MainActor (MPMediaItemArtwork?) -> Void) {
+    func load(_ url: URL?, preferredURL: @autoclosure () -> URL? = nil,
+              completion: @escaping @MainActor (MPMediaItemArtwork?) -> Void) {
         guard url != loadedURL else { return }
         cancel()
         loadedURL = url
         guard let url else { return }
         let session = self.session
+        let large = preferredURL()
         task = Task { [weak self] in
-            let data = await Self.coverBytes(at: url, session: session)
+            // Share the full player's size for resizable covers. Keep the original
+            // URL as the item's identity and retry it if the larger image is missing.
+            var data: Data?
+            if let large, large != url, url.scheme == "https",
+               Artwork.resized(url.absoluteString, to: ArtworkSize.player) == large.absoluteString {
+                data = await Self.coverBytes(at: large, session: session)
+            }
+            guard !Task.isCancelled else { return }
+            var decoded = data.flatMap(Self.artwork(from:))
+            if decoded == nil {
+                data = await Self.coverBytes(at: url, session: session)
+                guard !Task.isCancelled else { return }
+                decoded = data.flatMap(Self.artwork(from:))
+            }
             guard !Task.isCancelled, let self, self.loadedURL == url else { return }
-            guard let data, let artwork = Self.artwork(from: data) else {
+            guard let data, let artwork = decoded else {
                 self.failedURL = url
                 completion(nil)
                 return
@@ -368,7 +389,11 @@ final class NowPlayingArtworkLoader {
     nonisolated private static func coverBytes(at url: URL, session: URLSession) async -> Data? {
         do {
             if url.isFileURL { return try Data(contentsOf: url, options: .mappedIfSafe) }
-            return try await session.data(from: url).0
+            let (data, response) = try await session.data(from: url)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                throw URLError(.badServerResponse)
+            }
+            return data
         } catch {
             if !Task.isCancelled { DebugLog.d("LockArtwork", "Unable to load cover") }
             return nil
