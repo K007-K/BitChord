@@ -352,6 +352,7 @@
 				id,
 				it,
 				ja,
+				ko,
 				pl,
 				pt,
 				ru,
@@ -360,6 +361,7 @@
 				tr,
 				vi,
 				"zh-Hans",
+				"zh-Hant",
 			);
 			mainGroup = BC0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;

@@ -268,6 +268,8 @@ enum L10n {
     static var checking: String { tr("checking") }
     /// Chinese (Simplified)
     static var chinese: String { tr("chinese") }
+    /// Chinese (Traditional)
+    static var chineseTraditional: String { tr("chinese_traditional") }
     /// Choose a channel
     static var chooseAChannel: String { tr("choose_a_channel") }
     /// Choose file
@@ -700,6 +702,8 @@ enum L10n {
     static var keepScreenOn: String { tr("keep_screen_on") }
     /// Prevents Auto-Lock while music plays with Now Playing open
     static var keepScreenOnSubtitle: String { tr("keep_screen_on_subtitle") }
+    /// Korean
+    static var korean: String { tr("korean") }
     /// Share diagnostic log
     static var shareDiagnosticLog: String { tr("share_diagnostic_log") }
     /// Send the log file when no Mac is around

@@ -21,7 +21,8 @@ OUT_SWIFT = ROOT / "App/BitChord/Support/L10n.swift"
 LOCALES = {"values": "en", "values-de": "de", "values-es": "es", "values-fr": "fr", "values-he": "he",
            "values-hi": "hi", "values-id": "id", "values-it": "it", "values-ja": "ja", "values-pl": "pl",
            "values-pt": "pt", "values-ru": "ru", "values-th": "th", "values-tr": "tr", "values-vi": "vi",
-           "values-zh": "zh-Hans", "values-sv": "sv", "values-fa": "fa"}
+           "values-zh": "zh-Hans", "values-zh-rTW": "zh-Hant", "values-ko": "ko",
+           "values-sv": "sv", "values-fa": "fa"}
 SPEC = re.compile(r"%(?:(\d+)\$)?([-#+ 0,(]*\d*(?:\.\d+)?)([sdf])")
 
 def text_of(el):
