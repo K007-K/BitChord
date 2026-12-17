@@ -1915,6 +1915,10 @@ enum L10n {
     static var spatialAudioSubtitle: String { tr("spatial_audio_subtitle") }
     /// sp_dc token
     static var spdcToken: String { tr("spdc_token") }
+    /// Speed dial
+    static var speedDial: String { tr("speed_dial") }
+    /// Show YouTube's Listen again as a grid at the top of Home
+    static var speedDialSubtitle: String { tr("speed_dial_subtitle") }
     static var betterLyricsConnect: String { tr("better_lyrics_connect") }
     static var betterLyricsConnectDetail: String { tr("better_lyrics_connect_detail") }
     static var betterLyricsHelp: String { tr("better_lyrics_help") }

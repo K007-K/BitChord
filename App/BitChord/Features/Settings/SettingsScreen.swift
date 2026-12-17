@@ -474,6 +474,9 @@ struct SettingsScreen: View {
         case .showTotalDuration:
             SettingsToggleRow(symbol: "clock", title: L10n.showTotalDuration,
                               subtitle: L10n.showTotalDurationSubtitle, isOn: $settings.showTotalDuration)
+        case .homeSpeedDial:
+            SettingsToggleRow(symbol: "square.grid.3x3.fill", title: L10n.speedDial,
+                              subtitle: L10n.speedDialSubtitle, titleLineLimit: 2, isOn: $settings.homeSpeedDial)
         case .hideRecents:
             SettingsToggleRow(symbol: "clock.arrow.circlepath", title: L10n.hideRecents, titleLineLimit: 2, isOn: $settings.hideRecents)
         case .hideHomeVideos:

@@ -9,12 +9,9 @@ private let homeScreenLog = Logger(subsystem: "com.music.bitchord", category: "H
 
 /// Home (ports ui/screens/HomeScreen.kt and how MainActivity.kt places it on the Home tab).
 ///
-/// Top to bottom, as on Android: the page title ("Listen Now", here the navigation bar's large
-/// title — the iOS form of a big in-list heading that hands over to the bar as it scrolls away),
-/// the sign-in banner when signed out, then YouTube Music's shelves. "Recents" leads when signed
-/// in, as a sideways row of four-track columns or big cards (toggled in its heading); otherwise the first
-/// shelf is the big-card hero; every other shelf is a row of square cards. More shelves load as
-/// the end nears, and pulling down refreshes in place.
+/// The header and optional sign-in banner precede Speed dial, Top Picks and the regular shelves.
+/// Recents keeps its own layout toggle. With no leading section, the first shelf uses large cards.
+/// More shelves load near the end, and pulling down refreshes in place.
 ///
 /// Tapping a song card plays it as a one-off (MainActivity's `playRadio`: it plays, the listener's
 /// queue follows, AutoPlay carries on); tapping any other card opens its page. Holding a card opens
@@ -35,18 +32,31 @@ struct HomeScreen: View {
 
     private var showTopPicks: Bool { !settings.hideTopPicks }
     private var loadingRecents: Bool { !settings.hideRecents && feed.recentlyPlayedLoading }
-    private var visibleShelves: [HomeShelf] {
-        feed.visibleShelves(hideRecents: settings.hideRecents, hideVideos: settings.hideHomeVideos)
+
+    /// Promote the first eligible shelf without changing the feed, its snapshots or Recents.
+    private var homeSections: (speedDial: HomeShelf?, remaining: [HomeShelf]) {
+        var shelves = feed.visibleShelves(hideRecents: settings.hideRecents, hideVideos: settings.hideHomeVideos)
+        guard settings.homeSpeedDial, let index = shelves.firstIndex(where: {
+            !$0.items.isEmpty && ShelfLocalization.isSpeedDialSource($0.title)
+        }) else { return (nil, shelves) }
+        let speedDial = shelves.remove(at: index)
+        return (speedDial, shelves)
     }
 
     var body: some View {
         let state = feed.state
+        let sections = homeSections
+        let showSpeedDial = sections.speedDial != nil || (settings.homeSpeedDial && feed.awaitingInitialHome)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 homeHeader
                 if !model.accounts.isSignedIn {
                     SignInBanner { model.router.present(.googleSignIn) }
                         .padding(.bottom, 8)
+                }
+                if showSpeedDial {
+                    SpeedDialShelf(shelf: sections.speedDial, width: contentWidth,
+                                   onOpen: { openItem($0, shelfTitle: L10n.speedDial) }, onMenu: openMenu)
                 }
                 topPicksSection
                 // Each state gets a container of its own. The shell's version switched states
@@ -62,7 +72,7 @@ struct HomeScreen: View {
                             // behind it starts with ordinary shelves rather than a hero.
                             FeedSkeleton(firstIsHero: false, width: contentWidth)
                         } else {
-                            FeedSkeleton(firstIsHero: !showTopPicks, width: contentWidth)
+                            FeedSkeleton(firstIsHero: !showTopPicks && !showSpeedDial, width: contentWidth)
                         }
                     }
                     .transition(.opacity)
@@ -75,7 +85,7 @@ struct HomeScreen: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("home.offlineBackup")
                 case .success:
-                    shelfList(visibleShelves, width: contentWidth)
+                    shelfList(sections.remaining, width: contentWidth, hasSpeedDial: showSpeedDial)
                 }
             }
             .frame(width: contentWidth, alignment: .leading)
@@ -223,15 +233,16 @@ struct HomeScreen: View {
         )
     }
 
-    private func shelfList(_ shelves: [HomeShelf], width: CGFloat) -> some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
+    private func shelfList(_ shelves: [HomeShelf], width: CGFloat, hasSpeedDial: Bool) -> some View {
+        let hasLeadShelf = hasSpeedDial || (showTopPicks && !(topPicks.picks?.isEmpty ?? true))
+        return LazyVStack(alignment: .leading, spacing: 0) {
             if loadingRecents {
                 RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: width)
             }
             // Keyed by position and title, like HomeScreen.kt's `shelf.title + index`.
             ForEach(Array(shelves.enumerated()), id: \.element.feedKey) { index, shelf in
                 if index == 1 { moodShelf }
-                shelfView(index: index, shelf: shelf, width: width, topPicksVisible: showTopPicks && !(topPicks.picks?.isEmpty ?? true))
+                shelfView(index: index, shelf: shelf, width: width, hasLeadShelf: hasLeadShelf)
                     .onAppear {
                         onScreen.insert(shelf.feedKey)
                         // Re-checked for every shelf that comes into view rather than on the edge
@@ -277,12 +288,11 @@ struct HomeScreen: View {
     }
 
     @ViewBuilder
-    private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat, topPicksVisible: Bool) -> some View {
+    private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat, hasLeadShelf: Bool) -> some View {
         let open: (ShelfItem) -> Void = { item in openItem(item, shelfTitle: shelf.title) }
         if index == 0 && shelf.title.caseInsensitiveCompare(Self.recentsTitle) == .orderedSame {
             RecentShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
-        } else if index == 0 && !loadingRecents && !topPicksVisible {
-            // The loading skeleton or Top Picks owns the hero slot when present.
+        } else if index == 0 && !loadingRecents && !hasLeadShelf {
             HeroShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
         } else {
             HomeShelfRow(shelf: shelf, onOpen: open, onMenu: openMenu)
@@ -306,7 +316,7 @@ struct HomeScreen: View {
     /// request), a page left to ask for, and one of the last three shelves on screen.
     private func loadMoreIfNearEnd() {
         guard !feed.loadingMore, !feed.refreshing, feed.continuation != nil else { return }
-        let shelves = visibleShelves
+        let shelves = homeSections.remaining
         guard shelves.isEmpty || shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
         let catalog = model.repository
         Task { await feed.loadMore(catalog) }

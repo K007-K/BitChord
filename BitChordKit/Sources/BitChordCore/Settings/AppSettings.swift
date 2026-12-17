@@ -417,6 +417,11 @@ public final class AppSettings {
         didSet { write(.hideTopPicks, hideTopPicks) }
     }
 
+    /// Show YouTube Music's Listen again shelf as a grid at the top of Home.
+    public var homeSpeedDial = false {
+        didSet { write(.homeSpeedDial, homeSpeedDial) }
+    }
+
     public var hideRecents = false {
         didSet { write(.hideRecents, hideRecents) }
     }
@@ -1246,6 +1251,7 @@ public final class AppSettings {
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)
+        homeSpeedDial = readBool(.homeSpeedDial, default: false)
         hideRecents = readBool(.hideRecents, default: false)
         hideHomeVideos = readBool(.hideHomeVideos, default: false)
         hideHomeMoods = readBool(.hideHomeMoods, default: false)

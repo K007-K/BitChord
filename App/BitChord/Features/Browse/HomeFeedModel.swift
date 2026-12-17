@@ -15,6 +15,8 @@ private let homeFeedLog = Logger(subsystem: "com.music.bitchord", category: "Hom
 @Observable
 final class HomeFeedModel {
     private(set) var state: LoadState<[HomeShelf]> = .loading
+    /// Recents or a supplement can arrive before the main request that supplies Speed dial.
+    private(set) var awaitingInitialHome = true
     /// Signed in and the history request is still out: Recents' skeleton leads the page.
     private(set) var recentlyPlayedLoading = false
     /// Pull to refresh in flight (the content stays up).
@@ -73,6 +75,7 @@ final class HomeFeedModel {
         loadedFor = .some(listener)
         let snapshot = listener.flatMap { snapshots.removeValue(forKey: $0) }
         state = snapshot.map { LoadState.success($0) } ?? .loading
+        awaitingInitialHome = snapshot == nil
         continuation = nil
         pageFailed = false
         // Only what this load has published: a snapshot's shelves are stand-ins, each replaced in
@@ -85,7 +88,10 @@ final class HomeFeedModel {
 
         await withTaskGroup(of: Void.self) { group in
             group.addTask { @MainActor in
-                defer { self.shelfRequestSettled(mine) }
+                defer {
+                    if self.generation == mine { self.awaitingInitialHome = false }
+                    self.shelfRequestSettled(mine)
+                }
                 do {
                     let feed = try await catalog.home()
                     guard self.generation == mine else { return }
@@ -141,6 +147,7 @@ final class HomeFeedModel {
     private func fetchRefresh(_ catalog: BrowseCatalog, listener: String?, signedIn: Bool) async {
         guard !refreshing else { return }
         refreshing = true
+        awaitingInitialHome = false
         defer { refreshing = false }
         generation += 1
         let mine = generation
