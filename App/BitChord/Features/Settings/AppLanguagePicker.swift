@@ -32,6 +32,8 @@ struct AppLanguage: Hashable, Identifiable {
         AppLanguage(code: "tr", name: { L10n.turkish }),
         AppLanguage(code: "th", name: { L10n.thai }),
         AppLanguage(code: "vi", name: { L10n.vietnamese }),
+        AppLanguage(code: "sv", name: { L10n.swedish }),
+        AppLanguage(code: "fa", name: { L10n.persian }),
     ]
 
     /// The language the UI is in now: the in-app choice, else the first of the system's preferred
@@ -73,35 +75,9 @@ struct AppLanguagePicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    ForEach(AppLanguage.all) { language in
-                        Button {
-                            Haptics.shared.play(.select)
-                            dismiss()
-                            onSelect(language)
-                        } label: {
-                            HStack {
-                                Text(language.name())
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                if language == selected {
-                                    Image(systemName: "checkmark")
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(Color.accentColor)
-                                        .accessibilityHidden(true)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(SettingsRowButtonStyle())
-                        .accessibilityAddTraits(language == selected ? .isSelected : [])
-                    }
-                } header: {
-                    Text(L10n.appLanguageDescription)
-                        .textCase(nil)
-                        .font(.footnote)
-                }
+            ScrollViewReader { proxy in
+                languageList
+                    .onAppear { proxy.scrollTo(selected.code, anchor: .center) }
             }
             .navigationTitle(L10n.appLanguage)
             .navigationBarTitleDisplayMode(.inline)
@@ -111,6 +87,41 @@ struct AppLanguagePicker: View {
                 }
             }
         }
+        .environment(\.locale, LanguageBundle.locale)
+        .environment(\.layoutDirection, LanguageBundle.layoutDirection)
         .presentationDetents([.medium, .large])
+    }
+
+    private var languageList: some View {
+        List {
+            Section {
+                ForEach(AppLanguage.all) { language in
+                    Button {
+                        Haptics.shared.play(.select)
+                        dismiss()
+                        onSelect(language)
+                    } label: {
+                        HStack {
+                            Text(language.name())
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            if language == selected {
+                                Image(systemName: "checkmark")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(Color.accentColor)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SettingsRowButtonStyle())
+                    .accessibilityAddTraits(language == selected ? .isSelected : [])
+                }
+            } header: {
+                Text(L10n.appLanguageDescription)
+                    .textCase(nil)
+                    .font(.footnote)
+            }
+        }
     }
 }

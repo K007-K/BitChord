@@ -2,148 +2,340 @@
   "sourceLanguage" : "en",
   "strings" : {
     "replay_year_albums" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Albums you lived in" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Albums you lived in" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آلبوم‌هایی که در آن‌ها زیستید" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Album du levde i" } }
+      }
     },
     "replay_year_albums_word_one" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "album" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "album" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آلبوم" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "album" } }
+      }
     },
     "replay_year_albums_word_other" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "albums" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "albums" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آلبوم" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "album" } }
+      }
     },
     "replay_year_all_day" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Around the Clock" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Around the Clock" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "تمام‌وقت" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Dygnet runt" } }
+      }
     },
     "replay_year_all_day_detail" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Morning, noon or night, something was playing." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Morning, noon or night, something was playing." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "صبح، ظهر یا شب، همیشه چیزی در حال پخش بود." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Morgon, middag eller natt – något spelades alltid." } }
+      }
     },
     "replay_year_artist_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your top artist this year was…" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your top artist this year was…" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "برترین هنرمند امسال شما…" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Din toppartist i år var…" } }
+      }
     },
     "replay_year_artists_word_one" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "artist" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "artist" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "هنرمند" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "artist" } }
+      }
     },
     "replay_year_artists_word_other" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "artists" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "artists" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "هنرمند" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "artister" } }
+      }
     },
     "replay_year_building" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Building your year…" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Building your year…" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "در حال آماده‌سازی مرور سال…" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sammanställer ditt år…" } }
+      }
     },
     "replay_year_busiest_minutes" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ minutes of music in one day" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ minutes of music in one day" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ دقیقه موسیقی در یک روز" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "%@ minuter musik på en dag" } }
+      }
     },
     "replay_year_busiest_song" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mostly %@" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mostly %@" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "عمدتاً %@" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Mest %@" } }
+      }
     },
     "replay_year_busiest_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your biggest day was" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your biggest day was" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "پرشنودترین روز شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Din största dag var" } }
+      }
     },
     "replay_year_clock_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You came alive around" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You came alive around" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "اوج شنیدن شما حوالی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Du vaknade till liv runt" } }
+      }
     },
     "replay_year_daytime" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Daytime Drifter" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Daytime Drifter" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "همسفر روز" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Dagdrömmare" } }
+      }
     },
     "replay_year_daytime_detail" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "You kept the music going through the day." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You kept the music going through the day." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی را در طول روز روشن نگه داشتید." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Du höll musiken igång hela dagen." } }
+      }
     },
     "replay_year_discovery_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This year you explored" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This year you explored" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "امسال کشف کردید" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "I år utforskade du" } }
+      }
     },
     "replay_year_early_bird" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Early Riser" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Early Riser" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "سحرخیز" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Morgonpigg" } }
+      }
     },
     "replay_year_early_bird_detail" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your days started with music before 10 am." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your days started with music before 10 am." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "روزهایتان پیش از ۱۰ صبح با موسیقی آغاز شد." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Dina dagar började med musik före kl. 10." } }
+      }
     },
     "replay_year_genres_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sound this year" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your sound this year" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "صدای شما در امسال" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ditt sound i år" } }
+      }
     },
     "replay_year_golden_hour" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Golden Hour" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Golden Hour" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ساعت طلایی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Gyllene timmen" } }
+      }
     },
     "replay_year_golden_hour_detail" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Evenings were when the music came out." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Evenings were when the music came out." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "عصرها زمان اوج پخش موسیقی شما بود." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Det var på kvällarna musiken kom fram." } }
+      }
     },
     "replay_year_minutes_days_end" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "of music." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "of music." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "musik." } }
+      }
     },
     "replay_year_minutes_days_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "That’s" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "That’s" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "که برابر است با" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Det är" } }
+      }
     },
     "replay_year_minutes_days_value" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ days" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ days" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ روز" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "%@ dagar" } }
+      }
     },
     "replay_year_minutes_hours_value" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ hours" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ hours" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ ساعت" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "%@ timmar" } }
+      }
     },
     "replay_year_minutes_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "This year you listened for" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This year you listened for" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "امسال شما گوش دادید به" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "I år lyssnade du i" } }
+      }
     },
     "replay_year_minutes_together" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ minutes together" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ minutes together" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ دقیقه با هم" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "%@ minuter tillsammans" } }
+      }
     },
     "replay_year_minutes_word_one" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "minute" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "minute" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "دقیقه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "minut" } }
+      }
     },
     "replay_year_minutes_word_other" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "minutes" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "minutes" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "دقیقه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "minuter" } }
+      }
     },
     "replay_year_months" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your year, month by month" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your year, month by month" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "سال شما، ماه‌به‌ماه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ditt år, månad för månad" } }
+      }
     },
     "replay_year_mute" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mute the story" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mute the story" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "بی‌صدا کردن داستان" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Stäng av ljudet för berättelsen" } }
+      }
     },
     "replay_year_night_owl" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Night Owl" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Night Owl" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "جغد شب" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Nattuggla" } }
+      }
     },
     "replay_year_night_owl_detail" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "So much of your listening happened after 10 pm." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "So much of your listening happened after 10 pm." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "بخش بزرگی از شنیدن‌های شما پس از ۱۰ شب اتفاق افتاد." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Så mycket av ditt lyssnande skedde efter kl. 22." } }
+      }
     },
     "replay_year_opener_detail" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Let’s look back at what you played." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Let’s look back at what you played." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "بیایید نگاهی به آنچه پخش کردید بیندازیم." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Låt oss se tillbaka på vad du har spelat." } }
+      }
     },
     "replay_year_opener_end" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "in BitChord" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "in BitChord" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "شما در بیت‌کورد" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "i BitChord" } }
+      }
     },
     "replay_year_opener_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "سال" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ditt" } }
+      }
     },
     "replay_year_played_times_one" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Played %@ time" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Played %@ time" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ بار پخش شد" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Spelad %@ gång" } }
+      }
     },
     "replay_year_played_times_other" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Played %@ times" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Played %@ times" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ بار پخش شد" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Spelad %@ gånger" } }
+      }
     },
     "replay_year_song_start" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "And your song of the year…" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "And your song of the year…" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "و آهنگ سال شما…" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Och årets låt för dig…" } }
+      }
     },
     "replay_year_songs_word_one" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "song" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "song" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "låt" } }
+      }
     },
     "replay_year_songs_word_other" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "songs" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "songs" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "låtar" } }
+      }
     },
     "replay_year_summary_artists" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Top artists" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Top artists" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "برترین هنرمندان" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Toppartister" } }
+      }
     },
     "replay_year_summary_minutes" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Minutes listened" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Minutes listened" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "دقایق شنیده" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Minuter lyssnade" } }
+      }
     },
     "replay_year_summary_songs" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Top songs" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Top songs" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "برترین آهنگ‌ها" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Topplåtar" } }
+      }
     },
     "replay_year_summary_title" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your %@" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your %@" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ditt %@" } }
+      }
     },
     "replay_year_top_artists" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your top artists" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your top artists" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "برترین هنرمندان شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Dina toppartister" } }
+      }
     },
     "replay_year_top_songs" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The rest of your top songs" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The rest of your top songs" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "سایر آهنگ‌های برتر شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Resten av dina topplåtar" } }
+      }
     },
     "replay_year_unmute" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unmute the story" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unmute the story" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "صدادار کردن داستان" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Slå på ljudet för berättelsen" } }
+      }
     }
   },
   "version" : "1.0"

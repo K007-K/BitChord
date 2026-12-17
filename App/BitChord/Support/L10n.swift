@@ -1288,6 +1288,8 @@ enum L10n {
     static var paxsenixApiKeyMissing: String { tr("paxsenix_api_key_missing") }
     /// Performance
     static var performance: String { tr("performance") }
+    /// Persian
+    static var persian: String { tr("persian") }
     /// Personal
     static var personal: String { tr("personal") }
     /// %1$s’s Phone
@@ -2019,6 +2021,8 @@ enum L10n {
     static var subscriptions: String { tr("subscriptions") }
     /// Suggested
     static var suggested: String { tr("suggested") }
+    /// Swedish
+    static var swedish: String { tr("swedish") }
     /// When disabled, swiping adds the song to the end of the queue
     static var swipeAddsToQueue: String { tr("swipe_adds_to_queue") }
     /// Swiping a song plays it next

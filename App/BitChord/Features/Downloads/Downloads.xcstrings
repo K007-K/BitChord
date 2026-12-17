@@ -3,91 +3,179 @@
   "strings" : {
     "offline_backup" : {
       "comment" : "Cached songs title in Settings → Storage and Library: complete and partial songs in the audio cache.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached songs" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cached songs" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های ذخیره‌شده در کش" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Cachade låtar" } }
+      }
     },
     "offline_backup_subtitle" : {
       "comment" : "Subtitle for the Cached songs row.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Played songs kept in the song cache" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Played songs kept in the song cache" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های پخش‌شده که در کش مانده‌اند" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Spelade låtar som finns kvar i cachen" } }
+      }
     },
     "offline_backup_empty" : {
       "comment" : "Empty state for the Cached songs list.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No cached songs yet. Songs you play will appear here as audio is saved." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No cached songs yet. Songs you play will appear here as audio is saved." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "هنوز آهنگی در کش نیست. آهنگ‌هایی که پخش می‌کنید با ذخیره شدن صدا اینجا ظاهر می‌شوند." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Inga cachade låtar än. Låtar du spelar visas här när ljudet sparas." } }
+      }
     },
     "show_cache_folder" : {
       "comment" : "Settings → Storage toggle to show Cached songs in Library.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Show cached songs folder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show cached songs folder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "نمایش پوشهٔ آهنگ‌های ذخیره‌شده در کش" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Visa mappen Cachade låtar" } }
+      }
     },
     "show_cache_folder_subtitle" : {
       "comment" : "Subtitle for the Show cached songs folder toggle.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Adds a Cached songs folder to Library" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Adds a Cached songs folder to Library" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "پوشهٔ آهنگ‌های ذخیره‌شده در کش را به کتابخانه اضافه می‌کند" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Lägger till mappen Cachade låtar i biblioteket" } }
+      }
     },
     "no_downloaded_tracks" : {
       "comment" : "The Downloads folder with nothing in it. Android hard-coded this in MainViewModel's openDetail (\"No downloaded tracks\").",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No downloaded tracks" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No downloaded tracks" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "هیچ آهنگی دانلود نشده است" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Inga nedladdade låtar" } }
+      }
     },
     "sort_quality_desc" : {
       "comment" : "Sort option: highest audio quality first.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Quality (High to Low)" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quality (High to Low)" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "کیفیت (از زیاد به کم)" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Kvalitet (hög till låg)" } }
+      }
     },
     "sort_custom" : {
       "comment" : "Sort option: user-defined custom song order.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "سفارشی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Anpassad" } }
+      }
     },
     "custom_reorder" : {
       "comment" : "Menu action to open the drag-to-reorder sheet for Downloads or Local Music.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom reorder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Custom reorder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "مرتب‌سازی دستی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ändra ordning manuellt" } }
+      }
     },
     "view_quality" : {
       "comment" : "Button to inspect downloaded or local audio quality.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "View Quality" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "View Quality" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "نمایش کیفیت" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Visa kvalitet" } }
+      }
     },
     "import_audio_files" : {
       "comment" : "Button to import audio files from the Files app into Local Music.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import Audio" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import Audio" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "وارد کردن صدا" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Importera ljud" } }
+      }
     },
     "import_short" : {
       "comment" : "Compact pill button to import local audio files.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "وارد کردن" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Importera" } }
+      }
     },
     "link_folder" : {
       "comment" : "Action to link a Files folder for automatic Local Music syncing.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Link folder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Link folder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "پیوند پوشه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Länka mapp" } }
+      }
     },
     "change_linked_folder" : {
       "comment" : "Action to choose a different linked folder for Local Music auto-sync.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Change folder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change folder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "تغییر پوشه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Byt mapp" } }
+      }
     },
     "sync_linked_folder" : {
       "comment" : "Action to rescan the linked folder for newly added audio files.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Rescan folder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Rescan folder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "اسکن دوبارهٔ پوشه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sök igenom mappen igen" } }
+      }
     },
     "unlink_folder" : {
       "comment" : "Action to stop auto-syncing the linked Files folder.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Unlink folder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unlink folder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "قطع پیوند پوشه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ta bort mapplänk" } }
+      }
     },
     "local_folder_subtitle" : {
       "comment" : "Subtitle describing folder auto-sync for Local Music.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Auto-sync new audio files from a Files folder" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Auto-sync new audio files from a Files folder" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "همگام‌سازی خودکار فایل‌های صوتی جدید از یک پوشه در برنامهٔ فایل‌ها" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Synka nya ljudfiler automatiskt från en mapp i Filer" } }
+      }
     },
     "apple_music_library" : {
       "comment" : "Toggle to include local non-DRM songs from the Apple Music / Media Library.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Apple Music library" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Apple Music library" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "کتابخانهٔ اپل موزیک" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Apple Music-bibliotek" } }
+      }
     },
     "apple_music_library_subtitle" : {
       "comment" : "Subtitle for the Apple Music library sync toggle.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Include local tracks synced to the Music app" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Include local tracks synced to the Music app" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های محلی همگام‌شده با برنامهٔ موسیقی را هم اضافه کنید" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ta med lokala låtar som synkroniserats med appen Musik" } }
+      }
     },
     "media_library_denied" : {
       "comment" : "Message when Media & Apple Music permission is denied in iOS Settings.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow Media & Apple Music access in iOS Settings to sync Music library songs." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow Media & Apple Music access in iOS Settings to sync Music library songs." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "برای همگام‌سازی آهنگ‌های کتابخانه، دسترسی به رسانه و اپل موزیک را در تنظیمات iOS مجاز کنید." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Tillåt åtkomst till Medier och Apple Music i iOS-inställningarna för att synka låtar från biblioteket." } }
+      }
     },
     "local_sync_up_to_date" : {
       "comment" : "Confirmation shown when a linked folder rescan finds no new tracks.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Local music is up to date" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Local music is up to date" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی محلی به‌روز است" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Den lokala musiken är uppdaterad" } }
+      }
     },
     "open_ios_settings" : {
       "comment" : "Button label to open the app's iOS Settings page.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "باز کردن تنظیمات" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Öppna Inställningar" } }
+      }
     }
   },
   "version" : "1.0"

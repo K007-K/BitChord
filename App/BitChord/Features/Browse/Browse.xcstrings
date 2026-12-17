@@ -3,131 +3,551 @@
   "strings" : {
     "find_your_mood" : {
       "comment" : "Home mood shelf title.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Find Your Mood" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Find Your Mood" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "حال‌وهوایتان را پیدا کنید" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Hitta din stämning" } }
+      }
     },
     "hide_top_picks" : {
       "comment" : "Settings toggle to hide the Top Picks shelf on Home.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Hide Top Picks for You" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hide Top Picks for You" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "پنهان کردن برگزیده‌های شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Dölj Utvalt för dig" } }
+      }
     },
     "hide_top_picks_subtitle" : {
       "comment" : "Subtitle for Hide Top Picks toggle.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Hides the personalized Top Picks portrait shelf at the top of Home" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hides the personalized Top Picks portrait shelf at the top of Home" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ردیف پیشنهادهای شخصی با تصاویر عمودی را در بالای صفحهٔ اصلی پنهان می‌کند" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Döljer de personliga förslagen med stående bilder högst upp på startsidan" } }
+      }
     },
-    "mood_after_hours" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "After Hours" } } } },
-    "mood_after_hours_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Late-night grooves for when the city goes quiet." } } } },
-    "mood_alone_time" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Alone Time" } } } },
-    "mood_alone_time_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mellow songs for time to yourself." } } } },
+    "mood_after_hours" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "After Hours" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آخر شب" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sena timmar" } }
+      }
+    },
+    "mood_after_hours_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Late-night grooves for when the city goes quiet." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ریتم‌های شبانه برای وقتی که شهر آرام می‌گیرد." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sena rytmer när staden tystnar." } }
+      }
+    },
+    "mood_alone_time" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Alone Time" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "خلوت" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Egentid" } }
+      }
+    },
+    "mood_alone_time_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mellow songs for time to yourself." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های ملایم برای لحظه‌های تنهایی." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Mjuka låtar för en stund för dig själv." } }
+      }
+    },
     "mixes_none" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No mixes yet. Keep listening and YouTube Music will make some for you." } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No mixes yet. Keep listening and YouTube Music will make some for you." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "هنوز میکسی ندارید. به گوش دادن ادامه دهید تا یوتیوب موزیک برایتان میکس بسازد." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Inga mixar än. Fortsätt lyssna så skapar YouTube Music mixar åt dig." } }
+      }
     },
     "mixes_yours" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Mixes" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Mixes" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "میکس‌های شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Dina mixar" } }
+      }
     },
-    "mood_chill" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Chill" } } } },
-    "mood_chill_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Laid-back sounds to take it easy." } } } },
-    "mood_commuting" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Commuting" } } } },
-    "mood_commuting_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The right soundtrack for the road." } } } },
-    "mood_eating_cooking" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Eating & Cooking" } } } },
-    "mood_eating_cooking_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Warm, easy music for the kitchen and the table." } } } },
-    "mood_energy" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Energy" } } } },
-    "mood_energy_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "High-voltage tracks to keep you moving." } } } },
-    "mood_evening" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Evening" } } } },
-    "mood_evening_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Gentle songs to wind the day down." } } } },
-    "mood_feel_good" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Feel Good" } } } },
-    "mood_feel_good_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bright, upbeat songs to lift the day." } } } },
-    "mood_feeling_blue" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Feeling Blue" } } } },
-    "mood_feeling_blue_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sad songs for when you need them." } } } },
-    "mood_fitness" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Fitness" } } } },
-    "mood_fitness_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Hard-hitting tracks to push you further." } } } },
-    "mood_focus" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Focus" } } } },
-    "mood_focus_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Steady music to keep you in the zone." } } } },
-    "mood_gaming" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Gaming" } } } },
-    "mood_gaming_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Soundtracks to level up to." } } } },
-    "mood_heartbreak" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Heartbreak" } } } },
-    "mood_heartbreak_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Breakup anthems, one tear at a time." } } } },
-    "mood_holiday" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Holiday" } } } },
-    "mood_holiday_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Festive favourites for the season." } } } },
-    "mood_home" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } } } },
-    "mood_home_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Easy listening for a slow day in." } } } },
-    "mood_love" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Love" } } } },
-    "mood_love_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Romantic songs for the moment." } } } },
-    "mood_morning" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Morning" } } } },
-    "mood_morning_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Bright songs to start the day right." } } } },
-    "mood_motivation" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Motivation" } } } },
-    "mood_motivation_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Anthems to get you up and going." } } } },
-    "mood_outdoors" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Outdoors" } } } },
-    "mood_outdoors_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Music for fresh air and open roads." } } } },
-    "mood_party" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Party" } } } },
-    "mood_party_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Crowd-pleasers to keep the night going." } } } },
-    "mood_relax" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Relax" } } } },
-    "mood_relax_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Easy, soothing sounds to slow things down." } } } },
-    "mood_sleep" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sleep" } } } },
-    "mood_sleep_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Soft, calming sounds to drift off to." } } } },
-    "mood_social" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Social" } } } },
-    "mood_social_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Songs everyone in the room will know." } } } },
-    "mood_sports" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sports" } } } },
-    "mood_sports_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Game-day energy, start to finish." } } } },
-    "mood_summertime" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Summertime Sounds" } } } },
-    "mood_summertime_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunny songs for long, warm days." } } } },
-    "mood_weekend" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Weekend" } } } },
-    "mood_weekend_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Feel-good music for your days off." } } } },
-    "mood_wellbeing" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Wellbeing" } } } },
-    "mood_wellbeing_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Calm music for mindfulness and yoga." } } } },
-    "mood_work" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Work" } } } },
-    "mood_work_line" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Steady instrumentals to get things done." } } } },
+    "mood_chill" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Chill" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آرام و راحت" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Ta det lugnt" } }
+      }
+    },
+    "mood_chill_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Laid-back sounds to take it easy." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های آرام برای آسودگی خاطر." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Avslappnade toner i lugnt tempo." } }
+      }
+    },
+    "mood_commuting" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Commuting" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "در راه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "På väg" } }
+      }
+    },
+    "mood_commuting_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The right soundtrack for the road." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی مناسب مسیر." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Musik som passar resan." } }
+      }
+    },
+    "mood_eating_cooking" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Eating & Cooking" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "غذا و آشپزی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Mat och matlagning" } }
+      }
+    },
+    "mood_eating_cooking_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Warm, easy music for the kitchen and the table." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی گرم و دلنشین برای آشپزی و غذا خوردن." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Varm och lättsam musik i köket och vid bordet." } }
+      }
+    },
+    "mood_energy" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Energy" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "انرژی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Energi" } }
+      }
+    },
+    "mood_energy_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "High-voltage tracks to keep you moving." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های پرشور برای جنب‌وجوش بیشتر." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Energiska låtar som håller dig i rörelse." } }
+      }
+    },
+    "mood_evening" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Evening" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "عصر" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Kväll" } }
+      }
+    },
+    "mood_evening_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Gentle songs to wind the day down." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های ملایم برای پایان روز." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Mjuka låtar för att varva ner på kvällen." } }
+      }
+    },
+    "mood_feel_good" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Feel Good" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "حال خوب" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Gott humör" } }
+      }
+    },
+    "mood_feel_good_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bright, upbeat songs to lift the day." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های شاد برای روزی بهتر." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Glada låtar som lyfter dagen." } }
+      }
+    },
+    "mood_feeling_blue" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Feeling Blue" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "دلتنگی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Nedstämd" } }
+      }
+    },
+    "mood_feeling_blue_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sad songs for when you need them." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های غمگین برای وقت‌هایی که به آن‌ها نیاز دارید." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sorgsna låtar när du behöver dem." } }
+      }
+    },
+    "mood_fitness" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fitness" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "تمرین" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Träning" } }
+      }
+    },
+    "mood_fitness_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hard-hitting tracks to push you further." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ضرب‌آهنگ‌های قوی برای ادامهٔ تمرین." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Tunga rytmer som får dig att orka lite till." } }
+      }
+    },
+    "mood_focus" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Focus" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "تمرکز" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Fokus" } }
+      }
+    },
+    "mood_focus_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steady music to keep you in the zone." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ریتم‌های یکنواخت برای حفظ تمرکز." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Jämna rytmer som hjälper dig att hålla fokus." } }
+      }
+    },
+    "mood_gaming" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Gaming" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "بازی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Spel" } }
+      }
+    },
+    "mood_gaming_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Soundtracks to level up to." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی برای رفتن به مرحلهٔ بعد." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Musik för nästa nivå." } }
+      }
+    },
+    "mood_heartbreak" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heartbreak" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "دل‌شکستگی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Hjärtesorg" } }
+      }
+    },
+    "mood_heartbreak_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Breakup anthems, one tear at a time." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ترانه‌های جدایی، اشک به اشک." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Låtar om uppbrott, en tår i taget." } }
+      }
+    },
+    "mood_holiday" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Holiday" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "جشن‌ها" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Högtider" } }
+      }
+    },
+    "mood_holiday_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Festive favourites for the season." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های محبوب برای روزهای جشن." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Festliga favoriter för högtiden." } }
+      }
+    },
+    "mood_home" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "خانه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Hemma" } }
+      }
+    },
+    "mood_home_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Easy listening for a slow day in." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی دلنشین برای یک روز آرام در خانه." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Lättlyssnat för en lugn dag hemma." } }
+      }
+    },
+    "mood_love" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Love" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "عشق" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Kärlek" } }
+      }
+    },
+    "mood_love_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Romantic songs for the moment." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ترانه‌های عاشقانه برای این لحظه." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Romantiska låtar för stunden." } }
+      }
+    },
+    "mood_morning" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Morning" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "صبح" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Morgon" } }
+      }
+    },
+    "mood_morning_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bright songs to start the day right." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های سرزنده برای شروع خوب روز." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Pigga låtar som ger dagen en bra start." } }
+      }
+    },
+    "mood_motivation" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Motivation" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "انگیزه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Motivation" } }
+      }
+    },
+    "mood_motivation_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Anthems to get you up and going." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌هایی برای بلند شدن و شروع کردن." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Låtar som får dig att komma igång." } }
+      }
+    },
+    "mood_outdoors" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Outdoors" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "فضای باز" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Utomhus" } }
+      }
+    },
+    "mood_outdoors_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Music for fresh air and open roads." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی برای هوای تازه و جاده‌های آزاد." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Musik för frisk luft och öppna vägar." } }
+      }
+    },
+    "mood_party" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Party" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "مهمانی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Fest" } }
+      }
+    },
+    "mood_party_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Crowd-pleasers to keep the night going." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های محبوب جمع برای ادامهٔ مهمانی." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Allas favoriter som håller festen igång." } }
+      }
+    },
+    "mood_relax" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Relax" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آرامش" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Avkoppling" } }
+      }
+    },
+    "mood_relax_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Easy, soothing sounds to slow things down." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "نواهای ملایم برای آرام گرفتن." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Mjuka toner när du vill sänka tempot." } }
+      }
+    },
+    "mood_sleep" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sleep" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "خواب" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sömn" } }
+      }
+    },
+    "mood_sleep_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Soft, calming sounds to drift off to." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "نواهای آرام برای به خواب رفتن." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Lugna toner att somna till." } }
+      }
+    },
+    "mood_social" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Social" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "دورهمی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Umgås" } }
+      }
+    },
+    "mood_social_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Songs everyone in the room will know." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌هایی که همه می‌شناسند." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Låtar som alla i rummet känner igen." } }
+      }
+    },
+    "mood_sports" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sports" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ورزش" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sport" } }
+      }
+    },
+    "mood_sports_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Game-day energy, start to finish." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "هیجان مسابقه از آغاز تا پایان." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Matchenergi från start till mål." } }
+      }
+    },
+    "mood_summertime" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Summertime Sounds" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "صدای تابستان" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Sommarljud" } }
+      }
+    },
+    "mood_summertime_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sunny songs for long, warm days." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آهنگ‌های آفتابی برای روزهای گرم و بلند." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Soliga låtar för långa, varma dagar." } }
+      }
+    },
+    "mood_weekend" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Weekend" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "آخر هفته" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Helg" } }
+      }
+    },
+    "mood_weekend_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Feel-good music for your days off." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی شاد برای روزهای تعطیل." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Glad musik för lediga dagar." } }
+      }
+    },
+    "mood_wellbeing" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wellbeing" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "تندرستی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Välbefinnande" } }
+      }
+    },
+    "mood_wellbeing_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calm music for mindfulness and yoga." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی آرام برای ذهن‌آگاهی و یوگا." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Lugn musik för medveten närvaro och yoga." } }
+      }
+    },
+    "mood_work" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Work" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "کار" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Arbete" } }
+      }
+    },
+    "mood_work_line" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steady instrumentals to get things done." } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "موسیقی بی‌کلام با ریتم یکنواخت برای کار." } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Instrumental musik i jämnt tempo för arbetsro." } }
+      }
+    },
     "radio" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Radio" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Radio" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "رادیو" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Radio" } }
+      }
     },
     "replay_year_open" : {
       "comment" : "Accessibility description for the REPLAY'26 pill on Home.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Open your %@ Replay" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open your %@ Replay" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "باز کردن مرور سال %@ شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Öppna din Replay för %@" } }
+      }
     },
     "search_filter_all" : {
       "comment" : "Search filter pill: every kind of result (SearchFilter.ALL's label on Android).",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "همه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Alla" } }
+      }
     },
     "search_filter_library" : {
       "comment" : "Search filter pill: matches from downloads, local files, and saved library.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "In Your Library" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "In Your Library" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "در کتابخانهٔ شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "I ditt bibliotek" } }
+      }
     },
     "search_filter_videos" : {
       "comment" : "Search filter pill: music videos (SearchFilter.VIDEOS's label on Android).",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Videos" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Videos" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ویدیوها" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Videor" } }
+      }
     },
     "search_section_more" : {
       "comment" : "Heading over search results that are neither songs, artists, albums nor playlists.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "More" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "More" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "بیشتر" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Mer" } }
+      }
     },
     "search_top_result" : {
       "comment" : "Label above the promoted first search hit.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Top result" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Top result" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "بهترین نتیجه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Bästa träff" } }
+      }
     },
     "top_pick_and_similar" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ & Similar Artists" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ & Similar Artists" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "%@ و هنرمندان مشابه" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "%@ och liknande artister" } }
+      }
     },
     "top_pick_discovery_station" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Discovery Station" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Discovery Station" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ایستگاه کشف موسیقی" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Upptäck ny musik" } }
+      }
     },
     "top_pick_featuring" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Featuring %@" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Featuring %@" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "با حضور %@" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Med %@" } }
+      }
     },
     "top_pick_made_for_you" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Made for You" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Made for You" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ساخته‌شده برای شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Skapat för dig" } }
+      }
     },
     "top_pick_mood_for_you" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mood for You" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mood for You" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "حال‌وهوای شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Stämning för dig" } }
+      }
     },
     "top_pick_named_station" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@’s Station" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@’s Station" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ایستگاه %@" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Station med %@" } }
+      }
     },
     "top_pick_new_from" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "New from %@" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New from %@" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "تازه از %@" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Nytt från %@" } }
+      }
     },
     "top_pick_your_station" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Station" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your Station" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "ایستگاه شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Din station" } }
+      }
     },
     "top_picks_for_you" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Top Picks for You" } } }
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Top Picks for You" } },
+        "fa" : { "stringUnit" : { "state" : "translated", "value" : "برگزیده‌های شما" } },
+        "sv" : { "stringUnit" : { "state" : "translated", "value" : "Utvalt för dig" } }
+      }
     }
   },
   "version" : "1.0"
