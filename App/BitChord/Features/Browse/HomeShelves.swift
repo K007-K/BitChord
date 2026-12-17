@@ -36,6 +36,46 @@ struct BrowseSectionHeader: View {
     }
 }
 
+/// YouTube Music's Home filters. Tapping the selected category restores the full feed.
+struct HomeChipRow: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let chips: [HomeChip]
+    let selected: HomeChip?
+    let onSelect: (HomeChip?) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(chips) { chip in
+                    let active = selected == chip
+                    Button {
+                        Haptics.shared.play(.select)
+                        onSelect(active ? nil : chip)
+                    } label: {
+                        Text(verbatim: chip.title)
+                            .font(BrowseFont.label)
+                            .lineLimit(1)
+                            .foregroundStyle(active ? Color(.systemBackground) : Color.primary)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.primary.opacity(active ? 1 : 0.1),
+                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+            }
+            .animation(reduceMotion || settings.reduceAnimation ? nil : .easeInOut(duration: 0.18), value: selected)
+            .padding(.horizontal, BrowseMetrics.gutter)
+        }
+        .padding(.bottom, 10)
+        .accessibilityIdentifier("home.categories")
+    }
+}
+
 /// YouTube Music's Listen again picks, filled down each column in feed order.
 /// A nil shelf reserves the same grid while Home loads.
 struct SpeedDialShelf: View {

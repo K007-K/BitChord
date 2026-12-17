@@ -226,10 +226,28 @@ public enum InnerTubeParser {
         return out
     }
 
-    /// `contents.singleColumnBrowseResultsRenderer.tabs[0].tabRenderer.content.sectionListRenderer.contents`.
-    private static func sectionListContents(_ response: InnerTubeJSON) -> [InnerTubeJSON] {
+    private static func sectionList(_ response: InnerTubeJSON) -> InnerTubeJSON? {
         response.o("contents").o("singleColumnBrowseResultsRenderer").a("tabs")?.first
-            .o("tabRenderer").o("content").o("sectionListRenderer").a("contents") ?? []
+            .o("tabRenderer").o("content").o("sectionListRenderer")
+    }
+
+    private static func sectionListContents(_ response: InnerTubeJSON) -> [InnerTubeJSON] {
+        sectionList(response).a("contents") ?? []
+    }
+
+    /// Ignore the unfiltered button and any chips that navigate away from Home.
+    static func parseHomeChips(_ response: InnerTubeJSON) -> [HomeChip] {
+        let chips = sectionList(response).o("header").o("chipCloudRenderer").a("chips") ?? []
+        var titles = Set<String>()
+        return chips.compactMap { chip in
+            guard let renderer = chip.o("chipCloudChipRenderer"),
+                  let endpoint = renderer.o("navigationEndpoint").o("browseEndpoint"),
+                  endpoint.s("browseId") == "FEmusic_home",
+                  let params = endpoint.s("params"), !params.isBlankText else { return nil }
+            let title = renderer.o("text").runs().trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, titles.insert(title).inserted else { return nil }
+            return HomeChip(title: title, params: params)
+        }
     }
 
     /// The Moods & genres browse page is a set of navigation-button grids, not a normal carousel.

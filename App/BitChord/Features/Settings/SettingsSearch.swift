@@ -57,7 +57,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Content Preferences
-    case homeSpeedDial, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
+    case homeSpeedDial, hideHomeChips, hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
     // Storage
     case cachedSongs, showCacheFolder, localMusicFolder, appleMusicLibrary, songCacheLimit, clearSongCache, clearImageCache
     // Your data
@@ -295,6 +295,7 @@ enum SettingsCatalog {
             SettingsGroupSpec(id: "contentPreferences", header: L10n.contentPreferences, rows: [
                 row(.homeSpeedDial, L10n.speedDial, L10n.speedDialSubtitle, L10n.shelfListenAgain,
                     "speed dial", "listen again", "most played", "grid", "feed", "home"),
+                row(.hideHomeChips, L10n.hideHomeChips, "chips", "categories", "filters", "mood", "genre", "feed", "home"),
                 row(.hideRecents, L10n.hideRecents, "recent", "history", "feed", "home"),
                 row(.hideHomeVideos, L10n.hideHomeVideos, L10n.hideHomeVideosSubtitle, "video", "feed", "home"),
                 row(.hideTopPicks, BrowseStrings.hideTopPicks, "top picks", "recommendations", "feed", "home"),

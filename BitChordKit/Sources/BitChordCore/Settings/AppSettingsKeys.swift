@@ -75,6 +75,7 @@ extension AppSettings {
         case hideSongStatus = "hide_song_status"
         case hideTopPicks = "hide_top_picks"
         case homeSpeedDial = "home_speed_dial"
+        case hideHomeChips = "hide_home_chips"
         case hideRecents = "hide_recents"
         case hideHomeVideos = "hide_home_videos"
         case hideHomeMoods = "hide_home_moods"

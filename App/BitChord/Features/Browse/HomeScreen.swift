@@ -9,7 +9,8 @@ private let homeScreenLog = Logger(subsystem: "com.music.bitchord", category: "H
 
 /// Home (ports ui/screens/HomeScreen.kt and how MainActivity.kt places it on the Home tab).
 ///
-/// The header and optional sign-in banner precede Speed dial, Top Picks and the regular shelves.
+/// The header, optional sign-in banner and category chips precede the feed. Selecting a category
+/// replaces Speed dial, Top Picks and the regular shelves until the listener clears it.
 /// Recents keeps its own layout toggle. With no leading section, the first shelf uses large cards.
 /// More shelves load near the end, and pulling down refreshes in place.
 ///
@@ -21,7 +22,9 @@ struct HomeScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
-    @State private var feed = HomeFeedModel()
+    @State private var homeFeed = HomeFeedModel()
+    @State private var categoryFeed: HomeFeedModel?
+    @State private var categoryTask: Task<Void, Never>?
     @State private var topPicks = TopPicksModel()
     @State private var replayYear: ReplayYearModel?
     @State private var presentedReplayYear: PresentedReplayYear?
@@ -30,13 +33,15 @@ struct HomeScreen: View {
     @State private var onScreen: Set<String> = []
     @State private var contentWidth: CGFloat = UIScreen.main.bounds.width
 
-    private var showTopPicks: Bool { !settings.hideTopPicks }
+    private var feed: HomeFeedModel { categoryFeed ?? homeFeed }
+    private var showTopPicks: Bool { categoryFeed == nil && !settings.hideTopPicks }
     private var loadingRecents: Bool { !settings.hideRecents && feed.recentlyPlayedLoading }
 
     /// Promote the first eligible shelf without changing the feed, its snapshots or Recents.
     private var homeSections: (speedDial: HomeShelf?, remaining: [HomeShelf]) {
-        var shelves = feed.visibleShelves(hideRecents: settings.hideRecents, hideVideos: settings.hideHomeVideos)
-        guard settings.homeSpeedDial, let index = shelves.firstIndex(where: {
+        var shelves = feed.visibleShelves(hideRecents: categoryFeed == nil && settings.hideRecents,
+                                          hideVideos: settings.hideHomeVideos)
+        guard categoryFeed == nil, settings.homeSpeedDial, let index = shelves.firstIndex(where: {
             !$0.items.isEmpty && ShelfLocalization.isSpeedDialSource($0.title)
         }) else { return (nil, shelves) }
         let speedDial = shelves.remove(at: index)
@@ -44,15 +49,27 @@ struct HomeScreen: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            homeScroll
+                .onChange(of: categoryFeed?.category) { _, _ in
+                    proxy.scrollTo("home.top", anchor: .top)
+                }
+        }
+    }
+
+    private var homeScroll: some View {
         let state = feed.state
         let sections = homeSections
-        let showSpeedDial = sections.speedDial != nil || (settings.homeSpeedDial && feed.awaitingInitialHome)
-        ScrollView {
+        let showSpeedDial = sections.speedDial != nil || (categoryFeed == nil && settings.homeSpeedDial && feed.awaitingInitialHome)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                homeHeader
+                homeHeader.id("home.top")
                 if !model.accounts.isSignedIn {
                     SignInBanner { model.router.present(.googleSignIn) }
                         .padding(.bottom, 8)
+                }
+                if !settings.hideHomeChips, !homeFeed.chips.isEmpty {
+                    HomeChipRow(chips: homeFeed.chips, selected: categoryFeed?.category, onSelect: selectCategory)
                 }
                 if showSpeedDial {
                     SpeedDialShelf(shelf: sections.speedDial, width: contentWidth,
@@ -72,7 +89,7 @@ struct HomeScreen: View {
                             // behind it starts with ordinary shelves rather than a hero.
                             FeedSkeleton(firstIsHero: false, width: contentWidth)
                         } else {
-                            FeedSkeleton(firstIsHero: !showTopPicks && !showSpeedDial, width: contentWidth)
+                            FeedSkeleton(firstIsHero: categoryFeed == nil && !showTopPicks && !showSpeedDial, width: contentWidth)
                         }
                     }
                     .transition(.opacity)
@@ -97,8 +114,12 @@ struct HomeScreen: View {
             if width > 0 { contentWidth = width }
         }
         .refreshable {
+            if let categoryFeed {
+                await Task { await categoryFeed.loadCategory(model.repository) }.value
+                return
+            }
             topPicks.resetForRefresh()
-            await feed.refresh(model.repository, listener: model.accounts.listenerKey, signedIn: model.accounts.isSignedIn)
+            await homeFeed.refresh(model.repository, listener: model.accounts.listenerKey, signedIn: model.accounts.isSignedIn)
             refreshTopPicks()
         }
         .navigationTitle("")
@@ -128,13 +149,23 @@ struct HomeScreen: View {
         }
         .task(id: model.accounts.listenerKey) {
             // A different listener (sign-in, profile switch, sign-out) gets their own feed.
-            if !feed.isLoaded(for: model.accounts.listenerKey) {
+            if !homeFeed.isLoaded(for: model.accounts.listenerKey) {
+                selectCategory(nil)
                 reload()
             }
             refreshReplayBadge()
             refreshTopPicks()
         }
-        .onChange(of: feed.state.value?.count ?? 0) { _, _ in
+        .onChange(of: homeFeed.chips) { _, chips in
+            // A regular Home refresh can finish after the listener has picked a category.
+            if let selected = categoryFeed?.category, !chips.contains(selected) {
+                selectCategory(nil)
+            }
+        }
+        .onChange(of: settings.hideHomeChips, initial: true) { _, hidden in
+            if hidden, categoryFeed != nil { selectCategory(nil) }
+        }
+        .onChange(of: homeFeed.state.value?.count ?? 0) { _, _ in
             refreshTopPicks()
         }
         .onChange(of: showTopPicks) { _, visible in
@@ -226,7 +257,7 @@ struct HomeScreen: View {
         guard showTopPicks else { return }
         topPicks.loadIfNeeded(
             catalog: model.repository,
-            homeShelves: feed.state.value ?? [],
+            homeShelves: homeFeed.state.value ?? [],
             listener: model.accounts.listenerKey,
             signedIn: model.accounts.isSignedIn,
             stats: model.replayStats
@@ -234,8 +265,11 @@ struct HomeScreen: View {
     }
 
     private func shelfList(_ shelves: [HomeShelf], width: CGFloat, hasSpeedDial: Bool) -> some View {
-        let hasLeadShelf = hasSpeedDial || (showTopPicks && !(topPicks.picks?.isEmpty ?? true))
+        let hasLeadShelf = categoryFeed != nil || hasSpeedDial || (showTopPicks && !(topPicks.picks?.isEmpty ?? true))
         return LazyVStack(alignment: .leading, spacing: 0) {
+            if categoryFeed != nil, shelves.isEmpty, feed.continuation == nil {
+                BrowseMessage(message: L10n.homeChipEmpty)
+            }
             if loadingRecents {
                 RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: width)
             }
@@ -256,8 +290,15 @@ struct HomeScreen: View {
             if shelves.count <= 1 { moodShelf }
             if feed.loadingMore {
                 ShelfCardsSkeleton()
+            } else if let categoryFeed, categoryFeed.pageFailed {
+                Button(L10n.retry) {
+                    Task { await categoryFeed.loadMore(model.repository) }
+                }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
             }
         }
+        .id(categoryFeed?.category)
         .onChange(of: shelves.map(\.feedKey), initial: true) { _, _ in
             loadMoreIfNearEnd()
         }
@@ -277,7 +318,7 @@ struct HomeScreen: View {
 
     @ViewBuilder
     private var moodShelf: some View {
-        if !settings.hideHomeMoods {
+        if categoryFeed == nil && !settings.hideHomeMoods {
             FindYourMoodShelf(
                 onMoodTap: { mood, title in
                     openTopPick(TopPicksModel.moodStation(for: mood), title: title)
@@ -290,7 +331,7 @@ struct HomeScreen: View {
     @ViewBuilder
     private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat, hasLeadShelf: Bool) -> some View {
         let open: (ShelfItem) -> Void = { item in openItem(item, shelfTitle: shelf.title) }
-        if index == 0 && shelf.title.caseInsensitiveCompare(Self.recentsTitle) == .orderedSame {
+        if categoryFeed == nil && index == 0 && shelf.title.caseInsensitiveCompare(Self.recentsTitle) == .orderedSame {
             RecentShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
         } else if index == 0 && !loadingRecents && !hasLeadShelf {
             HeroShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
@@ -302,24 +343,44 @@ struct HomeScreen: View {
     /// The Recents shelf's title as the repository names it (HomeScreen.kt's `RECENTS_TITLE`).
     static let recentsTitle = "Recents"
 
+    private func selectCategory(_ chip: HomeChip?) {
+        categoryTask?.cancel()
+        categoryTask = nil
+        onScreen.removeAll()
+        guard let chip else {
+            categoryFeed = nil
+            return
+        }
+        let page = HomeFeedModel(category: chip)
+        categoryFeed = page
+        let catalog = model.repository
+        categoryTask = Task { await page.loadCategory(catalog) }
+    }
+
     private func reload() {
+        if let chip = categoryFeed?.category {
+            selectCategory(chip)
+            return
+        }
         let catalog = model.repository
         let listener = model.accounts.listenerKey
         let signedIn = model.accounts.isSignedIn
         onScreen.removeAll()
         // Unstructured, like Android's viewModelScope: leaving the tab mid-load must not cancel
         // the requests and strand the page on its skeleton.
-        Task { await feed.load(catalog, listener: listener, signedIn: signedIn) }
+        Task { await homeFeed.load(catalog, listener: listener, signedIn: signedIn) }
     }
 
     /// HomeScreen.kt's paging check: nothing in flight (a continuation page or a first-page
     /// request), a page left to ask for, and one of the last three shelves on screen.
     private func loadMoreIfNearEnd() {
-        guard !feed.loadingMore, !feed.refreshing, feed.continuation != nil else { return }
+        let page = feed
+        guard !page.loadingMore, !page.refreshing, page.continuation != nil else { return }
+        if page.category != nil && page.pageFailed { return }
         let shelves = homeSections.remaining
         guard shelves.isEmpty || shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
         let catalog = model.repository
-        Task { await feed.loadMore(catalog) }
+        Task { await page.loadMore(catalog) }
     }
 
     /// MainActivity's Home `onItemClick`: a song card starts a one-off from itself; any other card

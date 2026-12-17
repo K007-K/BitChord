@@ -422,6 +422,10 @@ public final class AppSettings {
         didSet { write(.homeSpeedDial, homeSpeedDial) }
     }
 
+    public var hideHomeChips = false {
+        didSet { write(.hideHomeChips, hideHomeChips) }
+    }
+
     public var hideRecents = false {
         didSet { write(.hideRecents, hideRecents) }
     }
@@ -1252,6 +1256,7 @@ public final class AppSettings {
         hideSongStatus = readBool(.hideSongStatus, default: false)
         hideTopPicks = readBool(.hideTopPicks, default: false)
         homeSpeedDial = readBool(.homeSpeedDial, default: false)
+        hideHomeChips = readBool(.hideHomeChips, default: false)
         hideRecents = readBool(.hideRecents, default: false)
         hideHomeVideos = readBool(.hideHomeVideos, default: false)
         hideHomeMoods = readBool(.hideHomeMoods, default: false)

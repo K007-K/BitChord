@@ -1,5 +1,6 @@
 import BitChordCore
 import Foundation
+import InnerTube
 import os
 
 private let homeFeedLog = Logger(subsystem: "com.music.bitchord", category: "HomeFeed")
@@ -14,6 +15,9 @@ private let homeFeedLog = Logger(subsystem: "com.music.bitchord", category: "Hom
 @MainActor
 @Observable
 final class HomeFeedModel {
+    /// A category has its own shelves and continuation. The main feed owns the chip row.
+    let category: HomeChip?
+    private(set) var chips: [HomeChip] = []
     private(set) var state: LoadState<[HomeShelf]> = .loading
     /// Recents or a supplement can arrive before the main request that supplies Speed dial.
     private(set) var awaitingInitialHome = true
@@ -55,8 +59,37 @@ final class HomeFeedModel {
         }
     }
 
-    init(supplementIds: [String] = BrowseCatalogDefaults.homeSupplementBrowseIds) {
+    init(category: HomeChip? = nil, supplementIds: [String] = BrowseCatalogDefaults.homeSupplementBrowseIds) {
+        self.category = category
         self.supplementIds = supplementIds
+    }
+
+    /// Refresh in place, retaining the last usable page if YouTube is temporarily unavailable.
+    func loadCategory(_ catalog: YTMusicRepository) async {
+        guard let category, !refreshing else { return }
+        generation += 1
+        let mine = generation
+        refreshing = true
+        pagingMore = false
+        pageFailed = false
+        if state.value == nil { state = .loading }
+        defer { refreshing = false }
+        do {
+            let page = try await catalog.home(category: category)
+            guard generation == mine, !Task.isCancelled else { return }
+            var titles = Set<String>()
+            let shelves = page.shelves.map(Self.dedupedItems).filter {
+                !$0.items.isEmpty && titles.insert($0.feedKey).inserted
+            }
+            if shelves.isEmpty, state.value?.isEmpty == false { return }
+            seenTitles = titles
+            continuation = shelves.isEmpty ? nil : page.continuation
+            state = .success(shelves)
+        } catch {
+            guard generation == mine, !Task.isCancelled else { return }
+            homeFeedLog.error("Home category failed: \(error.localizedDescription, privacy: .public)")
+            if state.value == nil { state = .error(BrowseErrorText.friendly(error)) }
+        }
     }
 
     /// Whether the feed was loaded for `listener` (nil = signed out).
@@ -73,6 +106,7 @@ final class HomeFeedModel {
         generation += 1
         let mine = generation
         loadedFor = .some(listener)
+        chips = []
         let snapshot = listener.flatMap { snapshots.removeValue(forKey: $0) }
         state = snapshot.map { LoadState.success($0) } ?? .loading
         awaitingInitialHome = snapshot == nil
@@ -95,6 +129,7 @@ final class HomeFeedModel {
                 do {
                     let feed = try await catalog.home()
                     guard self.generation == mine else { return }
+                    self.chips = feed.chips
                     self.continuation = feed.continuation
                     self.publish(feed.shelves)
                 } catch {
@@ -207,6 +242,7 @@ final class HomeFeedModel {
                 switch outcome {
                 case .core(.success(let feed)):
                     coreLanded = true
+                    if !feed.chips.isEmpty { chips = feed.chips }
                     continuation = feed.continuation
                     seenTitles.removeAll()
                     var rebuilt: [HomeShelf] = []
@@ -290,7 +326,7 @@ final class HomeFeedModel {
         }
         // A page with nothing new means the feed has looped back on itself rather than run dry
         // with a token still attached: treat it as exhausted so scrolling can't spin here.
-        continuation = added.isEmpty ? nil : feed.continuation
+        continuation = added.isEmpty || feed.continuation == token ? nil : feed.continuation
         if !added.isEmpty { state = .success((state.value ?? []) + added) }
     }
 
@@ -343,7 +379,7 @@ final class HomeFeedModel {
         let cleaned = Self.dedupedItems(shelf)
         guard !cleaned.items.isEmpty else { return nil }
         guard !seenTitles.contains(cleaned.feedKey) else { return nil }
-        if cleaned.feedKey != Self.recentsFeedKey {
+        if category == nil && cleaned.feedKey != Self.recentsFeedKey {
             let candidateKeys = Set(cleaned.items.map(Self.itemKey))
             let candidateTopic = Self.canonicalShelfTopic(cleaned.title)
             let overlapsExisting = existing.contains { prior in

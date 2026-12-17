@@ -666,6 +666,8 @@ enum L10n {
     static var hebrew: String { tr("hebrew") }
     /// Hi-Res Lossless
     static var hiResLossless: String { tr("hi_res_lossless") }
+    /// Hide Category Chips
+    static var hideHomeChips: String { tr("hide_home_chips") }
     /// Hide Find Your Mood
     static var hideHomeMoods: String { tr("hide_home_moods") }
     /// Hide videos from Home
@@ -740,6 +742,8 @@ enum L10n {
     static var historySignInRequired: String { tr("history_sign_in_required") }
     /// Home
     static var home: String { tr("home") }
+    /// Nothing here for this one right now.
+    static var homeChipEmpty: String { tr("home_chip_empty") }
     /// %1$d AM
     static func hourAm(_ a1: Int) -> String { String(format: tr("hour_am"), locale: LanguageBundle.locale, a1) }
     /// %1$d PM

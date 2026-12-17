@@ -184,14 +184,28 @@ public struct HomeShelf: Codable, Hashable, Sendable {
     }
 }
 
+/// A category offered by the current listener's YouTube Music Home feed.
+public struct HomeChip: Codable, Hashable, Sendable, Identifiable {
+    public let title: String
+    public let params: String
+    public var id: String { title }
+
+    public init(title: String, params: String) {
+        self.title = title
+        self.params = params
+    }
+}
+
 /// A page of the Home feed, plus the token for the next one (nil once exhausted).
 public struct HomeFeed: Codable, Hashable, Sendable {
     public var shelves: [HomeShelf]
     public var continuation: String?
+    public var chips: [HomeChip]
 
-    public init(shelves: [HomeShelf], continuation: String?) {
+    public init(shelves: [HomeShelf], continuation: String?, chips: [HomeChip] = []) {
         self.shelves = shelves
         self.continuation = continuation
+        self.chips = chips
     }
 }
 
