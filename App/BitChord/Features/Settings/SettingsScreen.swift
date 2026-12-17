@@ -489,6 +489,9 @@ struct SettingsScreen: View {
                               subtitle: L10n.animatedCoverArtSubtitle, isOn: $settings.animatedCanvas)
         case .animatedCoverCellular:
             SettingsSubToggleRow(title: L10n.animatedCoverCellular, isOn: $settings.canvasOverCellular)
+        case .disableArtistVideo:
+            SettingsToggleRow(symbol: "video.slash", title: L10n.disableArtistVideo,
+                              subtitle: L10n.disableArtistVideoSubtitle, titleLineLimit: 2, isOn: $settings.disableArtistVideo)
         case .artistSignatures:
             SettingsToggleRow(symbol: "signature", title: L10n.tr("artist_signatures"),
                               subtitle: L10n.tr("artist_signatures_subtitle"), isOn: $settings.signatureAPIEnabled)

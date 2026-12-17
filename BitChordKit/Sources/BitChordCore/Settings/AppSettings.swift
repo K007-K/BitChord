@@ -495,6 +495,10 @@ public final class AppSettings {
         didSet { write(.animatedCanvas, animatedCanvas) }
     }
 
+    public var disableArtistVideo: Bool = false {
+        didSet { write(.disableArtistVideo, disableArtistVideo) }
+    }
+
     /// Whether ``animatedCanvas`` may stream on a metered connection. Off by default: a clip loops
     /// for the whole track and every loop re-fetches it, which is how a reported 8 GB day happened.
     public var canvasOverCellular: Bool = false {
@@ -1251,6 +1255,7 @@ public final class AppSettings {
         liveActivityEnabled = readBool(.liveActivityEnabled, default: false)
 
         animatedCanvas = readBool(.animatedCanvas, default: true)
+        disableArtistVideo = readBool(.disableArtistVideo, default: false)
         signatureAPIEnabled = readBool(.signatureAPIEnabled, default: false)
         signatureAPIURL = readString(.signatureAPIURL) ?? ""
         canvasOverCellular = readBool(.canvasOverCellular, default: false)

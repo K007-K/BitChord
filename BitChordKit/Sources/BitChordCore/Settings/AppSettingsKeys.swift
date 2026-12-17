@@ -86,6 +86,7 @@ extension AppSettings {
 
         // Canvas
         case animatedCanvas = "animated_canvas"
+        case disableArtistVideo = "disable_artist_video"
         case signatureAPIEnabled = "signature_api_enabled"
         case signatureAPIURL = "signature_api_url"
         case canvasOverCellular = "canvas_over_cellular"

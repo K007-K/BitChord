@@ -380,6 +380,10 @@ enum L10n {
     static var directSourceStreamQueueOnlySubtitle: String { tr("direct_source_stream_queue_only_subtitle") }
     /// Start on a higher priority source; YouTube remains the fallback.
     static var directSourceStreamSubtitle: String { tr("direct_source_stream_subtitle") }
+    /// Disable artist’s looping video
+    static var disableArtistVideo: String { tr("disable_artist_video") }
+    /// Shows a still photo on artist pages and in Home Top Picks.
+    static var disableArtistVideoSubtitle: String { tr("disable_artist_video_subtitle") }
     /// Disable blend effects
     static var disableBlendEffects: String { tr("disable_blend_effects") }
     /// Keep player text, icons and dark menus neutral as artwork changes.

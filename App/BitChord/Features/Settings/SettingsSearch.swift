@@ -54,7 +54,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Appearance
     case theme, appFont, reduceAnimation, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
-         animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur,
+         animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Content Preferences
     case hideRecents, hideHomeVideos, hideTopPicks, hideHomeMoods, squareVideoThumbnails
@@ -249,6 +249,8 @@ enum SettingsCatalog {
                 row(.lyricsCanvasBlur, L10n.lyricsCanvasBlur, "lyrics", "canvas", "blur", "background", sub: true),
             ]
         }
+        appearance.append(row(.disableArtistVideo, L10n.disableArtistVideo, L10n.disableArtistVideoSubtitle,
+                              "artist", "video", "motion", "loop", "top picks"))
         appearance.append(row(.artistSignatures, L10n.tr("artist_signatures"), "autograph", L10n.tr("artist_signatures_url")))
         if v.artistSignatures {
             appearance.append(row(.signatureAPIURL, L10n.tr("artist_signatures_url"), L10n.tr("artist_signatures"), sub: true))

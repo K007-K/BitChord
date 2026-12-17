@@ -64,6 +64,7 @@ struct TopPicksShelf: View {
     @ViewBuilder
     private func pickRow(index: Int, pick: TopPick, cardWidth: CGFloat) -> some View {
         let text = cardText(for: pick)
+        let useStillPortrait = pick.kind == .featuredArtist && settings.disableArtistVideo
         TopPickCardView(
             pick: pick,
             eyebrow: text.eyebrow,
@@ -73,7 +74,7 @@ struct TopPicksShelf: View {
             animate: animateMotion,
             animateCanvas: index == 0 && animateMotion && canAnimateCanvas,
             pausedForScroll: pausedForScroll,
-            canvas: canvases[pick.id]
+            canvas: useStillPortrait ? nil : canvases[pick.id]
         )
         .heldContextTrigger(
             enabled: pick.kind == .latestRelease,
