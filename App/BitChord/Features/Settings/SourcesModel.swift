@@ -145,6 +145,17 @@ final class AddonEditorModel {
     var title: String { isNew ? L10n.addAddon : original.displayName }
     var canSubmit: Bool { !url.trimmingCharacters(in: .whitespaces).isEmpty && !busy }
 
+    func proxyChanged() {
+        status = nil
+        if !isNew { registry.reloadAddonRoutes() }
+    }
+
+    func discardUnusedProxy() {
+        guard isNew, original.kind == .addon, registry.config(original.id) == nil else { return }
+        do { try AddonProxyStore.shared.save(AddonProxy(mode: .inherit), for: original.id) }
+        catch { DebugLog.w("Sources", "Could not remove the draft proxy") }
+    }
+
     /// Runs the check; returns true when the source was stored.
     @discardableResult
     func run(save: Bool) async -> Bool {
@@ -154,7 +165,8 @@ final class AddonEditorModel {
         let editing = isNew ? nil : original
         let found: SourceConfig
         do {
-            found = try await registry.identify(url.trimmingCharacters(in: .whitespacesAndNewlines), editing: editing)
+            found = try await registry.identify(url.trimmingCharacters(in: .whitespacesAndNewlines),
+                                                editing: editing, newAddonID: original.id)
         } catch {
             statusIsGood = false
             let message = error.localizedDescription

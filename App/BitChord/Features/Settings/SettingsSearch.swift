@@ -275,7 +275,7 @@ enum SettingsCatalog {
                 row(.listenTogether, L10n.listenTogether, "jam", "party", "sync", "friends"),
             ]),
             SettingsGroupSpec(id: "audioQuality", header: L10n.audioQuality, rows: [
-                row(.source, L10n.source, L10n.sourcesSubtitle, "addon", "lossless"),
+                row(.source, L10n.source, L10n.sourcesSubtitle, L10n.tr("addon_proxy"), "addon", "lossless", "proxy", "http", "socks5"),
                 row(.onWifi, L10n.onWifi, "wi-fi", "streaming quality"),
                 row(.onMobileData, L10n.onMobileData, "cellular", "streaming quality"),
                 row(.dolbyAtmos, L10n.dolbyAtmos, "surround", "e-ac-3"),

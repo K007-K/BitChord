@@ -136,6 +136,10 @@ public final class SourceRegistry {
     public func remove(_ configId: String) {
         guard let target = configs.first(where: { $0.id == configId }), !Self.builtInKinds.contains(target.kind) else { return }
         publish(configs.filter { $0.id != configId })
+        if target.kind == .addon {
+            do { try AddonProxyStore.shared.save(AddonProxy(mode: .inherit), for: configId) }
+            catch { SourcesLog.w("Could not remove addon proxy settings") }
+        }
     }
 
     /// Turns one source on or off. YouTube silently ignores "off": a switch that can't honour its
@@ -176,13 +180,18 @@ public final class SourceRegistry {
         return tidied
     }
 
-    private func publish(_ next: [SourceConfig], persist: Bool = true) {
+    /// Discard health, search and stream answers obtained on the previous route.
+    public func reloadAddonRoutes() {
+        publish(configs, persist: false, reloadAddons: true)
+    }
+
+    private func publish(_ next: [SourceConfig], persist: Bool = true, reloadAddons: Bool = false) {
         configs = next
         // Rebuilt against the previous map so an untouched source keeps its warm instance.
         let previous = snapshot.value.instances
         var instances: [String: MusicSource] = [:]
         for config in next {
-            if let existing = previous[config.id], existing.config == config {
+            if !(reloadAddons && config.kind == .addon), let existing = previous[config.id], existing.config == config {
                 instances[config.id] = existing
             } else {
                 instances[config.id] = factory(config, environment)
@@ -206,14 +215,17 @@ public final class SourceRegistry {
     ///
     /// iOS difference (PORTING Q4): a module index is accepted only when editing a source that is
     /// already a custom module. Legacy configs keep running; new ones can't be added.
-    public nonisolated func identify(_ url: String, editing existing: SourceConfig? = nil) async throws -> SourceConfig {
+    public nonisolated func identify(_ url: String, editing existing: SourceConfig? = nil, newAddonID: String? = nil) async throws -> SourceConfig {
         let environment = environment
-        let detected = try await SourceFormats.identify(url, session: environment.session, atmosWanted: {
+        let id = existing?.id ?? newAddonID ?? UUID().uuidString.lowercased()
+        let isAddon = existing == nil || existing?.kind == .addon
+        let session = try isAddon ? AddonProxyStore.shared.session(for: id) ?? environment.session : environment.session
+        let detected = try await SourceFormats.identify(url, session: session, atmosWanted: {
             await environment.atmosWanted()
         })
         switch detected {
         case .addon(let manifest, let baseUrl):
-            var config = existing ?? SourceConfig(kind: .addon)
+            var config = existing ?? SourceConfig(id: id, kind: .addon)
             config.kind = .addon
             config.baseUrl = baseUrl
             config.label = manifest.displayName

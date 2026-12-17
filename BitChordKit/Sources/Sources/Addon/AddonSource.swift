@@ -37,7 +37,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         self.config = config
         sourceConfig = config
         self.environment = environment
-        client = AddonClient(baseUrl: config.baseUrl, session: environment.session, atmosWanted: {
+        client = AddonClient(baseUrl: config.baseUrl, session: environment.session, sourceID: config.id, atmosWanted: {
             await environment.atmosWanted()
         })
     }
@@ -233,7 +233,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             origin: .addon,
             mimeType: answer.mimeType?.nonBlank,
             format: format,
-            durationSeconds: duration
+            durationSeconds: duration,
+            sourceConfigId: configId
         )
 
         // Said out loud rather than left to be sniffed: an addon serving HLS from an extensionless
