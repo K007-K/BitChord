@@ -26,6 +26,7 @@ struct HomeScreen: View {
     @State private var categoryFeed: HomeFeedModel?
     @State private var categoryTask: Task<Void, Never>?
     @State private var topPicks = TopPicksModel()
+    @State private var homeMoods = TopPickMood.coreMoods.shuffled()
     @State private var replayYear: ReplayYearModel?
     @State private var presentedReplayYear: PresentedReplayYear?
     @State private var isScrolling = false
@@ -118,6 +119,12 @@ struct HomeScreen: View {
                 await Task { await categoryFeed.loadCategory(model.repository) }.value
                 return
             }
+            // Give each Home refresh a different leading card, even if the shuffle repeats it.
+            var nextMoods = homeMoods.shuffled()
+            if nextMoods.count > 1, nextMoods.first == homeMoods.first {
+                nextMoods.swapAt(0, 1)
+            }
+            homeMoods = nextMoods
             let listener = model.accounts.listenerKey
             await homeFeed.refresh(model.repository, listener: listener, signedIn: model.accounts.isSignedIn)
             if listener == model.accounts.listenerKey { refreshTopPicks(force: true) }
@@ -324,6 +331,7 @@ struct HomeScreen: View {
     private var moodShelf: some View {
         if categoryFeed == nil && !settings.hideHomeMoods {
             FindYourMoodShelf(
+                moods: homeMoods,
                 onMoodTap: { mood, title in
                     openTopPick(TopPicksModel.moodStation(for: mood), title: title)
                 },

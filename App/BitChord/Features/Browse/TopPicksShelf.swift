@@ -300,6 +300,7 @@ private struct TopPickCardView: View {
 
 /// Seven core Apple Music mood stations rendered after the lead Home shelf (`FindYourMoodShelf`).
 struct FindYourMoodShelf: View {
+    let moods: [TopPickMood]
     let onMoodTap: (TopPickMood, String) -> Void
     let onShowAll: () -> Void
 
@@ -319,7 +320,7 @@ struct FindYourMoodShelf: View {
             )
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: BrowseMetrics.cardSpacing) {
-                    ForEach(TopPickMood.coreMoods) { mood in
+                    ForEach(moods) { mood in
                         MoodTileCard(mood: mood, width: BrowseMetrics.shelfCardWidth) {
                             Haptics.shared.play(.tap)
                             onMoodTap(mood, BrowseStrings.moodTitle(mood))
@@ -329,6 +330,7 @@ struct FindYourMoodShelf: View {
                 .padding(.horizontal, BrowseMetrics.gutter)
             }
             .scrollClipDisabled()
+            .id(moods) // Start at the leading edge whenever Home shuffles this row.
         }
         .padding(.bottom, BrowseMetrics.shelfBottom)
     }
