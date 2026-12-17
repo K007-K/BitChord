@@ -118,9 +118,9 @@ struct HomeScreen: View {
                 await Task { await categoryFeed.loadCategory(model.repository) }.value
                 return
             }
-            topPicks.resetForRefresh()
-            await homeFeed.refresh(model.repository, listener: model.accounts.listenerKey, signedIn: model.accounts.isSignedIn)
-            refreshTopPicks()
+            let listener = model.accounts.listenerKey
+            await homeFeed.refresh(model.repository, listener: listener, signedIn: model.accounts.isSignedIn)
+            if listener == model.accounts.listenerKey { refreshTopPicks(force: true) }
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -172,7 +172,10 @@ struct HomeScreen: View {
             if visible { refreshTopPicks() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { refreshReplayBadge() }
+            if phase == .active {
+                refreshReplayBadge()
+                refreshTopPicks()
+            }
         }
         .fullScreenCover(item: $presentedReplayYear) { presented in
             ReplayYearStories(year: presented.model) {
@@ -253,14 +256,15 @@ struct HomeScreen: View {
         }
     }
 
-    private func refreshTopPicks() {
+    private func refreshTopPicks(force: Bool = false) {
         guard showTopPicks else { return }
         topPicks.loadIfNeeded(
             catalog: model.repository,
             homeShelves: homeFeed.state.value ?? [],
             listener: model.accounts.listenerKey,
             signedIn: model.accounts.isSignedIn,
-            stats: model.replayStats
+            stats: model.replayStats,
+            force: force
         )
     }
 
