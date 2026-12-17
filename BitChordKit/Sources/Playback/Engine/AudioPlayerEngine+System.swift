@@ -102,18 +102,24 @@ extension AudioPlayerEngine {
         switch event {
         case .interruptionBegan:
             // The system has already silenced us; remember whether to come back.
+            canResumeOnBluetooth = false
             resumeAfterInterruption = playWhenReady
             if playWhenReady { pausePlayback() }
         case .interruptionEnded(let shouldResume):
             if shouldResume, resumeAfterInterruption { play() }
             resumeAfterInterruption = false
         case .outputDeviceUnavailable:
-            // Headphones out: pause, and don't come back on our own.
+            // A disconnect must never turn a prior manual pause into a resumable one.
             resumeAfterInterruption = false
             if playWhenReady {
                 PlaybackLog.info("output went away; pausing", about: currentItem?.trackID)
                 pausePlayback()
+                canResumeOnBluetooth = true
             }
+        case .bluetoothOutputConnected:
+            guard canResumeOnBluetooth, currentItem != nil, !playWhenReady, !isPlaying,
+                  !hasEnded, lastError == nil, shouldResumeOnBluetooth?() == true else { return }
+            play()
         case .mediaServicesReset:
             PlaybackLog.warning("media services were reset; rebuilding the players", about: currentItem?.trackID)
             recovery.mediaServicesCameBack()

@@ -169,6 +169,11 @@ public final class AppSettings {
         didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
     }
 
+    /// Allow a newly connected Bluetooth output to resume a paused queue.
+    public var bluetoothAutoPlay: Bool = false {
+        didSet { write(.bluetoothAutoPlay, bluetoothAutoPlay) }
+    }
+
     /// Level every track to the same loudness using YouTube's per-track loudness figure
     /// (``ResolvedStream/loudnessDb``). On by default: a queue drawn from several sources spans
     /// mastering eras fifteen decibels apart. It is still a gain, so the audio pipeline readout
@@ -1197,6 +1202,7 @@ public final class AppSettings {
         skipSilence = readBool(.skipSilence, default: false)
         hapticFeedbackEnabled = readBool(.hapticFeedbackEnabled, default: true)
         sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
+        bluetoothAutoPlay = readBool(.bluetoothAutoPlay, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         loudnessOffOnSpeaker = readBool(.loudnessOffOnSpeaker, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)

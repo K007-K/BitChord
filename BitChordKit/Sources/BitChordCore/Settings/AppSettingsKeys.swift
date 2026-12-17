@@ -27,6 +27,7 @@ extension AppSettings {
         case skipSilence = "skip_silence"
         case hapticFeedbackEnabled = "haptic_feedback_enabled"
         case sleepTimerFadeOut = "sleep_timer_fade_out"
+        case bluetoothAutoPlay = "auto_play_on_bluetooth_connection"
         case loudnessNormalization = "loudness_normalization"
         case loudnessOffOnSpeaker = "loudness_off_on_speaker"
         case dolbyAtmos = "dolby_atmos"

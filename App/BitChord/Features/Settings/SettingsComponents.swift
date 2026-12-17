@@ -43,8 +43,9 @@ enum SettingsMetrics {
     static let textInset: CGFloat = iconSize + iconGap
 }
 
-/// The row glyph: an SF Symbol in the label colour, the Material rounded icon's stand-in.
+/// A settings row glyph in the label colour.
 struct SettingsIcon: View {
+    static let bluetoothBroadcast = "bc_bluetooth_broadcast"
     let symbol: String
     // Scaled with the text beside it, so a glyph doesn't shrink to a speck next to an
     // accessibility-size title.
@@ -52,11 +53,32 @@ struct SettingsIcon: View {
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = SettingsMetrics.iconSize
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: glyph, weight: .regular))
-            .foregroundStyle(.primary)
-            .frame(width: box, height: box)
-            .accessibilityHidden(true)
+        Group {
+            if symbol == Self.bluetoothBroadcast {
+                // Match Android's BluetoothBroadcast glyph on its 24-point grid.
+                Path { path in
+                    path.move(to: CGPoint(x: 7, y: 8))
+                    path.addLine(to: CGPoint(x: 17, y: 16))
+                    path.addLine(to: CGPoint(x: 12, y: 21))
+                    path.addLine(to: CGPoint(x: 12, y: 3))
+                    path.addLine(to: CGPoint(x: 17, y: 8))
+                    path.addLine(to: CGPoint(x: 7, y: 16))
+                    path.move(to: CGPoint(x: 4, y: 8))
+                    path.addCurve(to: CGPoint(x: 4, y: 16), control1: CGPoint(x: 1.2, y: 10), control2: CGPoint(x: 1.2, y: 14))
+                    path.move(to: CGPoint(x: 20, y: 8))
+                    path.addCurve(to: CGPoint(x: 20, y: 16), control1: CGPoint(x: 22.8, y: 10), control2: CGPoint(x: 22.8, y: 14))
+                }
+                .stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                .frame(width: 24, height: 24)
+                .scaleEffect(box / 24)
+            } else {
+                Image(systemName: symbol)
+                    .font(.system(size: glyph, weight: .regular))
+            }
+        }
+        .foregroundStyle(.primary)
+        .frame(width: box, height: box)
+        .accessibilityHidden(true)
     }
 }
 

@@ -397,6 +397,9 @@ struct SettingsScreen: View {
         case .sleepTimerFadeOut:
             SettingsToggleRow(symbol: AppSymbol.sleepTimer, title: L10n.sleepTimerFadeOut,
                               subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)
+        case .bluetoothAutoPlay:
+            SettingsToggleRow(symbol: SettingsIcon.bluetoothBroadcast, title: L10n.bluetoothAutoPlay,
+                              subtitle: L10n.bluetoothAutoPlaySubtitle, titleLineLimit: 2, isOn: $settings.bluetoothAutoPlay)
         case .spatialAudio:
             // Held off for the length of an Atmos track (the object mix is spatialized already);
             // said on the row because the switch stays where the listener left it.

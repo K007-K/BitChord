@@ -168,6 +168,10 @@ enum L10n {
     static var autoLoginSubtitle: String { tr("auto_login_subtitle") }
     /// Sign in to YouTube on your phone
     static var autoLoginTitle: String { tr("auto_login_title") }
+    /// Auto-play on Bluetooth connection
+    static var bluetoothAutoPlay: String { tr("auto_play_on_bluetooth_connection") }
+    /// Resumes playback when Bluetooth headphones or a speaker connect, unless you paused it yourself
+    static var bluetoothAutoPlaySubtitle: String { tr("auto_play_on_bluetooth_connection_subtitle") }
     /// Quick picks
     static var autoQuickPicks: String { tr("auto_quick_picks") }
     /// Recent
