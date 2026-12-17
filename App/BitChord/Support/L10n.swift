@@ -350,6 +350,8 @@ enum L10n {
     static var customizeCard: String { tr("customize_card") }
     /// Status, wording and both buttons
     static var customizeCardSubtitle: String { tr("customize_card_subtitle") }
+    static var customizeHome: String { tr("customize_home") }
+    static var customizeHomeSubtitle: String { tr("customize_home_subtitle") }
     /// Dark
     static var dark: String { tr("dark") }
     /// Data-Saver

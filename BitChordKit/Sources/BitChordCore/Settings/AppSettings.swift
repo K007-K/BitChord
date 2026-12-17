@@ -412,6 +412,18 @@ public final class AppSettings {
         didSet { write(.hideSongStatus, hideSongStatus) }
     }
 
+    public var homeLayout = HomeLayout() {
+        didSet {
+            guard !isLoading else { return }
+            do {
+                let data = try JSONEncoder().encode(homeLayout)
+                write(.homeLayout, String(decoding: data, as: UTF8.self))
+            } catch {
+                appSettingsLog.error("Could not save Home layout: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     /// Hides the personalized "Top Picks for You" shelf on Home.
     public var hideTopPicks: Bool = false {
         didSet { write(.hideTopPicks, hideTopPicks) }
@@ -1254,6 +1266,13 @@ public final class AppSettings {
         hideStatusBarInPlayer = readBool(.hideStatusBarInPlayer, default: false)
         showQueueHistory = readBool(.showQueueHistory, default: false)
         hideSongStatus = readBool(.hideSongStatus, default: false)
+        do {
+            let json = readString(.homeLayout) ?? "{}"
+            homeLayout = try JSONDecoder().decode(HomeLayout.self, from: Data(json.utf8))
+        } catch {
+            appSettingsLog.error("Could not read Home layout: \(error.localizedDescription, privacy: .public)")
+            homeLayout = HomeLayout()
+        }
         hideTopPicks = readBool(.hideTopPicks, default: false)
         homeSpeedDial = readBool(.homeSpeedDial, default: false)
         hideHomeChips = readBool(.hideHomeChips, default: false)

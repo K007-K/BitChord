@@ -65,6 +65,8 @@ final class AppModel {
     // MARK: Core state
 
     let settings: AppSettings
+    // Home and its layout editor use the same fetched shelves.
+    private(set) var homeFeed = HomeFeedModel()
     let appUsage = AppUsageReporter()
     let likeState: LikeState
     let searchHistory: SearchHistory
@@ -866,6 +868,7 @@ final class AppModel {
     /// Changes the in-app language (nil follows the system) and rebuilds the UI in it.
     func setLanguage(_ code: String?) {
         LanguageBundle.override = code
+        homeFeed = HomeFeedModel()
         languageRevision += 1
     }
 

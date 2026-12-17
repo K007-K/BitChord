@@ -22,7 +22,6 @@ struct HomeScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
-    @State private var homeFeed = HomeFeedModel()
     @State private var categoryFeed: HomeFeedModel?
     @State private var categoryTask: Task<Void, Never>?
     @State private var topPicks = TopPicksModel()
@@ -34,19 +33,13 @@ struct HomeScreen: View {
     @State private var onScreen: Set<String> = []
     @State private var contentWidth: CGFloat = UIScreen.main.bounds.width
 
+    private var homeFeed: HomeFeedModel { model.homeFeed }
     private var feed: HomeFeedModel { categoryFeed ?? homeFeed }
-    private var showTopPicks: Bool { categoryFeed == nil && !settings.hideTopPicks }
-    private var loadingRecents: Bool { !settings.hideRecents && feed.recentlyPlayedLoading }
-
-    /// Promote the first eligible shelf without changing the feed, its snapshots or Recents.
-    private var homeSections: (speedDial: HomeShelf?, remaining: [HomeShelf]) {
-        var shelves = feed.visibleShelves(hideRecents: categoryFeed == nil && settings.hideRecents,
-                                          hideVideos: settings.hideHomeVideos)
-        guard categoryFeed == nil, settings.homeSpeedDial, let index = shelves.firstIndex(where: {
-            !$0.items.isEmpty && ShelfLocalization.isSpeedDialSource($0.title)
-        }) else { return (nil, shelves) }
-        let speedDial = shelves.remove(at: index)
-        return (speedDial, shelves)
+    private var showTopPicks: Bool {
+        categoryFeed == nil && !settings.hideTopPicks && settings.homeLayout.isVisible(HomeLayout.topPicks)
+    }
+    private var loadingRecents: Bool {
+        !settings.hideRecents && settings.homeLayout.isVisible(HomeLayout.recents) && feed.recentlyPlayedLoading
     }
 
     var body: some View {
@@ -60,8 +53,10 @@ struct HomeScreen: View {
 
     private var homeScroll: some View {
         let state = feed.state
-        let sections = homeSections
-        let showSpeedDial = sections.speedDial != nil || (categoryFeed == nil && settings.homeSpeedDial && feed.awaitingInitialHome)
+        let sections = HomeFeedSections(feed: feed, settings: settings)
+        let defaultOrder = settings.homeLayout.sections.isEmpty
+        let dialLoading = defaultOrder && categoryFeed == nil && settings.homeSpeedDial &&
+            feed.awaitingInitialHome && sections.speedDialKey == nil
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 homeHeader.id("home.top")
@@ -72,11 +67,11 @@ struct HomeScreen: View {
                 if !settings.hideHomeChips, !homeFeed.chips.isEmpty {
                     HomeChipRow(chips: homeFeed.chips, selected: categoryFeed?.category, onSelect: selectCategory)
                 }
-                if showSpeedDial {
-                    SpeedDialShelf(shelf: sections.speedDial, width: contentWidth,
+                if dialLoading {
+                    SpeedDialShelf(shelf: nil, width: contentWidth,
                                    onOpen: { openItem($0, shelfTitle: L10n.speedDial) }, onMenu: openMenu)
                 }
-                topPicksSection
+                if state.value == nil, defaultOrder || state.errorMessage != nil { topPicksSection }
                 // Each state gets a container of its own. The shell's version switched states
                 // inside one LazyVStack, skeletons as `ForEach(0..<4, id: \.self)` and shelves as
                 // `ForEach(…, id: \.offset)`: the same ids, so the lazy stack kept the skeleton
@@ -84,13 +79,13 @@ struct HomeScreen: View {
                 switch state {
                 case .loading:
                     VStack(alignment: .leading, spacing: 0) {
-                        if loadingRecents {
+                        if defaultOrder && loadingRecents {
                             RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: contentWidth)
                             // Recents owns the leading layout while it loads, so the feed
                             // behind it starts with ordinary shelves rather than a hero.
                             FeedSkeleton(firstIsHero: false, width: contentWidth)
                         } else {
-                            FeedSkeleton(firstIsHero: categoryFeed == nil && !showTopPicks && !showSpeedDial, width: contentWidth)
+                            FeedSkeleton(firstIsHero: categoryFeed == nil && !showTopPicks && !dialLoading, width: contentWidth)
                         }
                     }
                     .transition(.opacity)
@@ -103,7 +98,7 @@ struct HomeScreen: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("home.offlineBackup")
                 case .success:
-                    shelfList(sections.remaining, width: contentWidth, hasSpeedDial: showSpeedDial)
+                    shelfList(sections, width: contentWidth)
                 }
             }
             .frame(width: contentWidth, alignment: .leading)
@@ -275,30 +270,34 @@ struct HomeScreen: View {
         )
     }
 
-    private func shelfList(_ shelves: [HomeShelf], width: CGFloat, hasSpeedDial: Bool) -> some View {
-        let hasLeadShelf = categoryFeed != nil || hasSpeedDial || (showTopPicks && !(topPicks.picks?.isEmpty ?? true))
+    private func shelfList(_ sections: HomeFeedSections, width: CGFloat) -> some View {
+        let shelves = sections.shelves
+        let rows = sections.rows.filter {
+            $0.key != HomeLayout.topPicks || topPicks.loading || !(topPicks.picks?.isEmpty ?? true)
+        }
         return LazyVStack(alignment: .leading, spacing: 0) {
             if categoryFeed != nil, shelves.isEmpty, feed.continuation == nil {
                 BrowseMessage(message: L10n.homeChipEmpty)
             }
-            if loadingRecents {
-                RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: width)
+            ForEach(rows) { row in
+                if row.key == HomeLayout.topPicks {
+                    topPicksSection
+                } else if row.key == HomeLayout.moods {
+                    moodShelf
+                } else if let index = sections.shelfIndices[row.key] {
+                    let shelf = shelves[index]
+                    shelfView(shelf, width: width, first: row.key == rows.first?.key,
+                              speedDial: row.key == sections.speedDialKey)
+                        .onAppear {
+                            onScreen.insert(shelf.feedKey)
+                            loadMoreIfNearEnd()
+                        }
+                        .onDisappear { onScreen.remove(shelf.feedKey) }
+                        .prefetchingShelfCovers(after: index, in: shelves)
+                } else if row.key == HomeLayout.recents && loadingRecents {
+                    RecentsSkeleton(listLayout: settings.homeRecentsViewType == .list, width: width)
+                }
             }
-            // Keyed by position and title, like HomeScreen.kt's `shelf.title + index`.
-            ForEach(Array(shelves.enumerated()), id: \.element.feedKey) { index, shelf in
-                if index == 1 { moodShelf }
-                shelfView(index: index, shelf: shelf, width: width, hasLeadShelf: hasLeadShelf)
-                    .onAppear {
-                        onScreen.insert(shelf.feedKey)
-                        // Re-checked for every shelf that comes into view rather than on the edge
-                        // of "the tail is visible": a page that appends a shelf or two leaves the
-                        // list still near its end, and must ask again (HomeScreen.kt).
-                        loadMoreIfNearEnd()
-                    }
-                    .onDisappear { onScreen.remove(shelf.feedKey) }
-                    .prefetchingShelfCovers(after: index, in: shelves)
-            }
-            if shelves.count <= 1 { moodShelf }
             if feed.loadingMore {
                 ShelfCardsSkeleton()
             } else if let categoryFeed, categoryFeed.pageFailed {
@@ -341,19 +340,19 @@ struct HomeScreen: View {
     }
 
     @ViewBuilder
-    private func shelfView(index: Int, shelf: HomeShelf, width: CGFloat, hasLeadShelf: Bool) -> some View {
+    private func shelfView(_ shelf: HomeShelf, width: CGFloat, first: Bool, speedDial: Bool) -> some View {
         let open: (ShelfItem) -> Void = { item in openItem(item, shelfTitle: shelf.title) }
-        if categoryFeed == nil && index == 0 && shelf.title.caseInsensitiveCompare(Self.recentsTitle) == .orderedSame {
+        if speedDial {
+            SpeedDialShelf(shelf: shelf, width: width,
+                           onOpen: { openItem($0, shelfTitle: L10n.speedDial) }, onMenu: openMenu)
+        } else if categoryFeed == nil && HomeLayout.shelfKey(shelf.title) == HomeLayout.recents {
             RecentShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
-        } else if index == 0 && !loadingRecents && !hasLeadShelf {
+        } else if first && categoryFeed == nil {
             HeroShelf(shelf: shelf, width: width, onOpen: open, onMenu: openMenu)
         } else {
             HomeShelfRow(shelf: shelf, onOpen: open, onMenu: openMenu)
         }
     }
-
-    /// The Recents shelf's title as the repository names it (HomeScreen.kt's `RECENTS_TITLE`).
-    static let recentsTitle = "Recents"
 
     private func selectCategory(_ chip: HomeChip?) {
         categoryTask?.cancel()
@@ -389,7 +388,7 @@ struct HomeScreen: View {
         let page = feed
         guard !page.loadingMore, !page.refreshing, page.continuation != nil else { return }
         if page.category != nil && page.pageFailed { return }
-        let shelves = homeSections.remaining
+        let shelves = HomeFeedSections(feed: page, settings: settings).shelves
         guard shelves.isEmpty || shelves.suffix(3).contains(where: { onScreen.contains($0.feedKey) }) else { return }
         let catalog = model.repository
         Task { await page.loadMore(catalog) }

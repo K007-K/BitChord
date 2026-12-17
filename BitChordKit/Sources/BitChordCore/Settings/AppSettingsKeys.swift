@@ -74,6 +74,7 @@ extension AppSettings {
         case showQueueHistory = "show_queue_history"
         case hideSongStatus = "hide_song_status"
         case hideTopPicks = "hide_top_picks"
+        case homeLayout = "home_layout"
         case homeSpeedDial = "home_speed_dial"
         case hideHomeChips = "hide_home_chips"
         case hideRecents = "hide_recents"
@@ -198,7 +199,7 @@ extension AppSettings {
                  .lyricsSourceOrder, .localMusicSort, .downloadedMusicSort, .localMusicOrder,
                  .downloadedMusicOrder, .cachedMusicSort, .cachedMusicOrder, .cachedMusicViewType, .librarySort,
                  .detailSongSorts, .localMusicViewType, .downloadedMusicViewType,
-                 .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
+                 .homeLayout, .homeRecentsViewType, .pinnedPlaylists, .syncedPlaylistIds, .searchHistory,
                  .searchVideoIDs, .addonSearchHistory, .webdavUrl, .signatureAPIURL,
                  .webdavUsername, .smbHost, .smbShare, .smbBasePath, .smbUsername, .lastfmUsername,
                  .lastfmEndpoint, .discordUsername, .discordName, .discordAvatar, .discordStatus,

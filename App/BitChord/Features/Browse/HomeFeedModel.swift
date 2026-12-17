@@ -422,3 +422,91 @@ final class HomeFeedModel {
         return "t:\(item.title.lowercased())|\(item.subtitle.lowercased())"
     }
 }
+
+/// The editor and Home share the same shelf identities, localized titles and natural order.
+@MainActor
+struct HomeFeedSections {
+    let rows: [HomeLayout.Section]
+    let speedDialKey: String?
+    let shelves: [HomeShelf]
+    let shelfIndices: [String: Int]
+
+    init(feed: HomeFeedModel, settings: AppSettings, editing: Bool = false) {
+        let isHome = feed.category == nil
+        let layout = isHome ? settings.homeLayout : HomeLayout()
+        let source = feed.visibleShelves(hideRecents: isHome && !editing && settings.hideRecents,
+                                         hideVideos: settings.hideHomeVideos)
+        let dial = isHome && settings.homeSpeedDial ? source.first {
+            !$0.items.isEmpty && ShelfLocalization.isSpeedDialSource($0.title)
+        } : nil
+        let dialKey = dial.map { HomeLayout.shelfKey($0.title) }
+        speedDialKey = dialKey
+
+        var byKey: [String: HomeShelf] = [:]
+        var natural: [HomeLayout.Section] = []
+        for shelf in source {
+            let key = HomeLayout.shelfKey(shelf.title)
+            guard byKey[key] == nil else { continue }
+            byKey[key] = shelf
+            let title = editing ? ShelfLocalization.title(shelf.title) : shelf.title
+            natural.append(.init(key: key, title: title))
+        }
+
+        if isHome {
+            if let dialKey { natural.removeAll { $0.key == dialKey } }
+            if byKey[HomeLayout.recents] == nil, feed.recentlyPlayedLoading {
+                natural.insert(.init(key: HomeLayout.recents, title: L10n.shelfRecents), at: 0)
+            }
+            // Place moods after the first available shelf. A missing Recents row cannot move it.
+            let first = natural.firstIndex { $0.key != HomeLayout.recents || !settings.hideRecents }
+            let moodIndex = first.map { $0 + 1 } ?? natural.count
+            natural.insert(.init(key: HomeLayout.moods, title: BrowseStrings.findYourMood), at: moodIndex)
+            natural.insert(.init(key: HomeLayout.topPicks, title: BrowseStrings.topPicksForYou), at: 0)
+            if let dialKey { natural.insert(.init(key: dialKey, title: L10n.speedDial), at: 0) }
+        }
+        var ordered = layout.arranged(natural, editing: editing)
+        if isHome {
+            if !editing { ordered.removeAll { settings.homeSectionHiddenBySwitch($0.key) } }
+            // A newly enabled Speed dial leads unless the listener already positioned that shelf.
+            if let dialKey, !layout.sections.contains(where: { $0.key == dialKey }),
+               let index = ordered.firstIndex(where: { $0.key == dialKey }), index > 0 {
+                ordered.insert(ordered.remove(at: index), at: 0)
+            }
+        }
+        rows = ordered
+        var indices: [String: Int] = [:]
+        var displayed: [HomeShelf] = []
+        for row in ordered {
+            if let shelf = byKey[row.key] {
+                indices[row.key] = displayed.count
+                displayed.append(shelf)
+            }
+        }
+        shelfIndices = indices
+        shelves = displayed
+    }
+}
+
+extension AppSettings {
+    /// The original Content Preferences switches remain in force when restoring the default order.
+    func homeSectionHiddenBySwitch(_ key: String) -> Bool {
+        switch key {
+        case HomeLayout.topPicks: hideTopPicks
+        case HomeLayout.recents: hideRecents
+        case HomeLayout.moods: hideHomeMoods
+        default: false
+        }
+    }
+
+    func showHomeSection(_ key: String) {
+        switch key {
+        case HomeLayout.topPicks: hideTopPicks = false
+        case HomeLayout.recents: hideRecents = false
+        case HomeLayout.moods: hideHomeMoods = false
+        default: break
+        }
+        if let index = homeLayout.sections.firstIndex(where: { $0.key == key && !$0.visible }) {
+            homeLayout.sections[index].visible = true
+        }
+    }
+}

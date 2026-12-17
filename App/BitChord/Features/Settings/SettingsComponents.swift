@@ -648,3 +648,93 @@ struct SignatureAPIEditor: View {
         request == nil && !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
+
+/// A live editor for the main Home feed. Changes are saved as each switch or drag completes.
+struct HomeLayoutSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let sections = HomeFeedSections(feed: app.homeFeed, settings: settings, editing: true)
+        let rows = sections.rows
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(rows) { row in
+                        Toggle(isOn: Binding(
+                            get: { row.visible && !settings.homeSectionHiddenBySwitch(row.key) },
+                            set: { visible in
+                                var updated = rows
+                                guard let index = updated.firstIndex(where: { $0.key == row.key }) else { return }
+                                updated[index].visible = visible
+                                settings.homeLayout = HomeLayout(sections: updated)
+                                if visible { settings.showHomeSection(row.key) }
+                            }
+                        )) {
+                            Label(row.title, systemImage: symbol(for: row.key, dial: sections.speedDialKey))
+                                .lineLimit(2)
+                        }
+                        .toggleStyle(.switch)
+                        .frame(minHeight: 44)
+                        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 12))
+                        .listRowBackground(Color.primary.opacity(0.06))
+                    }
+                    .onMove { offsets, destination in
+                        var updated = rows
+                        updated.move(fromOffsets: offsets, toOffset: destination)
+                        settings.homeLayout = HomeLayout(sections: updated)
+                    }
+                } header: {
+                    Text(L10n.customizeHomeSubtitle)
+                        .font(.subheadline)
+                        .textCase(nil)
+                        .padding(.bottom, 6)
+                }
+                Section {
+                    Button {
+                        settings.homeLayout = HomeLayout()
+                    } label: {
+                        Label(L10n.resetToDefault, systemImage: "arrow.counterclockwise")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(settings.homeLayout.sections.isEmpty)
+                    .foregroundStyle(settings.homeLayout.sections.isEmpty ? Color.secondary : Color.primary)
+                    .listRowBackground(Color.primary.opacity(0.06))
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .scrollContentBackground(.hidden)
+            .navigationTitle(L10n.customizeHome)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.done) { dismiss() }
+                }
+            }
+        }
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(26)
+        .presentationBackground {
+            if colorScheme == .dark {
+                PlayerSheetGlassBackdrop()
+            } else if reduceTransparency || settings.reduceDynamicBlur {
+                Color(.systemBackground)
+            } else {
+                Rectangle().fill(.thinMaterial)
+            }
+        }
+    }
+
+    private func symbol(for key: String, dial: String?) -> String {
+        if key == dial { return "square.grid.3x3.fill" }
+        switch key {
+        case HomeLayout.topPicks: return "sparkles.rectangle.stack"
+        case HomeLayout.recents: return "clock.arrow.circlepath"
+        case HomeLayout.moods: return "face.smiling"
+        default: return "music.note.list"
+        }
+    }
+}
