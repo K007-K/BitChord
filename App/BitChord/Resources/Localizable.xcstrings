@@ -2372,6 +2372,208 @@
         }
       }
     },
+    "addon_https_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Add-ons erfordern HTTPS. HTTP ist nur auf diesem Gerät oder im lokalen Netzwerk erlaubt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use HTTPS for public addons. HTTP is only allowed on this device or your local network."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa HTTPS para los complementos públicos. HTTP solo se permite en este dispositivo o en tu red local."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez HTTPS pour les extensions publiques. HTTP est réservé à cet appareil et à votre réseau local."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לתוספים ציבוריים יש להשתמש ב־HTTPS. השימוש ב־HTTP מותר רק במכשיר הזה או ברשת המקומית."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सार्वजनिक ऐडऑन के लिए HTTPS इस्तेमाल करें। HTTP सिर्फ़ इस डिवाइस या आपके स्थानीय नेटवर्क पर काम करता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan HTTPS untuk addon publik. HTTP hanya diizinkan di perangkat ini atau jaringan lokal Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa HTTPS per i componenti aggiuntivi pubblici. HTTP è consentito solo su questo dispositivo o nella rete locale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開アドオンには HTTPS を使用してください。HTTP はこの端末またはローカルネットワークでのみ使用できます。"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publiczne dodatki wymagają HTTPS. HTTP działa tylko na tym urządzeniu lub w sieci lokalnej."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use HTTPS para extensões públicas. HTTP só é permitido neste dispositivo ou na sua rede local."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для публичных дополнений используйте HTTPS. HTTP разрешён только на этом устройстве или в локальной сети."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้ HTTPS สำหรับส่วนเสริมสาธารณะ อนุญาตให้ใช้ HTTP เฉพาะในอุปกรณ์นี้หรือเครือข่ายท้องถิ่นของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herkese açık eklentiler için HTTPS kullanın. HTTP yalnızca bu cihazda veya yerel ağınızda kullanılabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng HTTPS cho tiện ích công khai. HTTP chỉ được phép trên thiết bị này hoặc mạng cục bộ của bạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公共插件请使用 HTTPS。仅允许在本机或局域网内使用 HTTP。"
+          }
+        }
+      }
+    },
+    "addon_invalid_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine gültige HTTP- oder HTTPS-Adresse für das Add-on ein."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid HTTP or HTTPS addon address."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduce una dirección HTTP o HTTPS válida para el complemento."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez une adresse HTTP ou HTTPS valide pour l’extension."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש להזין כתובת HTTP או HTTPS תקינה לתוסף."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऐडऑन का मान्य HTTP या HTTPS पता डालें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masukkan alamat HTTP atau HTTPS addon yang valid."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci un indirizzo HTTP o HTTPS valido per il componente aggiuntivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドオンの有効な HTTP または HTTPS アドレスを入力してください。"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz prawidłowy adres HTTP lub HTTPS dodatku."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insira um endereço HTTP ou HTTPS válido para a extensão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите действительный HTTP- или HTTPS-адрес дополнения."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ป้อนที่อยู่ HTTP หรือ HTTPS ที่ถูกต้องของส่วนเสริม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geçerli bir HTTP veya HTTPS eklenti adresi girin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập địa chỉ HTTP hoặc HTTPS hợp lệ của tiện ích."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的 HTTP 或 HTTPS 插件地址。"
+          }
+        }
+      }
+    },
     "addon_proxy": {
       "extractionState": "manual",
       "localizations": {
@@ -2883,97 +3085,97 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Füge die URL des Add-ons ein — Stammverzeichnis oder manifest.json."
+            "value": "Füge die Basis-URL oder den Link zur manifest.json ein. Nutze bei öffentlichen Servern HTTPS und HTTP nur im lokalen Netzwerk."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste the addon’s URL — either its root or its manifest.json. BitChord reads what it can search and stream, then asks it for tracks over plain HTTP."
+            "value": "Paste the addon’s base URL or manifest.json link. Use HTTPS for public servers. HTTP works on this device and your local network."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pega la URL del complemento, ya sea la raíz o manifest.json. BitChord leerá qué puede buscar y reproducir."
+            "value": "Pega la URL base del complemento o el enlace a manifest.json. Usa HTTPS para servidores públicos y HTTP solo en local."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Collez l'URL de l'extension — racine ou manifest.json. BitChord lira ce qu'il peut rechercher et diffuser."
+            "value": "Collez l’URL de base de l’extension ou le lien vers manifest.json. Utilisez HTTPS pour les serveurs publics et HTTP uniquement en local."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הדבק את כתובת ה-URL של התוסף — תיקיית שורש או manifest.json."
+            "value": "יש להדביק את כתובת הבסיס של התוסף או קישור ל־manifest.json. שרתים ציבוריים מחייבים HTTPS. אפשר להשתמש ב־HTTP באופן מקומי בלבד."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "एडऑन का URL पेस्ट करें — रूट या manifest.json।"
+            "value": "ऐडऑन का बेस URL या manifest.json का लिंक पेस्ट करें। सार्वजनिक सर्वर के लिए HTTPS और सिर्फ़ स्थानीय कनेक्शन के लिए HTTP इस्तेमाल करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tempel URL addon — direktori utama atau manifest.json."
+            "value": "Tempel URL dasar addon atau tautan manifest.json. Gunakan HTTPS untuk server publik dan HTTP hanya untuk koneksi lokal."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incolla l'URL del componente aggiuntivo — radice o manifest.json. BitChord leggerà i contenuti disponibili."
+            "value": "Incolla l’URL di base o il link a manifest.json. Usa HTTPS per i server pubblici e HTTP solo in locale."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アドオンの URL（ルートまたは manifest.json）を貼り付けます。BitChord が検索および再生できる曲を読み取ります。"
+            "value": "アドオンのベース URL または manifest.json のリンクを貼り付けます。公開サーバーには HTTPS が必要です。HTTP はローカルでのみ使用できます。"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wklej adres URL wtyczki — katalog główny lub manifest.json."
+            "value": "Wklej podstawowy adres URL dodatku lub link do manifest.json. Serwery publiczne wymagają HTTPS. HTTP działa tylko lokalnie."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cole a URL da extensão — raiz ou manifest.json. O BitChord lerá os conteúdos disponíveis."
+            "value": "Cole a URL base da extensão ou o link para manifest.json. Use HTTPS para servidores públicos e HTTP apenas em conexões locais."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вставьте URL плагина — корень или manifest.json. BitChord считает доступные треки."
+            "value": "Вставьте базовый адрес дополнения или ссылку на manifest.json. Для публичных серверов нужен HTTPS. HTTP доступен только локально."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paste the addon’s URL — either its root or its manifest.json. BitChord reads what it can search and stream, then asks it for tracks over plain HTTP."
+            "value": "วาง URL หลักของส่วนเสริมหรือลิงก์ manifest.json ใช้ HTTPS สำหรับเซิร์ฟเวอร์สาธารณะ และใช้ HTTP เฉพาะการเชื่อมต่อภายในเครือข่าย"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eklentinin URL'sini yapıştırın — kök dizin veya manifest.json. BitChord arama ve oynatma yeteneklerini okur."
+            "value": "Eklentinin temel URL’sini veya manifest.json bağlantısını yapıştırın. Genel sunucularda HTTPS, yalnızca yerel bağlantılarda HTTP kullanın."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dán URL của tiện ích mở rộng — đường dẫn gốc hoặc manifest.json. BitChord sẽ đọc các mục có thể tìm kiếm và phát, sau đó yêu cầu bản nhạc qua giao thức HTTP tiêu chuẩn."
+            "value": "Dán URL gốc của tiện ích hoặc liên kết manifest.json. Dùng HTTPS cho máy chủ công khai và chỉ dùng HTTP cho kết nối cục bộ."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "粘贴插件网址 — 根目录或 manifest.json 均可。BitChord 会读取其搜索和流式播放内容，并通过标准 HTTP 请求曲目。"
+            "value": "粘贴插件的基础网址或 manifest.json 链接。公共服务器需使用 HTTPS，仅本机或局域网支持 HTTP。"
           }
         }
       }

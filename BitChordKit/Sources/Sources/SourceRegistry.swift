@@ -292,6 +292,8 @@ public final class SourceRegistry {
         switch health {
         case .ok(let detail): message = (["Connected", found.kind.label] + [detail].compactMap { $0 }).joined(separator: " · ")
         case .rejected(let reason), .unreachable(let reason): message = reason
+        case .addressBlocked(let failure):
+            return SourceCheck(config: found, health: health, message: failure.localizedDescription, isGood: false, saved: false)
         }
         if save {
             if existing == nil { add(found) } else { update(found) }
@@ -306,6 +308,7 @@ public final class SourceRegistry {
         for config in configs where config.kind.needsServer && config.isComplete {
             guard let source = instance(config.id) else { continue }
             results[config.id] = await source.health()
+            if case .addressBlocked = results[config.id] { continue }
             if let addon = source as? AddonSource, let named = await addon.manifestName(),
                let current = self.configs.first(where: { $0.id == config.id }), named != current.label {
                 var renamed = current

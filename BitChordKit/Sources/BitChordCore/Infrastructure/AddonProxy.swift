@@ -75,7 +75,7 @@ public struct AddonProxy: Equatable, Sendable {
             defer { session.invalidateAndCancel() }
             var request = URLRequest(url: url, timeoutInterval: 12)
             request.httpMethod = "HEAD"
-            let (_, response) = try await session.data(for: request)
+            let (_, response) = try await AddonAddress.data(for: request, using: session)
             try Task.checkCancellation()
             guard let status = (response as? HTTPURLResponse)?.statusCode else { throw Failure.unavailable }
             if status == 407 { throw Failure.rejected }

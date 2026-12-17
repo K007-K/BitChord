@@ -325,7 +325,7 @@ final class AddonClient: @unchecked Sendable {
             // During initial discovery SourceFormats already received the editor's routed session.
             let session = try sourceID.flatMap { try AddonProxyStore.shared.session(for: $0) } ?? self.session
             let (data, response) = try await withDeadline(Self.callTimeout) { [session, request] in
-                try await session.data(for: request)
+                try await AddonAddress.data(for: request, using: session)
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 200
             switch status {

@@ -371,7 +371,7 @@ struct AddonEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://my-addon.example.com", text: $model.url)
+                    TextField(L10n.webdavServerUrl, text: $model.url)
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
@@ -381,7 +381,9 @@ struct AddonEditorSheet: View {
                         .onSubmit { save() }
                         .accessibilityIdentifier("addonEditor.url")
                 } footer: {
-                    EditorStatus(status: model.status, isGood: model.statusIsGood, description: L10n.addonUrlDescription)
+                    EditorStatus(status: model.addressError ?? model.status,
+                                 isGood: model.addressError == nil && model.statusIsGood,
+                                 description: L10n.addonUrlDescription)
                 }
                 if model.original.kind == .addon {
                     Section {
@@ -749,6 +751,7 @@ private struct AddonProxyEditor: View {
     }
 
     private func message(for error: Error) -> String {
+        if let failure = error as? AddonAddress.Failure { return failure.settingsMessage }
         if error is KeychainError { return L10n.tr("addon_proxy_storage") }
         switch error as? AddonProxy.Failure {
         case .host: return L10n.tr("proxy_invalid_host")
