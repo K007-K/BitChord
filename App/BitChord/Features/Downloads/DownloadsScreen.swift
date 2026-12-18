@@ -75,6 +75,11 @@ struct DownloadsScreen: View {
             #if DEBUG
             openDebugTargets()
             #endif
+            // Show the list immediately. Publish measured lengths together if this listing is still current.
+            if isDownloads, let resolved = await DownloadedAudioInspector.shared.resolvingDurations(in: listed),
+               !Task.isCancelled {
+                songs = resolved
+            }
         }
         .sheet(item: $picker) { mode in
             LocalMusicPicker(mode: mode, downloads: context)
