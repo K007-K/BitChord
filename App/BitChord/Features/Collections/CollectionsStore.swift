@@ -850,6 +850,8 @@ final class CollectionsStore {
     @ObservationIgnored private var pageGeneration: [String: Int] = [:]
     @ObservationIgnored private var spotifyMatchTasks: [String: Task<Void, Never>] = [:]
     private(set) var loadingPages: Set<String> = []
+    /// Remains set after an interrupted continuation, even when the loading task has finished.
+    private(set) var incompletePages: Set<String> = []
 
     func isPageLoading(_ browseId: String) -> Bool { loadingPages.contains(browseId) }
 
@@ -869,6 +871,7 @@ final class CollectionsStore {
         let type = BrowseType.of(browseId: browseId, fallback: seed?.type ?? fallback)
         let generation = (pageGeneration[browseId] ?? 0) + 1
         pageGeneration[browseId] = generation
+        incompletePages.remove(browseId)
         loadingPages.insert(browseId)
         defer {
             if pageGeneration[browseId] == generation {
@@ -942,20 +945,20 @@ final class CollectionsStore {
         }
         guard pageGeneration[browseId] == generation else { return }
         pages[browseId] = loaded
-        var complete = true
         if let more {
+            incompletePages.insert(browseId)
             let suggestions = await fillIn(browseId, token: more, generation: generation)
             guard pageGeneration[browseId] == generation, listener == service.listenerKey else { return }
             if pages[browseId]?.songs.value?.isEmpty == true {
                 updatePage(browseId) { $0.songs = .error(L10n.noTracksHere) }
             }
-            complete = suggestions != nil
-            nativeSuggestions += suggestions ?? []
+            guard let suggestions, !Task.isCancelled else { return }
+            incompletePages.remove(browseId)
+            nativeSuggestions += suggestions
         }
         guard type == .playlist, pageGeneration[browseId] == generation, listener == service.listenerKey,
               let finalPage = pages[browseId] else { return }
         if let songs = finalPage.songs.value { onPlaylistLoaded(browseId, finalPage, songs) }
-        guard complete else { return }
         let songs = finalPage.songs.value ?? []
         let native = PlaylistSuggestions.merge([nativeSuggestions], excluding: songs, limit: .max)
         if !native.isEmpty, service.isSignedIn {
@@ -985,8 +988,11 @@ final class CollectionsStore {
         var seen = Set<String>()
         var suggestions: [Song] = []
         do {
-            while let current = next, seen.insert(current).inserted {
+            while let current = next {
                 try Task.checkCancellation()
+                guard !current.isEmpty, seen.insert(current).inserted else {
+                    throw InnerTubeError.missingData(L10n.couldntLoadTracks)
+                }
                 let fetched = try await service.moreSongs(current)
                 guard pageGeneration[browseId] == generation, listener == service.listenerKey, let page = pages[browseId],
                       let existing = page.songs.value else { return nil }
@@ -1292,7 +1298,7 @@ final class CollectionsStore {
     /// Hands `action` the release's whole track list (MainActivity's `withBrowseSongs`): the rows
     /// already in hand, or the full listing fetched for a card whose page was never opened. Album
     /// rows are stamped with the album's name and every row with where it was queued from.
-    func songs(for item: BrowseItem, known: [Song]) async -> Result<[Song], BrowseSongsError> {
+    func songs(for item: BrowseItem, known: [Song], sort: SongSort = .default) async -> Result<[Song], BrowseSongsError> {
         let songs: [Song]
         if !known.isEmpty {
             songs = known
@@ -1303,8 +1309,15 @@ final class CollectionsStore {
             return .failure(.message(L10n.noTracksHere))
         } else {
             do {
-                songs = try await service.allSongs(item.browseId).withArtwork(item.thumbnailUrl)
+                let listener = service.listenerKey
+                let complete = try await service.allSongs(item.browseId)
+                try Task.checkCancellation()
+                guard listener == service.listenerKey, !complete.isEmpty else {
+                    return .failure(.message(L10n.couldntLoadTracks))
+                }
+                songs = complete.sortedForDetail(sort).withArtwork(item.thumbnailUrl)
             } catch {
+                if !Task.isCancelled { collectionsLog.error("Loading release tracks failed: \(error.localizedDescription)") }
                 let message = error.localizedDescription
                 return .failure(.message(message.isEmpty ? L10n.couldntLoadTracks : message))
             }

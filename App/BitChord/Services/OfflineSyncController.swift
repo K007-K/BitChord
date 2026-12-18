@@ -174,10 +174,11 @@ final class OfflineSyncController {
 
         var aggregate = DownloadRequestOutcome()
         var totalRequested = 0
+        var failedToLoad = false
 
         if shouldSyncLiked {
             do {
-                let liked = try await fetchPlaylistSongs(browseId: YTMusicRepository.likedMusicBrowseId, in: app)
+                let liked = try await app.repository.completeListing(browseId: YTMusicRepository.likedMusicBrowseId)
                 try Task.checkCancellation()
                 let quality = settings.downloadQuality
                 let missing = liked.songs.filter { !app.downloadLibrary.satisfiesQuality($0.videoId, target: quality) }
@@ -192,6 +193,7 @@ final class OfflineSyncController {
             } catch is CancellationError {
                 return
             } catch {
+                failedToLoad = true
                 syncLog.error("Failed syncing liked songs: \(error.localizedDescription, privacy: .public)")
             }
         }
@@ -208,11 +210,15 @@ final class OfflineSyncController {
             } catch is CancellationError {
                 return
             } catch {
+                failedToLoad = true
                 syncLog.error("Failed auto-syncing playlist \(browseId, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
 
-        if showNotice, let line = DownloadNotice.make(for: aggregate, requested: totalRequested, queueHoldingForWiFi: false) {
+        guard showNotice, !Task.isCancelled else { return }
+        if failedToLoad {
+            app.player.notice = QueueNotice(message: L10n.couldntLoadTracks, symbol: AppSymbol.error)
+        } else if let line = DownloadNotice.make(for: aggregate, requested: totalRequested, queueHoldingForWiFi: false) {
             app.player.notice = QueueNotice(message: line.message, symbol: line.symbol)
         }
     }
@@ -223,7 +229,7 @@ final class OfflineSyncController {
         fallbackArtwork: String?,
         in app: AppModel
     ) async throws -> DownloadRequestOutcome {
-        let fetched = try await fetchPlaylistSongs(browseId: browseId, in: app)
+        let fetched = try await app.repository.completeListing(browseId: browseId)
         try Task.checkCancellation()
         guard !fetched.songs.isEmpty else { return DownloadRequestOutcome() }
 
@@ -233,37 +239,13 @@ final class OfflineSyncController {
         }
         let target = DownloadTarget(
             id: browseId,
-            title: fetched.title ?? knownMeta?.title ?? fallbackTitle ?? L10n.playlist,
-            subtitle: fetched.subtitle ?? knownMeta?.subtitle ?? "",
-            thumbnailUrl: fetched.artwork ?? knownMeta?.thumbnailUrl ?? fallbackArtwork,
+            title: fetched.header?.title ?? knownMeta?.title ?? fallbackTitle ?? L10n.playlist,
+            subtitle: fetched.header?.subtitle ?? knownMeta?.subtitle ?? "",
+            thumbnailUrl: fetched.header?.thumbnailUrl ?? knownMeta?.thumbnailUrl ?? fallbackArtwork,
             playlist: true
         )
         let stamped = fetched.songs.withArtwork(target.thumbnailUrl)
         return app.downloads.download(stamped, as: target)
-    }
-
-    private func fetchPlaylistSongs(
-        browseId: String,
-        in app: AppModel
-    ) async throws -> (title: String?, subtitle: String?, artwork: String?, songs: [Song]) {
-        var order: [String] = []
-        var byId: [String: Song] = [:]
-        let first = try await app.repository.browseSongs(browseId: browseId)
-        for song in first.songs where byId.updateValue(song, forKey: song.videoId) == nil {
-            order.append(song.videoId)
-        }
-        var token = first.continuation
-        var page = 1
-        while let continuation = token, page < YTMusicRepository.maxPages {
-            try Task.checkCancellation()
-            page += 1
-            let next = try await app.repository.moreSongs(token: continuation)
-            for song in next.songs where byId.updateValue(song, forKey: song.videoId) == nil {
-                order.append(song.videoId)
-            }
-            token = next.continuation
-        }
-        return (first.header?.title, first.header?.subtitle, first.header?.thumbnailUrl, order.compactMap { byId[$0] })
     }
 
     private func notifyBatchOutcome(_ outcome: DownloadRequestOutcome, in app: AppModel) {
