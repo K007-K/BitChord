@@ -229,9 +229,21 @@ final class OfflineSyncController {
         fallbackArtwork: String?,
         in app: AppModel
     ) async throws -> DownloadRequestOutcome {
-        let fetched = try await app.repository.completeListing(browseId: browseId)
-        try Task.checkCancellation()
-        guard !fetched.songs.isEmpty else { return DownloadRequestOutcome() }
+        // A playlist can be deleted while this sync is waiting for another playlist or a page.
+        func stillSelected() -> Bool {
+            app.settings.autoSyncPlaylists && app.settings.isPlaylistSynced(browseId)
+        }
+        guard stillSelected() else { return DownloadRequestOutcome() }
+        let fetched: YTMusicRepository.SongPage
+        do {
+            fetched = try await app.repository.completeListing(browseId: browseId)
+            try Task.checkCancellation()
+        } catch {
+            guard stillSelected() else { return DownloadRequestOutcome() }
+            if !(error is CancellationError) { syncLog.error("Could not load selected playlist: \(error.localizedDescription, privacy: .private)") }
+            throw error
+        }
+        guard stillSelected(), !fetched.songs.isEmpty else { return DownloadRequestOutcome() }
 
         let storePlaylists = CollectionsStore.shared(for: app).playlists
         let knownMeta = storePlaylists.first {

@@ -44,7 +44,7 @@ final class CollectionsStore {
     @ObservationIgnored var notify: (String, String?) -> Void = { _, _ in }
     /// Hands a batch to the download queue (MainActivity's `startDownload`).
     @ObservationIgnored var enqueueDownloads: ([Song], DownloadTarget?) -> Void = { _, _ in }
-    /// Takes a deleted playlist's page off every tab's stack.
+    /// Called only after deletion succeeds to clear preferences and close the playlist on every tab.
     @ObservationIgnored var closePages: (String) -> Void = { _ in }
     /// Notifies offline sync when Liked Music or a playlist updates.
     @ObservationIgnored var onLikedSongsLoaded: @MainActor ([Song]) -> Void = { _ in }
@@ -103,7 +103,9 @@ final class CollectionsStore {
             }
         }
         store.closePages = { [weak model] browseId in
-            guard let router = model?.router else { return }
+            guard let model else { return }
+            model.settings.clearDeletedPlaylistPreferences(browseId)
+            let router = model.router
             for tab in AppTab.allCases {
                 let path = router.path(for: tab)
                 let kept = path.filter { $0.browseId != browseId }
