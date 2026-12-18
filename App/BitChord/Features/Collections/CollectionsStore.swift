@@ -474,53 +474,41 @@ final class CollectionsStore {
         return summary
     }
 
-    /// Creates a playlist, seeded with the tracks that opened the picker in the same request, so it
-    /// can't half-succeed into an empty playlist (MainViewModel's `createPlaylist`).
+    private static let creationBatchSize = 50
+
+    /// Seed the new playlist in the create request, then confirm any remaining batches.
     func createPlaylist(title: String, privacy: PlaylistPrivacy, songs: [Song]) async {
         guard service.isSignedIn else { return }
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? L10n.newPlaylist : trimmed
         let listener = service.listenerKey
         let eligible = Self.remoteSongs(from: songs)
-        let batchSize = 50
-        let initial = Array(eligible.prefix(batchSize))
-        let playlistId: String
-        do {
-            playlistId = try await service.createPlaylist(title: name, privacy: privacy, videoIds: initial.map(\.videoId))
-        } catch {
-            collectionsLog.error("Create playlist failed: \(error.localizedDescription, privacy: .public)")
+        guard songs.isEmpty || !eligible.isEmpty else {
             notify(L10n.failed, AppSymbol.error)
             return
         }
-        var addedCount = initial.count
-        if eligible.count > batchSize {
-            for start in stride(from: batchSize, to: eligible.count, by: batchSize) {
-                let chunk = Array(eligible[start..<min(start + batchSize, eligible.count)])
-                do {
-                    _ = try await service.addToPlaylist(playlistId: playlistId, videoIds: chunk.map(\.videoId))
-                    addedCount += chunk.count
-                } catch {
-                    collectionsLog.error("Follow-up create chunk for \(playlistId, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
-                }
+        do {
+            try Task.checkCancellation()
+            let playlistId = try await service.createPlaylist(
+                title: name, privacy: privacy, videoIds: eligible.prefix(Self.creationBatchSize).map(\.videoId)
+            )
+            let result = try await finishPlaylistCreation(
+                playlistId: playlistId, name: name, eligible: eligible, thumbnailUrl: nil, listener: listener
+            )
+            guard !eligible.isEmpty else { return }
+            if eligible.count > Self.creationBatchSize {
+                let confirmed = eligible.count - result.unconfirmed.count
+                notify(L10n.spotifyImportPartial(confirmed, eligible.count),
+                       result.unconfirmed.isEmpty ? AppSymbol.playlistAdd : AppSymbol.error)
+            } else {
+                notify(L10n.songAddedToPlaylist, AppSymbol.playlistAdd)
             }
-        }
-        guard listener == service.listenerKey else { return }
-        let created = UserPlaylist(
-            playlistId: playlistId,
-            title: name,
-            subtitle: addedCount == 0 ? "" : L10n.songCountPlural(addedCount),
-            thumbnailUrl: eligible.first?.thumbnailUrl
-        )
-        // The owner by construction, so its card is editable the moment it appears.
-        setPlaylistOwned(created.browseId, true, askedBy: listener)
-        libraryStale = true
-        playlists = [created] + playlists.filter { $0.playlistId != created.playlistId }
-        editPlaylistShelf { items in
-            [ShelfItem(title: created.title, subtitle: created.subtitle, thumbnailUrl: created.thumbnailUrl, videoId: nil, browseId: created.browseId)]
-                + items.filter { $0.browseId != created.browseId }
-        }
-        if !songs.isEmpty {
-            notify(addedCount > 0 ? L10n.songAddedToPlaylist : L10n.failed, addedCount > 0 ? AppSymbol.playlistAdd : AppSymbol.error)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard listener == service.listenerKey else { return }
+            collectionsLog.error("Create playlist failed: \(error.localizedDescription, privacy: .private)")
+            notify(L10n.failed, AppSymbol.error)
         }
     }
 
@@ -547,27 +535,39 @@ final class CollectionsStore {
 
         guard service.isSignedIn, !eligible.isEmpty else { return try saveLocally() }
         let listener = service.listenerKey
-        func checkImportActive() throws {
-            try Task.checkCancellation()
-            guard listener == service.listenerKey else { throw InnerTubeError.notSignedIn }
-        }
-
-        let batchSize = 50
         let playlistId: String
         do {
             playlistId = try await service.createPlaylist(
-                title: name, privacy: privacy, videoIds: eligible.prefix(batchSize).map(\.videoId)
+                title: name, privacy: privacy, videoIds: eligible.prefix(Self.creationBatchSize).map(\.videoId)
             )
         } catch {
-            try checkImportActive()
+            try checkCreationActive(listener)
             if error is CancellationError { throw error }
             collectionsLog.error("Spotify playlist creation failed, saving locally: \(error.localizedDescription)")
             return try saveLocally()
         }
 
+        let result = try await finishPlaylistCreation(
+            playlistId: playlistId, name: name, eligible: eligible, thumbnailUrl: thumbnailUrl, listener: listener
+        )
+        return SpotifyPlaylistImportResult(
+            browseId: result.playlist.browseId, title: name, thumbnailUrl: thumbnailUrl ?? result.playlist.thumbnailUrl,
+            savedLocally: false, count: eligible.count - result.unconfirmed.count, unconfirmed: result.unconfirmed
+        )
+    }
+
+    private func checkCreationActive(_ listener: String?) throws {
+        try Task.checkCancellation()
+        guard service.isSignedIn, listener == service.listenerKey else { throw InnerTubeError.notSignedIn }
+    }
+
+    private func finishPlaylistCreation(
+        playlistId: String, name: String, eligible: [Song], thumbnailUrl: String?, listener: String?
+    ) async throws -> (playlist: UserPlaylist, unconfirmed: [Song]) {
+        let batchSize = Self.creationBatchSize
         // Once created, keep the remote playlist even when later edits fail. An accepted edit
         // may omit individual set-video IDs, so the returned dictionary isn't a song count.
-        try checkImportActive()
+        try checkCreationActive(listener)
         libraryStale = true
         var unconfirmed: [Song] = []
         for start in stride(from: batchSize, to: eligible.count, by: batchSize) {
@@ -577,10 +577,10 @@ final class CollectionsStore {
             } catch {
                 try Task.checkCancellation()
                 if error is CancellationError { throw error }
-                collectionsLog.error("Spotify import batch \(start / batchSize + 1) failed: \(error.localizedDescription)")
+                collectionsLog.error("Playlist creation batch \(start / batchSize + 1) failed: \(error.localizedDescription)")
                 unconfirmed.append(contentsOf: chunk)
             }
-            try checkImportActive()
+            try checkCreationActive(listener)
         }
 
         // A response can be lost after YouTube has saved an edit. Reconcile once without
@@ -593,13 +593,13 @@ final class CollectionsStore {
             } catch {
                 try Task.checkCancellation()
                 if error is CancellationError { throw error }
-                collectionsLog.error("Could not verify Spotify import: \(error.localizedDescription)")
+                collectionsLog.error("Could not verify created playlist: \(error.localizedDescription)")
             }
-            try checkImportActive()
+            try checkCreationActive(listener)
         }
         let count = eligible.count - unconfirmed.count
         let created = UserPlaylist(
-            playlistId: playlistId, title: name, subtitle: L10n.songCountPlural(count),
+            playlistId: playlistId, title: name, subtitle: count == 0 ? "" : L10n.songCountPlural(count),
             thumbnailUrl: eligible.first?.thumbnailUrl ?? thumbnailUrl
         )
         setPlaylistOwned(created.browseId, true, askedBy: listener)
@@ -608,10 +608,7 @@ final class CollectionsStore {
             [ShelfItem(title: created.title, subtitle: created.subtitle, thumbnailUrl: created.thumbnailUrl,
                        videoId: nil, browseId: created.browseId)] + items.filter { $0.browseId != created.browseId }
         }
-        return SpotifyPlaylistImportResult(
-            browseId: created.browseId, title: created.title, thumbnailUrl: thumbnailUrl ?? created.thumbnailUrl,
-            savedLocally: false, count: count, unconfirmed: unconfirmed
-        )
+        return (created, unconfirmed)
     }
 
     /// Whether `browseId` supports manual drag-and-drop song reordering: owned YouTube
