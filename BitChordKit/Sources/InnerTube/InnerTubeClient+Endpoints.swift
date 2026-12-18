@@ -431,8 +431,19 @@ extension InnerTubeClient {
     }
 
     public func deletePlaylist(playlistId: String) async throws {
-        try requireSession()
-        _ = try await postMusic("playlist/delete", body: InnerTubeJSONObject(["playlistId": .string(playlistId.removingPrefix("VL"))]))
+        do {
+            try requireSession()
+            let response = try await postMusic("playlist/delete", body: InnerTubeJSONObject([
+                "playlistId": .string(playlistId.removingPrefix("VL")),
+            ]))
+            try Self.throwIfRefused(response, what: "playlist deletion")
+            if let status = response.s("status"), status != "STATUS_SUCCEEDED" {
+                throw InnerTubeError.refused("YouTube Music refused playlist deletion (\(status))")
+            }
+        } catch {
+            if !(error is CancellationError) { DebugLog.w("InnerTube", "Playlist deletion failed") }
+            throw error
+        }
     }
 
     /// One or more edits to a playlist, applied together.

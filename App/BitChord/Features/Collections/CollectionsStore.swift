@@ -299,6 +299,7 @@ final class CollectionsStore {
     /// Which playlists the account made, by browse id; absent means nobody has asked yet.
     private(set) var playlistOwned: [String: Bool] = [:]
     @ObservationIgnored private var ownershipInFlight: Set<String> = []
+    @ObservationIgnored private var deletingPlaylists: Set<String> = []
     @ObservationIgnored private var savingOrders: Set<String> = []
     @ObservationIgnored private var pendingSuggestions: [String: Set<String>] = [:]
     @ObservationIgnored private var nativeSuggestionPlaylists: Set<String> = []
@@ -324,6 +325,7 @@ final class CollectionsStore {
         playlistOwned = [:]
         nativeSuggestionPlaylists.removeAll()
         ownershipInFlight = []
+        deletingPlaylists.removeAll()
     }
 
     /// Re-fetched rather than cached for the session: playlists are edited here.
@@ -844,13 +846,37 @@ final class CollectionsStore {
     }
 
     func deletePlaylist(_ playlist: UserPlaylist) async {
-        guard service.isSignedIn else { return }
-        guard (try? await service.deletePlaylist(playlistId: playlist.playlistId)) != nil else { return }
+        let browseId = playlist.browseId
+        guard service.isSignedIn, let listener = service.listenerKey,
+              editablePlaylist(browseId)?.playlistId == playlist.playlistId else {
+            notify(L10n.tr("playlist_delete_failed"), AppSymbol.error)
+            return
+        }
+        guard deletingPlaylists.insert(browseId).inserted else { return }
+        let generation = playlistsGeneration
+        defer {
+            if generation == playlistsGeneration { deletingPlaylists.remove(browseId) }
+        }
+        do {
+            try await service.deletePlaylist(playlistId: playlist.playlistId)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard generation == playlistsGeneration, listener == service.listenerKey else { return }
+            collectionsLog.error("Deleting remote playlist failed: \(error.localizedDescription, privacy: .private)")
+            notify(L10n.tr("playlist_delete_failed"), AppSymbol.error)
+            return
+        }
+        guard generation == playlistsGeneration, listener == service.listenerKey else { return }
         playlists.removeAll { $0.playlistId == playlist.playlistId }
-        editPlaylistShelf { items in items.filter { $0.browseId != playlist.browseId } }
-        // Its page may be the one open; a deleted playlist has nothing left to show.
-        pages[playlist.browseId] = nil
-        closePages(playlist.browseId)
+        editPlaylistShelf { items in items.filter { $0.browseId != browseId } }
+        // Ignore any page or continuation response still in flight when the deletion succeeded.
+        pageGeneration[browseId, default: 0] += 1
+        loadingPages.remove(browseId)
+        incompletePages.remove(browseId)
+        playlistOwned[browseId] = nil
+        pages[browseId] = nil
+        closePages(browseId)
         libraryStale = true
     }
 
