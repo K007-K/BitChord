@@ -533,15 +533,15 @@ final class CollectionsStore {
         let name = trimmed.isEmpty ? L10n.newPlaylist : trimmed
         let eligible = Self.remoteSongs(from: songs)
 
-        func saveLocally() -> SpotifyPlaylistImportResult {
-            let local = service.saveLocalPlaylist(title: name, thumbnailUrl: thumbnailUrl, songs: songs)
+        func saveLocally() throws -> SpotifyPlaylistImportResult {
+            let local = try service.saveLocalPlaylist(title: name, thumbnailUrl: thumbnailUrl, songs: songs)
             return SpotifyPlaylistImportResult(
                 browseId: local.browseId, title: local.title, thumbnailUrl: local.thumbnailUrl,
                 savedLocally: true, count: local.songs.count, unconfirmed: []
             )
         }
 
-        guard service.isSignedIn, !eligible.isEmpty else { return saveLocally() }
+        guard service.isSignedIn, !eligible.isEmpty else { return try saveLocally() }
         let listener = service.listenerKey
         func checkImportActive() throws {
             try Task.checkCancellation()
@@ -558,7 +558,7 @@ final class CollectionsStore {
             try checkImportActive()
             if error is CancellationError { throw error }
             collectionsLog.error("Spotify playlist creation failed, saving locally: \(error.localizedDescription)")
-            return saveLocally()
+            return try saveLocally()
         }
 
         // Once created, keep the remote playlist even when later edits fail. An accepted edit
@@ -732,7 +732,7 @@ final class CollectionsStore {
             guard !(error is CancellationError) else { return }
             collectionsLog.error("Adding playlist suggestion failed: \(error.localizedDescription)")
             if listener == service.listenerKey, pageGeneration[browseId] == generation {
-                notify(L10n.failed, AppSymbol.error)
+                notify(LocalBrowseID.isLocal(browseId) ? L10n.tr("playlist_save_failed") : L10n.failed, AppSymbol.error)
             }
         }
     }
@@ -830,6 +830,17 @@ final class CollectionsStore {
             }
         }
         updatePage(playlist.browseId) { $0.title = name }
+    }
+
+    func deleteLocalPlaylist(_ browseId: String) {
+        do {
+            try service.deleteLocalPlaylist(browseId)
+            pages[browseId] = nil
+            closePages(browseId)
+        } catch {
+            collectionsLog.error("Deleting imported playlist failed: \(error.localizedDescription)")
+            notify(L10n.tr("playlist_save_failed"), AppSymbol.error)
+        }
     }
 
     func deletePlaylist(_ playlist: UserPlaylist) async {
