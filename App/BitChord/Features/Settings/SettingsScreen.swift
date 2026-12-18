@@ -206,7 +206,9 @@ struct SettingsScreen: View {
             guard case .success(let url) = result else { return }
             importStatus = SettingsBackup.importStatus(Result { try backup.restore(from: Self.read(url)) })
         }
-        .localMusicFolderLinker(isPresented: $linkingLocalFolder)
+        .sheet(isPresented: $linkingLocalFolder) {
+            LocalMusicPicker(mode: .linkFolder, downloads: DownloadsContext.shared(for: app))
+        }
         .mediaLibraryPermissionAlert(isPresented: $mediaLibraryDenied)
         .confirmationDialog(
             DownloadsText.linkedFolderTitle(settings.localMusicFolderName),
