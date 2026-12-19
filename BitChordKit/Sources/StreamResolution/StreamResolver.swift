@@ -308,7 +308,7 @@ public actor StreamResolver {
         do {
             try Task.checkCancellation()
             if let verdict = stream.probeVerdict { return verdict }
-            let verdict = await probe.probe(stream.url, headers: stream.headers)
+            let verdict = await probe.probe(stream.url, headers: stream.headers, videoId: stream.videoId)
             try Task.checkCancellation()
             return verdict
         } catch {
@@ -441,7 +441,7 @@ public actor StreamResolver {
             + "\(Self.embeddedWarmUpRetries) × \(Self.embeddedWarmUpInterval) s)", about: videoId)
         for attempt in 0...Self.embeddedWarmUpRetries {
             if attempt > 0 { try? await Task.sleep(for: .seconds(Self.embeddedWarmUpInterval)) }
-            let verdict = await probe.probe(found.url, headers: found.headers)
+            let verdict = await probe.probe(found.url, headers: found.headers, videoId: videoId)
             // Only a refusal is the warm-up; anything else is the network, and waiting won't help.
             guard verdict == .ok else {
                 if verdict == .refused { continue } else { return nil }

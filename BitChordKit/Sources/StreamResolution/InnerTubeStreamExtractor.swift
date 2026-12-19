@@ -60,6 +60,9 @@ actor InnerTubeStreamExtractor {
     /// Clients whose URLs keep failing the probe across tracks, and until when. See `noteProbe`.
     private var benchedUntil: [String: Date] = [:]
     private var consecutiveProbeFailures: [String: Int] = [:]
+    /// Pause only the priority boost. The account remains available for tracks that need it.
+    private var musicPriorityPausedUntil: Date = .distantPast
+    private var musicMisses = 0
 
     static let excludeDuration: TimeInterval = 10 * 60
     static let benchDuration: TimeInterval = 10 * 60
@@ -106,6 +109,12 @@ actor InnerTubeStreamExtractor {
         }
         if preferAuthenticated, authSession != nil {
             queue = queue.filter { $0.sendsAuth } + queue.filter { !$0.sendsAuth }
+        } else if authSession != nil, skip.isEmpty, now() >= musicPriorityPausedUntil,
+                  let music = queue.firstIndex(where: { $0.id == StreamClientProfile.webRemix.id && $0.sendsAuth }) {
+            // Like Android, give the active Music account the first chance even without Premium.
+            // Moving only an eligible entry preserves the cooldown and per-track exclusions.
+            let profile = queue.remove(at: music)
+            queue.insert(profile, at: 0)
         }
         var index = 0
         while index < queue.count {
@@ -126,6 +135,9 @@ actor InnerTubeStreamExtractor {
                 // be one slow host, so it takes a second in a row, from the next client, to end
                 // the walk: a client that answers in between shows the network is up.
                 if Self.isOffline(error) { break }
+                if !Task.isCancelled, authSession != nil, profile.id == StreamClientProfile.webRemix.id {
+                    noteMusicMiss()
+                }
                 if (error as? URLError)?.code == .timedOut {
                     timeouts += 1
                     if timeouts >= 2 { break }
@@ -169,10 +181,10 @@ actor InnerTubeStreamExtractor {
                     details.append("\(profile.id): no usable format")
                     break
                 }
-                // A signed-in OK response can list several encodings of this exact track.
-                // Keep the account and response fixed, and try a second format only on refusal.
+                // A playable response can offer both Opus and AAC, including on the direct
+                // path. Keep the same recording, codec policy and download container.
                 var candidates = [preferred]
-                if profile.sendsAuth, authSession != nil, probe != nil {
+                if probe != nil {
                     let others = formats.filter { $0.itag != preferred.itag && $0.kbps <= selection.maxKbps }
                     if let alternate = selection.pick(from: others.filter { $0.isMP4Audio }) ?? selection.pick(from: others) {
                         candidates.append(alternate)
@@ -184,7 +196,7 @@ actor InnerTubeStreamExtractor {
                     do {
                         var stream = try await makeStream(format, response: response, profile: profile, videoId: videoId)
                         if candidates.count > 1, format.itag == preferred.itag, let probe {
-                            stream.probeVerdict = await probe.probe(stream.url, headers: stream.headers)
+                            stream.probeVerdict = await probe.probe(stream.url, headers: stream.headers, videoId: videoId)
                             if stream.probeVerdict == .refused {
                                 TrackLog.d("Streams", "Preferred audio format refused, trying alternate encoding", about: videoId)
                                 refused = stream
@@ -201,6 +213,9 @@ actor InnerTubeStreamExtractor {
                 if let stream = refused {
                     return .found(stream)
                 }
+            }
+            if !Task.isCancelled, authSession != nil, profile.id == StreamClientProfile.webRemix.id {
+                noteMusicMiss()
             }
             index += 1
         }
@@ -271,6 +286,16 @@ actor InnerTubeStreamExtractor {
         minted.removeAll()
         benchedUntil.removeAll()
         consecutiveProbeFailures.removeAll()
+        musicMisses = 0
+        musicPriorityPausedUntil = .distantPast
+    }
+
+    private func noteMusicMiss() {
+        musicMisses += 1
+        if musicMisses >= Self.benchAfterFailures {
+            musicPriorityPausedUntil = now().addingTimeInterval(30 * 60)
+            musicMisses = 0
+        }
     }
 
     /// Feeds the probe's verdict back. A client whose URLs are refused on three different tracks
@@ -278,6 +303,14 @@ actor InnerTubeStreamExtractor {
     /// one-minute URLs, today) costs three tracks a wasted request each rather than every track.
     /// One success clears the count.
     func noteProbe(profileId: String, ok: Bool) {
+        if profileId == StreamClientProfile.webRemix.id {
+            if ok {
+                musicMisses = 0
+                musicPriorityPausedUntil = .distantPast
+            } else {
+                noteMusicMiss()
+            }
+        }
         if ok {
             consecutiveProbeFailures[profileId] = nil
             benchedUntil[profileId] = nil
