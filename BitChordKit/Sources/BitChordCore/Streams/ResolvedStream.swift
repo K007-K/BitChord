@@ -5,6 +5,16 @@ import Foundation
 // StreamResolver.Stream, SourceStream (data/sources/MusicSource.kt), StreamRequest and
 // SourceResolver.requestForNow/requestForDownload. The app wires a concrete StreamResolving in.
 
+/// The resolver exhausted the current audio choices. A fresh user request can try again.
+public struct AudioSourcesExhausted: LocalizedError {
+    public let message: String
+    public var errorDescription: String? { message }
+
+    public init(_ message: String) {
+        self.message = message
+    }
+}
+
 /// Where a resolved stream's bytes come from.
 public enum StreamOrigin: String, Codable, Hashable, Sendable, CaseIterable {
     /// googlevideo, via the Innertube player endpoint.

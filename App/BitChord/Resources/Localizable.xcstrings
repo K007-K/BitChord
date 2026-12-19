@@ -140697,6 +140697,131 @@
         }
       }
     },
+    "track_audio_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio nicht verfügbar. Versuche es erneut oder prüfe deine Musikquellen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio unavailable. Try again or check your music sources."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio no disponible. Inténtalo de nuevo o revisa tus fuentes de música."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صدا در دسترس نیست. دوباره تلاش کنید یا منابع موسیقی را بررسی کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio indisponible. Réessayez ou vérifiez vos sources de musique."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השמע לא זמין. נסו שוב או בדקו את מקורות המוזיקה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑडियो उपलब्ध नहीं है। फिर से कोशिश करें या अपने संगीत के स्रोत जाँचें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio tidak tersedia. Coba lagi atau periksa sumber musik Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio non disponibile. Riprova o controlla le sorgenti musicali."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声を取得できません。再試行するか、音楽ソースを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오를 불러올 수 없습니다. 다시 시도하거나 음악 소스를 확인하세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dźwięk niedostępny. Spróbuj ponownie lub sprawdź źródła muzyki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Áudio indisponível. Tente novamente ou verifique suas fontes de música."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аудио недоступно. Повторите попытку или проверьте источники музыки."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ljudet är inte tillgängligt. Försök igen eller kontrollera dina musikkällor."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่พบเสียง ลองอีกครั้งหรือตรวจสอบแหล่งเพลงของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses kullanılamıyor. Tekrar deneyin veya müzik kaynaklarınızı kontrol edin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Âm thanh không khả dụng. Hãy thử lại hoặc kiểm tra các nguồn nhạc."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频不可用。请重试或检查音乐来源。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音訊無法使用。請重試或檢查音樂來源。"
+          }
+        }
+      }
+    },
     "track_count_plural": {
       "extractionState": "manual",
       "localizations": {

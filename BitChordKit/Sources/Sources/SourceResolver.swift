@@ -86,13 +86,49 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             if let stream = try await youtubeFallback(target) { return stream }
             throw SourceResolutionError.noSource(song.title)
         }
-        if request.purpose == .download {
-            if let stream = try await withTimeout(Self.downloadLookupTimeout, { try await self.forDownload(target, request: request) }) ?? nil {
-                return stream
+        do {
+            if request.purpose == .download {
+                if let stream = try await withTimeout(Self.downloadLookupTimeout, { try await self.forDownload(target, request: request) }) ?? nil {
+                    return stream
+                }
+                return try await youTube(song, request: request)
             }
-            return try await youTube(song, request: request)
+            return try await raceYouTube(song, target: target, request: request)
+        } catch let error as AudioSourcesExhausted {
+            try Task.checkCancellation()
+            SourcesLog.d("Primary audio unavailable, checking other enabled sources")
+            if let copy = try await recoveryCopy(target, request: request) { return copy }
+            throw error
         }
-        return try await raceYouTube(song, target: target, request: request)
+    }
+
+    /// A reachable copy can still work when a lossless lookup or the usual quality upgrade
+    /// threshold ruled it out. Only consider sources enabled for this request.
+    private func recoveryCopy(_ target: TrackMatcher.Target, request: StreamRequest) async throws -> ResolvedStream? {
+        guard !target.isVideo, target.title.nonBlank != nil, target.artist.nonBlank != nil,
+              let duration = target.durationSec, duration > 0, request.maxKbps == nil else { return nil }
+        let download = request.purpose == .download
+        let eligible = registry.active().filter {
+            $0.kind != .youtube && request.permits($0.kind) && (!download || $0.allowsDownloads)
+        }
+        guard !eligible.isEmpty else { return nil }
+        do {
+            let recovered = try await withTimeout(Self.firstBytesTimeout) {
+                try await self.bestAcross(
+                    eligible, target, .best, strictLength: true, requireSharedArtist: true,
+                    provesFirstBytes: true, accept: { _, stream in
+                        (!download || !stream.isHLS) && (request.tier == .lossless || stream.format.isLossless != true)
+                    }
+                )?.1
+            }
+            try Task.checkCancellation()
+            return recovered ?? nil
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            SourcesLog.w("Audio recovery failed: \(error.localizedDescription)")
+            return nil
+        }
     }
 
     private func youTube(_ song: Song, request: StreamRequest) async throws -> ResolvedStream {

@@ -10,9 +10,7 @@ import Foundation
 ///     predicts, so nothing is handed to the player, or cached, until bytes have been fetched
 ///     from it. See `StreamURLProbe`.
 ///
-/// iOS differences from Android, all forced by AVPlayer: playback only ever picks AAC-in-MP4
-/// (itag 140, 139 under a low ceiling), never Opus/WebM; and the stream comes back with its
-/// media headers attached, because `AVURLAsset` takes them at creation.
+/// Playback can use Opus or AAC. Saved YouTube files must match the requested container.
 public actor StreamResolver {
     public struct Configuration: Sendable {
         /// The walk, in order.
@@ -242,15 +240,17 @@ public actor StreamResolver {
         var offered = false
         var warmingUp: ExtractedStream?
         for _ in 0..<max(1, configuration.catalog.count) {
+            try Task.checkCancellation()
             switch await extractor.extract(
                 videoId: videoId,
                 selection: selection,
                 skip: skip,
-                preferAuthenticated: configuration.preferAuthenticatedClients()
+                preferAuthenticated: configuration.preferAuthenticatedClients(),
+                probe: probe
             ) {
             case .found(let found):
                 offered = true
-                let verdict = await probe.probe(found.url, headers: found.headers)
+                let verdict = try await verify(found)
                 if verdict == .refused, found.profileId == StreamClientProfile.webEmbedded.id, warmingUp == nil {
                     TrackLog.d(Self.logCategory, "\(found.profileId)'s download URL refused at first; asking other clients while it warms up",
                                about: videoId)
@@ -303,6 +303,19 @@ public actor StreamResolver {
     }
 
     // MARK: - Walk
+
+    private func verify(_ stream: ExtractedStream) async throws -> StreamURLProbe.Verdict {
+        do {
+            try Task.checkCancellation()
+            if let verdict = stream.probeVerdict { return verdict }
+            let verdict = await probe.probe(stream.url, headers: stream.headers)
+            try Task.checkCancellation()
+            return verdict
+        } catch {
+            TrackLog.d(Self.logCategory, "Cancelled audio verification", about: stream.videoId)
+            throw error
+        }
+    }
 
     private func restrictionMessage(_ reason: PermanentReason) async -> String {
         let signedIn = await auth?.streamAuthSession() != nil
@@ -366,15 +379,17 @@ public actor StreamResolver {
         // the track (see `waitOut`).
         var warmingUp: ExtractedStream?
         for _ in 0..<max(1, configuration.catalog.count) {
+            try Task.checkCancellation()
             switch await extractor.extract(
                 videoId: videoId,
                 selection: selection,
                 skip: skip,
-                preferAuthenticated: configuration.preferAuthenticatedClients()
+                preferAuthenticated: configuration.preferAuthenticatedClients(),
+                probe: probe
             ) {
             case .found(let found):
                 sawStream = true
-                let verdict = await probe.probe(found.url, headers: found.headers)
+                let verdict = try await verify(found)
                 // The embedded player's URLs answer 403 for the first few seconds after they are
                 // minted, then serve the whole file (measured 2026-09-26: 403 at +2 s and +4 s, 206
                 // from +6 s). Rather than sleep through that on the play path, the walk asks the

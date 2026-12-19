@@ -16,6 +16,8 @@ struct ExtractedStream: Sendable, Equatable {
     var profileId: String
     var headers: [String: String]
     var expiresAt: Date?
+    /// Present when comparing formats from the same player response required a probe.
+    var probeVerdict: StreamURLProbe.Verdict?
 
     var resolved: ResolvedYouTubeStream {
         ResolvedYouTubeStream(
@@ -83,7 +85,8 @@ actor InnerTubeStreamExtractor {
 
     /// The first client in the catalog, not excluded or skipped, whose answer holds a usable
     /// format for `selection`.
-    func extract(videoId: String, selection: StreamSelection, skip: Set<String>, preferAuthenticated: Bool = false) async -> ExtractionOutcome {
+    func extract(videoId: String, selection: StreamSelection, skip: Set<String>, preferAuthenticated: Bool = false,
+                 probe: StreamURLProbe? = nil) async -> ExtractionOutcome {
         let authSession = await auth?.streamAuthSession()
         let ruledOut = excludedClients(for: videoId).union(skip)
         var permanent: [PermanentReason] = []
@@ -106,6 +109,7 @@ actor InnerTubeStreamExtractor {
         }
         var index = 0
         while index < queue.count {
+            if Task.isCancelled { break }
             let profile = queue[index]
             if profile.usesPlayerScript && cipher == nil {
                 index += 1
@@ -161,17 +165,41 @@ actor InnerTubeStreamExtractor {
                 if authSession != nil, profile.sendsAuth { signedInPlayable = true }
                 let formats = response.audioFormats
                 if selection.offersContainer(formats) { offered = true }
-                guard let format = selection.pick(from: formats) else {
+                guard let preferred = selection.pick(from: formats) else {
                     details.append("\(profile.id): no usable format")
                     break
                 }
-                do {
-                    let stream = try await makeStream(format, response: response, profile: profile, videoId: videoId)
-                    remember(stream)
+                // A signed-in OK response can list several encodings of this exact track.
+                // Keep the account and response fixed, and try a second format only on refusal.
+                var candidates = [preferred]
+                if profile.sendsAuth, authSession != nil, probe != nil {
+                    let others = formats.filter { $0.itag != preferred.itag && $0.kbps <= selection.maxKbps }
+                    if let alternate = selection.pick(from: others.filter { $0.isMP4Audio }) ?? selection.pick(from: others) {
+                        candidates.append(alternate)
+                    }
+                }
+                var refused: ExtractedStream?
+                for format in candidates {
+                    if Task.isCancelled { break }
+                    do {
+                        var stream = try await makeStream(format, response: response, profile: profile, videoId: videoId)
+                        if candidates.count > 1, format.itag == preferred.itag, let probe {
+                            stream.probeVerdict = await probe.probe(stream.url, headers: stream.headers)
+                            if stream.probeVerdict == .refused {
+                                TrackLog.d("Streams", "Preferred audio format refused, trying alternate encoding", about: videoId)
+                                refused = stream
+                                continue
+                            }
+                        }
+                        remember(stream)
+                        return .found(stream)
+                    } catch {
+                        details.append("\(profile.id): \(error.localizedDescription)")
+                        streamLog.warning("\(profile.id, privacy: .public) format for \(videoId, privacy: .public) unusable: \(error.localizedDescription, privacy: .public)")
+                    }
+                }
+                if let stream = refused {
                     return .found(stream)
-                } catch {
-                    details.append("\(profile.id): \(error.localizedDescription)")
-                    streamLog.warning("\(profile.id, privacy: .public) format for \(videoId, privacy: .public) unusable: \(error.localizedDescription, privacy: .public)")
                 }
             }
             index += 1
