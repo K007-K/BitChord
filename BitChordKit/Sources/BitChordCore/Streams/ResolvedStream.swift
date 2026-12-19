@@ -5,8 +5,11 @@ import Foundation
 // StreamResolver.Stream, SourceStream (data/sources/MusicSource.kt), StreamRequest and
 // SourceResolver.requestForNow/requestForDownload. The app wires a concrete StreamResolving in.
 
+/// A source cannot serve the recording. Other enabled sources may still have it.
+public protocol AudioSourceUnavailable: LocalizedError {}
+
 /// The resolver exhausted the current audio choices. A fresh user request can try again.
-public struct AudioSourcesExhausted: LocalizedError {
+public struct AudioSourcesExhausted: AudioSourceUnavailable {
     public let message: String
     public var errorDescription: String? { message }
 

@@ -94,7 +94,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 return try await youTube(song, request: request)
             }
             return try await raceYouTube(song, target: target, request: request)
-        } catch let error as AudioSourcesExhausted {
+        } catch let error as AudioSourceUnavailable {
             try Task.checkCancellation()
             SourcesLog.d("Primary audio unavailable, checking other enabled sources")
             if let copy = try await recoveryCopy(target, request: request) { return copy }

@@ -67,6 +67,7 @@ public actor StreamResolver {
     /// track stuck in BUFFERING while every retry layer re-walks the catalog back into a failure
     /// that happens once.
     private var unplayable: [String: Verdict] = [:]
+    private var sessionRevision: UInt64 = 0
     /// One walk per videoId at a time.
     private var inFlight: [String: SharedWalk<ResolvedYouTubeStream>] = [:]
 
@@ -182,6 +183,7 @@ public actor StreamResolver {
     /// anonymous get a fresh hearing. The visitor id goes too, as Android's did with the cookie:
     /// it belonged to the session that just left.
     public func onSessionChanged() async {
+        sessionRevision &+= 1
         // Release old waiters with a retryable failure. A new request must use the new account.
         for walk in inFlight.values {
             walk.fulfil(.failure(StreamResolutionError.noPlayableStream(detail: "YouTube account changed")))
@@ -223,8 +225,8 @@ public actor StreamResolver {
     /// worth asking for when the caller has its own Opus decoder.
     ///
     /// There is no "best available" fallback to the other container: a walk that takes another
-    /// container can no longer fulfil the destination already chosen. Nothing here touches the
-    /// playback cache — its entries are picked under the *playback* ceiling.
+    /// container can no longer fulfil the destination already chosen. Confirmed restrictions
+    /// are shared with playback, but playable URLs still use the download quality setting.
     ///
     /// - Parameter maxKbps: the ceiling from the download quality setting, passed in so one
     ///   download resolves at one bitrate even if the setting changes mid-fetch.
@@ -232,8 +234,11 @@ public actor StreamResolver {
         _ videoId: String, maxKbps: Int, requireM4a: Bool = true
     ) async throws -> ResolvedYouTubeStream {
         guard YouTubeVideoId.isValid(videoId) else { throw StreamResolutionError.invalidVideoId(videoId) }
+        if let reason = unplayableReason(videoId) { throw StreamResolutionError.permanentlyUnplayable(reason: reason) }
+        let revision = sessionRevision
         let started = now()
         let selection = StreamSelection.download(maxKbps: maxKbps, requireM4a: requireM4a)
+        var checks = MediaChecks()
         var skip: Set<String> = []
         // Whether any client offered the container at all, as distinct from whether one could be
         // turned into a working URL. Only the second is worth "try again".
@@ -246,11 +251,11 @@ public actor StreamResolver {
                 selection: selection,
                 skip: skip,
                 preferAuthenticated: configuration.preferAuthenticatedClients(),
-                probe: probe
+                probe: probe, signedInDenied: checks.signedInDenied
             ) {
             case .found(let found):
                 offered = true
-                let verdict = try await verify(found)
+                let verdict = try await verify(found, recording: &checks)
                 if verdict == .refused, found.profileId == StreamClientProfile.webEmbedded.id, warmingUp == nil {
                     TrackLog.d(Self.logCategory, "\(found.profileId)'s download URL refused at first; asking other clients while it warms up",
                                about: videoId)
@@ -274,8 +279,14 @@ public actor StreamResolver {
                 if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) {
                     return try Self.validatedDownloadStream(stream, requireM4a: requireM4a)
                 }
-                if let permanent, !offered {
+                try Task.checkCancellation()
+                if let permanent, checks.supports(permanent, offered: offered) {
                     let reason = await restrictionMessage(permanent)
+                    try Task.checkCancellation()
+                    guard revision == sessionRevision else { return try downloadFailure(offered: offered) }
+                    if permanent == .ageRestricted, freshRemembered(videoId) == nil {
+                        rememberUnplayable(videoId, reason: reason)
+                    }
                     TrackLog.w(Self.logCategory, "YouTube download: \(reason)", about: videoId)
                     throw StreamResolutionError.permanentlyUnplayable(reason: reason)
                 }
@@ -304,13 +315,38 @@ public actor StreamResolver {
 
     // MARK: - Walk
 
-    private func verify(_ stream: ExtractedStream) async throws -> StreamURLProbe.Verdict {
+    /// A player offering audio normally rules out a track-wide restriction. Only a matching
+    /// explicit age prompt and denied signed-in audio can override that offer.
+    private struct MediaChecks {
+        private var denied = false
+        private var otherFailure = false
+        var signedInDenied: Bool { denied && !otherFailure }
+
+        mutating func record(_ check: StreamURLProbe.Check, for stream: ExtractedStream) {
+            if stream.usedAccount && check.statusCode == 403 {
+                denied = true
+            } else if check.verdict != .ok {
+                otherFailure = true
+            }
+        }
+
+        func supports(_ reason: PermanentReason, offered: Bool) -> Bool {
+            !offered || (reason == .ageRestricted && signedInDenied)
+        }
+    }
+
+    private func verify(_ stream: ExtractedStream, recording checks: inout MediaChecks) async throws -> StreamURLProbe.Verdict {
         do {
             try Task.checkCancellation()
-            if let verdict = stream.probeVerdict { return verdict }
-            let verdict = await probe.probe(stream.url, headers: stream.headers, videoId: stream.videoId)
+            let check: StreamURLProbe.Check
+            if let prior = stream.probeCheck {
+                check = prior
+            } else {
+                check = await probe.check(stream.url, headers: stream.headers, videoId: stream.videoId)
+            }
             try Task.checkCancellation()
-            return verdict
+            checks.record(check, for: stream)
+            return check.verdict
         } catch {
             TrackLog.d(Self.logCategory, "Cancelled audio verification", about: stream.videoId)
             throw error
@@ -372,8 +408,7 @@ public actor StreamResolver {
             codec: configuration.preferredAudioCodec()
         )
         var skip: Set<String> = []
-        // A stream was offered at some point in this walk; a later "permanent" answer from
-        // another client then describes that client, not the track.
+        var checks = MediaChecks()
         var sawStream = false
         // The embedded player's URL, refused at first: waited out only if no other client can play
         // the track (see `waitOut`).
@@ -385,11 +420,11 @@ public actor StreamResolver {
                 selection: selection,
                 skip: skip,
                 preferAuthenticated: configuration.preferAuthenticatedClients(),
-                probe: probe
+                probe: probe, signedInDenied: checks.signedInDenied
             ) {
             case .found(let found):
                 sawStream = true
-                let verdict = try await verify(found)
+                let verdict = try await verify(found, recording: &checks)
                 // The embedded player's URLs answer 403 for the first few seconds after they are
                 // minted, then serve the whole file (measured 2026-09-26: 403 at +2 s and +4 s, 206
                 // from +6 s). Rather than sleep through that on the play path, the walk asks the
@@ -419,8 +454,10 @@ public actor StreamResolver {
                 skip.insert(found.profileId)
             case .exhausted(let permanent, let offered, let detail):
                 if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) { return stream }
-                if let permanent, !sawStream, !offered {
+                try Task.checkCancellation()
+                if let permanent, checks.supports(permanent, offered: sawStream || offered) {
                     let reason = await restrictionMessage(permanent)
+                    TrackLog.w(Self.logCategory, "YouTube: \(reason)", about: videoId)
                     streamLog.warning("\(videoId, privacy: .public) is not playable: \(reason, privacy: .public); not asking again for \(Int(self.configuration.unplayableTTL / 60)) minutes")
                     throw StreamResolutionError.permanentlyUnplayable(reason: reason)
                 }
@@ -470,6 +507,7 @@ public actor StreamResolver {
     }
 
     private func remember(_ stream: ResolvedYouTubeStream) {
+        unplayable[stream.videoId] = nil
         if recent.count >= Self.maxRemembered {
             let cutoff = now().addingTimeInterval(-configuration.urlTTL)
             recent = recent.filter { $0.value.at >= cutoff }

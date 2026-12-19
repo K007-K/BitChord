@@ -17,7 +17,8 @@ struct ExtractedStream: Sendable, Equatable {
     var headers: [String: String]
     var expiresAt: Date?
     /// Present when comparing formats from the same player response required a probe.
-    var probeVerdict: StreamURLProbe.Verdict?
+    var probeCheck: StreamURLProbe.Check?
+    var usedAccount = false
 
     var resolved: ResolvedYouTubeStream {
         ResolvedYouTubeStream(
@@ -89,11 +90,11 @@ actor InnerTubeStreamExtractor {
     /// The first client in the catalog, not excluded or skipped, whose answer holds a usable
     /// format for `selection`.
     func extract(videoId: String, selection: StreamSelection, skip: Set<String>, preferAuthenticated: Bool = false,
-                 probe: StreamURLProbe? = nil) async -> ExtractionOutcome {
+                 probe: StreamURLProbe? = nil, signedInDenied: Bool = false) async -> ExtractionOutcome {
         let authSession = await auth?.streamAuthSession()
         let ruledOut = excludedClients(for: videoId).union(skip)
         var permanent: [PermanentReason] = []
-        var signedInAnswered = false
+        var accountAgeGate = false
         var signedInPlayable = false
         var prioritizedSession = false
         var answers = 0
@@ -148,9 +149,6 @@ actor InnerTubeStreamExtractor {
             answers += 1
             timeouts = 0
             let verdict = PlayabilityVerdict.classify(response.playabilityStatus)
-            if authSession != nil, profile.sendsAuth, response.playabilityStatus != nil, verdict != .botCheck {
-                signedInAnswered = true
-            }
             switch verdict {
             case .botCheck:
                 details.append("\(profile.id): bot check")
@@ -165,6 +163,7 @@ actor InnerTubeStreamExtractor {
             case .permanent(let reason):
                 details.append("\(profile.id): \(reason)")
                 permanent.append(reason)
+                if reason == .ageRestricted, profile.sendsAuth, authSession != nil { accountAgeGate = true }
                 // An anonymous age prompt is a reason to ask the active account immediately.
                 // Include temporarily benched account clients, respecting this track's exclusions.
                 if reason == .ageRestricted, authSession != nil, !profile.sendsAuth, !prioritizedSession {
@@ -195,9 +194,10 @@ actor InnerTubeStreamExtractor {
                     if Task.isCancelled { break }
                     do {
                         var stream = try await makeStream(format, response: response, profile: profile, videoId: videoId)
+                        stream.usedAccount = profile.sendsAuth && authSession != nil
                         if candidates.count > 1, format.itag == preferred.itag, let probe {
-                            stream.probeVerdict = await probe.probe(stream.url, headers: stream.headers, videoId: videoId)
-                            if stream.probeVerdict == .refused {
+                            stream.probeCheck = await probe.check(stream.url, headers: stream.headers, videoId: videoId)
+                            if stream.probeCheck?.verdict == .refused {
                                 TrackLog.d("Streams", "Preferred audio format refused, trying alternate encoding", about: videoId)
                                 refused = stream
                                 continue
@@ -220,8 +220,9 @@ actor InnerTubeStreamExtractor {
             index += 1
         }
         var reason = Self.verdict(permanent, answers: answers)
-        // A timeout or failed account request can't establish the listener's eligibility.
-        if reason == .ageRestricted, authSession != nil, (!signedInAnswered || signedInPlayable),
+        // An anonymous age prompt alone says nothing about a signed-in listener. A previous
+        // round may already have tried the account's media and received an explicit denial.
+        if reason == .ageRestricted, authSession != nil, (!(accountAgeGate || signedInDenied) || signedInPlayable),
            catalog.contains(where: { $0.sendsAuth }) {
             reason = nil
         }

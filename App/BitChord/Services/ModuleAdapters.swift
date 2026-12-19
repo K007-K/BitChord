@@ -38,7 +38,7 @@ struct YouTubeStreamResolving: StreamResolving {
     let resolver: StreamResolver
 
     /// Only a confirmed restriction should stop the engine's automatic retry loop.
-    private struct RestrictedPlayback: PermanentPlaybackError, LocalizedError {
+    private struct RestrictedAudio: PermanentPlaybackError, AudioSourceUnavailable {
         let verdict: String
         var errorDescription: String? { verdict }
     }
@@ -51,6 +51,9 @@ struct YouTubeStreamResolving: StreamResolving {
             do {
                 let stream = try await resolver.resolveForDownload(song.videoId, maxKbps: request.maxKbps ?? Int.max, requireM4a: true)
                 return Self.resolved(stream)
+            } catch StreamResolutionError.permanentlyUnplayable(let reason) {
+                TrackLog.w("Downloads", reason, about: song.videoId)
+                throw RestrictedAudio(verdict: reason)
             } catch StreamResolutionError.downloadUnavailable(let message) {
                 TrackLog.w("Downloads", message, about: song.videoId)
                 throw AudioSourcesExhausted(L10n.tr("track_audio_unavailable"))
@@ -61,7 +64,7 @@ struct YouTubeStreamResolving: StreamResolving {
             do {
                 return Self.resolved(try await resolver.resolve(song.videoId))
             } catch StreamResolutionError.permanentlyUnplayable(let reason) {
-                throw RestrictedPlayback(verdict: reason)
+                throw RestrictedAudio(verdict: reason)
             } catch StreamResolutionError.noPlayableStream(let detail) {
                 TrackLog.w("Player", detail, about: song.videoId)
                 throw AudioSourcesExhausted(L10n.tr("track_audio_unavailable"))

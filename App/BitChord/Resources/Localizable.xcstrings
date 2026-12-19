@@ -4300,121 +4300,121 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube sperrt diesen Titel für dein Konto wegen der Altersbeschränkung."
+            "value": "Für diesen Titel gilt auf YouTube eine Altersbeschränkung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube age restriction. Check your account’s age verification."
+            "value": "This track is age-restricted on YouTube."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube limita esta canción por edad para tu cuenta."
+            "value": "Esta canción tiene restricción de edad en YouTube."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "محدودیت سنی یوتیوب. وضعیت تأیید سن حسابتان را بررسی کنید."
+            "value": "این آهنگ در یوتیوب محدودیت سنی دارد."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube bloque ce titre pour ce compte en raison de l’âge."
+            "value": "Ce titre est soumis à une limite d’âge sur YouTube."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube חוסם את השיר בחשבון הזה עקב הגבלת גיל."
+            "value": "ב־YouTube חלה הגבלת גיל על השיר הזה."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "उम्र की पाबंदी के कारण YouTube ने इस खाते के लिए गाना रोका है।"
+            "value": "YouTube पर इस गाने के लिए उम्र की पाबंदी है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube membatasi lagu ini berdasarkan usia akun ini."
+            "value": "YouTube menerapkan batasan usia untuk lagu ini."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube limita questo brano per età su questo account."
+            "value": "Questo brano ha un limite di età su YouTube."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube の年齢制限により、このアカウントでは再生できません。"
+            "value": "この曲には YouTube の年齢制限が設定されています。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 연령 제한이 적용됩니다. 계정의 연령 인증 상태를 확인하세요."
+            "value": "YouTube에서 이 곡에 연령 제한을 적용했습니다."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube blokuje ten utwór na tym koncie ze względu na wiek."
+            "value": "Ten utwór ma ograniczenie wiekowe w YouTube."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "O YouTube restringe esta faixa por idade para esta conta."
+            "value": "Esta faixa tem restrição de idade no YouTube."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Трек недоступен этому аккаунту из-за возрастного ограничения YouTube."
+            "value": "На YouTube для этого трека действует возрастное ограничение."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Åldersgräns på YouTube. Kontrollera att din ålder har verifierats på kontot."
+            "value": "Det här spåret har en åldersgräns på YouTube."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube จำกัดอายุสำหรับเพลงนี้ในบัญชีนี้"
+            "value": "YouTube จำกัดอายุผู้ฟังเพลงนี้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube, yaş sınırı nedeniyle bu hesapta bu parçayı engelliyor."
+            "value": "YouTube bu parçaya yaş kısıtlaması uyguluyor."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube giới hạn độ tuổi cho bài hát này trên tài khoản này."
+            "value": "Bài hát này bị giới hạn độ tuổi trên YouTube."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "由于 YouTube 的年龄限制，此账号无法播放这首歌。"
+            "value": "YouTube 对这首歌曲设置了年龄限制。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 設有年齡限制。請確認帳戶已完成年齡驗證。"
+            "value": "YouTube 對這首歌曲設有年齡限制。"
           }
         }
       }
