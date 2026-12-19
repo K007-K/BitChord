@@ -500,9 +500,18 @@ extension InnerTubeClient {
     /// Removes entries from a playlist. Keyed by set-video-id as well as video id: the same track
     /// added twice is two entries, and only the pair says which of them to drop.
     public func removeFromPlaylist(playlistId: String, entries: [PlaylistEntryRef]) async throws {
-        _ = try await editPlaylist(playlistId, actions: entries.map {
-            ["action": "ACTION_REMOVE_VIDEO", "setVideoId": .string($0.setVideoId), "removedVideoId": .string($0.videoId)]
-        })
+        do {
+            let response = try await editPlaylist(playlistId, actions: entries.map {
+                ["action": "ACTION_REMOVE_VIDEO", "setVideoId": .string($0.setVideoId), "removedVideoId": .string($0.videoId)]
+            })
+            try Self.throwIfRefused(response, what: "song removal")
+            guard response.s("status") == "STATUS_SUCCEEDED" else {
+                throw InnerTubeError.invalidResponse("Missing playlist removal confirmation")
+            }
+        } catch {
+            if !(error is CancellationError) { DebugLog.w("InnerTube", "Playlist song removal was not confirmed") }
+            throw error
+        }
     }
 
     public func renamePlaylist(playlistId: String, title: String) async throws {

@@ -706,19 +706,39 @@ final class CollectionsStore {
         }
     }
 
-    /// Drops `song` from the playlist page it is being read on, taking the row out from under the
-    /// reader rather than waiting for a re-fetch.
+    private struct PlaylistRemoval: Hashable {
+        let browseId: String
+        let entry: PlaylistEntryRef
+        let generation: Int
+    }
+    @ObservationIgnored private var pendingPlaylistRemovals: Set<PlaylistRemoval> = []
+
+    /// Keep the selected occurrence visible until YouTube Music confirms its removal.
     func removeFromPlaylist(_ browseId: String, song: Song) async {
-        guard let setVideoId = song.setVideoId, service.isSignedIn else { return }
-        let playlistId = browseId.hasPrefix("VL") ? String(browseId.dropFirst(2)) : browseId
+        guard service.isSignedIn, let listener = service.listenerKey,
+              let playlist = editablePlaylist(browseId),
+              let setVideoId = song.setVideoId, !setVideoId.isEmpty, !song.videoId.isEmpty else {
+            notify(L10n.tr("remove_from_playlist_failed"), AppSymbol.error)
+            return
+        }
+        let entry = PlaylistEntryRef(setVideoId: setVideoId, videoId: song.videoId)
+        let removal = PlaylistRemoval(browseId: browseId, entry: entry, generation: playlistsGeneration)
+        guard pendingPlaylistRemovals.insert(removal).inserted else { return }
+        defer { pendingPlaylistRemovals.remove(removal) }
         do {
-            try await service.removeFromPlaylist(playlistId: playlistId, entries: [PlaylistEntryRef(setVideoId: setVideoId, videoId: song.videoId)])
-            libraryStale = true
-            updatePage(browseId) { page in
-                guard let songs = page.songs.value else { return }
-                page.songs = .success(songs.filter { $0.setVideoId != setVideoId })
-            }
-        } catch {}
+            try await service.removeFromPlaylist(playlistId: playlist.playlistId, entries: [entry])
+        } catch {
+            guard removal.generation == playlistsGeneration, listener == service.listenerKey else { return }
+            collectionsLog.error("Playlist song removal failed: \(error.localizedDescription, privacy: .private)")
+            notify(L10n.tr("remove_from_playlist_failed"), AppSymbol.error)
+            return
+        }
+        guard removal.generation == playlistsGeneration, listener == service.listenerKey else { return }
+        libraryStale = true
+        updatePage(browseId) { page in
+            guard let songs = page.songs.value else { return }
+            page.songs = .success(songs.filter { $0.setVideoId != entry.setVideoId || $0.videoId != entry.videoId })
+        }
     }
 
     /// A native add-to-playlist shelf can arrive even if the header omitted its ownership flag.
