@@ -153692,31 +153692,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stream MP4 AAC directly without remuxing"
+            "value": "Use MP4 AAC directly without remuxing"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "پخش مستقیم MP4 AAC بدون تغییر ظرف رسانه"
+            "value": "استفاده مستقیم از MP4 AAC بدون تغییر ظرف رسانه"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "리먹싱 없이 MP4 AAC를 바로 스트리밍합니다"
+            "value": "리먹싱 없이 MP4 AAC를 바로 사용합니다"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Strömma MP4 AAC direkt utan att packa om ljudet"
+            "value": "Använd MP4 AAC direkt utan att packa om ljudet"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "直接串流 MP4 AAC，無須重新封裝"
+            "value": "直接使用 MP4 AAC，無須重新封裝"
           }
         }
       }
@@ -153867,31 +153867,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preferred codec when streaming from YouTube"
+            "value": "Preferred format for YouTube streaming and new downloads"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "کدک ترجیحی هنگام پخش از یوتیوب"
+            "value": "قالب ترجیحی برای پخش و دانلودهای جدید از یوتیوب"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "YouTube 스트리밍에 사용할 기본 코덱"
+            "value": "YouTube 스트리밍 및 새 다운로드에 사용할 기본 형식"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Önskat ljudformat vid strömning från YouTube"
+            "value": "Önskat format för uppspelning och nya nedladdningar från YouTube"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "串流 YouTube 音樂時偏好的編解碼器"
+            "value": "YouTube 串流播放與新下載項目的偏好格式"
           }
         }
       }

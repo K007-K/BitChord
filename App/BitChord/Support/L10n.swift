@@ -2297,7 +2297,7 @@ enum L10n {
     static var yourReplay: String { tr("your_replay") }
     /// YouTube audio format
     static var youtubeAudioCodec: String { tr("youtube_audio_codec") }
-    /// Preferred codec when streaming from YouTube
+    /// Preferred format for YouTube streaming and new downloads
     static var youtubeAudioCodecSubtitle: String { tr("youtube_audio_codec_subtitle") }
     /// Auto
     static var youtubeAudioCodecAuto: String { tr("youtube_audio_codec_auto") }
@@ -2309,7 +2309,7 @@ enum L10n {
     static var youtubeAudioCodecOpusSubtitle: String { tr("youtube_audio_codec_opus_subtitle") }
     /// AAC
     static var youtubeAudioCodecAac: String { tr("youtube_audio_codec_aac") }
-    /// Stream MP4 AAC directly without remuxing
+    /// Use MP4 AAC directly without remuxing
     static var youtubeAudioCodecAacSubtitle: String { tr("youtube_audio_codec_aac_subtitle") }
     /// YouTube Music account
     static var youtubeMusicAccount: String { tr("youtube_music_account") }

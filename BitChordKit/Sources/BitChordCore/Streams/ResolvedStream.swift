@@ -156,6 +156,8 @@ public struct StreamRequest: Codable, Hashable, Sendable {
 
     public var tier: Tier
     public var purpose: Purpose
+    /// Set by download workers that can repackage YouTube Opus. Older callers expect AAC.
+    public var youtubeDownloadCodec: YouTubeAudioCodec?
     /// Which kinds of source may answer. YouTube is always permitted for playback: it is what a cap
     /// applies to, and the only source that can answer when the others are skipped.
     public var permittedSources: Set<SourceKind>

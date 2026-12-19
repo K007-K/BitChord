@@ -46,10 +46,10 @@ struct YouTubeStreamResolving: StreamResolving {
     func resolveStream(for song: Song, request: StreamRequest) async throws -> ResolvedStream {
         switch request.purpose {
         case .download:
-            // AVPlayer can't play WebM, so a download is always AAC in MP4 (StreamResolution
-            // report); the ceiling is the download quality's.
             do {
-                let stream = try await resolver.resolveForDownload(song.videoId, maxKbps: request.maxKbps ?? Int.max, requireM4a: true)
+                let stream = try await resolver.resolveForDownload(
+                    song.videoId, maxKbps: request.maxKbps ?? Int.max, codec: request.youtubeDownloadCodec ?? .aac
+                )
                 return Self.resolved(stream)
             } catch StreamResolutionError.permanentlyUnplayable(let reason) {
                 TrackLog.w("Downloads", reason, about: song.videoId)

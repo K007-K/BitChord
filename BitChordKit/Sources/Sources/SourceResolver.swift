@@ -77,13 +77,13 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let target = TrackMatcher.targetOf(song)
         if let key = SourceRegistry.parseTrackKey(song.videoId) {
             if request.purpose == .download, request.permittedSources == [.youtube],
-               let stream = try await youtubeFallback(target) {
+               let stream = try await youtubeFallback(target, request: request) {
                 return stream
             }
             if let stream = try await resolve(configId: key.configId, trackId: key.trackId, target: target, request: request) {
                 return stream
             }
-            if let stream = try await youtubeFallback(target) { return stream }
+            if let stream = try await youtubeFallback(target, request: request) { return stream }
             throw SourceResolutionError.noSource(song.title)
         }
         do {
@@ -395,13 +395,14 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
 
     /// The reliable last rung for a source-backed item whose stream failed in the player: YouTube
     /// only (the failed source must not return the same URL), found by metadata, strictly.
-    public func youtubeFallback(_ target: TrackMatcher.Target) async throws -> ResolvedStream? {
+    public func youtubeFallback(_ target: TrackMatcher.Target, request: StreamRequest? = nil) async throws -> ResolvedStream? {
         guard target.title.nonBlank != nil, !target.isVideo else { return nil }
         guard let youtube = registry.active().first(where: { $0.kind == .youtube }) else { return nil }
         let stream = try await matchAndStream(
             youtube, target, .best,
             strictLength: target.durationSec != nil,
-            requireSharedArtist: true
+            requireSharedArtist: true,
+            youtubeDownload: request?.purpose == .download ? request : nil
         )
         if stream != nil { SourcesLog.d("YouTube fallback matched '\(target.title)' after its higher-quality source failed") }
         return stream
@@ -656,7 +657,8 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         waitForAll: Bool = false,
         strictLength: Bool = false,
         requireSharedArtist: Bool = false,
-        atmosWanted: Bool? = nil
+        atmosWanted: Bool? = nil,
+        youtubeDownload: StreamRequest? = nil
     ) async throws -> ResolvedStream? {
         let atmos: Bool
         if let atmosWanted { atmos = atmosWanted } else { atmos = await environment.atmosWanted() }
@@ -687,7 +689,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 matches = matches.filter { Self.mayStartSongRow($0, target, from: source) }
             }
             if matches.isEmpty { continue }
-            return try await streamBest(source, matches, target, tier, atmosWanted: atmos)
+            return try await streamBest(source, matches, target, tier, atmosWanted: atmos, youtubeDownload: youtubeDownload)
         }
         return nil
     }
@@ -713,13 +715,20 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         _ matches: [Song],
         _ target: TrackMatcher.Target,
         _ tier: StreamRequest.Tier,
-        atmosWanted: Bool
+        atmosWanted: Bool,
+        youtubeDownload: StreamRequest? = nil
     ) async throws -> ResolvedStream? {
         let wantsLossless = tier == .lossless
         var settleFor: ResolvedStream?
         for match in Self.preferred(matches, target: target, wantsLossless: wantsLossless, atmosWanted: atmosWanted).prefix(Self.streamAttempts) {
             let trackId = SourceRegistry.parseTrackKey(match.videoId)?.trackId ?? match.videoId
-            guard var stream = try await attempt(source, { try await source.stream(trackId: trackId, tier: tier) }) else {
+            guard var stream = try await attempt(source, {
+                // Matched YouTube downloads must use the download cap and the same codec on refresh.
+                if let youtubeDownload, source.kind == .youtube {
+                    return try await self.youTube(match, request: youtubeDownload)
+                }
+                return try await source.stream(trackId: trackId, tier: tier)
+            }) else {
                 SourcesLog.d("\(source.displayName) has no stream for '\(match.title)' (\(trackId)); trying its next match, if any")
                 continue
             }

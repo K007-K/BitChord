@@ -220,24 +220,42 @@ public actor StreamResolver {
     /// As `resolve`, but for a file being kept rather than a stream being heard: the best
     /// format the *download* setting allows, and no connection has a say.
     ///
-    /// `requireM4a` defaults to true on iOS (Android defaulted to false and kept Opus-in-WebM
-    /// for app-private downloads): AVPlayer cannot play a WebM file, so a WebM download is only
-    /// worth asking for when the caller has its own Opus decoder.
-    ///
-    /// There is no "best available" fallback to the other container: a walk that takes another
-    /// container can no longer fulfil the destination already chosen. Confirmed restrictions
-    /// are shared with playback, but playable URLs still use the download quality setting.
+    /// Callers with a fixed destination (such as Replay) keep their original container.
     ///
     /// - Parameter maxKbps: the ceiling from the download quality setting, passed in so one
     ///   download resolves at one bitrate even if the setting changes mid-fetch.
     public func resolveForDownload(
         _ videoId: String, maxKbps: Int, requireM4a: Bool = true
     ) async throws -> ResolvedYouTubeStream {
+        do {
+            let stream = try await resolveDownload(videoId, selection: .download(maxKbps: maxKbps, requireM4a: requireM4a))
+            guard stream.downloadExtension == (requireM4a ? "m4a" : "webm") else {
+                throw StreamResolutionError.downloadUnavailable(message: "Can't save \(stream.mimeType) — try again")
+            }
+            return stream
+        } catch {
+            if !Task.isCancelled { streamLog.debug("Fixed-format download unavailable for \(videoId, privacy: .public)") }
+            throw error
+        }
+    }
+
+    /// Choose from both formats before the first byte. The download manager remuxes WebM locally.
+    public func resolveForDownload(
+        _ videoId: String, maxKbps: Int, codec: YouTubeAudioCodec
+    ) async throws -> ResolvedYouTubeStream {
+        do {
+            return try await resolveDownload(videoId, selection: .preferredDownload(maxKbps: maxKbps, codec: codec))
+        } catch {
+            if !Task.isCancelled { streamLog.debug("Download resolution failed for \(videoId, privacy: .public)") }
+            throw error
+        }
+    }
+
+    private func resolveDownload(_ videoId: String, selection: StreamSelection) async throws -> ResolvedYouTubeStream {
         guard YouTubeVideoId.isValid(videoId) else { throw StreamResolutionError.invalidVideoId(videoId) }
         if let reason = unplayableReason(videoId) { throw StreamResolutionError.permanentlyUnplayable(reason: reason) }
         let revision = sessionRevision
         let started = now()
-        let selection = StreamSelection.download(maxKbps: maxKbps, requireM4a: requireM4a)
         var checks = MediaChecks()
         var skip: Set<String> = []
         // Whether any client offered the container at all, as distinct from whether one could be
@@ -268,7 +286,7 @@ public actor StreamResolver {
                     let ms = Int(now().timeIntervalSince(started) * 1000)
                     TrackLog.d(Self.logCategory, "YouTube download: \(found.profileId) itag \(found.itag) @ \(found.kbps) kbps, probed, in \(ms)ms",
                                about: videoId)
-                    return try Self.validatedDownloadStream(found.resolved, requireM4a: requireM4a)
+                    return found.resolved
                 }
                 TrackLog.w(Self.logCategory, "YouTube download: \(found.profileId)'s URL failed its probe (\(verdict)); next client",
                            about: videoId)
@@ -277,7 +295,7 @@ public actor StreamResolver {
             case .exhausted(let permanent, let anyOffered, let detail):
                 if anyOffered { offered = true }
                 if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) {
-                    return try Self.validatedDownloadStream(stream, requireM4a: requireM4a)
+                    return stream
                 }
                 try Task.checkCancellation()
                 if let permanent, checks.supports(permanent, offered: offered) {
@@ -295,17 +313,9 @@ public actor StreamResolver {
             }
         }
         if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) {
-            return try Self.validatedDownloadStream(stream, requireM4a: requireM4a)
+            return stream
         }
         return try downloadFailure(offered: offered)
-    }
-
-    private static func validatedDownloadStream(_ stream: ResolvedYouTubeStream, requireM4a: Bool) throws -> ResolvedYouTubeStream {
-        let allowed: Set<String> = requireM4a ? ["m4a"] : ["m4a", "webm"]
-        guard allowed.contains(stream.downloadExtension) else {
-            throw StreamResolutionError.downloadUnavailable(message: "Can't save \(stream.mimeType) — try again")
-        }
-        return stream
     }
 
     private func downloadFailure(offered: Bool) throws -> ResolvedYouTubeStream {
