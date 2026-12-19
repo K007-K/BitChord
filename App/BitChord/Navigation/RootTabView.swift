@@ -43,7 +43,7 @@ struct RootTabView: View {
                 VStack(spacing: 8) {
                     UpdateToastOverlay(
                         bottomPadding: 0,
-                        onRemindLater: { dismissUpdateToast() },
+                        onRemindLater: { remindMeLater() },
                         onInstall: { openUpdaterFromToast() }
                     )
                     QueueNoticeOverlay(bottomPadding: 0)
@@ -126,7 +126,7 @@ struct RootTabView: View {
             downloadsReady = true
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-previewUpdateToast") {
-                AppUpdateService.shared.activeToastVersion = "1.3.5"
+                AppUpdateService.shared.showLaunchToastIfNeeded(for: "1.3.5")
                 return
             }
             #endif
@@ -148,9 +148,9 @@ struct RootTabView: View {
         #endif
     }
 
-    private func dismissUpdateToast() {
+    private func remindMeLater() {
         Haptics.shared.play(.tap)
-        AppUpdateService.shared.dismissToast()
+        AppUpdateService.shared.remindMeLater()
     }
 
     private func openUpdaterFromToast() {
@@ -568,7 +568,7 @@ private struct BottomAccessory: View {
                 bottomPadding: 0,
                 onRemindLater: {
                     Haptics.shared.play(.tap)
-                    updater.dismissToast()
+                    updater.remindMeLater()
                 },
                 onInstall: {
                     Haptics.shared.play(.select)
