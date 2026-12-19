@@ -36,7 +36,7 @@ Open-source YouTube Music client · Hi-Res Lossless add-ons · Home &amp; Lock S
 
 <div align="center">
 
-<a href="https://github.com/K007-K/BitChord/releases/latest"><img src="https://img.shields.io/badge/Download_IPA-v1.5.0-2F81F7?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" height="52"></a>
+<a href="https://github.com/K007-K/BitChord/releases/latest"><img src="https://img.shields.io/badge/Download_IPA-v1.6.0-2F81F7?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" height="52"></a>
 
 <sub><b>iPhone &amp; iPad:</b> sideload IPA for iOS 17 or later &nbsp;·&nbsp; Install via AltStore / SideStore (live widgets), FlareStore or eSign &nbsp;·&nbsp; In-app updater included</sub>
 
@@ -57,7 +57,8 @@ The IPA is attached to the [latest release](https://github.com/K007-K/BitChord/r
   <li><b>Hi-Res lossless &amp; Dolby Atmos</b> — FLAC/ALAC and immersive mixes from configured add-on sources, with YouTube Music as fallback.</li>
   <li><b>Gapless playback with true crossfade</b>, adjustable <code>0–12s</code>.</li>
   <li><b>Automix</b> — DJ-style transitions with built-in tempo analysis and audio processing.</li>
-  <li><b>Offline downloads</b> — save tracks with embedded metadata and lyrics, plus <b>Keep Liked Songs Downloaded</b> and <b>Auto-Sync Playlists</b>.</li>
+  <li><b>Playlist suggestions</b> — discover songs to add to playlists you own or import.</li>
+  <li><b>Offline downloads</b> — choose Auto, Opus or AAC for new YouTube downloads. Save tracks with embedded metadata and lyrics, and keep liked songs and playlists synced automatically.</li>
   <li><b>Local &amp; network library</b> — import files from the Files app or stream directly from <b>SMB</b> and <b>WebDAV</b> shares.</li>
   <li><b>Background &amp; Apple playback</b> — Lock Screen, Control Center, Dynamic Island, and <b>CarPlay</b> integration.</li>
   <li><b>Apple-like lyrics animation</b> — credit to <a href="https://github.com/binimum/am-lyrics">binimum</a>.</li>
