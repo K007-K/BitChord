@@ -750,7 +750,7 @@ struct SettingsScreen: View {
             }
         case .about:
             SettingsRow(symbol: "info.circle.fill", title: "About & Developer",
-                        subtitle: "K Karthik (K007-K) · Version, links & info",
+                        subtitle: "Karthik (K007-K) · Credits & licenses",
                         value: "v\(SettingsBackup.appVersion)") {
                 openingAbout = true
             }

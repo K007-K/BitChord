@@ -354,7 +354,8 @@ enum SettingsCatalog {
             ] : []) + (v.diagnosticLog ? [row(.shareDiagnosticLog, L10n.shareDiagnosticLog, "debug", "logs", "bug report", "support", "export")] : [])
               + (v.alternateIcons ? [row(.appIcon, L10n.appIcon, "icon", "launcher", "logo")] : [])),
             SettingsGroupSpec(id: "about", header: "About", rows: [
-                row(.about, "About & Developer", "developer", "karthik", "k007-k", "github", "discord", "website", "version", "info"),
+                row(.about, "About & Developer", "developer", "karthik", "k007-k", "github", "discord", "website", "version", "info",
+                    "maintainer", "credits", "licenses", "licences", "open source", "notices", "gpl"),
             ]),
         ]
     }
