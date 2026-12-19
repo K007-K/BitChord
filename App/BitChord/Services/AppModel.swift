@@ -357,7 +357,9 @@ final class AppModel {
         palettes = .shared
         router = AppRouter()
 
-        let repository = YTMusicRepository(client: innerTube, likeState: likeState)
+        let repository = YTMusicRepository(client: innerTube, likeState: likeState, searchLanguage: {
+            LanguageBundle.override ?? Locale.preferredLanguages.first
+        })
         self.repository = repository
         accounts = YouTubeAccountManager(
             client: innerTube,
