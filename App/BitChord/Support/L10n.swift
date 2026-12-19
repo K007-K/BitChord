@@ -1106,6 +1106,10 @@ enum L10n {
     static var lyricsOffset: String { tr("lyrics_offset") }
     /// Positive values show lyrics later
     static var lyricsOffsetDescription: String { tr("lyrics_offset_description") }
+    /// Earlier
+    static var lyricsOffsetEarlier: String { tr("lyrics_offset_earlier") }
+    /// Later
+    static var lyricsOffsetLater: String { tr("lyrics_offset_later") }
     /// Reset
     static var lyricsOffsetReset: String { tr("lyrics_offset_reset") }
     /// Current provider

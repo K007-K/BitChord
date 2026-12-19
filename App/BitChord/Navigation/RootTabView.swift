@@ -648,6 +648,12 @@ struct SheetDestination: View {
     @Environment(PlayerController.self) private var player
     @Environment(AppSettings.self) private var settings
 
+    private var artworkWash: Color? {
+        PlayerArtworkLoader.url(for: player.currentSong)
+            .flatMap { ArtworkPaletteCache.shared.cachedSeed(for: $0) }?
+            .palette(dark: true).wash.color
+    }
+
     var body: some View {
         switch sheet {
         case .songActions(let song, _):
@@ -677,8 +683,7 @@ struct SheetDestination: View {
             LyricsProviderSheet()
                 .presentationDetents([.medium, .large])
         case .lyricsOffset:
-            LyricsOffsetSheet()
-                .presentationDetents([.medium])
+            LyricsOffsetSheet(tintWash: settings.disableBlendEffects ? nil : artworkWash)
         case .translationLanguage:
             TranslationLanguageSheet()
         case .profileSwitcher:
@@ -689,11 +694,7 @@ struct SheetDestination: View {
             GoogleSignInScreen()
                 .presentationDetents([.large])
         case .audioOutput:
-            let washTint = PlayerArtworkLoader.url(for: player.currentSong)
-                .flatMap { ArtworkPaletteCache.shared.cachedSeed(for: $0) }?
-                .palette(dark: true)
-                .wash
-                .color
+            let washTint = artworkWash
             AudioOutputSheet(
                 accountName: model.accounts.activeProfile?.name,
                 makePipeline: { AudioPipelineSheet.build(player: player, settings: settings) },
