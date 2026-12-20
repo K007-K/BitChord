@@ -31,6 +31,7 @@ enum MiniPlayerSwipe: Hashable {
 /// The mini player. Hosted natively inside iOS 26's `.tabViewBottomAccessory` (adapting between
 /// `.expanded` and scroll-collapsed `.inline` densities) or as a standalone Liquid Glass capsule.
 struct MiniPlayer: View {
+    private var glass = GlassAppearance()
     let tab: AppTab
     var inSystemAccessory: Bool = false
     var isInline: Bool = false
@@ -137,16 +138,16 @@ struct MiniPlayer: View {
             if inSystemAccessory {
                 row
                     .background {
-                        if settings.reduceDynamicBlur {
+                        if glass.solid {
                             shape.fill(Color(.secondarySystemBackground))
                         }
                     }
             } else {
                 row
                     .background {
-                        if settings.reduceDynamicBlur {
+                        if glass.solid {
                             shape.fill(Color(.secondarySystemBackground))
-                        } else if #available(iOS 26.0, *) {
+                        } else if #available(iOS 26.0, *), glass.refracting {
                             shape.fill(Color.clear)
                                 .glassEffect(.regular.interactive(), in: shape)
                         } else {
@@ -154,9 +155,7 @@ struct MiniPlayer: View {
                         }
                     }
                     .overlay {
-                        if settings.reduceDynamicBlur {
-                            shape.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
-                        } else if #unavailable(iOS 26.0) {
+                        if !glass.refracting {
                             shape.strokeBorder(AppTheme.glassEdgeColor, lineWidth: 0.5)
                         }
                     }

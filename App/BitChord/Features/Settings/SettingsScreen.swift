@@ -28,6 +28,7 @@ struct SettingsScreen: View {
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
 
+    private var glass = GlassAppearance()
     @State private var query = ""
     @State private var editingNetworkProxy = false
     @State private var networkSummary = ProxyTarget.summary(nil, network: true)
@@ -500,6 +501,17 @@ struct SettingsScreen: View {
         case .reduceAnimation:
             SettingsToggleRow(symbol: "circle.dashed", title: L10n.reduceAnimation,
                               subtitle: L10n.reduceAnimationSubtitle, isOn: $settings.reduceAnimation)
+        case .liquidGlass:
+            SettingsToggleRow(symbol: "square.on.square", title: L10n.liquidGlass,
+                              subtitle: L10n.liquidGlassSubtitle, isOn: $settings.liquidGlass)
+        case .glassPerformance:
+            SettingsToggleRow(symbol: "speedometer", title: L10n.tr("glass_performance"),
+                              subtitle: L10n.tr("glass_performance_detail"), titleLineLimit: 2,
+                              enabled: !glass.solid, isOn: $settings.glassPerformance)
+        case .progressiveBlur:
+            SettingsToggleRow(symbol: "rectangle.topthird.inset.filled", title: L10n.tr("progressive_blur"),
+                              subtitle: L10n.tr("progressive_blur_detail"), titleLineLimit: 2,
+                              enabled: !glass.solid, isOn: $settings.progressiveBlur)
         case .reduceDynamicBlur:
             SettingsToggleRow(symbol: "drop.halffull", title: L10n.reduceDynamicBlur,
                               subtitle: L10n.reduceDynamicBlurSubtitle, isOn: $settings.reduceDynamicBlur)

@@ -55121,121 +55121,621 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Echtes brechendes Glas auf der Navigationsleiste. Nur Android 12+."
+            "value": "Glas für Bedienelemente und Menüs in BitChord verwenden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU."
+            "value": "Use glass for BitChord controls and menus."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cristal refractante real en la barra de navegación flotante. Solo Android 12+; usa más GPU."
+            "value": "Usa cristal en los controles y menús de BitChord."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "جلوهٔ شیشه‌ای شفاف با شکست نور در نوار پیمایش شناور."
+            "value": "برای کنترل‌ها و منوهای BitChord از جلوهٔ شیشه‌ای استفاده شود."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Effet de verre réfracté sur la barre flottante. Android 12+ uniquement."
+            "value": "Appliquer l’effet verre aux commandes et menus de BitChord."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "אפקט זכוכית בסרגל הניווט. Android 12+ בלבד."
+            "value": "אפקט זכוכית בפקדים ובתפריטים של BitChord."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "नेविगेशन बार पर ग्लास प्रभाव। केवल Android 12+।"
+            "value": "BitChord के कंट्रोल और मेन्यू में ग्लास का इस्तेमाल करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Efek kaca pada bilah navigasi. Khusus Android 12+."
+            "value": "Gunakan efek kaca pada kontrol dan menu BitChord."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vetro rifrangente reale sulla barra di navigazione flottante. Solo Android 12+; usa più GPU."
+            "value": "Usa l’effetto vetro per i controlli e i menu di BitChord."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フローティング ナビゲーション バーの屈折ガラス効果。Android 12 以降のみ。"
+            "value": "BitChord のコントロールとメニューにガラス効果を使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "플로팅 탐색 막대에 빛이 굴절되는 투명한 유리 효과를 적용합니다."
+            "value": "BitChord 컨트롤과 메뉴에 유리 효과를 적용합니다."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Efekt szkła na pasku nawigacyjnym. Tylko Android 12+."
+            "value": "Efekt szkła w elementach sterujących i menu BitChord."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Efeito de vidro na barra de navegação. Requer Android 12+."
+            "value": "Use o efeito de vidro nos controles e menus do BitChord."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Эффект стекла на панели навигации. Только Android 12+."
+            "value": "Эффект стекла для элементов управления и меню BitChord."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Genomskinligt glas med ljusbrytning på det flytande navigeringsfältet."
+            "value": "Använd glas för reglage och menyer i BitChord."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "กระจกหักเหแสงจริงบนแถบนำทางแบบลอย ใช้ได้เฉพาะ Android 12 ขึ้นไป และใช้ GPU มากขึ้น"
+            "value": "ใช้เอฟเฟ็กต์กระจกกับปุ่มควบคุมและเมนูของ BitChord"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yüzen gezinme çubuğunda gerçek kırılan cam. Yalnızca Android 12+; daha fazla GPU kullanır."
+            "value": "BitChord denetimlerinde ve menülerinde cam efekti kullan."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hiệu ứng kính khúc xạ trên thanh điều hướng nổi. Chỉ dành cho Android 12+; sử dụng nhiều GPU hơn."
+            "value": "Dùng hiệu ứng kính cho các nút điều khiển và menu BitChord."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "浮动导航栏上的折射玻璃效果。仅限 Android 12+；会占用更多 GPU。"
+            "value": "为 BitChord 控件和菜单使用玻璃效果。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為浮動導覽列加入折射光線的透明玻璃效果。"
+            "value": "為 BitChord 控制項和選單使用玻璃效果。"
+          }
+        }
+      }
+    },
+    "glass_performance_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mattglas statt Lichtbrechung verwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use frosted glass instead of refraction."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa cristal esmerilado en lugar de refracción."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "به‌جای شکست نور از شیشهٔ مات استفاده شود."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser du verre dépoli sans réfraction."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "זכוכית חלבית במקום שבירת אור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपवर्तन के बजाय फ़्रॉस्टेड ग्लास इस्तेमाल करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan kaca buram tanpa pembiasan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il vetro satinato al posto della rifrazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屈折の代わりにすりガラス効果を使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "굴절 대신 불투명 유리 효과를 사용합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Użyj matowego szkła zamiast załamania światła."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use vidro fosco em vez de refração."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Матовое стекло вместо преломления света."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd frostat glas i stället för ljusbrytning."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้กระจกฝ้าแทนการหักเหแสง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işık kırılması yerine buzlu cam kullan."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng kính mờ thay cho hiệu ứng khúc xạ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用磨砂玻璃代替折射效果。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以霧面玻璃取代折射效果。"
+          }
+        }
+      }
+    },
+    "progressive_blur_detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inhalte beim Scrollen unter der oberen Leiste weichzeichnen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gradually blur content as it scrolls under the top bar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difumina el contenido al pasar bajo la barra superior."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محتوا هنگام پیمایش زیر نوار بالا به‌تدریج محو شود."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flouter progressivement le contenu qui défile sous la barre supérieure."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "טשטוש הדרגתי של תוכן שנגלל מתחת לסרגל העליון."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऊपरी बार के नीचे स्क्रॉल होते कंटेंट को धीरे-धीरे धुंधला करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buramkan konten secara bertahap saat digulir di bawah bilah atas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfoca gradualmente i contenuti che scorrono sotto la barra superiore."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上部バーの下をスクロールするコンテンツを徐々にぼかします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상단 바 아래로 스크롤되는 콘텐츠를 점차 흐리게 합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopniowo rozmywaj treści przewijane pod górnym paskiem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfoque gradualmente o conteúdo que passa sob a barra superior."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плавно размывать содержимое при прокрутке под верхней панелью."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gör innehållet gradvis suddigt när det rullar under det övre fältet."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ค่อย ๆ เบลอเนื้อหาเมื่อเลื่อนผ่านใต้แถบด้านบน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Üst çubuğun altından kayan içeriği kademeli olarak bulanıklaştır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Làm mờ dần nội dung khi cuộn dưới thanh trên cùng."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容滚动到顶部栏下方时逐渐模糊。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內容捲動到頂端列下方時逐漸模糊。"
+          }
+        }
+      }
+    },
+    "glass_performance": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bessere Leistung für Glas"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Better Performance for Glass"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejor rendimiento del cristal"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عملکرد بهتر برای شیشه"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meilleures performances du verre"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ביצועים טובים יותר לזכוכית"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ग्लास के लिए बेहतर परफ़ॉर्मेंस"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Performa kaca lebih baik"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prestazioni migliori per il vetro"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ガラスのパフォーマンス向上"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "유리 효과 성능 향상"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lepsza wydajność szkła"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melhor desempenho do vidro"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Производительность стекла"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bättre prestanda för glas"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ประสิทธิภาพกระจกที่ดีขึ้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cam için daha iyi performans"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiệu năng kính tốt hơn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提升玻璃性能"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提升玻璃效能"
+          }
+        }
+      }
+    },
+    "progressive_blur": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progressive Unschärfe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progressive Blur"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenfoque progresivo"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تارشدگی تدریجی"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flou progressif"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "טשטוש הדרגתי"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्रमिक ब्लर"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blur progresif"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sfocatura progressiva"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "段階的なぼかし"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "점진적 흐림"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopniowe rozmycie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desfoque progressivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плавное размытие"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progressiv oskärpa"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เบลอแบบไล่ระดับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kademeli bulanıklık"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Làm mờ dần"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "渐进模糊"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漸進模糊"
           }
         }
       }

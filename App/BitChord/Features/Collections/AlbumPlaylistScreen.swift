@@ -533,6 +533,7 @@ struct DetailBar: ViewModifier {
 
 /// Keep status icons readable over bright artwork, then strengthen the fade for the scrolled title.
 private struct DetailTopBarFadeScrim: View {
+    private var glass = GlassAppearance()
     let bar: DetailBarState
     let palette: ArtworkPalette
     let topInset: CGFloat
@@ -550,6 +551,8 @@ private struct DetailTopBarFadeScrim: View {
             startPoint: .top,
             endPoint: .bottom
         )
+        .opacity(glass.progressive ? 0.52 : 1)
+        .background { if glass.progressive { TopEdgeBlur() } }
         .frame(height: topInset + 58)
         .ignoresSafeArea(edges: .top)
         .opacity(bar.scrolled ? 1 : (fullBleed ? 0.55 : 0))

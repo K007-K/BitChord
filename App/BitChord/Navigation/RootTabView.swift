@@ -8,6 +8,7 @@ import Theming
 
 /// The app's tab shell.
 struct RootTabView: View {
+    private var glass = GlassAppearance()
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
     @Environment(AppModel.self) private var model
@@ -176,7 +177,7 @@ struct RootTabView: View {
             browseDismissTask?.cancel()
             browseDismissTask = nil
             let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
-            if activeBrowseItem == nil && !settings.reduceDynamicBlur {
+            if activeBrowseItem == nil && !glass.solid {
                 activeBrowseSnapshot = OverlayBackdropRenderer.captureBlurredBackdrop(dark: dark)
             }
             activeBrowseAnchor = router.menuSourceFrame
@@ -225,7 +226,7 @@ struct RootTabView: View {
             songDismissTask?.cancel()
             songDismissTask = nil
             let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
-            if activeSongItem == nil && !settings.reduceDynamicBlur {
+            if activeSongItem == nil && !glass.solid {
                 activeSongSnapshot = OverlayBackdropRenderer.captureBlurred(
                     dark: dark,
                     blurRadius: 11.0,
@@ -280,7 +281,7 @@ struct RootTabView: View {
             profileDismissTask?.cancel()
             profileDismissTask = nil
             let dark = settings.themeMode.colorScheme.map { $0 == .dark } ?? (systemColorScheme == .dark)
-            if !activeProfileOverlay && !settings.reduceDynamicBlur {
+            if !activeProfileOverlay && !glass.solid {
                 activeProfileSnapshot = OverlayBackdropRenderer.captureBlurred(
                     dark: dark,
                     blurRadius: 14.0,

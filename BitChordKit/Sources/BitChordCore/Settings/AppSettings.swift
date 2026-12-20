@@ -7,7 +7,7 @@ private let appSettingsLog = Logger(subsystem: "com.music.bitchord", category: "
 // Ports data/settings/AppSettings.kt.
 //
 // Dropped as Android-only (PORTING.md §3 and §4): export_downloads, output_pcm_mode,
-// prefer_usb_dac, high_performance_mode, performance_refresh_rate, liquid_glass,
+// prefer_usb_dac, high_performance_mode, performance_refresh_rate,
 // stop_on_task_removed and local_music_folder_uri (MediaStore scanning),
 // audioSessionId. `meteredConnection` is replaced by NetworkMonitor (pass its status to the
 // derived-value methods). The Automix runtime flows (smartMixInProgress, smartAnalysis, …) were
@@ -380,6 +380,19 @@ public final class AppSettings {
     /// Freezes the player's mesh gradient instead of letting it drift and crossfade.
     public var reduceAnimation: Bool = false {
         didSet { write(.reduceAnimation, reduceAnimation) }
+    }
+
+    /// Preserve existing iOS glass by default. Accessibility overrides never rewrite these choices.
+    public var liquidGlass: Bool = true {
+        didSet { write(.liquidGlass, liquidGlass) }
+    }
+
+    public var glassPerformance: Bool = false {
+        didSet { write(.glassPerformance, glassPerformance) }
+    }
+
+    public var progressiveBlur: Bool = false {
+        didSet { write(.progressiveBlur, progressiveBlur) }
     }
 
     /// Solid fills instead of blur (status bar, mini player, bottom fade, lyrics focus).
@@ -1281,6 +1294,9 @@ public final class AppSettings {
         appAnalyticsChoice = readEnum(.appAnalyticsChoice, default: .undecided)
         keepDiagnosticLog = readBool(.keepDiagnosticLog, default: true)
         reduceAnimation = readBool(.reduceAnimation, default: false)
+        liquidGlass = readBool(.liquidGlass, default: true)
+        glassPerformance = readBool(.glassPerformance, default: false)
+        progressiveBlur = readBool(.progressiveBlur, default: false)
         reduceDynamicBlur = readBool(.reduceDynamicBlur, default: false)
         hideVolumeBar = readBool(.hideVolumeBar, default: false)
         hidePlayerHandle = readBool(.hidePlayerHandle, default: false)

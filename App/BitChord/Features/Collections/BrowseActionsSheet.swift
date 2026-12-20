@@ -697,22 +697,26 @@ struct FrostedBrowseMenuOverlay: View {
 
 /// Smoked dark/light glass plate shared by floating browse and song context menus.
 struct FrostedMenuSurface: View {
+    private var glass = GlassAppearance()
     @Environment(AppSettings.self) private var settings
     let shape: RoundedRectangle
     let dark: Bool
     let reduceBlur: Bool
 
     var body: some View {
+        let solid = reduceBlur || glass.solid
         let baseFill: Color = if dark {
-            Color.black.opacity(reduceBlur ? 0.90 : (settings.disableBlendEffects ? 0.70 : 0.48))
+            Color.black.opacity(solid ? 0.90 : (settings.disableBlendEffects ? 0.70 : 0.48))
         } else {
-            Color.white.opacity(reduceBlur ? 0.94 : 0.72)
+            Color.white.opacity(solid ? 0.94 : 0.72)
         }
-        if !reduceBlur, #available(iOS 26.0, *) {
+        if !solid, glass.refracting, #available(iOS 26.0, *) {
             let tint = dark ? Color.black.opacity(0.46) : Color.white.opacity(0.32)
             shape
                 .fill(baseFill)
                 .glassEffect(.clear.tint(tint), in: shape)
+        } else if !solid, #available(iOS 26, *) {
+            shape.fill(.ultraThinMaterial).overlay(shape.fill(baseFill))
         } else {
             shape.fill(baseFill)
         }

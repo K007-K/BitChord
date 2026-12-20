@@ -36,8 +36,7 @@ struct SettingsSearch {
 /// Every row on the Settings screen, in Android's order.
 ///
 /// Rows Android draws that iOS can't honour are left out, per PORTING.md §3: Output precision and
-/// Prefer USB DAC (Android output rules), Liquid Glass (Haze/glass shaders; SwiftUI materials are
-/// always on), Stop music on close (iOS has
+/// Prefer USB DAC (Android output rules), Stop music on close (iOS has
 /// no task-removed callback for a playing audio app), the whole Performance group (ProMotion is the
 /// system's) and the whole Local music group (MediaStore scanning; Files imports live on the
 /// Downloads screen).
@@ -53,7 +52,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, hapticFeedback, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
     // Appearance
-    case theme, appFont, reduceAnimation, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
+    case theme, appFont, reduceAnimation, liquidGlass, glassPerformance, progressiveBlur, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
          fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
@@ -229,10 +228,15 @@ enum SettingsCatalog {
             row(.playerTheme, L10n.playerTheme, L10n.legacyMeshGradient, L10n.playerThemeSimple, L10n.playerThemeDefault, L10n.playerThemeLegacy,
                 "player", "background", "mesh", "gradient", "legacy", "simple", "blur"),
             row(.reduceAnimation, L10n.reduceAnimation, "motion"),
+            row(.liquidGlass, L10n.liquidGlass, L10n.liquidGlassSubtitle, "glass", "frosted", "blur", "performance"),
+            row(.progressiveBlur, L10n.tr("progressive_blur"), "glass", "blur", "status bar", "scroll"),
             row(.reduceDynamicBlur, L10n.reduceDynamicBlur, "blur", "performance"),
             row(.disableBlendEffects, L10n.disableBlendEffects, L10n.disableBlendEffectsSubtitle, "blend", "tint", "menu", "player"),
             row(.showListenTogetherButton, L10n.showListenTogetherButton, L10n.listenTogether, "player", "party", "jam"),
         ]
+        if #available(iOS 26.0, *), let index = appearance.firstIndex(where: { $0.id == .liquidGlass }) {
+            appearance.insert(row(.glassPerformance, L10n.tr("glass_performance"), "glass", "performance", "frosted"), at: index + 1)
+        }
         if v.fullScreenCoverArt {
             appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
         }

@@ -569,12 +569,8 @@ private struct QueueGlassCapsule: ViewModifier {
         let shape = Capsule(style: .continuous)
         content
             .background {
-                if #available(iOS 26.0, *) {
-                    shape.fill(Color.white.opacity(opacity * 0.5))
-                        .glassEffect(.clear.tint(Color.black.opacity(0.24)).interactive(), in: shape)
-                } else {
-                    shape.fill(Color.white.opacity(opacity))
-                }
+                PlayerGlassFill(shape: shape, fill: Color.white.opacity(opacity * 0.5),
+                                    tint: Color.black.opacity(0.24), fallback: Color.white.opacity(opacity))
             }
             .overlay {
                 shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
