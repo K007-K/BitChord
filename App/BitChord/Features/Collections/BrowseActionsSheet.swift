@@ -716,7 +716,10 @@ struct FrostedMenuSurface: View {
                 .fill(baseFill)
                 .glassEffect(.clear.tint(tint), in: shape)
         } else if !solid, #available(iOS 26, *) {
-            shape.fill(.ultraThinMaterial).overlay(shape.fill(baseFill))
+            // A menu can cover text. Keep one material here to separate the two layers.
+            shape.fill(.ultraThinMaterial)
+                .overlay(shape.fill(GlassFinish.shading(baseFill, dark: dark)))
+                .overlay(shape.strokeBorder(GlassFinish.rim(dark: dark), lineWidth: 0.8))
         } else {
             shape.fill(baseFill)
         }

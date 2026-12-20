@@ -21,7 +21,35 @@ struct GlassAppearance: DynamicProperty {
         return false
     }
 
+    var optimized: Bool {
+        if #available(iOS 26, *) { return !solid && settings?.glassPerformance == true }
+        return false
+    }
+
     var progressive: Bool { !solid && settings?.progressiveBlur == true }
+}
+
+/// Fixed highlights follow the shape without sampling the screen or tracking motion.
+@available(iOS 26, *)
+enum GlassFinish {
+    static func shading(_ base: Color, dark: Bool) -> LinearGradient {
+        LinearGradient(stops: [
+            .init(color: base.mix(with: .white, by: dark ? 0.045 : 0.32), location: 0),
+            .init(color: base, location: 0.22),
+            .init(color: base.mix(with: .black, by: dark ? 0.10 : 0.03), location: 0.76),
+            .init(color: base.mix(with: .white, by: dark ? 0.025 : 0.14), location: 1)
+        ], startPoint: .top, endPoint: .bottom)
+    }
+
+    static func rim(dark: Bool) -> LinearGradient {
+        LinearGradient(stops: [
+            .init(color: .white.opacity(dark ? 0.52 : 0.95), location: 0),
+            .init(color: .white.opacity(dark ? 0.20 : 0.55), location: 0.18),
+            .init(color: (dark ? Color.white : .black).opacity(0.08), location: 0.54),
+            .init(color: (dark ? Color.white : .black).opacity(dark ? 0.17 : 0.13), location: 0.85),
+            .init(color: (dark ? Color.white : .black).opacity(dark ? 0.37 : 0.18), location: 1)
+        ], startPoint: UnitPoint(x: 0.48, y: 0), endPoint: UnitPoint(x: 0.52, y: 1))
+    }
 }
 
 /// Background only, so changing the glass style never replaces the button or its gesture.
@@ -36,8 +64,8 @@ struct PlayerGlassFill<S: InsettableShape>: View {
         if #available(iOS 26, *), glass.refracting {
             shape.fill(fill).glassEffect(.clear.tint(tint).interactive(), in: shape)
         } else if #available(iOS 26, *), !glass.solid {
-            shape.fill(.ultraThinMaterial).overlay(shape.fill(tint)).overlay(shape.fill(fill))
-                .environment(\.colorScheme, .dark)
+            // The surrounding control already draws its own selection rim.
+            shape.fill(GlassFinish.shading(tint, dark: true)).overlay(shape.fill(fill))
         } else {
             shape.fill(fallback)
         }
@@ -506,6 +534,12 @@ private struct LiquidGlassSurface<S: InsettableShape>: ViewModifier {
                     in: shape
                 )
                 .overlay(shape.strokeBorder(rimGradient, lineWidth: 0.65))
+        } else if #available(iOS 26, *), glass.optimized {
+            content
+                .background {
+                    shape.fill(GlassFinish.shading(dark ? baseDarkFill : baseLightFill, dark: dark))
+                }
+                .overlay(shape.strokeBorder(GlassFinish.rim(dark: dark), lineWidth: 0.8))
         } else {
             content
                 .background(.ultraThinMaterial, in: shape)
