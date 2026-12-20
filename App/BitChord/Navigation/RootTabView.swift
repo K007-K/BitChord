@@ -132,11 +132,7 @@ struct RootTabView: View {
             #endif
             let net = model.network.status
             if net.isOnline {
-                DriveBackupManager.shared.syncIfDueOnLaunch(
-                    stats: model.replayStats,
-                    downloadLibrary: model.downloadLibrary,
-                    isMetered: net.isMetered == true
-                )
+                Task { await DriveBackupManager.shared.syncIfDue(in: model) }
                 if UserDefaults.standard.bool(forKey: OnboardingScreen.doneKey) {
                     await AppUpdateService.shared.checkOnLaunch()
                 }

@@ -134,7 +134,10 @@ struct DriveBackupScreen: View {
 
     @ViewBuilder
     private var scheduleSection: some View {
-        SettingsGroup(header: "Schedule & Device") {
+        SettingsGroup(
+            header: "Schedule & Device",
+            footer: "iOS decides when background sync runs. BitChord also checks for overdue backups when you open the app. Choose Off to stop automatic backups, including downloads."
+        ) {
             Picker("Automatic Sync", selection: Binding(
                 get: { manager.frequency },
                 set: { manager.setFrequency($0) }
