@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Privacy Policy for BitChord for iOS covering local storage, Google Drive App Data backup, and optional integrations. -->
+<!-- Privacy Policy for BitChord for iOS covering local storage, Google Drive device and downloads backups, and optional integrations. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -16,10 +16,10 @@
   <link rel="icon" type="image/png" sizes="192x192" href="https://bitchord-ios.vercel.app/assets/bitchord-icon-192.png">
   <link rel="icon" href="/assets/bitchord-icon.svg" sizes="any" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/bitchord-icon.png" sizes="180x180" type="image/png">
-  <meta name="description" content="Privacy Policy for BitChord for iOS, including local storage, Google Drive App Data backup (drive.appdata), and optional third-party integrations.">
+  <meta name="description" content="Privacy Policy for BitChord for iOS, including local storage, Google Drive device and downloads backups, and optional third-party integrations.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Privacy Policy — BitChord for iOS">
-  <meta property="og:description" content="Privacy Policy for BitChord for iOS, covering local storage, Google Drive App Data backup, and optional integrations.">
+  <meta property="og:description" content="Privacy Policy for BitChord for iOS, covering local storage, Google Drive device and downloads backups, and optional integrations.">
   <meta property="og:url" content="https://bitchord-ios.vercel.app/privacy.html">
   <meta property="og:image" content="https://bitchord-ios.vercel.app/assets/og-card.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -86,13 +86,17 @@
       <section class="doc-section">
         <h2>2. Google Drive Backup &amp; Google User Data</h2>
         <p>
-          If you opt in to <strong>Google Drive Backup</strong> under Settings, BitChord uses Google OAuth 2.0 (PKCE via Apple's <code>ASWebAuthenticationSession</code>) and requests only the non-sensitive scope <code>https://www.googleapis.com/auth/drive.appdata</code>.
+          Google Drive Backup is optional. When you connect in Settings, BitChord asks Google for two permissions so you can back up and restore your data. Neither grants access to your entire Drive.
         </p>
-        <h3>What Google Data BitChord Accesses</h3>
+        <h3>What BitChord accesses and why</h3>
         <ul>
-          <li><strong>App Data Folder (<code>appDataFolder</code>):</strong> Read, create, update, and delete compressed BitChord backup files (library metadata, playlists, listening history/Replay statistics, and app preferences) stored inside BitChord's hidden, isolated application data folder in your Google Drive. BitChord cannot view, read, or modify any of your other Google Drive files or folders.</li>
-          <li><strong>Account Email &amp; Display Metadata:</strong> Retrieved from Google Drive's account <code>about</code> endpoint strictly to show you which Google account is connected inside Settings.</li>
+          <li><strong>Hidden device backups (<code>drive.appdata</code>).</strong> BitChord creates, reads, updates and deletes backups in its private app data folder. These contain monthly Replay listening history, settings, search history, the device name, device and installation identifiers, app version and sync timestamps. BitChord uses these to sync Replay across devices and restore settings.</li>
+          <li><strong>Visible downloads backups (<code>drive.file</code>).</strong> BitChord can create, read, update and delete files it creates or that you explicitly open or share with it. It uses this access to back up and restore downloaded audio, cover art and a list of tracks and collections with their metadata and file checksums in <strong>My Drive &rsaquo; BitChord Backups &rsaquo; Downloads</strong>. Imported Local Music is excluded.</li>
+          <li><strong>Account details.</strong> BitChord stores your Google display name and email on your device to identify the connected account and check that backups use the correct account.</li>
         </ul>
+        <p>
+          With downloads access granted, <strong>Back Up &amp; Sync Now</strong> includes downloaded songs even if automatic downloads backup is off. You can also back up downloads separately or enable automatic downloads backup.
+        </p>
         <h3>How Google Data Is Used, Stored &amp; Shared</h3>
         <ul>
           <li><strong>Direct Device-to-Google Communication:</strong> Backup files and OAuth tokens are transmitted directly over HTTPS between your iOS device and Google's servers. No developer server collects, reads, or relays your Google data.</li>
@@ -106,15 +110,15 @@
         </div>
         <h3>Revoking Access &amp; Deleting Backups</h3>
         <ul>
-          <li>In BitChord: open <strong>Settings &rarr; Google Drive Backup</strong> to delete individual device backups or tap <strong>Disconnect</strong> to revoke and remove local tokens.</li>
-          <li>In Google: manage or revoke BitChord's access at any time from <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>, or clear BitChord's hidden App Data inside Google Drive settings.</li>
+          <li>Backups stay in Drive until deleted. Removing a song locally, disconnecting or uninstalling BitChord leaves cloud copies in place. Before disconnecting, open <strong>Settings &rarr; Google Drive Backup</strong> to delete individual device backups or choose <strong>Delete Downloads Backup</strong> for the visible downloads backup.</li>
+          <li><strong>Disconnect Google Drive</strong> clears local Drive sign-in tokens and account details and requests revocation from Google. You can also <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">revoke access in your Google Account</a>, clear BitChord’s hidden app data in Drive settings or delete the Downloads backup folder in My Drive.</li>
         </ul>
       </section>
 
       <section class="doc-section">
         <h2>3. Local Storage on Your Device</h2>
         <p>
-          BitChord stores playlists, listening history, playback statistics, widget snapshots, downloaded tracks, SMB/WebDAV credentials, and integration tokens locally on your iOS device (including iOS Keychain and App Group containers used by Widgets and the Share Extension). Uninstalling BitChord removes app-local data.
+          BitChord stores playlists, listening history, playback statistics, widget snapshots, downloaded tracks, SMB/WebDAV credentials, and integration tokens locally on your iOS device (including iOS Keychain and App Group containers used by Widgets and the Share Extension). Uninstalling BitChord removes its app sandbox. Keychain items may persist.
         </p>
       </section>
 
