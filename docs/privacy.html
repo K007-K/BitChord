@@ -58,7 +58,7 @@
     <div class="doc-header">
       <p class="doc-kicker">Legal &amp; Data Practices</p>
       <h1 class="doc-title">Privacy Policy</h1>
-      <p class="doc-meta">BitChord for iOS &middot; iOS developer &amp; maintainer &middot; Karthik (K007-K) &middot; Last updated: December 16, 2026</p>
+      <p class="doc-meta">BitChord for iOS &middot; iOS developer &amp; maintainer &middot; Karthik (K007-K) &middot; Last updated: December 20, 2026</p>
     </div>
 
     <article class="doc-card">
@@ -121,13 +121,14 @@
       <section class="doc-section">
         <h2>4. Optional Third-Party Services You Connect</h2>
         <p>
-          Network requests are made directly from your device only to the external services required for playback or features you enable:
+          BitChord contacts these services for playback or when you enable the corresponding feature.
         </p>
         <ul>
           <li><strong>YouTube Music:</strong> Stream playback, search, library sync, and recommendations go directly to YouTube / YouTube Music endpoints under your chosen session.</li>
           <li><strong>Lyrics Providers:</strong> Track title, artist, album, and duration may be sent directly to configured synced-lyrics services (such as LRCLIB) when fetching lyrics.</li>
           <li><strong>Listen Together Parties:</strong> Hosting or joining a party connects directly to <code>api.bitchord.kushagrasingh.in</code> to synchronize playback room state with party participants.</li>
-          <li><strong>Last.fm, ListenBrainz &amp; Discord Rich Presence:</strong> Disabled by default; listening metadata is sent only if you explicitly connect your accounts in Settings.</li>
+          <li><strong>Last.fm</strong> is off by default. When you choose Continue with Last.fm, you sign in on Last.fm. BitChord’s service on Vercel handles the authorization token and session key and forwards enabled Now Playing and scrobble requests. These can include artist, track, album, duration, and play time. Your password stays with Last.fm. The app saves an encrypted session in Keychain. The service does not save a listening history. Vercel processes network information such as your IP address. Using personal API credentials in Advanced Options sends requests directly to your configured provider. Turn off Last.fm in Settings to stop sending listening activity.</li>
+          <li><strong>ListenBrainz and Discord Rich Presence</strong> are off by default. BitChord sends listening metadata only when you connect and enable them.</li>
           <li><strong>In-App Updates:</strong> Checking for updates queries the public GitHub Releases API for <a href="https://github.com/K007-K/BitChord/releases" target="_blank" rel="noopener">K007-K/BitChord</a>.</li>
         </ul>
       </section>

@@ -5,4 +5,5 @@ SPOTIFY_ACCOUNTS_HOST = accounts.spotify.com
 SPOTIFY_API_HOST = api.spotify.com
 SPOTIFY_CALLBACK_SCHEME = com.music.bitchord.spotify
 // Supply BITCHORD_ANALYTICS_HOST in Local.xcconfig for builds that offer usage sharing.
+// Set LASTFM_RELAY_HOST in Local.xcconfig for BitChord-managed Last.fm browser login.
 #include? "../../Local.xcconfig"

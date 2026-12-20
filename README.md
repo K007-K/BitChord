@@ -169,6 +169,21 @@ Then wrap the `.app` in a `Payload/` folder and zip it as `.ipa`.
 </details>
 
 <details>
+<summary><b>Last.fm browser sign-in for self-hosted builds</b></summary>
+
+Register an application with Last.fm. Set its HTTPS callback to the production host serving `/api/lastfm`. Add `LASTFM_RELAY_HOST` (hostname only) to the ignored `Local.xcconfig` or pass it to Xcode. Without a relay host, the app opens personal API settings directly.
+
+Configure the following environment variables for the Vercel function in `api/lastfm.js`.
+
+- Store `LASTFM_API_KEY` and `LASTFM_API_SECRET` as server-side secrets. Keep the service credentials out of Xcode and the IPA.
+- Set `LASTFM_AUTH_URL` to the Last.fm browser authorization endpoint and `LASTFM_API_URL` to its HTTPS 2.0 API endpoint.
+- Set `LASTFM_CALLBACK_URL` to the registered HTTPS callback and `LASTFM_RETURN_URL` to the app’s `bitchord` scheme with host `lastfm-auth`.
+
+Redeploy after configuration. Rotating the key or secret requires managed accounts to reconnect. Personal API credentials and existing direct sessions stay on the device.
+
+</details>
+
+<details>
 <summary><b>Optional Listen Together server</b></summary>
 
 <br>
