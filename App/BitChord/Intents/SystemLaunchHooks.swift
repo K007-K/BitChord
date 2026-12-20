@@ -7,6 +7,7 @@ extension AppDelegate {
     /// app next comes to the front.
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         MainActor.assumeIsolated {
+            OfflineSyncController.registerBackgroundSync()
             SharedLinkInbox.shared.start()
             WidgetLanguageMirror.shared.start()
             #if DEBUG

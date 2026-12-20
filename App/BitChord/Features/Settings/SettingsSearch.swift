@@ -290,7 +290,7 @@ enum SettingsCatalog {
                     "aac", "m4a", "opus", "youtube", "format", "codec", "export"),
                 row(.downloadCanvas, L10n.downloadCanvas, "canvas", "offline", "animated", "video"),
                 row(.keepLikedDownloaded, "Keep liked songs downloaded", "liked", "hearts", "offline", "auto download"),
-                row(.autoSyncPlaylists, "Auto-sync playlists", "playlists", "sync", "offline", "auto download"),
+                row(.autoSyncPlaylists, "Auto-sync playlists", L10n.playlistSyncBackground, "playlists", "sync", "offline", "auto download", "background"),
                 row(.syncedPlaylists, "Synced playlists", "playlists", "auto sync", "offline", sub: true),
             ] + (v.offlineSyncEnabled ? [row(.syncNow, "Sync downloads now", "sync", "liked", "playlists", sub: true)] : [])),
             SettingsGroupSpec(id: "playback", header: L10n.playback, rows: playback),

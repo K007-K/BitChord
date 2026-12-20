@@ -366,6 +366,7 @@ final class AppModel {
     static let defaultPartyServer = "https://api.bitchord.kushagrasingh.in"
 
     @ObservationIgnored private var started = false
+    @ObservationIgnored private(set) var accountStartup: Task<Void, Never>?
     @ObservationIgnored private var observers: [PlaybackEventObserver] = []
     @ObservationIgnored private var widgetObserver: WidgetSnapshotObserver?
     @ObservationIgnored private var liveActivityController: LiveActivityController?
@@ -595,6 +596,7 @@ final class AppModel {
     func start() {
         guard !started else { return }
         started = true
+        if UIApplication.shared.applicationState == .background { isInForeground = false }
         spotifyAccount.refreshIfNeeded()
         Self.atmosSetting.value = settings.dolbyAtmos
         trackers.append(ChangeTracker.track({ [settings] in settings.dolbyAtmos }) { on in Self.atmosSetting.value = on })
@@ -647,7 +649,6 @@ final class AppModel {
             automixBudget.value = AutomixAnalysisBudget(mode)
         })
         listenTogether.start()
-        offlineSync.start(in: self)
         // Keep the audio output route snapshot fresh even while Now Playing is closed (e.g. Discord status).
         outputRouteTask?.cancel()
         outputRouteTask = AudioOutputStatus.shared.followAudioSession()
@@ -766,17 +767,29 @@ final class AppModel {
                 }
             }
         }
-        Task { [weak self] in
+        accountStartup = Task { [weak self] in
             guard let self else { return }
             await self.accounts.restore()
             if self.accounts.isSignedIn {
                 await self.refreshStreamSession()
                 Task { await self.accounts.loadChannels() }
             }
+            self.offlineSync.start(in: self)
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.accountStartup?.value
             // Downloads re-attach to their background session soon after launch, off the first frame.
-            try? await Task.sleep(for: .seconds(2))
+            do {
+                try await Task.sleep(for: .seconds(2))
+            } catch {
+                DebugLog.d("Downloads", "Startup interrupted")
+                return
+            }
             _ = self.downloads
-            self.offlineSync.scheduleInitialSync()
+            if UIApplication.shared.applicationState != .background {
+                self.offlineSync.catchUpIfDue()
+            }
             await self.syncLocalMusicOnWake()
         }
         Task.detached(priority: .utility) { [streamResolver] in
@@ -866,6 +879,7 @@ final class AppModel {
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .active {
+            offlineSync.catchUpIfDue()
             spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {
                 downloads.appDidBecomeActive()

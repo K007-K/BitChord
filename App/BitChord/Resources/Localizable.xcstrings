@@ -93258,6 +93258,256 @@
         }
       }
     },
+    "playlist_sync_background": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Titel aus ausgewählten Playlists im Hintergrund laden, wenn iOS es zulässt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download new songs from selected playlists in the background when iOS allows."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga canciones nuevas de las listas seleccionadas en segundo plano cuando iOS lo permita."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وقتی iOS اجازه دهد، آهنگ‌های جدید فهرست‌های انتخابی در پس‌زمینه دانلود می‌شوند."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Télécharger les nouveaux titres des playlists sélectionnées en arrière-plan quand iOS le permet."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הורדת שירים חדשים מהפלייליסטים שנבחרו ברקע כאשר iOS מאפשר זאת."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS की अनुमति मिलने पर चुनी हुई प्लेलिस्ट के नए गाने बैकग्राउंड में डाउनलोड करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unduh lagu baru dari playlist terpilih di latar belakang saat diizinkan oleh iOS."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica in background i nuovi brani delle playlist selezionate quando iOS lo consente."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS が許可したときに、選択したプレイリストの新しい曲をバックグラウンドでダウンロードします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS에서 허용할 때 선택한 플레이리스트의 새 곡을 백그라운드에서 다운로드합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pobieraj w tle nowe utwory z wybranych playlist, gdy iOS na to pozwala."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixe em segundo plano as novas músicas das playlists selecionadas quando o iOS permitir."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружать новые треки из выбранных плейлистов в фоне, когда это разрешает iOS."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hämta nya låtar från valda spellistor i bakgrunden när iOS tillåter det."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ดาวน์โหลดเพลงใหม่จากเพลย์ลิสต์ที่เลือกในเบื้องหลังเมื่อ iOS อนุญาต"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS izin verdiğinde seçili çalma listelerindeki yeni şarkıları arka planda indir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tải bài hát mới từ danh sách phát đã chọn trong nền khi iOS cho phép."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iOS 允许时，在后台下载所选歌单中新增的歌曲。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iOS 允許時，於背景下載所選播放列表中新增的歌曲。"
+          }
+        }
+      }
+    },
+    "playlist_sync_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Titel für die Offline-Wiedergabe laden?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download %d songs for offline listening?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Descargar %d canciones para escucharlas sin conexión?"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d آهنگ برای پخش آفلاین دانلود شود؟"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Télécharger %d titres pour les écouter hors ligne ?"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "להוריד %d שירים להאזנה במצב לא מקוון?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑफ़लाइन सुनने के लिए %d गाने डाउनलोड करें?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unduh %d lagu untuk didengarkan secara offline?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scaricare %d brani per l’ascolto offline?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフライン再生用に%d曲をダウンロードしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오프라인으로 듣기 위해 %d곡을 다운로드할까요?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pobrać utwory do słuchania offline (%d)?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar %d músicas para ouvir offline?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузить треки для прослушивания офлайн (%d)?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hämta %d låtar för att lyssna offline?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ดาวน์โหลด %d เพลงเพื่อฟังแบบออฟไลน์หรือไม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çevrimdışı dinlemek için %d şarkı indirilsin mi?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tải %d bài hát để nghe ngoại tuyến?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载 %d 首歌曲以离线收听？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要下載 %d 首歌曲以供離線聆聽嗎？"
+          }
+        }
+      }
+    },
     "playlists": {
       "extractionState": "manual",
       "localizations": {

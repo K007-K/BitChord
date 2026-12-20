@@ -6,7 +6,7 @@
 	<string>$(BITCHORD_ANALYTICS_HOST)</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.music.bitchord.analysis</string>
+		<string>com.music.bitchord.playlist-sync</string>
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>

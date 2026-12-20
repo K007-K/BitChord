@@ -1418,6 +1418,10 @@ enum L10n {
     static var playlistName: String { tr("playlist_name") }
     /// Playlist order saved
     static var playlistReordered: String { tr("playlist_reordered") }
+    static var playlistSyncBackground: String { tr("playlist_sync_background") }
+    static func playlistSyncConfirm(_ count: Int) -> String {
+        String(format: tr("playlist_sync_confirm"), locale: LanguageBundle.locale, count)
+    }
     /// Playlists
     static var playlists: String { tr("playlists") }
     /// Polish

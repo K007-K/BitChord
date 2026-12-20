@@ -363,9 +363,7 @@ struct SettingsScreen: View {
         case .autoSyncPlaylists:
             SettingsToggleRow(symbol: "arrow.triangle.2.circlepath",
                               title: "Auto-sync playlists",
-                              subtitle: settings.syncedPlaylistIds.isEmpty
-                                  ? "Automatically download new tracks added to selected playlists"
-                                  : "\(settings.syncedPlaylistIds.count) playlist\(settings.syncedPlaylistIds.count == 1 ? "" : "s") selected",
+                              subtitle: L10n.playlistSyncBackground,
                               enabled: app.accounts.isSignedIn,
                               isOn: $settings.autoSyncPlaylists)
         case .syncedPlaylists:
