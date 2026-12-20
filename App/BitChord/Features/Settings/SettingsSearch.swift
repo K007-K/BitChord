@@ -49,7 +49,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     case downloadQuality, downloadWifiOnly, exportCompatibleDownloads, downloadCanvas,
          keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
-    case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
+    case pureAudio, preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, hapticFeedback, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
     // Appearance
     case theme, appFont, reduceAnimation, liquidGlass, glassPerformance, progressiveBlur, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
@@ -200,6 +200,7 @@ enum SettingsCatalog {
             SettingsRowSpec(id: id, keywords: [title] + extra, isSubRow: sub)
         }
         var playback = [
+            row(.pureAudio, "Pure Audio Mode", "output", "usb", "dac", "bit-perfect", "sample rate", "bypass", "DSP"),
             row(.preferMusicOnly, L10n.preferMusicOnly, "video", "audio", "music video"),
             row(.loudnessNormalization, L10n.loudnessNormalization, L10n.loudnessOffOnSpeaker,
                 "loudness", "volume", "normalize", "replaygain", "lufs", "speaker"),

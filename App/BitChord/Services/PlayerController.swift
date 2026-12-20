@@ -1212,27 +1212,34 @@ final class PlayerController {
 
     // MARK: - Settings → engine
 
+    private struct ProcessingOptions: Equatable {
+        let dsp: AudioDSPSettings
+        let automix: Bool
+        let pureAudio: Bool
+    }
+
     private func bindSettings() {
         let settings = self.settings
-        trackers.append(ChangeTracker.track({ settings.crossfadeSeconds }) { [weak self] seconds in
+        trackers.append(ChangeTracker.track({ settings.effectiveCrossfadeSeconds }) { [weak self] seconds in
             self?.engine.crossfadeDuration = TimeInterval(seconds)
         })
-        trackers.append(ChangeTracker.track({ settings.skipSilence }) { [weak self] on in
+        trackers.append(ChangeTracker.track({ !settings.pureAudio && settings.skipSilence }) { [weak self] on in
             self?.engine.skipSilence = on
         })
         trackers.append(ChangeTracker.track({ settings.sleepTimerFadeOut }) { [weak self] on in
             self?.engine.sleepTimerFadeOut = on
         })
-        trackers.append(ChangeTracker.track({ settings.playbackSpeed }) { [weak self] speed in
+        trackers.append(ChangeTracker.track({ settings.effectivePlaybackSpeed }) { [weak self] speed in
             self?.engine.rate = speed
         })
-        trackers.append(ChangeTracker.track({ settings.smartFadeEnabled }) { [weak self] on in
-            self?.engine.automixEnabled = on
-        })
-        trackers.append(ChangeTracker.track({ AudioDSPSettings.from(settings) }) { [weak self] dsp in
+        trackers.append(ChangeTracker.track({
+            ProcessingOptions(dsp: AudioDSPSettings.from(settings), automix: settings.effectiveAutomix,
+                              pureAudio: settings.pureAudio)
+        }) { [weak self] options in
             guard let self else { return }
-            for processor in self.processors { processor.apply(dsp, automix: settings.smartFadeEnabled) }
-            self.engine.audioProcessingDidChange()
+            self.engine.automixEnabled = options.automix
+            for processor in self.processors { processor.apply(options.dsp, automix: options.automix) }
+            self.engine.audioProcessingDidChange(bypass: options.pureAudio)
         })
     }
 
@@ -1478,6 +1485,7 @@ extension PlayerController: AudioPlayerEngineDelegate {
             seek(to: max(engine.position - seconds, 0))
             return .success
         case .changePlaybackRate(let rate):
+            guard !settings.pureAudio else { return .commandFailed }
             setSpeed(rate)
             return .success
         }

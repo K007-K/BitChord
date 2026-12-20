@@ -91,7 +91,7 @@ extension AppSettings {
     /// Read the live route inside the player's settings tracker so changing outputs updates both decks.
     @MainActor
     var effectiveLoudnessNormalization: Bool {
-        guard loudnessNormalization else { return false }
+        guard !pureAudio, loudnessNormalization else { return false }
         guard loudnessOffOnSpeaker else { return true }
         // The phone route kind also includes the receiver. Only bypass a speaker-only route.
         let outputs = AudioOutputStatus.shared.current.outputs
@@ -108,7 +108,7 @@ extension AudioDSPSettings {
     static func from(_ settings: AppSettings) -> AudioDSPSettings {
         AudioDSPSettings(
             equalizer: EqualizerSettings(
-                isEnabled: settings.equalizerEnabled,
+                isEnabled: !settings.pureAudio && settings.equalizerEnabled,
                 mode: EqualizerSettings.Mode(rawValue: settings.equalizerMode.rawValue) ?? .dynamic,
                 toneX: settings.equalizerToneX,
                 toneY: settings.equalizerToneY,
@@ -116,7 +116,7 @@ extension AudioDSPSettings {
                 balance: settings.equalizerBalance,
                 bandsDb: settings.equalizerBands
             ),
-            spatialAudio: settings.spatialAudio,
+            spatialAudio: !settings.pureAudio && settings.spatialAudio,
             loudnessNormalization: settings.effectiveLoudnessNormalization,
             skipSilence: false
         )

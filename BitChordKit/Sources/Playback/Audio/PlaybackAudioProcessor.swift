@@ -108,7 +108,7 @@ public protocol PlaybackAudioProcessor: AnyObject, Sendable {
     /// Main actor. Whether the chain would change `item`'s samples at all as things stand: EQ,
     /// widening, a normalization gain other than 0 dB, or a transition filter an Automix plan may
     /// ride. Asked when an item is built and again after
-    /// ``AudioPlayerEngine/audioProcessingDidChange()``. A lossless item the chain would leave alone
+    /// ``AudioPlayerEngine/audioProcessingDidChange(bypass:)``. A lossless item the chain would leave alone
     /// plays with no tap at all, so the pipeline can honestly report it bit-transparent. The default
     /// is true: when in doubt, process.
     func altersSignal(for item: PlayableItem, loudnessDb: Double?) -> Bool
@@ -133,7 +133,7 @@ public typealias PlaybackAudioProcessorFactory = @MainActor (PlaybackDeckID) -> 
 public enum PlaybackSignalPath: Hashable, Sendable {
     /// Through the processing tap: the app's DSP chain and the silence detector.
     case processed
-    /// A lossless item the DSP chain would not touch, played with no tap: the samples reach the
+    /// An item the DSP chain would not touch, played with no tap: the samples reach the
     /// output as decoded (bar the listener's volume and a speed other than 1×).
     case bitTransparent
     /// Dolby Atmos (E-AC-3 JOC), played with no tap and multichannel spatialization allowed. A tap

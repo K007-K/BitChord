@@ -23,6 +23,7 @@ extension AppSettings {
 
         // Playback
         case crossfadeSeconds = "crossfade_seconds"
+        case pureAudio = "pure_audio"
         case smartFadeEnabled = "smart_fade_enabled"
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"

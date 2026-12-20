@@ -25,7 +25,7 @@ struct ArtworkFootOverlay: View {
                     PlayerNerdStatsOverlay(
                         statsLine: PlayerNerdStatsText.line(PlayerQuality.snapshot(player: player)),
                         automixLine: PlayerNerdStatsText.automixLine(
-                            smartFadeEnabled: settings.smartFadeEnabled,
+                            smartFadeEnabled: settings.effectiveAutomix,
                             inParty: model.party.inParty,
                             song: song
                         )

@@ -148,6 +148,15 @@ public final class AppSettings {
         }
     }
 
+    /// Override playback only. The listener's original preferences remain available on exit.
+    public var pureAudio: Bool = false {
+        didSet { write(.pureAudio, pureAudio) }
+    }
+
+    public var effectiveAutomix: Bool { !pureAudio && smartFadeEnabled }
+    public var effectiveCrossfadeSeconds: Int { pureAudio ? 0 : crossfadeSeconds }
+    public var effectivePlaybackSpeed: Float { pureAudio ? 1 : playbackSpeed }
+
     /// Automix: let the analyser pick each transition's timing and length. ``crossfadeSeconds`` is
     /// only the fallback while a pair is still being analysed. Off by default: analysis costs a
     /// background decode per track.
@@ -1253,6 +1262,7 @@ public final class AppSettings {
         autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)
 
         crossfadeSeconds = readInt(.crossfadeSeconds, default: 0)
+        pureAudio = readBool(.pureAudio, default: false)
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)

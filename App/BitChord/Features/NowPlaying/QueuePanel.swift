@@ -627,7 +627,7 @@ private struct QueuePlaybackControls: View {
         let shuffle = player.shuffleEnabled
         let repeatMode = player.repeatMode
         let autoplay = player.isAutoplayEnabled
-        let autoMix = player.settings.smartFadeEnabled
+        let autoMix = player.settings.effectiveAutomix
         HStack(spacing: 8) {
             pill(.shuffle, active: shuffle, label: shuffle ? L10n.shuffleOn : L10n.shuffleOff) {
                 guard shuffleTaps.allow() else { return }
@@ -655,6 +655,8 @@ private struct QueuePlaybackControls: View {
                 Haptics.shared.play(autoMix ? .toggleOff : .toggleOn)
                 player.settings.smartFadeEnabled.toggle()
             }
+            .disabled(player.settings.pureAudio)
+            .opacity(player.settings.pureAudio ? 0.45 : 1)
             .accessibilityValue(autoMix ? L10n.enabled : L10n.off)
             .accessibilityIdentifier("nowPlaying.automix")
         }
