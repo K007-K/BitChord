@@ -95418,6 +95418,256 @@
         }
       }
     },
+    "network_proxy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerkproxy"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network Proxy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy de red"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پروکسی شبکه"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy réseau"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שרת פרוקסי לרשת"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नेटवर्क प्रॉक्सी"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proksi jaringan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy di rete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワークプロキシ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크 프록시"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serwer proxy"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy de rede"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сетевой прокси"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nätverksproxy"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "พร็อกซีเครือข่าย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ağ proxy’si"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proxy mạng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络代理"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "網路代理伺服器"
+          }
+        }
+      }
+    },
+    "network_proxy_scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt für Musiksuche, Streams, Downloads und Cover. Unter „Quellen“ können Add-ons eigene Einstellungen verwenden. Lass BitChord bei Proxy-Downloads geöffnet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routes new music searches, streams, downloads and artwork requests. Add-ons can override this in Sources. Keep BitChord open for proxied downloads."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica a búsquedas de música, reproducción, descargas y carátulas. Los complementos pueden usar ajustes propios en Fuentes. Mantén BitChord abierto al descargar con proxy."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای جستجوی موسیقی، پخش، دانلود و تصویر جلد استفاده می‌شود. در بخش منابع می‌توانید برای افزونه‌ها تنظیم جداگانه انتخاب کنید. هنگام دانلود با پروکسی BitChord را باز نگه دارید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couvre les recherches musicales, la lecture, les téléchargements et les pochettes. Les extensions peuvent définir leur propre proxy dans Sources. Gardez BitChord ouvert pour télécharger via le proxy."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "חל על חיפושי מוזיקה, הזרמה, הורדות ועטיפות. ניתן לשנות את ההגדרה לכל תוסף דרך מקורות. בזמן הורדה דרך פרוקסי יש להשאיר את BitChord פתוח."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "संगीत की खोज, स्ट्रीमिंग, डाउनलोड और कवर के लिए। स्रोतों में ऐड-ऑन की अलग सेटिंग चुन सकते हैं। प्रॉक्सी से डाउनलोड करते समय BitChord खुला रखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berlaku untuk pencarian musik, pemutaran, unduhan dan sampul. Pengaya dapat diatur terpisah di Sumber. Biarkan BitChord terbuka saat mengunduh lewat proksi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si applica a ricerche musicali, streaming, download e copertine. Puoi configurare i componenti aggiuntivi in Sorgenti. Tieni aperto BitChord per i download tramite proxy."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音楽検索、ストリーミング、ダウンロード、アートワークに適用されます。アドオンごとに「ソース」で変更できます。プロキシ経由でのダウンロード中は BitChord を開いたままにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음악 검색, 스트리밍, 다운로드 및 앨범 표지에 적용됩니다. 소스에서 추가 기능별로 변경할 수 있습니다. 프록시로 다운로드할 때는 BitChord를 열어 두세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obejmuje wyszukiwanie muzyki, odtwarzanie, pobieranie i okładki. Dodatki można skonfigurować osobno w źródłach. Podczas pobierania przez proxy pozostaw BitChord otwarty."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se a pesquisas de música, streaming, downloads e capas. Os complementos podem ter ajustes próprios em Fontes. Mantenha o BitChord aberto nos downloads via proxy."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для поиска музыки, воспроизведения, скачивания и обложек. В разделе «Источники» можно настроить дополнения отдельно. Оставьте BitChord открытым при скачивании через прокси."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gäller musiksökningar, strömning, hämtningar och omslag. Tillägg kan ha egna inställningar under Källor. Håll BitChord öppet när du hämtar via proxy."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้กับการค้นหาเพลง สตรีม ดาวน์โหลด และภาพปก ตั้งค่าแยกสำหรับส่วนเสริมได้ในแหล่งที่มา เปิด BitChord ไว้ระหว่างดาวน์โหลดผ่านพร็อกซี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Müzik aramaları, akış, indirmeler ve kapaklar için kullanılır. Kaynaklar bölümünde eklentilere özel ayar seçebilirsiniz. Proxy ile indirirken BitChord açık kalsın."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Áp dụng cho tìm kiếm nhạc, phát trực tuyến, tải xuống và ảnh bìa. Có thể đặt riêng từng tiện ích trong Nguồn. Hãy mở BitChord trong khi tải qua proxy."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于音乐搜索、流媒体播放、下载和封面。可在“来源”中单独设置插件。通过代理下载时请保持 BitChord 打开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用於音樂搜尋、串流播放、下載和封面。可在「來源」中為外掛個別設定。透過代理伺服器下載時請保持 BitChord 開啟。"
+          }
+        }
+      }
+    },
     "proxy_auth_failed": {
       "extractionState": "manual",
       "localizations": {

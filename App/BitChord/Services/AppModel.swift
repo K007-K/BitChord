@@ -797,6 +797,11 @@ final class AppModel {
         }
     }
 
+    func networkProxyChanged() {
+        sourceRegistry.reloadAddonRoutes()
+        Task { await refreshStreamSession() }
+    }
+
     private func refreshStreamSession() async {
         do {
             player.sources.invalidateReadAhead()

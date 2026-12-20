@@ -45,7 +45,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // No header: the account and the party.
     case account, listenTogether
     // Audio quality
-    case source, onWifi, onMobileData, dolbyAtmos, youtubeAudioCodec, directSourceStream
+    case source, networkProxy, onWifi, onMobileData, dolbyAtmos, youtubeAudioCodec, directSourceStream
     // Downloads
     case downloadQuality, downloadWifiOnly, exportCompatibleDownloads, downloadCanvas,
          keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
@@ -277,6 +277,7 @@ enum SettingsCatalog {
             ]),
             SettingsGroupSpec(id: "audioQuality", header: L10n.audioQuality, rows: [
                 row(.source, L10n.source, L10n.sourcesSubtitle, L10n.tr("addon_proxy"), "addon", "lossless", "proxy", "http", "socks5"),
+                row(.networkProxy, L10n.tr("network_proxy"), "http", "socks5", "routing", "youtube"),
                 row(.onWifi, L10n.onWifi, "wi-fi", "streaming quality"),
                 row(.onMobileData, L10n.onMobileData, "cellular", "streaming quality"),
                 row(.dolbyAtmos, L10n.dolbyAtmos, "surround", "e-ac-3"),

@@ -764,7 +764,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let probeRequest = request
         let host = stream.url.host() ?? "unknown"
         do {
-            let session = try stream.addonProxySession() ?? environment.session
+            let session = try stream.routedProxySession() ?? environment.session
             return try await withDeadline(timeout) { @Sendable () async throws -> Bool in
                 let (bytes, response) = try await session.bytes(for: probeRequest)
                 defer { bytes.task.cancel() }

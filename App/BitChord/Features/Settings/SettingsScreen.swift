@@ -1,5 +1,6 @@
 import BitChordCore
 import Combine
+import InnerTube
 import Lyrics
 import Replay
 import Sources
@@ -28,6 +29,8 @@ struct SettingsScreen: View {
     @Environment(PlayerController.self) private var player
 
     @State private var query = ""
+    @State private var editingNetworkProxy = false
+    @State private var networkSummary = ProxyTarget.summary(nil, network: true)
     @State private var playerFillsWindow = true
     @State private var metered: Bool?
     @State private var picking: QualityTarget?
@@ -130,7 +133,9 @@ struct SettingsScreen: View {
         }
         .onAppear {
             #if DEBUG
-            if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
+            if category == nil, SettingsDebugLaunch.rawTarget == "networkProxy" {
+                editingNetworkProxy = true
+            } else if category == nil, let presetQuery = SettingsDebugLaunch.takeSearchQuery() {
                 query = presetQuery
             } else if category == nil, SettingsDebugLaunch.takeCachedSongs() {
                 openingCachedSongs = true
@@ -160,6 +165,12 @@ struct SettingsScreen: View {
         .task {
             for await status in app.network.statusUpdates() {
                 metered = status.isMetered
+            }
+        }
+        .sheet(isPresented: $editingNetworkProxy) {
+            AddonProxyEditor(target: ProxyTarget(source: nil, destination: InnerTubeClient.musicOrigin, network: true)) {
+                networkSummary = ProxyTarget.summary(nil, network: true)
+                app.networkProxyChanged()
             }
         }
         .sheet(item: $picking) { target in qualitySheet(target) }
@@ -311,6 +322,10 @@ struct SettingsScreen: View {
         case .source:
             SettingsRow(symbol: "puzzlepiece.extension.fill", title: L10n.source, subtitle: L10n.sourcesSubtitle) {
                 router.open(.sources)
+            }
+        case .networkProxy:
+            SettingsRow(symbol: "network", title: L10n.tr("network_proxy"), value: networkSummary) {
+                editingNetworkProxy = true
             }
         case .onWifi:
             SettingsRow(symbol: "wifi", title: L10n.onWifi, value: settings.audioQualityWifi.settingsLabel,
