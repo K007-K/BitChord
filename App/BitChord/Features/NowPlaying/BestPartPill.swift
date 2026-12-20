@@ -175,7 +175,7 @@ private struct BestPartPositionProbe: View {
 
 /// Applies optical Liquid Glass on iOS 26+ or a balanced translucent frost fallback.
 private struct BestPartGlassModifier: ViewModifier {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     let reduceBlur: Bool
 
     func body(content: Content) -> some View {

@@ -31,7 +31,7 @@ enum MiniPlayerSwipe: Hashable {
 /// The mini player. Hosted natively inside iOS 26's `.tabViewBottomAccessory` (adapting between
 /// `.expanded` and scroll-collapsed `.inline` densities) or as a standalone Liquid Glass capsule.
 struct MiniPlayer: View {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     let tab: AppTab
     var inSystemAccessory: Bool = false
     var isInline: Bool = false

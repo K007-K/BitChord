@@ -697,7 +697,7 @@ struct FrostedBrowseMenuOverlay: View {
 
 /// Smoked dark/light glass plate shared by floating browse and song context menus.
 struct FrostedMenuSurface: View {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     @Environment(AppSettings.self) private var settings
     let shape: RoundedRectangle
     let dark: Bool

@@ -29,7 +29,7 @@ struct PillSegmentedControl<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(AppSettings.self) private var settings: AppSettings?
 
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     @Namespace private var pillNamespace
     @State private var containerWidth: CGFloat = 0
     @State private var scrollLeftFade: CGFloat = 0

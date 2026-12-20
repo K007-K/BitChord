@@ -91,7 +91,7 @@ extension View {
 }
 
 private struct AppTopBarItems: ViewModifier {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
 
     private var usesArtworkHeader: Bool {
         switch placement.route {

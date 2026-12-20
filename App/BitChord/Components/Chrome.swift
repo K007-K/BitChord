@@ -58,7 +58,7 @@ struct PlayerGlassFill<S: InsettableShape>: View {
     let fill: Color
     let tint: Color
     let fallback: Color
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
 
     var body: some View {
         if #available(iOS 26, *), glass.refracting {
@@ -166,7 +166,7 @@ struct SearchField: View {
 }
 
 private struct ToastSurfaceModifier<SurfaceShape: InsettableShape>: ViewModifier {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     let shape: SurfaceShape
     var reduceBlur: Bool = false
 
@@ -407,7 +407,7 @@ struct PlayerSheetGlassBackdrop: View {
     var tintWash: Color? = nil
     var cornerRadius: CGFloat = 26
 
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
 
     private static let fallbackCharcoal = Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x16 / 255)
 
@@ -495,7 +495,7 @@ private struct LiquidGlassSurface<S: InsettableShape>: ViewModifier {
     let reduceBlurOverride: Bool?
 
     @Environment(\.colorScheme) private var colorScheme
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
 
     private var reduceBlur: Bool { glass.solid || reduceBlurOverride == true }
 

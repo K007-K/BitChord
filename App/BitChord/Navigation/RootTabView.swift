@@ -8,7 +8,7 @@ import Theming
 
 /// The app's tab shell.
 struct RootTabView: View {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
     @Environment(AppModel.self) private var model

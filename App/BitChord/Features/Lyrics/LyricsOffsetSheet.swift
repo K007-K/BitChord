@@ -156,7 +156,7 @@ private struct OffsetStepButton: View {
 /// The dark frosted ground every player drawer stands on (Android: HazeMaterials.regular over
 /// #141414, then #121212 at 90 %; solid #121212 with Reduce dynamic blur).
 struct PlayerDrawerBackground: View {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
 
     var body: some View {
         ZStack {

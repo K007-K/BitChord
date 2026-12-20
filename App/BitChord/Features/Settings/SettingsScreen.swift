@@ -29,7 +29,7 @@ struct SettingsScreen: View {
     @Environment(AppRouter.self) private var router
     @Environment(PlayerController.self) private var player
 
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     @State private var query = ""
     @State private var editingNetworkProxy = false
     @State private var networkSummary = ProxyTarget.summary(nil, network: true)

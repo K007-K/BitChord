@@ -106,7 +106,7 @@ struct ArtistScreen: View {
         )
     }
 
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
 
     var body: some View {
         let page = page

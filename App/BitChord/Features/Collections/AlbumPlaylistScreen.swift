@@ -533,7 +533,7 @@ struct DetailBar: ViewModifier {
 
 /// Keep status icons readable over bright artwork, then strengthen the fade for the scrolled title.
 private struct DetailTopBarFadeScrim: View {
-    private var glass = GlassAppearance()
+    var glass = GlassAppearance()
     let bar: DetailBarState
     let palette: ArtworkPalette
     let topInset: CGFloat
