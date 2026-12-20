@@ -528,6 +528,13 @@ final class AppModel {
             try await self.repository.rate(videoId: videoId, status: status)
         }
         player.versionFinder = { [weak self] song in await self?.otherVersion(of: song) }
+        player.musicOnlyRequest = { ceiling.currentRequest }
+        player.musicOnlyFinder = { [sourceResolver, repository] video, request in
+            await sourceResolver.musicOnlyAudio(for: video, request: request) {
+                let row = await repository.resolveAudio(for: video, using: TrackMatcherVersions())
+                return row.videoId == video.videoId || row.isVideo || row.isPodcast ? nil : row
+            }
+        }
         engine.transitionPlanner = automix
         player.automix = automix
         player.qualityUpgrades = qualityUpgrades
@@ -640,6 +647,7 @@ final class AppModel {
         trackers.append(ChangeTracker.track({ [sourceRegistry] in sourceRegistry.configs }, initial: false) { [weak self] _ in
             guard let self else { return }
             self.player.sources.invalidateReadAhead()
+            self.player.invalidateMusicOnlyLookups()
             self.sourceResolver.clearStillLooking()
             self.player.refreshPrefetch()
             let canSubstitute = self.sourceResolver.canSubstituteForYouTube(self.qualityCeiling.currentRequest)
