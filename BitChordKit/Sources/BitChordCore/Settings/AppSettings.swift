@@ -8,7 +8,7 @@ private let appSettingsLog = Logger(subsystem: "com.music.bitchord", category: "
 //
 // Dropped as Android-only (PORTING.md §3 and §4): export_downloads, output_pcm_mode,
 // prefer_usb_dac, high_performance_mode, performance_refresh_rate, liquid_glass,
-// stop_on_task_removed, filter_non_music_audio and local_music_folder_uri (MediaStore scanning),
+// stop_on_task_removed and local_music_folder_uri (MediaStore scanning),
 // audioSessionId. `meteredConnection` is replaced by NetworkMonitor (pass its status to the
 // derived-value methods). The Automix runtime flows (smartMixInProgress, smartAnalysis, …) were
 // never settings and belong to Playback/Automix; their value types live in SettingsEnums.swift.
@@ -668,6 +668,11 @@ public final class AppSettings {
     /// Whether Library's On-device list shows the Cached songs folder (`KEY_SHOW_CACHE_FOLDER`).
     public var showCacheFolder: Bool = false {
         didSet { write(.showCacheFolder, showCacheFolder) }
+    }
+
+    /// Applies only to folder scans. Explicit file picks always use the playable-file rules.
+    public var filterNonMusicAudio: Bool = true {
+        didSet { write(.filterNonMusicAudio, filterNonMusicAudio) }
     }
 
     /// Persistent security-scoped bookmark for the user-linked Files folder auto-synced into Local Music.
@@ -1335,6 +1340,7 @@ public final class AppSettings {
         cachedMusicOrder = Self.decodeStringList(readString(.cachedMusicOrder))
         localMusicOrder = Self.decodeStringList(readString(.localMusicOrder))
         downloadedMusicOrder = Self.decodeStringList(readString(.downloadedMusicOrder))
+        filterNonMusicAudio = readBool(.filterNonMusicAudio, default: true)
         showCacheFolder = readBool(.showCacheFolder, default: false)
         localMusicFolderBookmark = readString(.localMusicFolderBookmark).flatMap { Data(base64Encoded: $0) }
         localMusicFolderName = readString(.localMusicFolderName) ?? ""

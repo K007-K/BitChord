@@ -629,6 +629,14 @@ struct SettingsScreen: View {
                     linkingLocalFolder = true
                 }
             }
+        case .filterNonMusicAudio:
+            SettingsToggleRow(symbol: "line.3.horizontal.decrease.circle", title: L10n.filterNonMusicAudio,
+                              subtitle: L10n.filterNonMusicAudioSubtitle, isOn: $settings.filterNonMusicAudio)
+                .onChange(of: settings.filterNonMusicAudio) { _, enabled in
+                    guard !enabled, settings.isLocalMusicFolderLinked else { return }
+                    let context = DownloadsContext.shared(for: app)
+                    Task { await context.syncLocalMusic(force: true, notifyWhenEmpty: true, filterDisabled: true) }
+                }
         case .appleMusicLibrary:
             SettingsToggleRow(
                 symbol: "music.note.house",

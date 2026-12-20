@@ -48,6 +48,7 @@ extension AppSettings {
         case smartVersionAlignment = "smart_version_alignment"
         case showBestPart = "show_best_part"
         case audioCacheLimitBytes = "audio_cache_limit_bytes"
+        case filterNonMusicAudio = "filter_non_music_audio"
         case showCacheFolder = "show_cache_folder"
 
         // Equalizer
