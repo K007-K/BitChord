@@ -41454,6 +41454,131 @@
         }
       }
     },
+    "export_compatible_downloads_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue YouTube-Downloads als AAC (.m4a) für mehr Player speichern"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save new YouTube downloads as AAC (.m4a) for wider compatibility"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda las nuevas descargas de YouTube en AAC (.m4a) para más reproductores"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دانلودهای جدید یوتیوب را برای سازگاری بیشتر با قالب AAC (.m4a) ذخیره کنید"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer les nouveaux téléchargements YouTube en AAC (.m4a) pour plus de compatibilité"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שמירת הורדות חדשות מ־YouTube בפורמט AAC (.m4a) לתאימות עם יותר נגנים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ज़्यादा प्लेयर पर चलाने के लिए YouTube के नए डाउनलोड AAC (.m4a) में सेव करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan unduhan YouTube baru dalam format AAC (.m4a) agar kompatibel dengan lebih banyak pemutar"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva i nuovi download da YouTube in AAC (.m4a) per una maggiore compatibilità"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "より多くのプレーヤーで再生できるように、YouTube からの新規ダウンロードを AAC（.m4a）で保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더 많은 플레이어에서 재생할 수 있도록 새 YouTube 다운로드를 AAC(.m4a)로 저장합니다"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisuj nowe pliki z YouTube w formacie AAC (.m4a) zgodnym z większą liczbą odtwarzaczy"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salve novos downloads do YouTube em AAC (.m4a) para maior compatibilidade"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранять новые загрузки с YouTube в AAC (.m4a) для совместимости с другими плеерами"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara nya hämtningar från YouTube som AAC (.m4a) för stöd i fler spelare"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกเพลงที่ดาวน์โหลดใหม่จาก YouTube เป็น AAC (.m4a) เพื่อใช้กับเครื่องเล่นได้มากขึ้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha fazla oynatıcıyla uyumluluk için yeni YouTube indirmelerini AAC (.m4a) olarak kaydet"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu bản tải xuống mới từ YouTube ở định dạng AAC (.m4a) để dùng được trên nhiều trình phát hơn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将从 YouTube 新下载的歌曲保存为 AAC (.m4a)，以兼容更多播放器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將從 YouTube 新下載的歌曲儲存為 AAC (.m4a)，支援更多播放器"
+          }
+        }
+      }
+    },
     "export_data": {
       "extractionState": "manual",
       "localizations": {
@@ -154607,6 +154732,131 @@
           "stringUnit": {
             "state": "translated",
             "value": "優先使用重新封裝為分段 MP4 的 WebM Opus"
+          }
+        }
+      }
+    },
+    "youtube_audio_codec_streaming_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streaming-Format. Neue YouTube-Downloads verwenden AAC."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Streaming format. New YouTube downloads use AAC."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato de reproducción en línea. Las nuevas descargas de YouTube usan AAC."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قالب پخش آنلاین. دانلودهای جدید یوتیوب با AAC ذخیره می‌شوند."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format de streaming. Les nouveaux téléchargements YouTube utilisent AAC."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פורמט ההזרמה. הורדות חדשות מ־YouTube יישמרו בפורמט AAC."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्ट्रीमिंग का फ़ॉर्मैट। YouTube के नए डाउनलोड AAC में सेव होंगे।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format streaming. Unduhan YouTube baru menggunakan AAC."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato di streaming. I nuovi download da YouTube usano AAC."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリーミング用の形式です。YouTube からの新規ダウンロードには AAC を使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트리밍 형식입니다. 새 YouTube 다운로드에는 AAC를 사용합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format strumieniowania. Nowe pliki z YouTube będą pobierane w formacie AAC."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato de streaming. Novos downloads do YouTube usam AAC."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Формат потокового воспроизведения. Новые загрузки с YouTube сохраняются в AAC."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format för strömning. Nya hämtningar från YouTube använder AAC."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รูปแบบการสตรีม การดาวน์โหลดใหม่จาก YouTube จะใช้ AAC"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akış biçimi. Yeni YouTube indirmeleri AAC kullanır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Định dạng phát trực tuyến. Bản tải xuống mới từ YouTube dùng AAC."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流媒体播放格式。新下载的 YouTube 歌曲使用 AAC。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "串流播放格式。新下載的 YouTube 歌曲使用 AAC。"
           }
         }
       }

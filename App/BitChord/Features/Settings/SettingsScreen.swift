@@ -330,7 +330,7 @@ struct SettingsScreen: View {
                               isOn: Binding(get: { settings.dolbyAtmos && supported }, set: { settings.dolbyAtmos = $0 }))
         case .youtubeAudioCodec:
             SettingsRow(symbol: "waveform", title: L10n.youtubeAudioCodec,
-                        subtitle: L10n.youtubeAudioCodecSubtitle,
+                        subtitle: youtubeAudioCodecSubtitle,
                         value: settings.youtubeAudioCodec.settingsLabel) { pickingYouTubeAudioCodec = true }
         case .directSourceStream:
             SettingsRow(symbol: "arrow.triangle.branch", title: L10n.directSourceStream,
@@ -345,6 +345,10 @@ struct SettingsScreen: View {
             SettingsSubToggleRow(title: L10n.downloadWifiOnly,
                                  badge: settings.wifiOnlyDownloads && metered == true ? L10n.blocking : nil,
                                  isOn: $settings.wifiOnlyDownloads)
+        case .exportCompatibleDownloads:
+            SettingsToggleRow(symbol: "square.and.arrow.up", title: L10n.exportCompatibleDownloads,
+                              subtitle: L10n.exportCompatibleDownloadsSubtitle, titleLineLimit: 2,
+                              isOn: $settings.exportCompatibleDownloads)
         case .downloadCanvas:
             SettingsToggleRow(symbol: "play.square.stack", title: L10n.downloadCanvas,
                               subtitle: settings.animatedCanvas ? L10n.downloadCanvasSubtitle : "\(L10n.animatedCoverArt) · \(L10n.off)",
@@ -804,11 +808,15 @@ struct SettingsScreen: View {
         ) { settings.downloadQuality = $0 }
     }
 
+    private var youtubeAudioCodecSubtitle: String {
+        settings.exportCompatibleDownloads ? L10n.youtubeAudioCodecStreamingOnly : L10n.youtubeAudioCodecSubtitle
+    }
+
     private var youtubeAudioCodecSheet: some View {
         SettingsChoiceSheet(
             symbol: "waveform",
             title: L10n.youtubeAudioCodec,
-            subtitle: L10n.youtubeAudioCodecSubtitle,
+            subtitle: youtubeAudioCodecSubtitle,
             options: YouTubeAudioCodec.allCases.map {
                 SettingsChoice(value: $0, label: $0.settingsLabel, detail: $0.settingsDetail)
             },

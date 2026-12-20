@@ -208,8 +208,13 @@ final class AppModel {
         manager.remuxOpus = { input, output in
             try await Self.remuxDownloadedOpus(from: input, to: output)
         }
-        manager.cachedAudio = { [offlineBackup] song in
-            try await offlineBackup.downloadSource(for: song)
+        manager.cachedAudio = { [offlineBackup, settings] song in
+            do {
+                return try await offlineBackup.downloadSource(for: song, requireYouTubeAAC: settings.exportCompatibleDownloads)
+            } catch {
+                if !Task.isCancelled { DebugLog.w("Downloads", "Cached audio lookup failed", error: error) }
+                throw error
+            }
         }
         manager.cachedTags = { [settings] song in
             let preferences = LyricsPreferences(settings: settings)

@@ -105,7 +105,7 @@ public final class AppSettings {
         didSet { write(.youtubePremiumAudio, youtubePremiumAudio) }
     }
 
-    /// Preferred codec for YouTube playback and new downloads.
+    /// Preferred codec for YouTube playback and downloads without the AAC override.
     public var youtubeAudioCodec: YouTubeAudioCodec = .auto {
         didSet { write(.youtubeAudioCodec, youtubeAudioCodec.rawValue) }
     }
@@ -115,6 +115,11 @@ public final class AppSettings {
     /// data plan or refusing with a sentence naming this switch, only the second is recoverable.
     public var wifiOnlyDownloads: Bool = true {
         didSet { write(.wifiOnlyDownloads, wifiOnlyDownloads) }
+    }
+
+    /// Request AAC in M4A for new YouTube downloads, independently of the streaming codec.
+    public var exportCompatibleDownloads: Bool = false {
+        didSet { write(.exportCompatibleDownloads, exportCompatibleDownloads) }
     }
 
     /// Keep available Canvas clips alongside audio when animated covers are enabled.
@@ -1224,6 +1229,7 @@ public final class AppSettings {
         youtubePremiumAudio = readBool(.youtubePremiumAudio, default: false)
         youtubeAudioCodec = readEnum(.youtubeAudioCodec, default: .auto)
         wifiOnlyDownloads = readBool(.wifiOnlyDownloads, default: true)
+        exportCompatibleDownloads = readBool(.exportCompatibleDownloads, default: false)
         downloadCanvas = readBool(.downloadCanvas, default: true)
         keepLikedDownloaded = readBool(.keepLikedDownloaded, default: false)
         autoSyncPlaylists = readBool(.autoSyncPlaylists, default: false)

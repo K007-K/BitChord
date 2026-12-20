@@ -15,6 +15,7 @@ extension AppSettings {
         case youtubePremiumAudio = "youtube_premium_audio"
         case youtubeAudioCodec = "youtube_audio_codec"
         case wifiOnlyDownloads = "wifi_only_downloads"
+        case exportCompatibleDownloads = "export_downloads"
         case downloadCanvas = "download_canvas"
         case keepLikedDownloaded = "keep_liked_downloaded"
         case autoSyncPlaylists = "auto_sync_playlists"

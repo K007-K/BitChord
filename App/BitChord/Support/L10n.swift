@@ -611,6 +611,7 @@ enum L10n {
     static var explore: String { tr("explore") }
     /// Export compatible downloads
     static var exportCompatibleDownloads: String { tr("export_compatible_downloads") }
+    static var exportCompatibleDownloadsSubtitle: String { tr("export_compatible_downloads_subtitle") }
     /// Export data
     static var exportData: String { tr("export_data") }
     /// Settings and listening history, as one JSON file
@@ -2307,6 +2308,7 @@ enum L10n {
     static var youtubeAudioCodecOpus: String { tr("youtube_audio_codec_opus") }
     /// Prefer WebM Opus remuxed to fragmented MP4
     static var youtubeAudioCodecOpusSubtitle: String { tr("youtube_audio_codec_opus_subtitle") }
+    static var youtubeAudioCodecStreamingOnly: String { tr("youtube_audio_codec_streaming_only") }
     /// AAC
     static var youtubeAudioCodecAac: String { tr("youtube_audio_codec_aac") }
     /// Use MP4 AAC directly without remuxing

@@ -37,7 +37,7 @@ struct SettingsSearch {
 ///
 /// Rows Android draws that iOS can't honour are left out, per PORTING.md §3: Output precision and
 /// Prefer USB DAC (Android output rules), Liquid Glass (Haze/glass shaders; SwiftUI materials are
-/// always on), Export compatible downloads (no shared Music folder), Stop music on close (iOS has
+/// always on), Stop music on close (iOS has
 /// no task-removed callback for a playing audio app), the whole Performance group (ProMotion is the
 /// system's) and the whole Local music group (MediaStore scanning; Files imports live on the
 /// Downloads screen).
@@ -47,7 +47,8 @@ enum SettingsRowID: String, CaseIterable, Hashable {
     // Audio quality
     case source, onWifi, onMobileData, dolbyAtmos, youtubeAudioCodec, directSourceStream
     // Downloads
-    case downloadQuality, downloadWifiOnly, downloadCanvas, keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
+    case downloadQuality, downloadWifiOnly, exportCompatibleDownloads, downloadCanvas,
+         keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
     case preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
          automixPerformance, skipSilence, hapticFeedback, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
@@ -285,6 +286,8 @@ enum SettingsCatalog {
             SettingsGroupSpec(id: "downloads", header: L10n.downloads, rows: [
                 row(.downloadQuality, L10n.downloadQuality, "offline", "lossless"),
                 row(.downloadWifiOnly, L10n.downloadWifiOnly, "wi-fi", "cellular", sub: true),
+                row(.exportCompatibleDownloads, L10n.exportCompatibleDownloads, L10n.exportCompatibleDownloadsSubtitle,
+                    "aac", "m4a", "opus", "youtube", "format", "codec", "export"),
                 row(.downloadCanvas, L10n.downloadCanvas, "canvas", "offline", "animated", "video"),
                 row(.keepLikedDownloaded, "Keep liked songs downloaded", "liked", "hearts", "offline", "auto download"),
                 row(.autoSyncPlaylists, "Auto-sync playlists", "playlists", "sync", "offline", "auto download"),
