@@ -149,6 +149,22 @@ Select the `BitChord` scheme, choose your device or simulator, and build (⌘B).
 > The project uses a local ONNX Runtime stub so the build works without the upstream Swift package. No extra steps needed.
 
 <details>
+<summary><b>Google Drive sign-in and release packaging</b></summary>
+
+For Drive backup, enable the Drive API and create an iOS OAuth client for the app's bundle identifier in Google Cloud. Download the client plist and copy these values into the gitignored `Local.xcconfig` at the repository root.
+
+| Xcode setting | Value from the iOS plist |
+| --- | --- |
+| `GOOGLE_DRIVE_CLIENT_ID` | `CLIENT_ID` |
+| `GOOGLE_DRIVE_CALLBACK_SCHEME` | `REVERSED_CLIENT_ID` |
+
+Use one `SETTING = value` line per entry. Keep the downloaded plist outside the repository. Local builds can run without these settings, with Drive sign-in unavailable.
+
+For a sideload release, run `scripts/make-ipa.sh`. It checks the packaged client ID and callback scheme before saving the IPA to `build/`. The manual unsigned build below skips this check.
+
+</details>
+
+<details>
 <summary><b>Build unsigned IPA (for eSign)</b></summary>
 
 <br>

@@ -22,6 +22,14 @@
 		</dict>
 		<dict>
 			<key>CFBundleURLName</key>
+			<string>Google Drive OAuth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_DRIVE_CALLBACK_SCHEME)</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
 			<string>Spotify OAuth</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
