@@ -257,6 +257,7 @@ public actor StreamResolver {
         let revision = sessionRevision
         let started = now()
         var checks = MediaChecks()
+        var pending = InnerTubeStreamExtractor.Pending()
         var skip: Set<String> = []
         // Whether any client offered the container at all, as distinct from whether one could be
         // turned into a working URL. Only the second is worth "try again".
@@ -269,7 +270,7 @@ public actor StreamResolver {
                 selection: selection,
                 skip: skip,
                 preferAuthenticated: configuration.preferAuthenticatedClients(),
-                probe: probe, signedInDenied: checks.signedInDenied
+                probe: probe, signedInDenied: checks.signedInDenied, pending: &pending
             ) {
             case .found(let found):
                 offered = true
@@ -419,6 +420,7 @@ public actor StreamResolver {
         )
         var skip: Set<String> = []
         var checks = MediaChecks()
+        var pending = InnerTubeStreamExtractor.Pending()
         var sawStream = false
         // The embedded player's URL, refused at first: waited out only if no other client can play
         // the track (see `waitOut`).
@@ -430,7 +432,7 @@ public actor StreamResolver {
                 selection: selection,
                 skip: skip,
                 preferAuthenticated: configuration.preferAuthenticatedClients(),
-                probe: probe, signedInDenied: checks.signedInDenied
+                probe: probe, signedInDenied: checks.signedInDenied, pending: &pending
             ) {
             case .found(let found):
                 sawStream = true
