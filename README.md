@@ -36,7 +36,7 @@ Open-source YouTube Music client · Hi-Res Lossless add-ons · Home &amp; Lock S
 
 <div align="center">
 
-<a href="https://github.com/K007-K/BitChord/releases/latest"><img src="https://img.shields.io/badge/Download_IPA-v1.6.0-2F81F7?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" height="52"></a>
+<a href="https://github.com/K007-K/BitChord/releases/latest"><img src="https://img.shields.io/badge/Download_IPA-v1.7.0-2F81F7?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" height="52"></a>
 
 <sub><b>iPhone &amp; iPad:</b> sideload IPA for iOS 17 or later &nbsp;·&nbsp; Install via AltStore / SideStore (live widgets), FlareStore or eSign &nbsp;·&nbsp; In-app updater included</sub>
 
@@ -56,6 +56,7 @@ The IPA is attached to the [latest release](https://github.com/K007-K/BitChord/r
   <li><b>Search, browse and play</b> anything available on YouTube Music across home, explore, charts, radio mixes, and playlists.</li>
   <li><b>Hi-Res lossless &amp; Dolby Atmos</b> — FLAC/ALAC and immersive mixes from configured add-on sources, with YouTube Music as fallback.</li>
   <li><b>Gapless playback with true crossfade</b>, adjustable <code>0–12s</code>.</li>
+  <li><b>Pure Audio Mode</b> — listen at normal speed with effects and transitions off, then restore your saved settings with one switch.</li>
   <li><b>Automix</b> — DJ-style transitions with built-in tempo analysis and audio processing.</li>
   <li><b>Playlist suggestions</b> — discover songs to add to playlists you own or import.</li>
   <li><b>Offline downloads</b> — choose Auto, Opus or AAC for new YouTube downloads. Save tracks with embedded metadata and lyrics, and keep liked songs and playlists synced automatically.</li>
