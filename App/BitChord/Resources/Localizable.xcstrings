@@ -75248,121 +75248,121 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Songtexte mit diesem Download gespeichert"
+            "value": "Songtext aus der Datei"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lyrics saved with this download"
+            "value": "Lyrics from this file"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Letra guardada con esta descarga"
+            "value": "Letra del archivo"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "متن آهنگ همراه این دانلود ذخیره شده است"
+            "value": "متن آهنگ از این فایل"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paroles enregistrées avec ce téléchargement"
+            "value": "Paroles du fichier"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מילים נשמרו יחד עם ההורדה הזו"
+            "value": "מילים מהקובץ הזה"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "इस डाउनलोड के साथ लिरिक्स सेव किए गए"
+            "value": "इस फ़ाइल के लिरिक्स"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lirik disimpan bersama unduhan ini"
+            "value": "Lirik dari berkas ini"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testi salvati con questo download"
+            "value": "Testo dal file"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このダウンロードに歌詞を保存済み"
+            "value": "このファイルの歌詞"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다운로드한 곡과 함께 저장된 가사"
+            "value": "이 파일의 가사"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Teksty zapisane wraz z tym pobieraniem"
+            "value": "Tekst z pliku"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Letras salvas com este download"
+            "value": "Letra deste arquivo"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Текст сохранён вместе с этой загрузкой"
+            "value": "Текст из файла"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Låttext sparad med nedladdningen"
+            "value": "Låttext från filen"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "บันทึกเนื้อเพลงไว้พร้อมกับไฟล์ที่ดาวน์โหลดนี้"
+            "value": "เนื้อเพลงจากไฟล์นี้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sözler bu indirmeyle kaydedildi"
+            "value": "Bu dosyadaki şarkı sözleri"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lời bài hát được lưu kèm bản tải này"
+            "value": "Lời bài hát từ tệp này"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "歌词已随此次下载保存"
+            "value": "文件中的歌词"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已隨歌曲下載並儲存歌詞"
+            "value": "檔案中的歌詞"
           }
         }
       }

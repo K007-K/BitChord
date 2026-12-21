@@ -1129,7 +1129,7 @@ enum L10n {
     static var lyricsRomanizationUnavailable: String { tr("lyrics_romanization_unavailable") }
     /// Romanized pronunciation
     static var lyricsRomanized: String { tr("lyrics_romanized") }
-    /// Lyrics saved with this download
+    /// Lyrics from this file
     static var lyricsSavedWithDownload: String { tr("lyrics_saved_with_download") }
     /// Share lyrics
     static var lyricsShareTitle: String { tr("lyrics_share_title") }
