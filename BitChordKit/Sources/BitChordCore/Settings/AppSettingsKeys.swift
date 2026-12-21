@@ -39,6 +39,10 @@ extension AppSettings {
         case directSourceStreamLegacy = "direct_source_stream"
         case directSourceStream = "direct_source_stream_mode"
         case spatialAudio = "spatial_audio"
+        case karaokeVocals = "karaoke_vocal_level"
+        case karaokeDrums = "karaoke_drums_level"
+        case karaokeBass = "karaoke_bass_level"
+        case karaokeInstruments = "karaoke_other_level"
         case playbackSpeed = "playback_speed"
         case autoplay = "autoplay"
         case shuffleEnabled = "shuffle_enabled"
@@ -196,7 +200,8 @@ extension AppSettings {
                 return .int
             case .audioCacheLimitBytes:
                 return .long
-            case .playbackSpeed, .equalizerBalance, .scrobbleDelayPercent:
+            case .karaokeVocals, .karaokeDrums, .karaokeBass, .karaokeInstruments,
+                 .playbackSpeed, .equalizerBalance, .scrobbleDelayPercent:
                 return .float
             case .appAnalyticsChoice, .appAnalyticsID,
                  .audioQualityLegacy, .audioQualityWifi, .audioQualityCellular, .downloadQuality,

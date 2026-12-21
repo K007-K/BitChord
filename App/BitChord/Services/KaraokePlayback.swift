@@ -88,7 +88,15 @@ final class KaraokePlayback {
             do {
                 await player?.karaokeRelease?.value
                 try Task.checkCancellation()
-                try await model.prepare()
+                do {
+                    try await model.prepare()
+                } catch {
+                    if !Task.isCancelled {
+                        Self.log.error("Karaoke setup failed: \(error.localizedDescription)")
+                        fail("karaoke_setup_failed")
+                    }
+                    return
+                }
                 var waitingSince: ContinuousClock.Instant?
                 while !Task.isCancelled, let player, player.karaoke === self {
                     let position = player.position
@@ -119,7 +127,7 @@ final class KaraokePlayback {
                             publish()
                             if first {
                                 player.engine.audioProcessingDidChange()
-                                guard player.engine.signalPath == .processed else { return stop() }
+                                guard player.engine.signalPath == .processed else { return fail("karaoke_not_on_output") }
                             }
                             continue
                         }
@@ -128,7 +136,7 @@ final class KaraokePlayback {
                         if let waitingSince {
                             if waitingSince.duration(to: .now) >= .seconds(30) {
                                 Self.log.notice("No readable karaoke audio after 30 seconds")
-                                return stop()
+                                return fail("karaoke_failed")
                             }
                         } else { waitingSince = .now }
                     } else { waitingSince = nil }
@@ -138,9 +146,15 @@ final class KaraokePlayback {
                 return
             } catch {
                 Self.log.error("Karaoke stopped: \(error.localizedDescription)")
-                stop()
+                fail("karaoke_failed")
             }
         }
+    }
+
+    private func fail(_ key: String) {
+        guard let player, player.karaoke === self else { return }
+        stop()
+        player.notice = QueueNotice(message: L10n.tr(key), symbol: "mic.slash")
     }
 
     /// Never substitute the cheapest Automix copy. Wait for a contiguous prefix when streaming.

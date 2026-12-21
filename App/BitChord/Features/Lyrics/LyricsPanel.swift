@@ -242,8 +242,18 @@ struct LyricsPanelContent: View {
                 )
             }
             LyricsTranslationDiscs(translation: translation, hasLyrics: !lines.isEmpty,
-                                   shown: chrome.active && chrome.controlsOpen && !picking && spicyCredit == nil)
+                                   shown: chrome.active && chrome.controlsOpen && !picking,
+                                   translationAllowed: spicyCredit == nil)
                 .padding(.bottom, 4)
+            if let session = player?.karaoke, chrome.active, !picking {
+                KaraokeLevels(session: session)
+                    .id(ObjectIdentifier(session))
+                    .opacity(chrome.controlsOpen ? 1 : 0)
+                    .allowsHitTesting(chrome.controlsOpen)
+                    .accessibilityHidden(!chrome.controlsOpen)
+                    .padding(.bottom, 52)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
             // The bar arrives and leaves without a transition of its own: it is an instruction over
             // the words, and one that has to be legible the instant it is on.
             if let share, share.picking {
@@ -1135,29 +1145,37 @@ private struct LyricsSkeleton: View {
 
 // MARK: - Translate and romanize
 
-/// The romanize disc at the foot's leading corner and the translate disc at its trailing one,
+/// Translation controls and the karaoke mixer,
 /// floated over the lyrics rather than laid out under them so they cost the page no line. They
 /// ride on the player's controls: away when the controls are.
 private struct LyricsTranslationDiscs: View {
+    @Environment(AppModel.self) private var app: AppModel?
     let translation: LyricsTranslationController
     let hasLyrics: Bool
     let shown: Bool
+    let translationAllowed: Bool
 
     var body: some View {
         HStack {
-            LyricsTranslationDisc(
-                kind: .romanize,
-                state: translation.romanizationState,
-                showing: translation.showingRomanization,
-                enabled: shown && hasLyrics
-            ) { toggle(translation.romanizationState) { translation.toggleRomanization() } }
-            Spacer()
-            LyricsTranslationDisc(
-                kind: .translate,
-                state: translation.translationState,
-                showing: translation.showingTranslation,
-                enabled: shown && hasLyrics
-            ) { toggle(translation.translationState) { translation.toggleTranslation() } }
+            if translationAllowed {
+                LyricsTranslationDisc(
+                    kind: .romanize,
+                    state: translation.romanizationState,
+                    showing: translation.showingRomanization,
+                    enabled: shown && hasLyrics
+                ) { toggle(translation.romanizationState) { translation.toggleRomanization() } }
+                if app == nil { Spacer() }
+                LyricsTranslationDisc(
+                    kind: .translate,
+                    state: translation.translationState,
+                    showing: translation.showingTranslation,
+                    enabled: shown && hasLyrics
+                ) { toggle(translation.translationState) { translation.toggleTranslation() } }
+            }
+            if let app {
+                Spacer()
+                KaraokeControl(app: app)
+            }
         }
         .opacity(shown ? 1 : 0)
         .animation(.easeOut(duration: shown ? 0.22 : 0.16), value: shown)
