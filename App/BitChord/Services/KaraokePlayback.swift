@@ -4,16 +4,19 @@ import Automix
 import Foundation
 import Observation
 import Playback
+import UIKit
 import os
 
 extension AppModel {
     @discardableResult
     func startKaraoke(mix: KaraokeMix = KaraokeMix()) -> Bool {
+        guard settings.karaokeFeature else { return false }
         if let current = player.karaoke {
             current.mix = mix
             return true
         }
-        guard let session = KaraokePlayback(player: player, renditions: automixRenditions,
+        guard player.karaokeSafety.startFailure == nil,
+              let session = KaraokePlayback(player: player, renditions: automixRenditions,
                                            model: karaokeModel, mix: mix) else { return false }
         player.karaoke = session
         session.start()
@@ -35,6 +38,7 @@ final class KaraokePlayback {
     private var windows: [Int: KaraokeWindow] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var monitor: Task<Void, Never>?
+    @ObservationIgnored private var pressure: DispatchSourceMemoryPressure?
     private(set) var delayMs = 0
     private(set) var ready = false
     var mix: KaraokeMix { didSet { publish() } }
@@ -64,6 +68,12 @@ final class KaraokePlayback {
     }
 
     fileprivate func start() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.fail("karaoke_memory") }
+        }
+        pressure = source
+        source.resume()
         // Keep clock compensation responsive even while inference occupies the model actor.
         monitor = Task { [weak self] in
             do {
@@ -71,6 +81,7 @@ final class KaraokePlayback {
                     guard let self, let player, player.karaoke === self else { return }
                     guard player.engine.currentAssetURL == asset, player.engine.currentItem?.id == itemID,
                           !player.settings.pureAudio, (player.stats?.channels ?? 2) == 2 else { return stop() }
+                    if KaraokeSafety.hot { return fail("karaoke_hot") }
                     let position = player.position
                     ready = windows.values.contains { $0.start <= position && position < $0.end }
                     delayMs = Int(((player.processors.map { $0.karaoke.latency }.max() ?? 0) * 1000).rounded())
@@ -88,6 +99,7 @@ final class KaraokePlayback {
             do {
                 await player?.karaokeRelease?.value
                 try Task.checkCancellation()
+                if let reason = player?.karaokeSafety.startFailure { return fail(reason) }
                 do {
                     try await model.prepare()
                 } catch {
@@ -116,9 +128,18 @@ final class KaraokePlayback {
                         if let url = await readableFile(start: start, duration: duration) {
                             waitingSince = nil
                             try Task.checkCancellation()
+                            if KaraokeSafety.hot { return fail("karaoke_hot") }
+                            let eligible = canBenchmark
+                            let began = ContinuousClock.now
                             let window = try await model.separate(file: url, from: start)
                             try Task.checkCancellation()
                             guard player.karaoke === self, player.engine.currentAssetURL == asset else { return stop() }
+                            if KaraokeSafety.hot { return fail("karaoke_hot") }
+                            let safety = player.karaokeSafety
+                            guard safety.accepts(window: window, step: Self.step, elapsed: began.duration(to: .now),
+                                                 canMeasure: eligible && canBenchmark) else {
+                                return fail(safety.tooSlow ? "karaoke_setting_unsupported" : "karaoke_busy")
+                            }
                             guard player.position.isFinite else { return stop() }
                             let current = max(0, Int((player.position - 0.25) / Self.step))
                             guard (current...current + 2).contains(next) else { continue }
@@ -149,6 +170,12 @@ final class KaraokePlayback {
                 fail("karaoke_failed")
             }
         }
+    }
+
+    private var canBenchmark: Bool {
+        UIApplication.shared.applicationState == .active &&
+            ProcessInfo.processInfo.thermalState == .nominal &&
+            !ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
     private func fail(_ key: String) {
@@ -187,6 +214,8 @@ final class KaraokePlayback {
         guard let player, player.karaoke === self else { return }
         task?.cancel()
         task = nil
+        pressure?.cancel()
+        pressure = nil
         monitor?.cancel()
         monitor = nil
         windows.removeAll()
@@ -195,6 +224,10 @@ final class KaraokePlayback {
         }
         player.karaoke = nil
         player.engine.audioProcessingDidChange()
-        player.karaokeRelease = Task { [model] in await model.release() }
+        let discard = player.karaokeSafety.tooSlow
+        player.karaokeRelease = Task { [model] in
+            if discard { await model.discardWeights() }
+            else { await model.release() }
+        }
     }
 }

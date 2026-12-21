@@ -245,7 +245,7 @@ struct LyricsPanelContent: View {
                                    shown: chrome.active && chrome.controlsOpen && !picking,
                                    translationAllowed: spicyCredit == nil)
                 .padding(.bottom, 4)
-            if let session = player?.karaoke, chrome.active, !picking {
+            if settings.karaokeFeature, let session = player?.karaoke, chrome.active, !picking {
                 KaraokeLevels(session: session)
                     .id(ObjectIdentifier(session))
                     .opacity(chrome.controlsOpen ? 1 : 0)
@@ -1155,6 +1155,11 @@ private struct LyricsTranslationDiscs: View {
     let shown: Bool
     let translationAllowed: Bool
 
+    private var karaokeApp: AppModel? {
+        guard let app, app.settings.karaokeFeature, !app.player.karaokeSafety.tooSlow else { return nil }
+        return app
+    }
+
     var body: some View {
         HStack {
             if translationAllowed {
@@ -1164,7 +1169,7 @@ private struct LyricsTranslationDiscs: View {
                     showing: translation.showingRomanization,
                     enabled: shown && hasLyrics
                 ) { toggle(translation.romanizationState) { translation.toggleRomanization() } }
-                if app == nil { Spacer() }
+                if karaokeApp == nil { Spacer() }
                 LyricsTranslationDisc(
                     kind: .translate,
                     state: translation.translationState,
@@ -1172,7 +1177,7 @@ private struct LyricsTranslationDiscs: View {
                     enabled: shown && hasLyrics
                 ) { toggle(translation.translationState) { translation.toggleTranslation() } }
             }
-            if let app {
+            if let app = karaokeApp {
                 Spacer()
                 KaraokeControl(app: app)
             }

@@ -18,6 +18,8 @@ struct KaraokeControl: View {
                 explain("karaoke_pure")
             } else if app.player.isInParty {
                 explain("karaoke_party")
+            } else if let reason = app.player.karaokeSafety.startFailure {
+                explain(reason)
             } else if app.karaokeModel.isInstalled {
                 start()
             } else {
@@ -54,6 +56,8 @@ struct KaraokeControl: View {
     }
 
     private func start() {
+        guard app.settings.karaokeFeature else { return }
+        if let reason = app.player.karaokeSafety.startFailure { return explain(reason) }
         var mix = KaraokeMix()
         mix.vocals = app.settings.karaokeVocals
         mix.drums = app.settings.karaokeDrums
