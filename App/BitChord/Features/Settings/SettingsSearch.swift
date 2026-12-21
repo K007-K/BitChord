@@ -327,7 +327,7 @@ enum SettingsCatalog {
             SettingsGroupSpec(id: "yourData", header: L10n.yourData, rows: [
                 row(.googleDriveBackup, "Google Drive Backup", "google", "drive", "cloud", "backup", "sync", "replay"),
                 row(.replay, L10n.replay, "stats", "history", "wrapped"),
-                row(.workOutGenres, L10n.workOutGenres, "genre", "replay"),
+                row(.workOutGenres, L10n.workOutGenres, "genre", "replay", "MusicBrainz"),
                 row(.exportData, L10n.exportData, "backup"),
                 row(.importData, L10n.importData, "backup", "restore"),
             ]),

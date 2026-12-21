@@ -277,7 +277,12 @@ final class AppModel {
             },
             topTags: { artist in
                 let lastFMKey = await MainActor.run { LastFMConfiguration.resolved(settings: settings).apiKey }
-                return await LastFMArtistTags.fetch(artist: artist, apiKey: lastFMKey, session: BitChordHTTP.session)
+                if !lastFMKey.isEmpty {
+                    let tags = await LastFMArtistTags.fetch(artist: artist, apiKey: lastFMKey, session: BitChordHTTP.session)
+                    if tags.contains(where: { ReplayArtistFacts.canonical($0) != nil }) { return tags }
+                }
+                guard await settings.replayGenres, !Task.isCancelled else { return nil }
+                return await MusicBrainzArtistTags.fetch(artist: artist, session: BitChordHTTP.session)
             }
         )
     }()

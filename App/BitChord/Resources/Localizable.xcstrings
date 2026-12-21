@@ -105107,121 +105107,121 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fragt Last.fm nach den Genres eines Künstlers. Nur der Künstlername wird gesendet."
+            "value": "Fragt MusicBrainz oder Last.fm nach den Genres eines Künstlers. Nur der Künstlername wird gesendet."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Asks Last.fm for an artist’s genres. Only the artist name is sent."
+            "value": "Sends artist names to MusicBrainz or your configured Last.fm service to find genres."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Consulta en Last.fm los géneros de un artista. Solo se envía el nombre del artista."
+            "value": "Consulta en MusicBrainz o Last.fm los géneros de un artista. Solo se envía el nombre del artista."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "سبک‌های هنرمند از Last.fm دریافت می‌شود. فقط نام هنرمند فرستاده می‌شود."
+            "value": "سبک‌های هنرمند از MusicBrainz یا Last.fm دریافت می‌شود. فقط نام هنرمند فرستاده می‌شود."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Demande à Last.fm les genres d'un artiste. Seul le nom de l'artiste est envoyé."
+            "value": "Demande à MusicBrainz ou Last.fm les genres d'un artiste. Seul le nom de l'artiste est envoyé."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מבקש מ-Last.fm את הז'אנרים של האמן. רק שם האמן נשלח."
+            "value": "מבקש מ-MusicBrainz או Last.fm את הז'אנרים של האמן. רק שם האמן נשלח."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "किसी कलाकार की शैलियों के लिए Last.fm से पूछता है। केवल कलाकार का नाम भेजा जाता है।"
+            "value": "किसी कलाकार की शैलियों के लिए MusicBrainz या Last.fm से पूछता है। केवल कलाकार का नाम भेजा जाता है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meminta genre artis dari Last.fm. Hanya nama artis yang dikirim."
+            "value": "Meminta genre artis dari MusicBrainz atau Last.fm. Hanya nama artis yang dikirim."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiede a Last.fm i generi di un artista. Viene inviato solo il nome dell'artista."
+            "value": "Chiede a MusicBrainz o Last.fm i generi di un artista. Viene inviato solo il nome dell'artista."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last.fmにアーティストのジャンルを問い合わせます。送信されるのはアーティスト名のみです。"
+            "value": "MusicBrainz または Last.fmにアーティストのジャンルを問い合わせます。送信されるのはアーティスト名のみです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last.fm에 아티스트의 장르를 요청합니다. 아티스트 이름만 전송합니다."
+            "value": "MusicBrainz 또는 Last.fm에 아티스트의 장르를 요청합니다. 아티스트 이름만 전송합니다."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pobiera z Last.fm gatunki artysty. Wysłane zostaje tylko imię/nazwa artysty."
+            "value": "Pobiera z MusicBrainz lub Last.fm gatunki artysty. Wysłane zostaje tylko imię/nazwa artysty."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pede os gêneros de um artista ao Last.fm. Apenas o nome do artista é enviado."
+            "value": "Pede os gêneros de um artista ao MusicBrainz ou Last.fm. Apenas o nome do artista é enviado."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запрашивает у Last.fm жанры исполнителя. Отправляется только имя исполнителя."
+            "value": "Запрашивает у MusicBrainz или Last.fm жанры исполнителя. Отправляется только имя исполнителя."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hämta artistens genrer från Last.fm. Bara artistnamnet skickas."
+            "value": "Hämta artistens genrer från MusicBrainz eller Last.fm. Bara artistnamnet skickas."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ขอข้อมูลแนวเพลงของศิลปินจาก Last.fm โดยส่งเฉพาะชื่อศิลปินเท่านั้น"
+            "value": "ขอข้อมูลแนวเพลงของศิลปินจาก MusicBrainz หรือ Last.fm โดยส่งเฉพาะชื่อศิลปินเท่านั้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last.fm'den bir sanatçının türlerini ister. Yalnızca sanatçı adı gönderilir."
+            "value": "MusicBrainz veya Last.fm'den bir sanatçının türlerini ister. Yalnızca sanatçı adı gönderilir."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hỏi Last.fm về thể loại của nghệ sĩ. Chỉ tên nghệ sĩ được gửi đi."
+            "value": "Hỏi MusicBrainz hoặc Last.fm về thể loại của nghệ sĩ. Chỉ tên nghệ sĩ được gửi đi."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向 Last.fm 请求艺人的流派信息，仅会发送艺人名称。"
+            "value": "向 MusicBrainz 或 Last.fm 请求艺人的流派信息，仅会发送艺人名称。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "向 Last.fm 查詢藝人的曲風。只會傳送藝人姓名。"
+            "value": "向 MusicBrainz 或 Last.fm 查詢藝人的曲風。只會傳送藝人姓名。"
           }
         }
       }
