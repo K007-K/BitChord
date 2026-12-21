@@ -29,13 +29,13 @@ enum EnhancedLRC {
             // zero, or its sweep never runs.
             let lineEnd = rows.kGet(index + 1)?.timeMs ?? (stamp(last) + tailMs)
 
-            let words = stamps.enumerated().compactMap { i, match -> LyricWord? in
-                let text = decodeEntities(match.groupValues[4]).kTrimmed
-                if text.isEmpty { return nil }
+            let runs = stamps.enumerated().map { i, match -> LyricWord in
+                let text = decodeEntities(match.groupValues[4])
                 let start = stamp(match)
                 let end = stamps.kGet(i + 1).map(stamp) ?? lineEnd
                 return LyricWord(startMs: start, endMs: max(end, start), text: text)
             }
+            let words = LyricWord.mergedRuns(runs)
             guard let first = words.first else { return nil }
             return LyricLine(
                 timeMs: min(row.timeMs, first.startMs),
@@ -103,7 +103,7 @@ enum KaraokeLRC {
             }
             let prefixedLength = prefixed.reduce(0) { $0 + $1.text.kLength }
             let suffixedLength = suffixed.reduce(0) { $0 + $1.text.kLength }
-            let words = prefixedLength >= suffixedLength ? prefixed : suffixed
+            let words = LyricWord.mergedRuns(prefixedLength >= suffixedLength ? prefixed : suffixed)
             guard let first = words.first else { return nil }
             return LyricLine(
                 timeMs: min(lineStart, first.startMs),
@@ -116,7 +116,7 @@ enum KaraokeLRC {
     }
 
     private static func timedWord(_ text: String, start: String, duration: String) -> LyricWord? {
-        let clean = EnhancedLRC.decodeEntities(text).kTrimmed
+        let clean = EnhancedLRC.decodeEntities(text)
         if clean.isEmpty { return nil }
         let startMs = Int(start) ?? 0
         return LyricWord(startMs: startMs, endMs: startMs + (Int(duration) ?? 0), text: clean)

@@ -99,14 +99,14 @@ public enum LRCFormat {
                 EnhancedLRC.decodeEntities(body.kSubstring(mark.end, until))
             )
         }
-        return runs.enumerated().compactMap { index, run in
+        let timed = runs.enumerated().map { index, run in
             let (startMs, text) = run
-            if text.kIsBlank { return nil }
             // The next run's stamp is this word's end — including when that run is the
             // closing terminator, which is the only thing that gives the last word an end.
             let endMs = runs.kGet(index + 1)?.0 ?? startMs
-            return LyricWord(startMs: startMs, endMs: max(endMs, startMs), text: text.kTrimmed)
+            return LyricWord(startMs: startMs, endMs: max(endMs, startMs), text: text)
         }
+        return LyricWord.mergedRuns(timed)
     }
 
     /// Two digits mean centiseconds, three mean milliseconds.
