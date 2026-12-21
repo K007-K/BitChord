@@ -162,7 +162,8 @@ struct LyricClockFeed: View {
     let trackKey: String
 
     var body: some View {
-        let position = LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: offsetMs)
+        let effectiveOffset = offsetMs + (player.karaoke?.delayMs ?? 0)
+        let position = LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: effectiveOffset)
         let playing = player.isPlaying
         let rate = player.speed
         Color.clear
@@ -173,7 +174,7 @@ struct LyricClockFeed: View {
             .onChange(of: position) { clock.report(positionMs: position, isPlaying: playing, rate: rate) }
             .onChange(of: playing) { clock.report(positionMs: position, isPlaying: playing, rate: rate) }
             .onChange(of: rate) { clock.report(positionMs: position, isPlaying: playing, rate: rate) }
-            .onChange(of: offsetMs) {
+            .onChange(of: effectiveOffset) {
                 connect()
                 clock.reset(positionMs: position, isPlaying: playing, rate: rate)
             }
@@ -182,7 +183,7 @@ struct LyricClockFeed: View {
     }
 
     private func connect() {
-        let offset = offsetMs
+        let offset = offsetMs + (player.karaoke?.delayMs ?? 0)
         clock.source = { [weak player] in
             guard let player else { return (0, false) }
             return (LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: offset), player.isPlaying)
