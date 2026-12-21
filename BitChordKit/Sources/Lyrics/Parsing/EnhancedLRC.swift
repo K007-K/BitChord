@@ -22,7 +22,7 @@ enum EnhancedLRC {
             let stamps = marks[index]
             guard let last = stamps.last else {
                 let text = decodeEntities(row.body).kTrimmed
-                return text.isEmpty ? nil : LyricLine(timeMs: row.timeMs, text: text, alignment: row.alignment)
+                return text.isEmpty ? nil : LyricLine(timeMs: row.timeMs, text: text, background: row.background, alignment: row.alignment)
             }
             // A word runs until the next one starts; the last runs until the next line does.
             // Without a next line — the closing word of the song — give it a beat rather than
@@ -41,6 +41,7 @@ enum EnhancedLRC {
                 timeMs: min(row.timeMs, first.startMs),
                 text: words.map(\.text).joined(separator: " "),
                 words: words,
+                background: row.background,
                 alignment: row.alignment
             )
         }.withInstrumentalGaps()
