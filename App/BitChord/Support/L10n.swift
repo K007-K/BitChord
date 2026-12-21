@@ -644,6 +644,8 @@ enum L10n {
     /// French
     static var french: String { tr("french") }
     /// Full-screen cover art
+    static var portraitCoverArt: String { tr("portrait_cover_art") }
+
     static var fullScreenCoverArt: String { tr("full_screen_cover_art") }
     /// Fills the player and offers a portrait cover for the Lock Screen on supported iPhones
     static var fullScreenCoverArtSubtitle: String { tr("full_screen_cover_art_subtitle") }

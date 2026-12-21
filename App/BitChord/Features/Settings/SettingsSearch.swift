@@ -53,7 +53,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          automixPerformance, skipSilence, hapticFeedback, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
     // Appearance
     case theme, appFont, reduceAnimation, liquidGlass, glassPerformance, progressiveBlur, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
-         fullScreenCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
+         fullScreenCoverArt, portraitCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
          animatedCoverArt, animatedCoverCellular, spotifyCanvas, lyricsCanvasBlur, disableArtistVideo,
          artistSignatures, signatureAPIURL, syncedLyrics, hideLyricsPreview, lyricsBlur, lyricsSources, translationLanguage
     // Content Preferences
@@ -141,6 +141,7 @@ struct SettingsVisibility: Hashable {
     var automix = false
     /// The player uses a centered sleeve in wide iPad windows regardless of the saved preference.
     var fullScreenCoverArt = true
+    var fullBleedArtwork = true
     /// The cellular and Spotify rows only mean something while animated covers are on.
     var animatedCanvas = true
     var artistSignatures = false
@@ -239,7 +240,10 @@ enum SettingsCatalog {
             appearance.insert(row(.glassPerformance, L10n.tr("glass_performance"), "glass", "performance", "frosted"), at: index + 1)
         }
         if v.fullScreenCoverArt {
-            appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player"))
+            appearance.append(row(.fullScreenCoverArt, L10n.fullScreenCoverArt, "artwork", "player", "portrait", "4:3", "3:4"))
+            if v.fullBleedArtwork {
+                appearance.append(row(.portraitCoverArt, L10n.portraitCoverArt, "4:3", "3:4", "portrait", "artwork", "cover"))
+            }
         }
         appearance += [
             row(.fullScreenDetailCover, L10n.fullScreenDetailCover, "artwork", "album", "playlist", "cover"),

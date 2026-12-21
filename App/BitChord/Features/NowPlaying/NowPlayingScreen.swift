@@ -360,24 +360,35 @@ private struct PortraitPlayer: View {
         let moving = router.nowPlaying.isMoving
         let hero = fillsWindow && router.nowPlaying.isBanner(live: heroMode)
         let bannerHeight = sleeveFrame == .zero ? 0 : sleeveFrame.maxY + NowPlayingLayout.artTitleGap / 2
+        // Android labels this 4:3 but draws a portrait frame, four units high for three wide.
+        // Keep the deck anchored to the original sleeve and wait for a clip's decoded aspect.
+        let portrait = hero && settings.fullBleedArtwork && settings.portraitCoverArt && !song.isVideo &&
+            (model.canvas.canvas == nil || (model.canvas.aspect > 0 && model.canvas.aspect < 1))
+        let heroHeight = portrait ? max(bannerHeight, min(size.height, size.width * 4 / 3)) : bannerHeight
+        let resize: Animation? = reduceAnimation ? nil : .timingCurve(0.4, 0, 0.2, 1, duration: 0.42)
         let spread = self.spread
         let deckShown = model.panes.deckShown(picking: lyricsShare?.picking ?? false)
         ZStack(alignment: .top) {
-            backdrop(main: main, seam: hero ? bannerHeight : 0)
+            backdrop(main: main, seam: hero ? heroHeight : 0)
+                .animation(resize, value: portrait)
                 .dockFade()
             if hero, bannerHeight > 0 {
                 PlayerHeroBanner(
                     image: artworkImage,
+                    extendsBehindTitle: heroHeight > bannerHeight,
                     canvas: main ? model.canvas.canvas : nil,
                     isPlaying: player.isPlaying,
                     pausedForTransition: moving || model.sheet != nil,
                     onCanvasRendered: { model.canvas.rendered = $0 },
+                    onCanvasAspect: { model.canvas.aspect = $0 },
                     onCanvasFrame: canvasFrameHandler(main: main)
                 )
                 .docked(
-                    open: CGRect(x: 0, y: 0, width: size.width, height: bannerHeight),
-                    shape: ArtworkShape(corner: 0, castsShadow: false, dissolves: true)
+                    open: CGRect(x: 0, y: 0, width: size.width, height: heroHeight),
+                    shape: ArtworkShape(corner: 0, castsShadow: false, dissolves: true,
+                                        fadeFraction: NowPlayingLayout.heroFadeFraction * bannerHeight / heroHeight)
                 )
+                .animation(resize, value: portrait)
                 .opacity(main ? 1 : 0)
                 .animation(NowPlayingMotion.collapse, value: main)
                 // Under the handle and the scrim until the player has faded out, then over it: raised
