@@ -223,6 +223,14 @@ public final class AudioPlayerEngine {
 
     @ObservationIgnored let configuration: Configuration
     @ObservationIgnored let clock: PlaybackClock
+    /// Session-only mute, independent of system volume and the crossfade/sleep gains.
+    public var isMuted = false {
+        didSet {
+            deckA.player.isMuted = isMuted
+            deckB.player.isMuted = isMuted
+        }
+    }
+
     @ObservationIgnored var deckA: PlaybackDeck
     @ObservationIgnored var deckB: PlaybackDeck
     @ObservationIgnored var active: PlaybackDeck
@@ -339,6 +347,7 @@ public final class AudioPlayerEngine {
     }
 
     func wire(_ deck: PlaybackDeck) {
+        deck.player.isMuted = isMuted
         deck.onEvent = { [weak self] deck, event in self?.handle(event, from: deck) }
         deck.observePeriodically(every: configuration.positionUpdateInterval) { [weak self] deck in
             self?.positionTick(deck)

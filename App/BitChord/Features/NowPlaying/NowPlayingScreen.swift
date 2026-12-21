@@ -19,6 +19,7 @@ import Theming
 ///
 /// Swipe the artwork sideways to skip, down to close, up to open the queue.
 struct NowPlayingScreen: View {
+    var onSearch: () -> Void = {}
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
     @Environment(AppModel.self) private var app
@@ -83,6 +84,18 @@ struct NowPlayingScreen: View {
         // A container: without this the screen identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("screen.nowPlaying")
+        .modifier(PlayerShortcuts(
+            enabled: model.sheet == nil && !lyricsShare.picking,
+            search: onSearch,
+            lyrics: { withAnimation(NowPlayingMotion.collapse) { model.panes.toggleLyrics() } },
+            escape: {
+                if model.panes.panelOpen {
+                    withAnimation(NowPlayingMotion.collapse) { model.panes.showMain() }
+                } else {
+                    router.nowPlaying.close()
+                }
+            }
+        ))
         .accessibilityAction(.escape) {
             if model.sheet == .songActions {
                 model.sheet = nil
