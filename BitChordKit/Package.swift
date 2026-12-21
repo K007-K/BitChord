@@ -1,5 +1,6 @@
 // swift-tools-version: 5.10
 import PackageDescription
+import Foundation
 
 // Every non-UI piece of the BitChord iOS port lives here, one module per
 // subsystem of the Android app, so each can be built and tested on its own
@@ -27,8 +28,12 @@ import PackageDescription
 
 let core: Target.Dependency = "BitChordCore"
 
-// The local stub keeps the Automix model resources available without linking Microsoft's runtime.
-let onnxRuntime: Target.Dependency = .product(name: "onnxruntime", package: "onnxruntime-stub")
+let smbPackage = "https://github.com/amosavian/AMSMB2.git"
+// Default to the existing SwiftPM source host. A mirror must contain the pinned revision.
+let runtimePackage = ProcessInfo.processInfo.environment["BITCHORD_ONNX_PACKAGE"] ??
+    URL(string: smbPackage)!.deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("watchwrist/onnxruntime-swift-package-manager").absoluteString
+let onnxRuntime: Target.Dependency = .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager")
 
 let modules: [(name: String, dependencies: [Target.Dependency])] = [
     ("BitChordCore", []),
@@ -79,10 +84,11 @@ let package = Package(
         .library(name: "BitChordKit", targets: modules.map(\.name)),
     ],
     // NetworkLibrary streams SMB shares through AMSMB2 (LGPL-2.1, wraps libsmb2);
-    // Automix uses the local stub declared above.
+    // This mirror changes only the two download locations in Microsoft 1.24.2, retaining both checksums.
     dependencies: [
-        .package(url: "https://github.com/amosavian/AMSMB2.git", from: "4.0.0"),
-        .package(path: "../onnxruntime-stub"),
+        .package(url: smbPackage, from: "4.0.0"),
+        .package(url: runtimePackage,
+                 revision: "a1d9b760c6dd37bbda2a816a5dbb180564037013"),
     ],
     targets: modules.map { module in
         .target(name: module.name, dependencies: module.dependencies, resources: moduleResources[module.name])
