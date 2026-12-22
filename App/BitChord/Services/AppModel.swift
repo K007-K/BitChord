@@ -205,6 +205,24 @@ final class AppModel {
             lyricsProvider: downloadLyrics,
             refusalHandler: { url, status in await resolver.onPlaybackRefused(url: url, statusCode: status) }
         )
+        manager.resolvePlaceholder = { [repository] song in
+            guard SpotifySongMarker.isUnplayable(song) else { return song }
+            let track = SpotifyTrack(
+                id: String(song.videoId.split(separator: ":").last ?? ""),
+                title: song.title, artist: song.artist, album: song.albumName,
+                durationSec: song.durationMillis > 0 ? song.durationMillis / 1000 : nil,
+                thumbnailUrl: song.thumbnailUrl, isExplicit: song.isExplicit == true
+            )
+            guard var match = await SpotifyTrackMatcher.match(track, using: repository),
+                  !SpotifySongMarker.isUnplayable(match) else {
+                throw DownloadError(L10n.spotifyTrackUnavailable)
+            }
+            match.thumbnailUrl = match.thumbnailUrl ?? song.thumbnailUrl
+            match.playbackSource = song.playbackSource
+            match.playbackSourceType = song.playbackSourceType
+            match.playbackSourceId = song.playbackSourceId
+            return match
+        }
         manager.remuxOpus = { input, output in
             try await Self.remuxDownloadedOpus(from: input, to: output)
         }

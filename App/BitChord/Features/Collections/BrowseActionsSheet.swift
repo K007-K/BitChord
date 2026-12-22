@@ -1,4 +1,5 @@
 import BitChordCore
+import Canvas
 import CoreImage
 import PlaybackQueue
 import SwiftUI
@@ -246,7 +247,19 @@ struct BrowseActionsSheet: View {
             value: waiting ? L10n.downloading : downloaded ? L10n.downloaded : nil,
             identifier: "browseActions.downloadAll"
         ) {
-            act { store.downloadAll($0, item: item) }
+            if SpotifyBrowse.playlistId(from: item.browseId) != nil {
+                let sort = pageSort
+                let session = model.spotifyAccount.sessionID
+                let store = store
+                close()
+                Task {
+                    await store.downloadSpotifyPlaylist(item, sort: sort) {
+                        model.spotifyAccount.sessionID == session
+                    }
+                }
+            } else {
+                act { store.downloadAll($0, item: item) }
+            }
         }
     }
 
