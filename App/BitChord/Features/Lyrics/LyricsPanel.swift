@@ -162,8 +162,7 @@ struct LyricClockFeed: View {
     let trackKey: String
 
     var body: some View {
-        let effectiveOffset = offsetMs + (player.karaoke?.delayMs ?? 0)
-        let position = LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: effectiveOffset)
+        let position = LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: offsetMs)
         let playing = player.isPlaying
         let rate = player.speed
         Color.clear
@@ -174,7 +173,10 @@ struct LyricClockFeed: View {
             .onChange(of: position) { clock.report(positionMs: position, isPlaying: playing, rate: rate) }
             .onChange(of: playing) { clock.report(positionMs: position, isPlaying: playing, rate: rate) }
             .onChange(of: rate) { clock.report(positionMs: position, isPlaying: playing, rate: rate) }
-            .onChange(of: effectiveOffset) {
+            .onChange(of: player.karaoke?.delayMs ?? 0) {
+                clock.reset(positionMs: position, isPlaying: playing, rate: rate)
+            }
+            .onChange(of: offsetMs) {
                 connect()
                 clock.reset(positionMs: position, isPlaying: playing, rate: rate)
             }
@@ -183,7 +185,7 @@ struct LyricClockFeed: View {
     }
 
     private func connect() {
-        let offset = offsetMs + (player.karaoke?.delayMs ?? 0)
+        let offset = offsetMs
         clock.source = { [weak player] in
             guard let player else { return (0, false) }
             return (LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: offset), player.isPlaying)
@@ -215,12 +217,22 @@ struct LyricsPanelContent: View {
     @State private var model = LyricsPanelModel()
 
     var body: some View {
+        // The deck animates the available height. Measure its proposal once,
+        // independently of scroll padding, row visibility and the mixer overlay.
+        GeometryReader { bounds in
+            panel(height: bounds.size.height)
+                .frame(width: bounds.size.width, height: bounds.size.height)
+        }
+    }
+
+    private func panel(height: CGFloat) -> some View {
         let picking = share?.picking ?? false
-        ZStack(alignment: .bottom) {
+        return ZStack(alignment: .bottom) {
             if lines.isEmpty {
                 emptyState
             } else {
                 LyricsList(
+                    viewportHeight: height,
                     model: model,
                     spicyCredit: spicyCredit,
                     subLines: subLines,
@@ -315,6 +327,7 @@ struct LyricsPanelContent: View {
 
 /// The scrolling stack of lines, its auto-follow, and the hand-scroll hand-over.
 private struct LyricsList: View {
+    let viewportHeight: CGFloat
     let model: LyricsPanelModel
     let spicyCredit: SpicyLyricsCredit?
     let subLines: [LyricLine]?
@@ -339,11 +352,9 @@ private struct LyricsList: View {
     let onSeek: (Int) -> Void
 
     @Environment(\.lyricsPanelChrome) private var chrome
-    @State private var viewportHeight: CGFloat = 0
     /// Keyed to the track, not the lines: toggling a translation replaces every line while the
     /// reader's place in the song is unchanged, and must not snap the page back to the top.
     @State private var placedTrack: String?
-    @State private var visibleRows: Set<Int> = []
     /// The page's journey to the playing line, for the rows that fan out behind it.
     @State private var fan = LyricFan()
     /// Where each row on screen sits in the list's frame. Plain storage, not state: it changes
@@ -405,9 +416,9 @@ private struct LyricsList: View {
                             ))
                             .id(index)
                             .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named(Self.space)).minY }) { rowTops.tops[index] = $0 }
-                            .onAppear { visibleRows.insert(index) }
+                            .onAppear { rowTops.visibleRows.insert(index) }
                             .onDisappear {
-                                visibleRows.remove(index)
+                                rowTops.visibleRows.remove(index)
                                 rowTops.tops[index] = nil
                             }
                     }
@@ -440,7 +451,6 @@ private struct LyricsList: View {
             // letters, and knocked the platform-drawn lines off their frames.
             .mask(fadingEdges)
             .padding(.horizontal, -chrome.bleed)
-            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { viewportHeight = $0 }
             .modifier(ScrollInteractionTracking(model: model, onTravel: travel))
             .simultaneousGesture(SpatialTapGesture(coordinateSpace: .local).onEnded { value in
                 // With the controls away, the lower half of the page is the way to bring them back;
@@ -495,7 +505,7 @@ private struct LyricsList: View {
                   active: chrome.active, track: trackKey, topInset: viewportHeight > 0 ? followTop : 0)
     }
 
-    private var activeOnScreen: Bool { visibleRows.contains(model.focusLine) }
+    private var activeOnScreen: Bool { rowTops.visibleRows.contains(model.focusLine) }
 
     /// Keeps the line being sung at the top of the page, arriving on the run-up's own duration
     /// and curve so the move ends as the words start.
@@ -523,7 +533,7 @@ private struct LyricsList: View {
         let motion = LyricMotion.follow(
             placed: placedTrack == trackKey,
             systemReduceMotion: systemReduceMotion,
-            rowOnScreen: visibleRows.contains(focus),
+            rowOnScreen: rowTops.visibleRows.contains(focus),
             leadMs: catchingUp
                 ? LyricMotion.catchUpMs(lineStartMs: model.lines[focus].timeMs, positionMs: clock.positionMs,
                                         runUpMs: runUp, rate: clock.playbackRate)
@@ -796,6 +806,9 @@ final class FollowScroll {
 }
 
 private final class RowTops {
+    // Sample visibility when focus or browsing changes. Publishing every lazy
+    // row insertion/removal can keep invalidating the layout during a seek.
+    var visibleRows: Set<Int> = []
     var tops: [Int: CGFloat] = [:]
 }
 
