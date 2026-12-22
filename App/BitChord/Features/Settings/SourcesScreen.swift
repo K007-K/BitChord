@@ -612,6 +612,17 @@ struct AddonProxyEditor: View {
     @State private var testing = false
     @State private var loaded = false
     @State private var check: Task<Void, Never>?
+    @State private var showStorageWarning = false
+    @State private var needsCredentials = false
+
+    private var title: String {
+        if target.network { return L10n.tr("network_proxy") }
+        return target.source == nil ? L10n.tr("addon_proxy") : L10n.tr("source_proxy_edit")
+    }
+
+    private var missingCredentials: Bool {
+        needsCredentials && draft.mode == .custom && (draft.username.isEmpty || draft.password.isEmpty)
+    }
 
     var body: some View {
         NavigationStack {
@@ -657,7 +668,7 @@ struct AddonProxyEditor: View {
                         SecureField(L10n.tr("proxy_password"), text: $draft.password)
                             .textContentType(.password)
                     } footer: {
-                        Text(L10n.tr("proxy_credentials_hint"))
+                        Text(L10n.tr(needsCredentials ? "proxy_reenter_credentials" : "proxy_credentials_hint"))
                     }
                     Section {
                         TextField(L10n.webdavServerUrl, text: $address)
@@ -668,7 +679,7 @@ struct AddonProxyEditor: View {
                                 Text(testing ? L10n.testing : L10n.tr("proxy_test"))
                             }
                         }
-                        .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(missingCredentials || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } header: {
                         Text(L10n.webdavServerUrl)
                     } footer: {
@@ -692,14 +703,14 @@ struct AddonProxyEditor: View {
             .autocorrectionDisabled()
             .scrollDismissesKeyboard(.interactively)
             .disabled(testing)
-            .navigationTitle(target.network ? L10n.tr("network_proxy") : target.source == nil ? L10n.tr("addon_proxy") : L10n.tr("source_proxy_edit"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.save, action: save).disabled(testing || !loaded)
+                    Button(L10n.save, action: save).disabled(testing || !loaded || missingCredentials)
                 }
             }
             .onChange(of: draft) { _, _ in resetResult() }
@@ -707,7 +718,12 @@ struct AddonProxyEditor: View {
             .onAppear {
                 guard !loaded else { return }
                 do {
-                    draft = try target.store.settings(for: target.source?.id)
+                    do {
+                        draft = try target.store.settings(for: target.source?.id)
+                    } catch AddonProxy.Failure.credentials {
+                        draft = try target.store.settings(for: target.source?.id, includeCredentials: false)
+                        needsCredentials = true
+                    }
                     address = target.origin
                     loaded = true
                 } catch {
@@ -716,6 +732,11 @@ struct AddonProxyEditor: View {
                 }
             }
             .onDisappear { check?.cancel() }
+            .alert(title, isPresented: $showStorageWarning) {
+                Button(L10n.done) { dismiss() }
+            } message: {
+                Text(L10n.tr("credentials_session_only"))
+            }
         }
     }
 
@@ -746,9 +767,10 @@ struct AddonProxyEditor: View {
 
     private func save() {
         do {
-            try target.store.save(draft, for: target.source?.id)
+            let result = try target.store.save(draft, for: target.source?.id)
             onSave()
-            dismiss()
+            if result == .sessionOnly { showStorageWarning = true }
+            else { dismiss() }
         } catch {
             DebugLog.w("AddonProxy", "Could not save the proxy settings")
             connected = false

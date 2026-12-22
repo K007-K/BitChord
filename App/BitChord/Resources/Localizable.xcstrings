@@ -24234,6 +24234,131 @@
         }
       }
     },
+    "credentials_session_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüsselbund ist nicht verfügbar. Nach einem Neustart von BitChord musst du deine Zugangsdaten möglicherweise erneut eingeben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain is unavailable. You may need to enter your credentials again after restarting BitChord."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El llavero no está disponible. Es posible que tengas que volver a introducir tus credenciales al reiniciar BitChord."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دسته‌کلید در دسترس نیست. ممکن است پس از راه‌اندازی مجدد BitChord لازم باشد اطلاعات ورود را دوباره وارد کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le trousseau est indisponible. Vous devrez peut-être saisir à nouveau vos identifiants au redémarrage de BitChord."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "צרור המפתחות אינו זמין. ייתכן שיהיה צורך להזין שוב את פרטי ההתחברות לאחר הפעלה מחדש של BitChord."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कीचेन उपलब्ध नहीं है। BitChord दोबारा खोलने पर आपको अपनी लॉगिन जानकारी फिर से डालनी पड़ सकती है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rantai Kunci tidak tersedia. Anda mungkin perlu memasukkan kembali informasi masuk setelah memulai ulang BitChord."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il portachiavi non è disponibile. Potresti dover reinserire le credenziali al riavvio di BitChord."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーチェーンを利用できません。BitChord の再起動後にログイン情報の再入力が必要になる場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인을 사용할 수 없습니다. BitChord를 다시 시작하면 로그인 정보를 다시 입력해야 할 수 있습니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pęk kluczy jest niedostępny. Po ponownym uruchomieniu BitChord może być konieczne ponowne podanie danych logowania."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As Chaves estão indisponíveis. Talvez seja necessário inserir suas credenciais novamente ao reiniciar o BitChord."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связка ключей недоступна. После перезапуска BitChord может потребоваться повторный ввод данных для входа."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyckelringen är inte tillgänglig. Du kan behöva ange dina inloggningsuppgifter igen när du startar om BitChord."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่สามารถใช้พวงกุญแจได้ คุณอาจต้องป้อนข้อมูลเข้าสู่ระบบอีกครั้งเมื่อเปิด BitChord ใหม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar Zinciri kullanılamıyor. BitChord’u yeniden başlattığınızda giriş bilgilerinizi tekrar girmeniz gerekebilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuỗi khóa không khả dụng. Bạn có thể cần nhập lại thông tin đăng nhập sau khi khởi động lại BitChord."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "钥匙串不可用。重新启动 BitChord 后，你可能需要重新输入登录信息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用鑰匙圈。重新啟動 BitChord 後，你可能需要重新輸入登入資訊。"
+          }
+        }
+      }
+    },
     "crossfade": {
       "extractionState": "manual",
       "localizations": {
@@ -99638,6 +99763,131 @@
           "stringUnit": {
             "state": "translated",
             "value": "通訊協定"
+          }
+        }
+      }
+    },
+    "proxy_reenter_credentials": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib Benutzernamen und Passwort erneut ein, um diesen Proxy zu verwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-enter your username and password to use this proxy."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve a introducir tu nombre de usuario y contraseña para usar este proxy."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای استفاده از این پراکسی، نام کاربری و گذرواژه را دوباره وارد کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez à nouveau votre nom d’utilisateur et votre mot de passe pour utiliser ce proxy."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כדי להשתמש בפרוקסי הזה יש להזין שוב את שם המשתמש והסיסמה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस प्रॉक्सी का इस्तेमाल करने के लिए अपना उपयोगकर्ता नाम और पासवर्ड फिर से डालें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masukkan kembali nama pengguna dan kata sandi untuk menggunakan proksi ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci di nuovo il nome utente e la password per usare questo proxy."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このプロキシを使用するには、ユーザ名とパスワードを再入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 프록시를 사용하려면 사용자 이름과 암호를 다시 입력하세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wpisz ponownie nazwę użytkownika i hasło, aby użyć tego serwera proxy."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insira novamente seu nome de usuário e senha para usar este proxy."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы использовать этот прокси, снова введите имя пользователя и пароль."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ange ditt användarnamn och lösenord igen för att använda den här proxyn."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ป้อนชื่อผู้ใช้และรหัสผ่านอีกครั้งเพื่อใช้พร็อกซีนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu proxy’yi kullanmak için kullanıcı adınızı ve parolanızı yeniden girin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập lại tên người dùng và mật khẩu để sử dụng proxy này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新输入用户名和密码以使用此代理。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請重新輸入使用者名稱和密碼以使用此代理伺服器。"
           }
         }
       }
