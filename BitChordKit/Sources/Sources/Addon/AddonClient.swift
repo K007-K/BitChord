@@ -7,6 +7,8 @@ import BitChordCore
 /// something retrying won't fix, unavailability is a server having a bad minute, and not-found is
 /// the protocol's way of saying "I don't hold that" — a miss, not a fault.
 public enum AddonError: LocalizedError, Hashable, Sendable {
+    /// The server explicitly challenged the app with WWW-Authenticate: BitChord.
+    case verificationRequired
     /// Android `AddonException`: the addon or its URL is wrong in a way retrying won't fix.
     case rejected(String)
     /// Android `AddonUnavailable`: down, overloaded, rate limiting. Worth asking again next track.
@@ -16,6 +18,7 @@ public enum AddonError: LocalizedError, Hashable, Sendable {
 
     public var errorDescription: String? {
         switch self {
+        case .verificationRequired: return AddonClient.bitChordAuthUnsupportedReason
         case .rejected(let reason), .unavailable(let reason): return reason
         case .notFound: return "Not held by this addon"
         }
@@ -45,15 +48,15 @@ final class AddonClient: @unchecked Sendable {
     private let quietLock = NSLock()
     private var quietUntil: Date = .distantPast
     /// Learned when an endpoint rejects requests with `401` + `WWW-Authenticate: BitChord`.
-    private var authRejectionReason: String?
+    private var authRejected = false
     /// The derived request parameters, per tier, with when they were derived. See `settings(for:)`.
     private var settingsMemo: [String: (at: Date, params: [(String, String)])] = [:]
     /// Long enough to cover one resolve's burst of settings calls, short enough that a fresh
     /// manifest (new TTL) is picked up on the very next look.
     private static let settingsMemoLifetime: TimeInterval = 1
 
-    var learnedAuthRejection: String? {
-        quietLock.withLock { authRejectionReason }
+    var learnedAuthRejection: Bool {
+        quietLock.withLock { authRejected }
     }
 
     init(
@@ -349,8 +352,8 @@ final class AddonClient: @unchecked Sendable {
                 throw AddonError.unavailable("This addon is rate limiting BitChord")
             default:
                 let failure = Self.httpError(status: status, response: response as? HTTPURLResponse)
-                if case .rejected(let reason) = failure, reason == Self.bitChordAuthUnsupportedReason {
-                    quietLock.withLock { authRejectionReason = reason }
+                if failure == .verificationRequired {
+                    quietLock.withLock { authRejected = true }
                 }
                 throw failure
             }
@@ -373,14 +376,14 @@ final class AddonClient: @unchecked Sendable {
         await streams.clear()
         quietLock.withLock {
             quietUntil = .distantPast
-            authRejectionReason = nil
+            authRejected = false
             settingsMemo = [:]
         }
     }
 
     /// Clears any recorded HTTP 401 BitChord verification rejection so the next probe or lookup asks live.
     func clearAuthRejection() {
-        quietLock.withLock { authRejectionReason = nil }
+        quietLock.withLock { authRejected = false }
     }
 
     /// Makes the next catalogue and stream lookups real requests without disturbing one in flight —
@@ -394,7 +397,7 @@ final class AddonClient: @unchecked Sendable {
     // MARK: Constants and URL helpers
 
     static let bitChordAuthUnsupportedReason =
-        "Requires BitChord app verification (not supported on iOS builds)"
+        "This addon requires app verification that BitChord for iOS can’t provide."
 
     /// Translates an unexpected non-2xx HTTP status into a specific ``AddonError``.
     static func httpError(status: Int, response: HTTPURLResponse?) -> AddonError {
@@ -402,8 +405,8 @@ final class AddonClient: @unchecked Sendable {
             let challenge = response?.value(forHTTPHeaderField: "WWW-Authenticate")?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .lowercased()
-            if challenge?.hasPrefix("bitchord") == true {
-                return .rejected(bitChordAuthUnsupportedReason)
+            if challenge?.prefix(while: { !$0.isWhitespace && $0 != "," }) == "bitchord" {
+                return .verificationRequired
             }
             return .rejected("HTTP 401 — Unauthorized")
         }

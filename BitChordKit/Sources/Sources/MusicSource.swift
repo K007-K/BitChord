@@ -74,6 +74,7 @@ public enum SourceHealth: Hashable, Sendable {
     case ok(detail: String? = nil)
     case unreachable(String)
     case rejected(String)
+    case verificationRequired
     case addressBlocked(AddonAddress.Failure)
 
     public var isOk: Bool {
@@ -86,6 +87,7 @@ public enum SourceHealth: Hashable, Sendable {
         switch self {
         case .ok(let detail): return detail
         case .unreachable(let reason), .rejected(let reason): return reason
+        case .verificationRequired: return AddonClient.bitChordAuthUnsupportedReason
         case .addressBlocked(let failure): return failure.localizedDescription
         }
     }

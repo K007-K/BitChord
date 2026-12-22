@@ -194,12 +194,13 @@ struct SourcesList: View {
     }
 
     private func row(_ config: SourceConfig, position: Int, ceiling: AudioQuality) -> some View {
-        SourceRow(
+        let skipped = model.health[config.id] != .verificationRequired && SourcesModel.skippedByQuality(config, ceiling: ceiling)
+        return SourceRow(
             position: position,
             config: config,
             status: model.statusLine(config, ceiling: ceiling, metered: metered == true),
-            statusIsError: model.isRejected(config) && !SourcesModel.skippedByQuality(config, ceiling: ceiling),
-            dimmed: !config.enabled || SourcesModel.skippedByQuality(config, ceiling: ceiling),
+            statusIsError: model.isRejected(config) && !skipped,
+            dimmed: !config.enabled || skipped,
             isOn: SourcesModel.hasSwitch(config) ? Binding(
                 get: { config.enabled },
                 set: { on in if model.setEnabled(config, on) { confirmJioSaavn = true } }
@@ -251,7 +252,7 @@ private struct SourceRow: View {
                     Text(status)
                         .font(.subheadline)
                         .foregroundStyle(statusIsError ? Color.red : Color.secondary)
-                        .lineLimit(large ? nil : 2)
+                        .lineLimit(large || statusIsError ? nil : 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
