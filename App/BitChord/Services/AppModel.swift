@@ -317,6 +317,18 @@ final class AppModel {
         session: BitChordHTTP.session
     )
 
+    /// In-memory identity shared by the library, its detail pages and pending bulk downloads.
+    enum SpotifyConnection: Equatable {
+        case oauth(Int)
+        case saved(Int)
+    }
+
+    var spotifyConnection: SpotifyConnection? {
+        if let id = spotifyAccount.sessionID { return .oauth(id) }
+        let saved = settings.spotifySpdcToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        return saved.isEmpty ? nil : .saved(saved.hashValue)
+    }
+
     var spotifyLibrary: any SpotifyLibraryReading {
         guard let id = spotifyAccount.sessionID else { return savedSpotifyLibrary }
         return SpotifyWebAPILibrary { [spotifyAccount] path, offset in

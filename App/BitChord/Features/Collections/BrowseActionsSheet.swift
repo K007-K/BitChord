@@ -249,12 +249,13 @@ struct BrowseActionsSheet: View {
         ) {
             if SpotifyBrowse.playlistId(from: item.browseId) != nil {
                 let sort = pageSort
-                let session = model.spotifyAccount.sessionID
+                let model = model
+                let session = model.spotifyConnection
                 let store = store
                 close()
                 Task {
                     await store.downloadSpotifyPlaylist(item, sort: sort) {
-                        model.spotifyAccount.sessionID == session
+                        model.spotifyConnection == session
                     }
                 }
             } else {
