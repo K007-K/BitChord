@@ -175,7 +175,7 @@ Core features come first. Each item has: what the user can do, the source files,
   - Done: a known track shows word-by-word highlighting in time with the music.
   - Tests: BitChordTests/SyncedLyricsPanelTests.testAKnownTrackHighlightsWordByWordInTimeWithTheMusic, BitChordTests/SyncedLyricsPanelTests.testInstrumentalBreaksDuetSidesAndBackingVocals, BitChordTests/SyncedLyricsPanelTests.testUnfocusedLinesFallAwayAndBlurUnlessBrowsingOrSwitchedOff, LyricsTests/WordSyncTests.testLaysADuetOutOnAlternatingSides
 - [x] **Lyrics providers**
-  - 16 providers that the user can turn on or off and reorder, plus a picker to choose a provider for the current track.
+  - iOS has 14 providers that the user can turn on or off and reorder. The current track's picker also lets the user retry a provider that missed.
   - Files: `data/lyrics/LyricsSource.kt`, `LyricsRepository.kt`, `ui/components/LyricsSourcesDialog.kt`, `ui/player/LyricsProviderSheet.kt`
   - Done: turning off the top provider makes lyrics load from the next one.
   - Tests: BitChordTests/LyricsProviderUITests.testTurningOffTheTopProviderLoadsFromTheNextOne, BitChordTests/LyricsProviderUITests.testTheLastSourceStandingCantBeUntickedAndOrderIsIndependent, BitChordTests/LyricsProviderUITests.testPickingAFoundProviderSwitchesTheLyrics, LyricsTests/LyricsProviderPriorityTests.testTurningOffTheTopProviderLoadsFromTheNextOne
