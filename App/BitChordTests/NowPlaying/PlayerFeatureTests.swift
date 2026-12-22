@@ -417,22 +417,24 @@ final class AudioPipelineDialogTests: XCTestCase {
         let altered = AudioPipeline.build(stats: lossless(), output: output,
                                           dsp: PlayerPipelineWording.dspSettings(settings, signalPath: .processed))
         XCTAssertTrue(altered.isSignalAltered)
-        let alteredMarks = await sheetMarks(altered)
+        let alteredMarks = await sheetMarks(altered, settings: settings)
         XCTAssertTrue(alteredMarks.contains("nowPlaying.pipelineSheet.altered"), "\(alteredMarks)")
 
         settings.equalizerEnabled = false
         let clean = AudioPipeline.build(stats: lossless(), output: output,
                                         dsp: PlayerPipelineWording.dspSettings(settings, signalPath: .bitTransparent))
         XCTAssertFalse(clean.isSignalAltered, clean.bitExactVerdict)
-        let cleanMarks = await sheetMarks(clean)
+        let cleanMarks = await sheetMarks(clean, settings: settings)
         XCTAssertTrue(cleanMarks.contains("nowPlaying.pipelineSheet"), "\(cleanMarks)")
         XCTAssertFalse(cleanMarks.contains("nowPlaying.pipelineSheet.altered"), "\(cleanMarks)")
     }
 
     /// The identifiers the sheet drew: it names itself altered or not, and the accessibility tree
     /// takes a few run-loop turns to report them.
-    private func sheetMarks(_ pipeline: AudioPipeline) async -> Set<String> {
-        let host = hostAndLayOut(AudioPipelineSheet(pipeline: pipeline, isPlaying: false).background(Color.black))
+    private func sheetMarks(_ pipeline: AudioPipeline, settings: AppSettings) async -> Set<String> {
+        let host = hostAndLayOut(AudioPipelineSheet(pipeline: pipeline, isPlaying: false)
+            .environment(settings)
+            .background(Color.black))
         defer { host.view.window?.isHidden = true }
         for _ in 0..<20 {
             let ids = host.view.renderedIdentifiers

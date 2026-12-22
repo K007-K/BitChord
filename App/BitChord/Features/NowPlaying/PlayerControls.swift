@@ -561,7 +561,6 @@ private struct HiddenSystemVolumeBridge: UIViewRepresentable {
 
     func makeUIView(context: Context) -> CentredVolumeView {
         let view = CentredVolumeView(frame: CGRect(x: 0, y: 0, width: 44, height: 28))
-        view.showsRouteButton = false
         view.onDraggingChange = onDraggingChange
         return view
     }
