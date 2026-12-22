@@ -275,8 +275,8 @@ public final class SourceRegistry {
     }
 
     /// Test and Save ask the same question: identify, refuse a duplicate, then probe. `save` stores
-    /// a success — even when the probe was unhappy, since a server that is asleep is still worth
-    /// keeping, while a URL nothing can be made of is not.
+    /// a recognised server even during an outage. A confirmed app verification challenge
+    /// or a blocked address leaves the current configuration intact.
     public func check(_ url: String, editing existing: SourceConfig? = nil, save: Bool) async -> SourceCheck {
         let found: SourceConfig
         do {
@@ -292,6 +292,8 @@ public final class SourceRegistry {
         switch health {
         case .ok(let detail): message = (["Connected", found.kind.label] + [detail].compactMap { $0 }).joined(separator: " · ")
         case .rejected(let reason), .unreachable(let reason): message = reason
+        case .verificationRequired:
+            return SourceCheck(config: found, health: health, message: AddonClient.bitChordAuthUnsupportedReason, isGood: false, saved: false)
         case .addressBlocked(let failure):
             return SourceCheck(config: found, health: health, message: failure.localizedDescription, isGood: false, saved: false)
         }

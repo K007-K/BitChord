@@ -4044,6 +4044,131 @@
         }
       }
     },
+    "addon_verification_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Add-on erfordert eine App-Verifizierung, die BitChord für iOS nicht unterstützt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This addon requires app verification that BitChord for iOS can’t provide."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este complemento exige una verificación de la app que BitChord para iOS no puede realizar."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این افزونه به تأیید اصالت برنامه نیاز دارد که BitChord برای iOS از آن پشتیبانی نمی‌کند."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce module nécessite une vérification de l’app que BitChord pour iOS ne prend pas en charge."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התוסף הזה דורש אימות אפליקציה ש־BitChord ל־iOS לא יכול לספק."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस ऐड-ऑन के लिए ऐप का सत्यापन ज़रूरी है, जो iOS पर BitChord नहीं कर सकता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add-on ini memerlukan verifikasi aplikasi yang tidak didukung BitChord untuk iOS."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo componente richiede una verifica dell’app che BitChord per iOS non supporta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアドオンには、iOS 版 BitChord が対応していないアプリ認証が必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 애드온은 iOS용 BitChord에서 지원하지 않는 앱 인증이 필요합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten dodatek wymaga weryfikacji aplikacji, której BitChord na iOS nie obsługuje."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este complemento exige uma verificação do app que o BitChord para iOS não oferece."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это дополнение требует проверки приложения, которую BitChord для iOS не поддерживает."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det här tillägget kräver en appverifiering som BitChord för iOS inte stöder."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ส่วนเสริมนี้ต้องใช้การยืนยันแอปที่ BitChord สำหรับ iOS ไม่รองรับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu eklenti, iOS için BitChord’un desteklemediği bir uygulama doğrulaması gerektiriyor."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiện ích này yêu cầu xác minh ứng dụng mà BitChord cho iOS chưa hỗ trợ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此插件要求进行应用验证，iOS 版 BitChord 不支持这种验证。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此外掛程式需要進行 App 驗證，iOS 版 BitChord 不支援這種驗證。"
+          }
+        }
+      }
+    },
     "advanced_options": {
       "extractionState": "manual",
       "localizations": {

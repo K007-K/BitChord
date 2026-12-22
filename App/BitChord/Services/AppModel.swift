@@ -205,6 +205,24 @@ final class AppModel {
             lyricsProvider: downloadLyrics,
             refusalHandler: { url, status in await resolver.onPlaybackRefused(url: url, statusCode: status) }
         )
+        manager.resolvePlaceholder = { [repository] song in
+            guard SpotifySongMarker.isUnplayable(song) else { return song }
+            let track = SpotifyTrack(
+                id: String(song.videoId.split(separator: ":").last ?? ""),
+                title: song.title, artist: song.artist, album: song.albumName,
+                durationSec: song.durationMillis > 0 ? song.durationMillis / 1000 : nil,
+                thumbnailUrl: song.thumbnailUrl, isExplicit: song.isExplicit == true
+            )
+            guard var match = await SpotifyTrackMatcher.match(track, using: repository),
+                  !SpotifySongMarker.isUnplayable(match) else {
+                throw DownloadError(L10n.spotifyTrackUnavailable)
+            }
+            match.thumbnailUrl = match.thumbnailUrl ?? song.thumbnailUrl
+            match.playbackSource = song.playbackSource
+            match.playbackSourceType = song.playbackSourceType
+            match.playbackSourceId = song.playbackSourceId
+            return match
+        }
         manager.remuxOpus = { input, output in
             try await Self.remuxDownloadedOpus(from: input, to: output)
         }
@@ -293,6 +311,18 @@ final class AppModel {
         tokens: spotifyTokens,
         session: BitChordHTTP.session
     )
+
+    /// In-memory identity shared by the library, its detail pages and pending bulk downloads.
+    enum SpotifyConnection: Equatable {
+        case oauth(Int)
+        case saved(Int)
+    }
+
+    var spotifyConnection: SpotifyConnection? {
+        if let id = spotifyAccount.sessionID { return .oauth(id) }
+        let saved = settings.spotifySpdcToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        return saved.isEmpty ? nil : .saved(saved.hashValue)
+    }
 
     var spotifyLibrary: any SpotifyLibraryReading {
         guard let id = spotifyAccount.sessionID else { return savedSpotifyLibrary }

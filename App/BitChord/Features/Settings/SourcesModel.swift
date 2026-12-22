@@ -68,6 +68,7 @@ final class SourcesModel {
 
     /// An address that needs editing takes priority over the current quality limit.
     func statusLine(_ config: SourceConfig, ceiling: AudioQuality, metered: Bool) -> String {
+        if health[config.id] == .verificationRequired { return L10n.tr("addon_verification_required") }
         if case .addressBlocked(let failure) = health[config.id] { return failure.settingsMessage }
         if Self.skippedByQuality(config, ceiling: ceiling) {
             return L10n.sourceSkippedByQuality(metered ? L10n.mobileData : L10n.wifi, ceiling.settingsLabel)
@@ -82,6 +83,7 @@ final class SourcesModel {
         switch health {
         case .ok(let detail): return ([detail].compactMap { $0 } + [labels]).joined(separator: " · ")
         case .rejected(let reason): return reason
+        case .verificationRequired: return L10n.tr("addon_verification_required")
         case .addressBlocked(let failure): return failure.settingsMessage
         case .unreachable(let reason): return L10n.sourceUnreachable(reason)
         case nil: return config.kind.needsServer ? L10n.checking : labels
@@ -90,6 +92,7 @@ final class SourcesModel {
 
     /// Only a rejection is coloured: a server that is merely down will be up again on its own.
     func isRejected(_ config: SourceConfig) -> Bool {
+        if health[config.id] == .verificationRequired { return true }
         if case .addressBlocked = health[config.id] { return true }
         if case .rejected = health[config.id] { return true }
         return false
@@ -132,8 +135,8 @@ final class SourcesModel {
 /// Add or edit a source that has an address (SourcesScreen.kt `SourceEditorAlert`).
 ///
 /// Test is offered rather than required: a server that happens to be asleep is still worth saving.
-/// Both buttons identify what is at the URL, refuse a duplicate and probe it; Save then stores a
-/// success even when the probe was unhappy, but never a URL nothing can be made of.
+/// Both buttons probe the URL. Save allows temporary outages, but stops if the server
+/// requires app verification that this build cannot provide.
 @MainActor
 @Observable
 final class AddonEditorModel {
@@ -184,6 +187,10 @@ final class AddonEditorModel {
         let found: SourceConfig
         do {
             found = try await registry.identify(address, editing: editing, newAddonID: original.id)
+        } catch AddonError.verificationRequired {
+            statusIsGood = false
+            status = L10n.tr("addon_verification_required")
+            return false
         } catch {
             statusIsGood = false
             let message = (error as? AddonAddress.Failure)?.settingsMessage ?? error.localizedDescription
@@ -202,6 +209,9 @@ final class AddonEditorModel {
         switch health {
         case .ok(let detail): status = ([L10n.connected, found.kind.label] + [detail].compactMap { $0 }).joined(separator: " · ")
         case .rejected(let reason), .unreachable(let reason): status = reason
+        case .verificationRequired:
+            status = L10n.tr("addon_verification_required")
+            return false
         case .addressBlocked(let failure):
             status = failure.settingsMessage
             return false

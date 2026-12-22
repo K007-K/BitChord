@@ -59,33 +59,26 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             }
             if manifest.bitchordAuth, case .failure(let probeError) = await client.probeSearch() {
                 if let failure = probeError as? AddonAddress.Failure { return .addressBlocked(failure) }
+                if case AddonError.verificationRequired = probeError { return .verificationRequired }
                 if case AddonError.rejected(let probeReason) = probeError {
-                    return .rejected(Self.annotatedRejection(probeReason, bitchordAuth: true))
+                    return .rejected(probeReason)
                 }
                 let reason = probeError.localizedDescription.nonBlank ?? "Could not reach the addon"
                 return .unreachable(reason)
             }
-            if let learned = client.learnedAuthRejection {
-                return .rejected(learned)
-            }
+            if client.learnedAuthRejection { return .verificationRequired }
             let parts = [manifest.displayName.nonBlank, manifest.version.nonBlank.map { "v\($0)" }].compactMap { $0 }
             return .ok(detail: parts.isEmpty ? nil : parts.joined(separator: " "))
         case .failure(let failure):
             if let blocked = failure as? AddonAddress.Failure { return .addressBlocked(blocked) }
-            if case AddonError.rejected(let reason) = failure, reason == AddonClient.bitChordAuthUnsupportedReason {
-                return .rejected(reason)
-            }
+            if case AddonError.verificationRequired = failure { return .verificationRequired }
             let probe = await client.probeSearch()
             if case .success = probe {
                 SourcesLog.d("\(displayName): no manifest, but search answers")
                 return .ok(detail: "No manifest · search works")
             }
             if case .failure(let blocked as AddonAddress.Failure) = probe { return .addressBlocked(blocked) }
-            if case .failure(let probeError) = probe,
-               case AddonError.rejected(let probeReason) = probeError,
-               probeReason == AddonClient.bitChordAuthUnsupportedReason {
-                return .rejected(probeReason)
-            }
+            if case .failure(AddonError.verificationRequired) = probe { return .verificationRequired }
             let reason = failure.localizedDescription.nonBlank ?? "Could not reach the addon"
             if case AddonError.rejected = failure { return .rejected(reason) }
             SourcesLog.w("addon unreachable for \(displayName): \(reason)")
@@ -139,21 +132,13 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         target: TrackMatcher.Target? = nil
     ) async -> Result<[Song], Error> {
         if query.nonBlank == nil { return .success([]) }
-        if isAuthBlocked() {
-            return .failure(AddonError.rejected(
-                client.learnedAuthRejection ?? AddonClient.bitChordAuthUnsupportedReason
-            ))
-        }
+        if isAuthBlocked() { return .failure(AddonError.verificationRequired) }
         let tierName = tier.map(ModuleSource.tierName) ?? AddonClient.tierLossless
         let tracks: [AddonTrack]
         switch await client.search(query, tier: tierName, title: target?.title ?? "", artist: target?.artist ?? "") {
         case .success(let found):
             tracks = found
         case .failure(let failure):
-            if case AddonError.rejected(let reason) = failure {
-                let requiresAuth = (try? await client.manifest().get())?.bitchordAuth == true
-                return .failure(AddonError.rejected(Self.annotatedRejection(reason, bitchordAuth: requiresAuth)))
-            }
             return .failure(failure)
         }
         let kept = tracks.filter { $0.id.nonBlank != nil && $0.title.nonBlank != nil }.prefix(max(limit, 0))
@@ -315,18 +300,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         await client.clearCompletedTrackCalls()
     }
 
-    /// Explains server blocks (401/403) on `bitchordAuth` addons with why iOS cannot verify.
-    private static func annotatedRejection(_ reason: String, bitchordAuth: Bool) -> String {
-        guard bitchordAuth, reason != AddonClient.bitChordAuthUnsupportedReason,
-              reason.hasPrefix("HTTP 401") || reason.hasPrefix("HTTP 403") else {
-            return reason
-        }
-        return "\(reason) — \(AddonClient.bitChordAuthUnsupportedReason)"
-    }
-
     private func isAuthBlocked() -> Bool {
-        let blocked = client.learnedAuthRejection != nil
-        guard blocked else { return false }
+        guard client.learnedAuthRejection else { return false }
         let shouldLog = rowsLock.withLock { () -> Bool in
             guard !loggedAuthSkip else { return false }
             loggedAuthSkip = true
