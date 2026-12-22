@@ -876,6 +876,7 @@ final class AppModel {
 
     /// The app went to the background: write the restart snapshot and refresh widgets now.
     func didEnterBackground() {
+        streamFacts.flushLoudness()
         player.flushPersistence()
         if hasActiveWidgetSession {
             widgetObserver?.flushReload()
@@ -909,6 +910,7 @@ final class AppModel {
 
     /// Stops playback, deactivates the audio session, and returns widgets/Live Activities to idle when the app is terminated.
     func handleTermination() {
+        streamFacts.flushLoudness()
         let needsWidgetReset = hasActiveWidgetSession || NowPlayingSnapshot.load() != nil
         hasActiveWidgetSession = false
         player.stopPlaybackForIdle()
@@ -944,6 +946,7 @@ final class AppModel {
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
+        if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
             offlineSync.catchUpIfDue()
             spotifyAccount.refreshIfNeeded()
