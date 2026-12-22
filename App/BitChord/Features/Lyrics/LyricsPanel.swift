@@ -949,6 +949,10 @@ private struct LyricRow: View {
         .blur(radius: blur)
         .animation(arrival ?? LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: alpha)
         .animation(arrival ?? LyricMotion.easing(milliseconds: 400, reduceMotion: systemReduceMotion), value: blur)
+        // Keep the row's position outside the temporary blur layer. When the
+        // blur reaches zero SwiftUI can remove that layer a frame before the
+        // hosted lyric view picks up its offset.
+        .compositingGroup()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityIdentifier("lyrics.line")
