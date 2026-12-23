@@ -24,6 +24,18 @@ mkdir -p "$STAGE/Payload"
 cp -R "$APP" "$STAGE/Payload/"
 STAGED="$STAGE/Payload/BitChord.app"
 
+# Only strip local symbols from the staged executable. Keep the matching symbols
+# outside the IPA so crashes can still be symbolicated after the next build.
+EXECUTABLE=$(/usr/libexec/PlistBuddy -c "Print CFBundleExecutable" "$STAGED/Info.plist")
+DSYM="$APP.dSYM"
+xcrun strip -x "$STAGED/$EXECUTABLE"
+UUID=$(xcrun dwarfdump --uuid "$STAGED/$EXECUTABLE" | awk '/^UUID:/ {print $2}')
+[[ -n "$UUID" && "$UUID" == "$(xcrun dwarfdump --uuid "$DSYM" | awk '/^UUID:/ {print $2}')" ]] || {
+  echo "Release executable and dSYM UUIDs do not match" >&2
+  exit 1
+}
+ditto -c -k --keepParent "$DSYM" "$STAGE/BitChord.dSYM.zip"
+
 # Inside out: embedded frameworks, then each extension with its entitlements, then the app.
 find "$STAGED" -name "*.framework" -type d -prune | while read -r fw; do
   codesign --force --sign - --timestamp=none "$fw"
@@ -38,5 +50,6 @@ mkdir -p build
 OUT="build/BitChord-$VERSION-$BUILD.ipa"
 (cd "$STAGE" && zip -qry - Payload) > "$STAGE/BitChord.ipa"
 scripts/verify-ipa.sh "$STAGE/BitChord.ipa"
+mv -f "$STAGE/BitChord.dSYM.zip" "${OUT%.ipa}.dSYM.zip"
 mv -f "$STAGE/BitChord.ipa" "$OUT"
 echo "$OUT ($(du -h "$OUT" | cut -f1))"
