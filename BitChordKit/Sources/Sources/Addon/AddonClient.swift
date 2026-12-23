@@ -35,6 +35,7 @@ final class AddonClient: @unchecked Sendable {
     /// Where this addon lives, with `/manifest.json` and trailing slashes off.
     let baseUrl: String
 
+    private let leased: Bool
     private let session: URLSession
     private let sourceID: String?
     private let atmosWanted: @Sendable () async -> Bool
@@ -63,11 +64,13 @@ final class AddonClient: @unchecked Sendable {
         baseUrl rawBaseUrl: String,
         session: URLSession,
         sourceID: String? = nil,
+        leased: Bool = false,
         atmosWanted: @escaping @Sendable () async -> Bool
     ) {
         baseUrl = Self.normalizeBase(rawBaseUrl)
         self.session = session
         self.sourceID = sourceID
+        self.leased = leased
         self.atmosWanted = atmosWanted
         let log: @Sendable (String) -> Void = { SourcesLog.d($0) }
         manifests = SharedCalls(ttl: Self.manifestTTL, log: log)
@@ -325,6 +328,10 @@ final class AddonClient: @unchecked Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setValue(BitChordHTTP.UserAgent.addon, forHTTPHeaderField: "User-Agent")
             request.timeoutInterval = Self.callTimeout
+            if leased {
+                request.cachePolicy = .reloadIgnoringLocalCacheData
+                request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+            }
             // During initial discovery SourceFormats already received the editor's routed session.
             let session = try sourceID.flatMap { try AddonProxyStore.shared.session(for: $0) } ?? self.session
             let (data, response) = try await withDeadline(Self.callTimeout) { [session, request] in
@@ -354,6 +361,8 @@ final class AddonClient: @unchecked Sendable {
                 let failure = Self.httpError(status: status, response: response as? HTTPURLResponse)
                 if failure == .verificationRequired {
                     quietLock.withLock { authRejected = true }
+                } else if leased, [401, 403, 410].contains(status) {
+                    throw AddonRenewal.Refusal(reason: failure)
                 }
                 throw failure
             }

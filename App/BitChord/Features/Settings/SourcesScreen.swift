@@ -388,6 +388,23 @@ struct AddonEditorSheet: View {
                 }
                 if model.original.kind == .addon {
                     Section {
+                        Toggle(L10n.tr("addon_renewal"), isOn: $model.renewURL)
+                            .accessibilityIdentifier("addonEditor.renew")
+                        if model.renewURL {
+                            SecureField(L10n.tr("addon_renewal_url"), text: $model.renewalLink)
+                                // Keep this token out of Password AutoFill, including on Cancel.
+                                .textContentType(.oneTimeCode)
+                                .submitLabel(.done)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .accessibilityIdentifier("addonEditor.renewalLink")
+                        }
+                    } footer: {
+                        if model.renewURL { Text(L10n.tr("addon_renewal_help")) }
+                    }
+                    .disabled(model.busy)
+                    Section {
                         SettingsRow(symbol: "network", title: L10n.tr("source_proxy"),
                                     subtitle: proxySummary ?? ProxyTarget.summary(model.original.id)) {
                             proxyTarget = ProxyTarget(source: model.original, destination: model.url)
@@ -429,7 +446,7 @@ struct AddonEditorSheet: View {
             }
             .interactiveDismissDisabled(model.busy)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
         .onDisappear { model.discardUnusedProxy() }
     }
 
