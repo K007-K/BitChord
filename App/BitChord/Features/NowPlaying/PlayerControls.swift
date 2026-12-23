@@ -348,7 +348,10 @@ struct PlayerTransportRow: View {
                 Haptics.shared.play(.skipPrevious)
                 onPrevious()
             } label: {
-                Image(systemName: AppSymbol.previous).font(.system(size: skip)).frame(width: touch * 0.75, height: touch)
+                Image(systemName: AppSymbol.previous)
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .font(.system(size: skip))
+                    .frame(width: touch * 0.75, height: touch)
             }
             .disabled(!previousEnabled)
             .opacity(previousEnabled ? 1 : 0.3)
@@ -378,7 +381,10 @@ struct PlayerTransportRow: View {
                 Haptics.shared.play(.skipNext)
                 onNext()
             } label: {
-                Image(systemName: AppSymbol.next).font(.system(size: skip)).frame(width: touch * 0.75, height: touch)
+                Image(systemName: AppSymbol.next)
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .font(.system(size: skip))
+                    .frame(width: touch * 0.75, height: touch)
             }
             .disabled(!nextEnabled)
             .opacity(nextEnabled ? 1 : 0.3)

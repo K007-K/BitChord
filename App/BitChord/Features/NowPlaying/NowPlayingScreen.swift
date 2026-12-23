@@ -709,7 +709,8 @@ private struct PortraitPlayer: View {
             let towardsNext = PlayerSkipSwipe.outcome(translation: model.swipeTranslation > 0 ? PlayerSkipSwipe.threshold : -PlayerSkipSwipe.threshold,
                                                 controlsLocked: false, rightToLeft: layoutDirection == .rightToLeft) == .next
             let enabled = towardsNext ? player.hasNext : player.hasPrevious
-            Image(systemName: towardsNext ? "forward.fill" : "backward.fill")
+            Image(systemName: towardsNext ? AppSymbol.next : AppSymbol.previous)
+                .flipsForRightToLeftLayoutDirection(true)
                 .font(.footnote)
                 .foregroundStyle(.white)
                 .opacity(min(travel / PlayerSkipSwipe.threshold, 1) * (enabled ? 0.85 : 0.3))

@@ -34,8 +34,7 @@ struct ArtworkFootOverlay: View {
             }
             .frame(width: rect.width, height: rect.height, alignment: .bottom)
             .scaleEffect(pose.scale)
-            .offset(pose.offset)
-            .position(x: rect.midX, y: rect.midY)
+            .modifier(ArtworkPosition(x: rect.midX, y: rect.midY, offset: pose.offset))
             .dockStats()
             .transition(.opacity)
         }

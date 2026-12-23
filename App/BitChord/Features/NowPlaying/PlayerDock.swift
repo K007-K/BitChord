@@ -685,6 +685,23 @@ private struct DockStats: ViewModifier {
     }
 }
 
+/// Anchors and drag translations already use physical coordinates. Keep SwiftUI
+/// from mirroring them again in RTL, while preserving the content's language.
+struct ArtworkPosition: ViewModifier {
+    let x: CGFloat
+    let y: CGFloat
+    let offset: CGSize
+    @Environment(\.layoutDirection) private var direction
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.layoutDirection, direction)
+            .offset(offset)
+            .position(x: x, y: y)
+            .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
 private struct Docked: ViewModifier {
     let open: CGRect
     let shape: ArtworkShape
@@ -712,8 +729,7 @@ private struct Docked: ViewModifier {
                 .shadow(color: .black.opacity(0.35 * placed.shadow), radius: 14 * placed.shadow, y: 8 * placed.shadow)
                 .animation(.easeOut(duration: 0.25), value: shape.castsShadow)
                 .scaleEffect(placed.scale)
-                .offset(placed.offset)
-                .position(x: rect.midX - origin.x, y: rect.midY - origin.y)
+                .modifier(ArtworkPosition(x: rect.midX - origin.x, y: rect.midY - origin.y, offset: placed.offset))
                 #if DEBUG
                 .onChange(of: rect, initial: true) { _, rect in
                     dock.probeArt[shape.role] = rect
