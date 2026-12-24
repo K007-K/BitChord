@@ -33,6 +33,7 @@ struct QueueNotice: Identifiable, Hashable {
     let id = UUID()
     var message: String
     var symbol: String?
+    var isPlaybackFailure = false
 }
 
 /// Only the removals are reversed. Keep live metadata and any newly loaded AutoPlay tail.
@@ -531,6 +532,7 @@ final class PlayerController {
 
     private func playNow() {
         guard currentSong != nil else { return }
+        if notice?.isPlaybackFailure == true { notice = nil }
         if engine.currentItem == nil, let song = currentSong {
             // Restored or failed before it ever opened: load it now.
             engine.load(sources.item(for: song), startingAt: 0, playWhenReady: true)
@@ -1437,6 +1439,7 @@ extension PlayerController: AudioPlayerEngineDelegate {
     }
 
     func audioPlayerEngine(_ engine: AudioPlayerEngine, didChangeItemTo item: PlayableItem, reason: ItemChangeReason) {
+        if notice?.isPlaybackFailure == true { notice = nil }
         karaoke?.stop()
         switch reason {
         case .requested:
@@ -1487,7 +1490,7 @@ extension PlayerController: AudioPlayerEngineDelegate {
         TrackLog.w("Player", "playback failed (\(willRetry ? "retrying" : "giving up")): \(error.message)",
                    about: song(forEngineItemID: error.itemID)?.videoId ?? TrackLog.currentTrack)
         if let message = playbackFailureMessage(error) {
-            notice = QueueNotice(message: message, symbol: AppSymbol.error)
+            notice = QueueNotice(message: message, symbol: AppSymbol.error, isPlaybackFailure: true)
         }
         // Read now: the engine's own retry captured the same playhead a moment ago.
         failedAt = (error.itemID, engine.position)

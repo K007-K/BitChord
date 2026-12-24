@@ -483,6 +483,8 @@ public final class AudioPlayerEngine {
         // there is nothing to resume. Play opens it again where it stopped, with a fresh budget.
         if active.current == nil, !isLoadingItem {
             cancelSwap()
+            // User-initiated retry. The previous terminal failure no longer describes this load.
+            if lastError?.willRetry == false { lastError = nil }
             openItem(item, at: position, reason: nil)
             return
         }

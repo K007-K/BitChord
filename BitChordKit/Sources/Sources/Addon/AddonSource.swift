@@ -165,6 +165,9 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             return songs
         case .failure(let failure):
             if failure is CancellationError { throw failure }
+            // Only a catalogue miss warrants broadening the query. Preserve the search
+            // box's best-effort behaviour, but let the resolver move on to other sources.
+            if target != nil, failure as? AddonError != .notFound { throw failure }
             SourcesLog.w("\(displayName): search failed — \(failure.localizedDescription)")
             return []
         }
@@ -225,8 +228,10 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             if (failure as? AddonError) != .notFound {
                 SourcesLog.w("\(displayName): stream failed for \(trackId) — \(failure.localizedDescription)")
             }
-            if renewal != nil, failure as? AddonError != .notFound { return nil }
-            return try await fromRow(trackId, tierName)
+            if renewal == nil || failure as? AddonError == .notFound,
+               let fallback = try await fromRow(trackId, tierName) { return fallback }
+            if failure as? AddonError == .rateLimited { throw failure }
+            return nil
         }
         guard let url = answer.url.nonBlank else {
             // It answered, and has nothing for this one. Its own words when it gave any: some are a

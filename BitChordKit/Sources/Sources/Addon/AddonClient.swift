@@ -11,8 +11,9 @@ public enum AddonError: LocalizedError, Hashable, Sendable {
     case verificationRequired
     /// Android `AddonException`: the addon or its URL is wrong in a way retrying won't fix.
     case rejected(String)
-    /// Android `AddonUnavailable`: down, overloaded, rate limiting. Worth asking again next track.
+    /// Android `AddonUnavailable`: down or overloaded. Worth asking again next track.
     case unavailable(String)
+    case rateLimited
     /// Android `AddonNotFound`: the addon answered and does not have what was asked for.
     case notFound
 
@@ -20,6 +21,7 @@ public enum AddonError: LocalizedError, Hashable, Sendable {
         switch self {
         case .verificationRequired: return AddonClient.bitChordAuthUnsupportedReason
         case .rejected(let reason), .unavailable(let reason): return reason
+        case .rateLimited: return "This addon is rate limiting BitChord"
         case .notFound: return "Not held by this addon"
         }
     }
@@ -295,7 +297,7 @@ final class AddonClient: @unchecked Sendable {
         // The host and the endpoint (`/search`, `/stream/<id>`), never the token-bearing base path.
         let call = Self.redact(url.absoluteString) + endpoint(of: url)
         do {
-            let data = try await body(url)
+            let data = try await body(url, search: type == AddonSearchResponse.self)
             let decoded = try JSONDecoder().decode(T.self, from: data)
             SourcesLog.d("  ✓ addon call \(call) answered in \(TrackLog.ms(since: started))ms")
             return .success(decoded)
@@ -315,14 +317,20 @@ final class AddonClient: @unchecked Sendable {
         return full.hasPrefix(baseUrl) ? String(full.dropFirst(baseUrl.count)) : ""
     }
 
-    /// One GET, with the addon's own back-pressure honoured. A 429 is waited out rather than
-    /// surfaced (every caller reads a failure as "doesn't have the track", which is wrong for a
-    /// busy addon); `Retry-After` is believed, otherwise the wait doubles, both capped.
-    private func body(_ url: URL) async throws -> Data {
+    /// Wait out brief throttling, but never hold a search through a long backoff. Keep the
+    /// server's deadline even when this caller gives up. Cached results don't pass through here.
+    private func body(_ url: URL, search: Bool) async throws -> Data {
         var attempt = 0
         while true {
+            try Task.checkCancellation()
             let wait = quietLock.withLock { quietUntil.timeIntervalSinceNow }
-            if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            if wait > 0 {
+                guard wait <= Self.backoffCap, !search || (attempt > 0 && wait <= Self.searchRetryLimit) else {
+                    throw AddonError.rateLimited
+                }
+                try await Task.sleep(for: .seconds(wait))
+                continue // Another request may have extended the deadline.
+            }
 
             var request = URLRequest(url: url)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -350,13 +358,17 @@ final class AddonClient: @unchecked Sendable {
             // something it will never be given. The Sources screen renders the two differently.
             case 500...:
                 throw AddonError.unavailable("HTTP \(status)")
-            case 429 where attempt < Self.maxRetries:
-                let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
-                let delay = Self.retryAfter(header, attempt: attempt)
-                quietLock.withLock { quietUntil = Date().addingTimeInterval(delay) }
-                attempt += 1
             case 429:
-                throw AddonError.unavailable("This addon is rate limiting BitChord")
+                let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
+                let stated = Self.serverDelay(header)
+                let delay = max(stated ?? Self.retryAfter(nil, attempt: attempt), Self.backoffBase)
+                let retry = search
+                    ? attempt == 0 && delay <= Self.searchRetryLimit
+                    : attempt < Self.maxRetries && delay <= Self.backoffCap
+                let cooldown = retry || stated != nil ? delay : Self.defaultCooldown
+                quietLock.withLock { quietUntil = max(quietUntil, Date().addingTimeInterval(cooldown)) }
+                guard retry else { throw AddonError.rateLimited }
+                attempt += 1
             default:
                 let failure = Self.httpError(status: status, response: response as? HTTPURLResponse)
                 if failure == .verificationRequired {
@@ -369,9 +381,21 @@ final class AddonClient: @unchecked Sendable {
         }
     }
 
-    /// Seconds to wait after a 429, from the header when it sent one.
+    /// Retry-After can be delta seconds or an HTTP date. The inline wait cap must never
+    /// shorten the server's quiet period.
+    private static func serverDelay(_ header: String?) -> TimeInterval? {
+        guard let value = header?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { return nil }
+        if let seconds = Double(value), seconds.isFinite, seconds >= 0 { return seconds }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter.date(from: value)?.timeIntervalSinceNow
+    }
+
+    /// Bounded delay for retries within a call.
     static func retryAfter(_ header: String?, attempt: Int) -> TimeInterval {
-        let stated = header.flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        let stated = serverDelay(header)
         let backoff = backoffBase * Double(1 << attempt)
         return min(max(stated ?? backoff, backoffBase), backoffCap)
     }
@@ -410,6 +434,7 @@ final class AddonClient: @unchecked Sendable {
 
     /// Translates an unexpected non-2xx HTTP status into a specific ``AddonError``.
     static func httpError(status: Int, response: HTTPURLResponse?) -> AddonError {
+        if status == 429 { return .rateLimited }
         if status == 401 {
             let challenge = response?.value(forHTTPHeaderField: "WWW-Authenticate")?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -447,6 +472,8 @@ final class AddonClient: @unchecked Sendable {
     /// tries in turn and the second look moments later.
     static let streamTTL: TimeInterval = 5 * 60
     private static let maxRetries = 2
+    private static let searchRetryLimit: TimeInterval = 1
+    private static let defaultCooldown: TimeInterval = 30
     private static let backoffBase: TimeInterval = 0.5
     private static let backoffCap: TimeInterval = 8
     /// A ceiling on the whole call: a server dribbling a byte at a time never trips an idle timeout.

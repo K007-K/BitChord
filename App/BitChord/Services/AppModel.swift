@@ -460,13 +460,13 @@ final class AppModel {
             poTokens: WebViewPoTokenProvider(),
             auth: InnerTubeStreamAuth(client: innerTube)
         )
-        youTubeStreams = YouTubeStreamResolving(resolver: streamResolver)
+        youTubeStreams = YouTubeStreamResolving(resolver: streamResolver, network: network)
         sourceRegistry = SourceRegistry(environment: .live(
             settings: settings,
             youTubeSearch: InnerTubeSongSearch(repository: repository),
             youTubeStreams: youTubeStreams
         ))
-        sourceResolver = SourceResolver(registry: sourceRegistry)
+        sourceResolver = SourceResolver(registry: sourceRegistry, rateLimitMessage: { L10n.tr("track_audio_rate_limited") })
 
         // Tests share no figures through the real defaults.
         let facts = StreamFactsBook(defaults: launch.integratesWithSystem ? .standard : nil)
