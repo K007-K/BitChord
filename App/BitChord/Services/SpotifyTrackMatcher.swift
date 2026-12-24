@@ -59,11 +59,6 @@ enum SpotifySongMarker {
 
 /// Searches YouTube Music and selects the best catalogue match for a Spotify track.
 enum SpotifyTrackMatcher {
-    private static let knownLanguages = [
-        "Tamil", "Telugu", "Kannada", "Malayalam", "Hindi",
-        "English", "Punjabi", "Marathi", "Bengali", "Bhojpuri", "Gujarati",
-    ]
-
     static func match(_ track: SpotifyTrack, using repository: YTMusicRepository) async -> Song? {
         let target = TrackMatcher.Target(
             track.title,
@@ -155,20 +150,10 @@ enum SpotifyTrackMatcher {
                     return nil
                 }
             }
-            let bestMatch = TrackMatcher.best(candidates, target) ?? candidates.first
-            guard let language, !candidates.isEmpty else {
-                return bestMatch
-            }
-            let conflicting = knownLanguages
-                .filter { $0.caseInsensitiveCompare(language) != .orderedSame }
-                .map { $0.lowercased() }
-            let filtered = candidates.filter { candidate in
-                let meta = "\(candidate.title) \(candidate.artist) \(candidate.albumName ?? "")".lowercased()
-                return !conflicting.contains { lang in
-                    meta.contains("(\(lang))") || meta.contains("\(lang) version") || meta.contains("\(lang) song")
-                }
-            }
-            return TrackMatcher.best(filtered, target) ?? filtered.first ?? bestMatch
+            var requested = target
+            requested.languageHint = language
+            // Keep an unmatched import pending instead of restoring a rejected first hit.
+            return TrackMatcher.best(candidates, requested)
         } catch is CancellationError {
             return nil
         } catch {

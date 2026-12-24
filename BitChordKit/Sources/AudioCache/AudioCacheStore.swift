@@ -52,7 +52,11 @@ actor AudioCacheStore {
     private static let maxOpenFiles = 24
     /// Bump only for incompatible changes to cache keys, audio layout or index records.
     /// Each entry carries this version so compatible songs survive app updates.
-    private static let recordVersion = 1
+    private static func recordVersion(for key: AudioCacheKey) -> Int {
+        // Older automatic replacements lack the matched credits and language. They cannot
+        // be revalidated or safely resumed. Keep original streams and explicit source keys.
+        return key.isSubstitute || key.rendition?.hasPrefix("hifi") == true ? 2 : 1
+    }
 
     struct Configuration: Sendable {
         var directory: URL
@@ -993,7 +997,7 @@ actor AudioCacheStore {
     private func save(_ entry: Entry) {
         guard entries[entry.key] === entry else { return }
         let record = EntryRecord(
-            version: Self.recordVersion,
+            version: Self.recordVersion(for: entry.key),
             key: entry.key,
             contentLength: entry.contentLength,
             mimeType: entry.mimeType,
@@ -1031,7 +1035,7 @@ actor AudioCacheStore {
             let dataURL = directory.appending(path: base + ".audio")
             guard let data = try? Data(contentsOf: recordURL),
                   let record = try? JSONDecoder().decode(EntryRecord.self, from: data),
-                  record.version == recordVersion else {
+                  record.version == recordVersion(for: record.key) else {
                 try? manager.removeItem(at: recordURL)
                 continue
             }

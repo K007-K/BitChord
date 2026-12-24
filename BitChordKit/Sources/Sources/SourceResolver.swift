@@ -910,7 +910,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     /// Stable throughout, so the matcher's confidence order survives inside each tier.
     public static func preferred(_ matches: [Song], target: TrackMatcher.Target, wantsLossless: Bool, atmosWanted: Bool) -> [Song] {
         let sameLength = matches.filter { TrackMatcher.withinSeconds($0, target, sameRecordingSec) }
-        let eligible = sameLength.isEmpty ? matches : sameLength
+        let eligible = TrackMatcher.closestEdition(sameLength.isEmpty ? matches : sameLength, target)
         if atmosWanted, let immersive = SourceQuality.immersive {
             let immersiveFirst = eligible.filter { $0.sourceQuality == immersive } + eligible.filter { $0.sourceQuality != immersive }
             if immersiveFirst.first?.sourceQuality == immersive { return immersiveFirst }
