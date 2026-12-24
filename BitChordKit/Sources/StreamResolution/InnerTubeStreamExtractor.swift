@@ -35,7 +35,13 @@ enum ExtractionOutcome: Sendable, Equatable {
     /// No client produced a usable stream.
     /// - permanent: a verdict about the track, when the answers support one.
     /// - offered: whether any client listed a format of the wanted container at all.
-    case exhausted(permanent: PermanentReason?, offered: Bool, detail: String)
+    case exhausted(permanent: PermanentReason?, offered: Bool, detail: Failure)
+
+    struct Failure: Sendable, Equatable {
+        let summary: String
+        /// Only set when all requests failed in transport. An HTTP error is an answer.
+        let connection: URLError.Code?
+    }
 }
 
 /// Walks the client catalog for one videoId and returns the first usable stream. Port of
@@ -113,6 +119,7 @@ actor InnerTubeStreamExtractor {
         var offered = false
         var refreshedVisitorData = false
         var timeouts = 0
+        var networkFailures: [URLError.Code] = []
         var details: [String] = []
 
         var queue = catalog.filter { !ruledOut.contains($0.id) && !isBenched($0.id) }
@@ -165,8 +172,22 @@ actor InnerTubeStreamExtractor {
             do {
                 response = try attempt.response.get()
             } catch {
-                details.append("\(profile.id): \(error.localizedDescription)")
-                streamLog.warning("\(profile.id, privacy: .public) player request failed for \(videoId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                let message: String
+                if let failure = error as? URLError {
+                    switch failure.code {
+                    case .timedOut, .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff,
+                         .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
+                        networkFailures.append(failure.code)
+                    default: break
+                    }
+                    message = StreamResolutionError.connectionFailed(failure.code).localizedDescription
+                } else if case StreamResolutionError.noPlayableStream(let detail) = error {
+                    message = detail
+                } else {
+                    message = (error as? StreamResolutionError)?.localizedDescription ?? "invalid player response"
+                }
+                details.append("\(profile.id): \(message)")
+                streamLog.warning("\(profile.id, privacy: .public) player request failed for \(videoId, privacy: .public): \(message, privacy: .public)")
                 // No network, or one that stopped answering: every other client would fail the
                 // same way, each after a request timeout of its own. One timeout alone may
                 // be one slow host, so it takes a second in a row, from the next client, to end
@@ -175,10 +196,8 @@ actor InnerTubeStreamExtractor {
                 if !Task.isCancelled, authSession != nil, profile.id == StreamClientProfile.webRemix.id {
                     noteMusicMiss()
                 }
-                if (error as? URLError)?.code == .timedOut {
-                    timeouts += 1
-                    if timeouts >= 2 { break }
-                }
+                timeouts = (error as? URLError)?.code == .timedOut ? timeouts + 1 : 0
+                if timeouts >= 2 { break }
                 index += 1
                 continue
             }
@@ -231,7 +250,10 @@ actor InnerTubeStreamExtractor {
         }
         return .exhausted(
             permanent: reason, offered: offered,
-            detail: details.isEmpty ? "no client to ask" : details.joined(separator: "; ")
+            detail: .init(
+                summary: details.isEmpty ? "no client to ask" : details.joined(separator: "; "),
+                connection: answers == 0 && networkFailures.count == details.count ? networkFailures.last : nil
+            )
         )
     }
 
@@ -285,8 +307,8 @@ actor InnerTubeStreamExtractor {
             }
             return answer
         } catch {
-            if !Task.isCancelled {
-                TrackLog.w("Streams", "/player client=\(profile.id) request failed (\((error as NSError).code))", about: videoId)
+            if !Task.isCancelled, let failure = error as? URLError {
+                TrackLog.w("Streams", "/player client=\(profile.id) transport=\(failure.code.rawValue)", about: videoId)
             }
             return Attempt(response: .failure(error))
         }
@@ -489,8 +511,10 @@ actor InnerTubeStreamExtractor {
         let (data, response) = try await session.musicSession().data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
-            TrackLog.w("Playability", "/player client=\(profile.id) HTTP=\(status)", about: videoId)
-            throw StreamResolutionError.noPlayableStream(detail: "\(profile.clientName) player HTTP \(status)")
+            let summary = PlayerResponse.errorSummary(data)
+            let suffix = summary.isEmpty ? "" : " " + summary
+            TrackLog.w("Playability", "/player client=\(profile.id) HTTP=\(status)\(suffix)", about: videoId)
+            throw StreamResolutionError.noPlayableStream(detail: "\(profile.clientName) player HTTP \(status)\(suffix)")
         }
         var decoded = try PlayerResponse.decode(data)
         if !Task.isCancelled, decoded.playabilityStatus?.status != "OK" {

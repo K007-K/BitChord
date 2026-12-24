@@ -306,7 +306,11 @@ public actor StreamResolver {
                     TrackLog.w(Self.logCategory, "YouTube download: \(reason)", about: videoId)
                     throw StreamResolutionError.permanentlyUnplayable(reason: reason)
                 }
-                streamLog.warning("no downloadable copy of \(videoId, privacy: .public): \(detail, privacy: .public)")
+                streamLog.warning("no downloadable copy of \(videoId, privacy: .public): \(detail.summary, privacy: .public)")
+                if skip.isEmpty, let code = detail.connection {
+                    TrackLog.w(Self.logCategory, "YouTube download: \(detail.summary)", about: videoId)
+                    throw StreamResolutionError.connectionFailed(code)
+                }
                 if permanent != nil { checks.retryProfile = nil }
                 break clients
             }
@@ -350,10 +354,18 @@ public actor StreamResolver {
     private struct MediaChecks {
         private var denied = false
         private var otherFailure = false
+        private var refused = false
+        private var unreachable = false
+        var failureSummary: String {
+            if !unreachable { return "every client's URL was refused" }
+            return refused ? "media checks failed (refused and unreachable)" : "media checks could not reach a usable response"
+        }
         var retryProfile: String?
         var signedInDenied: Bool { denied && !otherFailure }
 
         mutating func record(_ check: StreamURLProbe.Check, for stream: ExtractedStream) {
+            if check.verdict == .refused { refused = true }
+            if check.verdict == .unreachable { unreachable = true }
             if stream.usedAccount && check.statusCode == 403 {
                 denied = true
             } else if check.verdict != .ok {
@@ -497,14 +509,18 @@ public actor StreamResolver {
                     streamLog.warning("\(videoId, privacy: .public) is not playable: \(reason, privacy: .public); not asking again for \(Int(self.configuration.unplayableTTL / 60)) minutes")
                     throw StreamResolutionError.permanentlyUnplayable(reason: reason)
                 }
-                streamLog.warning("resolve failed for \(videoId, privacy: .public): \(detail, privacy: .public)")
-                TrackLog.w(Self.logCategory, "YouTube: no client could play it (\(Int(now().timeIntervalSince(started) * 1000))ms): \(detail)",
+                streamLog.warning("resolve failed for \(videoId, privacy: .public): \(detail.summary, privacy: .public)")
+                if !sawStream, let code = detail.connection {
+                    TrackLog.w(Self.logCategory, "YouTube connection failed: \(detail.summary)", about: videoId)
+                    throw StreamResolutionError.connectionFailed(code)
+                }
+                TrackLog.w(Self.logCategory, "YouTube: no client could play it (\(Int(now().timeIntervalSince(started) * 1000))ms): \(detail.summary)",
                            about: videoId)
-                throw StreamResolutionError.noPlayableStream(detail: detail)
+                throw StreamResolutionError.noPlayableStream(detail: detail.summary)
             }
         }
         if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) { return stream }
-        throw StreamResolutionError.noPlayableStream(detail: "every client's URL was refused")
+        throw StreamResolutionError.noPlayableStream(detail: checks.failureSummary)
     }
 
     /// The embedded player's URL asked again until it serves: now, then up to

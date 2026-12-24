@@ -44,6 +44,14 @@ struct YouTubeStreamResolving: StreamResolving {
         var errorDescription: String? { verdict }
     }
 
+    private func connectionFailure(_ code: URLError.Code) -> AudioSourcesExhausted {
+        switch code {
+        case .notConnectedToInternet: return AudioSourcesExhausted(L10n.noInternetConnection)
+        case .timedOut: return AudioSourcesExhausted(L10n.tr("track_audio_timeout"))
+        default: return AudioSourcesExhausted(L10n.autoEmptyQuickPicksSubtitle)
+        }
+    }
+
     func resolveStream(for song: Song, request: StreamRequest) async throws -> ResolvedStream {
         switch request.purpose {
         case .download:
@@ -58,6 +66,8 @@ struct YouTubeStreamResolving: StreamResolving {
             } catch StreamResolutionError.downloadUnavailable(let message) {
                 TrackLog.w("Downloads", message, about: song.videoId)
                 throw AudioSourcesExhausted(L10n.tr("track_audio_unavailable"))
+            } catch StreamResolutionError.connectionFailed(let code) {
+                throw connectionFailure(code)
             }
         case .playback:
             // The playback ceiling is read by the resolver itself through its configuration
@@ -66,6 +76,8 @@ struct YouTubeStreamResolving: StreamResolving {
                 return Self.resolved(try await resolver.resolve(song.videoId))
             } catch StreamResolutionError.permanentlyUnplayable(let reason) {
                 throw RestrictedAudio(verdict: reason)
+            } catch StreamResolutionError.connectionFailed(let code) {
+                throw connectionFailure(code)
             } catch StreamResolutionError.noPlayableStream(let detail) {
                 TrackLog.w("Player", detail, about: song.videoId)
                 // An HTTP rejection alone says nothing about the phone's connectivity.
