@@ -70,6 +70,7 @@ final class AppModel {
     let appUsage = AppUsageReporter()
     let likeState: LikeState
     let searchHistory: SearchHistory
+    let backupImport = BackupImport()
     let router: AppRouter
     let player: PlayerController
     let accounts: YouTubeAccountManager
@@ -1006,6 +1007,10 @@ final class AppModel {
 
     /// A URL opened into the app (`onOpenURL`, a Universal Link, the Share Extension).
     func open(_ url: URL) {
+        if url.isFileURL, url.pathExtension.lowercased() == "json" {
+            backupImport.select(url)
+            return
+        }
         guard let link = DeepLink.parse(url) else { return }
         handle(link)
     }

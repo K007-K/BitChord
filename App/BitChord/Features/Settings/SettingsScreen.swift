@@ -59,8 +59,6 @@ struct SettingsScreen: View {
     // backup is the one action here whose outcome nobody can check by looking at the app
     // afterwards. Held per direction, or an import's result reports itself under "Export".
     @State private var exportStatus: String?
-    @State private var importStatus: String?
-    @State private var confirmImport = false
     @State private var exportDocument: SettingsBackupDocument?
     @State private var exportMonths = 0
     @State private var showExporter = false
@@ -195,14 +193,6 @@ struct SettingsScreen: View {
                 app.setLanguage(language.code)
             }
         }
-        // Asked before the picker opens rather than after a file is chosen: what is being
-        // confirmed is that this device's own history is about to be replaced, whichever file.
-        .alert(L10n.importBackupTitle, isPresented: $confirmImport) {
-            Button(L10n.chooseFile) { showImporter = true }
-            Button(L10n.cancel, role: .cancel) {}
-        } message: {
-            Text(L10n.importBackupWarning)
-        }
         .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
                       defaultFilename: ReplayBackup.suggestedName()) { result in
             switch result {
@@ -214,8 +204,12 @@ struct SettingsScreen: View {
             }
             exportDocument = nil
         }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: SettingsBackupDocument.readableContentTypes,
-                      onCompletion: finishImport)
+        .sheet(isPresented: $showImporter) {
+            BackupPicker { url in
+                showImporter = false
+                if let url { app.backupImport.select(url) }
+            }
+        }
         .sheet(isPresented: $linkingLocalFolder) {
             LocalMusicPicker(mode: .linkFolder, downloads: DownloadsContext.shared(for: app))
         }
@@ -255,22 +249,6 @@ struct SettingsScreen: View {
 
     private var backup: SettingsBackup {
         SettingsBackup(settings: settings, stats: app.replayStats, searchHistory: app.searchHistory)
-    }
-
-    private func finishImport(_ result: Result<URL, Error>) {
-        switch result {
-        case .failure(let error):
-            guard !SettingsBackup.isPickerCancellation(error) else { return }
-            importStatus = SettingsBackup.importStatus(.failure(error))
-        case .success(let url):
-            importStatus = SettingsBackup.importStatus(Result { try backup.restore(from: Self.read(url)) })
-        }
-    }
-
-    private static func read(_ url: URL) throws -> Data {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        return try Data(contentsOf: url)
     }
 
     @ViewBuilder
@@ -737,7 +715,8 @@ struct SettingsScreen: View {
                         subtitle: exportStatus ?? L10n.exportDataSubtitle) { startExport() }
         case .importData:
             SettingsRow(symbol: "square.and.arrow.down", title: L10n.importData,
-                        subtitle: importStatus ?? L10n.importDataSubtitle) { confirmImport = true }
+                        subtitle: app.backupImport.status ?? L10n.importDataSubtitle) { showImporter = true }
+                .disabled(app.backupImport.reading || app.backupImport.pending != nil)
 
         case .playNextOnSwipe:
             SettingsToggleRow(symbol: "text.line.first.and.arrowtriangle.forward", title: L10n.playNextOnSwipe,
