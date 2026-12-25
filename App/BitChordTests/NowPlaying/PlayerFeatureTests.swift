@@ -570,6 +570,12 @@ final class RevertToOriginalTests: XCTestCase {
     func testRevertToOriginalPinsTheTrackAndTheMenuThenOffersTheWayBack() async throws {
         let harness = PlayerHarness(test: self)
         let app = makeNowPlayingApp(settings: harness.settings)
+        // A fresh install has no enabled source ranked above YouTube.
+        let source = try XCTUnwrap(app.sourceRegistry.configs.first { $0.kind == .jioSaavn })
+        defer { app.sourceRegistry.setEnabled(source.id, source.enabled) }
+        app.sourceRegistry.setEnabled(source.id, true)
+        app.qualityCeiling.setCeilings(wifi: .lossless, cellular: .lossless)
+        OriginalVersion.shared.unpin("rv-play")
         app.router.nowPlaying.open()
         let player = harness.player
         player.play([try harness.playerSong("rv-play")])
