@@ -502,6 +502,7 @@ extension AudioPlayerEngine {
         let session = AVAudioSession.sharedInstance()
         let route = session.currentRoute.outputs.map(\.portType.rawValue).joined(separator: "+")
         line += ", output latency \(Int((session.outputLatency * 1_000).rounded()))ms on \(route)"
+        line += ", deck \(deck.id.rawValue) external video allowed=\(deck.player.allowsExternalPlayback) active=\(deck.player.isExternalPlaybackActive)"
         #endif
         let reading = line
         let asset = entry.asset

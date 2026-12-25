@@ -210,6 +210,11 @@ final class PlaybackDeck: TransitionDeck {
         self.player = AVQueuePlayer()
         self.binding = DeckProcessorBinding(processor: processor)
         player.actionAtItemEnd = .pause
+        #if os(iOS)
+        // Both decks play music. A source may also contain video, which must
+        // never take over a TV. AVAudioSession owns the AirPlay audio route.
+        player.allowsExternalPlayback = false
+        #endif
         playerObservations.append(player.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.currentItemChanged() } }
         })
