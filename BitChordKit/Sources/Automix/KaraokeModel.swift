@@ -1,8 +1,38 @@
-// Installs the verified SCNet weights on demand and runs one spectral segment at a time.
+// Runs one Karaoke graph at a time, using bundled vocals or opt-in SCNet weights.
 import AutomixAnalyzer
 import CryptoKit
 import Foundation
 import os
+
+public enum KaraokeMode: String, Sendable {
+    case stems, vocals
+}
+
+/// Owned and used exclusively by the model actor. No graph or tensor crosses into the audio tap.
+private final class KaraokeSession {
+    let mode: KaraokeMode
+    private let handle: OpaquePointer
+
+    init(url: URL, mode: KaraokeMode) throws {
+        guard let handle = bc_karaoke_open(url.path, mode == .vocals) else { throw KaraokeModel.Failure.unavailable }
+        self.handle = handle
+        self.mode = mode
+    }
+
+    deinit { bc_karaoke_close(handle) }
+
+    func run<T>(_ input: inout [Float], read: (UnsafePointer<Float>, UnsafePointer<Float>) throws -> T) throws -> T {
+        try Task.checkCancellation()
+        return try input.withUnsafeMutableBufferPointer { buffer in
+            guard let base = buffer.baseAddress, let output = bc_karaoke_run(handle, base, buffer.count) else {
+                throw KaraokeModel.Failure.inference
+            }
+            defer { bc_karaoke_clear(handle) }
+            try Task.checkCancellation()
+            return try read(base, output)
+        }
+    }
+}
 
 /// Never call from the render callback. Prepare only after the listener requests Karaoke.
 public actor KaraokeModel {
@@ -23,8 +53,8 @@ public actor KaraokeModel {
     public nonisolated var isInstalled: Bool {
         FileManager.default.fileExists(atPath: directory.appending(path: Self.filename).path)
     }
-    private var session: AutomixModelSession?
-    private var loading: Task<AutomixModelSession, Error>?
+    private var session: KaraokeSession?
+    private var loading: Task<URL, Error>?
     private var generation = 0
 
     public init(source: URL?, directory: URL = URL.applicationSupportDirectory.appending(path: "Karaoke")) {
@@ -35,52 +65,55 @@ public actor KaraokeModel {
     public var isReady: Bool { session != nil }
     public var isPreparing: Bool { loading != nil }
 
-    /// Concurrent requests share a download and graph. A failed request can be retried.
-    public func prepare() async throws {
-        guard session == nil else { return }
+    /// Share only the installation. Opening a graph is serialized with inference and release,
+    /// including when a mic tap is cancelled during ONNX session creation.
+    public func prepare(mode: KaraokeMode = .stems,
+                        canOpenStems: @Sendable () async -> Bool = { true }) async throws {
+        if session?.mode == mode { return }
+        if session != nil || (mode == .vocals && loading != nil) { release() }
         let ticket = generation
-        let work = loading ?? Task(priority: .utility) { [source, directory] in
-            do {
-                let url = try await Self.install(source: source, directory: directory)
-                try Task.checkCancellation()
-                let model = AutomixModelSession(modelURL: url, threads: { 2 })
-                guard model.isAvailable else { throw Failure.unavailable }
-                return model
-            } catch {
-                if !Task.isCancelled {
-                    Self.logger.error("Model preparation failed: \(error.localizedDescription)")
-                }
-                throw error
-            }
-        }
-        loading = work
         do {
-            let model = try await work.value
-            guard ticket == generation else { throw CancellationError() }
-            session = model
-            loading = nil
-        } catch {
-            if ticket == generation {
-                generation += 1
+            let url: URL
+            switch mode {
+            case .vocals:
+                guard let bundled = AutomixModel.vocals.bundledURL else { throw Failure.unavailable }
+                url = bundled
+            case .stems:
+                let work = loading ?? Task(priority: .utility) { [source, directory] in
+                    try await Self.install(source: source, directory: directory)
+                }
+                loading = work
+                url = try await work.value
+                guard ticket == generation else { throw CancellationError() }
+                try Task.checkCancellation()
+                let allowed = await canOpenStems()
+                guard ticket == generation else { throw CancellationError() }
                 loading = nil
+                guard allowed else { throw Failure.unavailable }
+            }
+            try Task.checkCancellation()
+            if session == nil {
+                let opened = try KaraokeSession(url: url, mode: mode)
+                try Task.checkCancellation()
+                session = opened
+            }
+        } catch {
+            if ticket == generation { loading = nil }
+            if !(error is CancellationError) {
+                Self.logger.error("Karaoke setup failed: \(error.localizedDescription)")
             }
             throw error
         }
     }
 
-    /// Normalized [left real, left imaginary, right real, right imaginary] planes.
-    /// The result has four groups of the same shape, in drums, bass, other, vocals order.
+    /// Normalized SCNet input. The output groups are drums, bass, other and vocals.
     public func infer(spectrum: [Float]) throws -> [Float] {
-        guard let session else { throw Failure.unavailable }
+        guard let session, session.mode == .stems else { throw Failure.unavailable }
         guard spectrum.count == Self.inputCount else { throw Failure.invalidSpectrum }
-        let result: [Float]? = session.run(shape: [1, 4, Self.bins, Self.frames]) { buffer in
-            _ = buffer.initialize(from: spectrum)
-        } read: { outputs, _ in
-            guard let output = outputs.first, output.count == 4 * Self.inputCount else { return nil }
-            return Array(output)
+        var input = spectrum
+        return try session.run(&input) { _, output in
+            Array(UnsafeBufferPointer(start: output, count: 4 * Self.inputCount))
         }
-        guard let result else { throw Failure.inference }
-        return result
     }
 
     /// Disabling Karaoke drops the graph and stops any pending download, keeping verified weights.
@@ -88,7 +121,6 @@ public actor KaraokeModel {
         generation += 1
         loading?.cancel()
         loading = nil
-        session?.release()
         session = nil
     }
 
@@ -158,20 +190,35 @@ extension KaraokeModel {
             let count = min(343_980, left.count, right.count)
             guard count > 0 else { throw Failure.missingSource }
             let frames = (count + 1023) / 1024
-            var mean: Float = 0, sigma: Float = 0
-            var valid = false
-            let window: KaraokeWindow? = session.run(shape: [1, 4, Self.bins, Self.frames]) { input in
-                valid = bc_stem_input(left, right, Int32(count), input.baseAddress, &mean, &sigma)
-            } read: { outputs, _ in
-                guard valid, !Task.isCancelled, let output = outputs.first,
-                      output.count == 4 * Self.inputCount else { return nil }
-                var bytes = [UInt8](repeating: 0, count: frames * 2 * Self.bins * 4)
-                guard bc_stem_shares(output.baseAddress, mean, sigma, Int32(frames), &bytes) else { return nil }
-                return KaraokeWindow(start: pcm.startSeconds, frames: frames, shares: bytes)
+            var bytes = [UInt8](repeating: 0, count: frames * 2 * Self.bins * 4)
+            let valid: Bool
+            switch session.mode {
+            case .stems:
+                var input = [Float](repeating: 0, count: Self.inputCount)
+                var mean: Float = 0, sigma: Float = 0
+                guard bc_stem_input(left, right, Int32(count), &input, &mean, &sigma) else {
+                    throw Failure.invalidSpectrum
+                }
+                valid = try session.run(&input) { _, output in
+                    bc_stem_shares(output, mean, sigma, Int32(frames), &bytes)
+                }
+            case .vocals:
+                let width = VocalTracker.fixedFrames
+                guard let spec = VocalSpectrogram.compute(left: left, right: right),
+                      spec.bins == Self.bins, spec.frames >= frames, spec.frames <= width else {
+                    throw Failure.invalidSpectrum
+                }
+                var input = [Float](repeating: 0, count: 2 * Self.bins * width)
+                input.withUnsafeMutableBufferPointer {
+                    VocalTracker.fillFixedFrames($0, values: spec.values, bins: spec.bins, frames: spec.frames)
+                }
+                valid = try session.run(&input) { mix, output in
+                    bc_vocal_shares(mix, output, Int32(width), Int32(frames), &bytes)
+                }
             }
             try Task.checkCancellation()
-            guard let window else { throw Failure.inference }
-            return window
+            guard valid else { throw Failure.inference }
+            return KaraokeWindow(start: pcm.startSeconds, frames: frames, shares: bytes)
         } catch {
             if !Task.isCancelled { Self.logger.error("Stem analysis failed: \(error.localizedDescription)") }
             throw error

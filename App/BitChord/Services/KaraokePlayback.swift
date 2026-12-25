@@ -1,6 +1,7 @@
-// Coordinates SCNet look-ahead with the exact asset playing on the current deck.
+// Coordinates adaptive Karaoke look-ahead with the exact asset playing on the current deck.
 import AudioCache
 import Automix
+import BitChordCore
 import Foundation
 import Observation
 import Playback
@@ -9,15 +10,14 @@ import os
 
 extension AppModel {
     @discardableResult
-    func startKaraoke(mix: KaraokeMix = KaraokeMix()) -> Bool {
+    func startKaraoke(mode: KaraokeMode, mix: KaraokeMix = KaraokeMix()) -> Bool {
         guard settings.karaokeFeature else { return false }
         if let current = player.karaoke {
             current.mix = mix
             return true
         }
-        guard player.karaokeSafety.startFailure == nil,
-              let session = KaraokePlayback(player: player, renditions: automixRenditions,
-                                           model: karaokeModel, mix: mix) else { return false }
+        guard let session = KaraokePlayback(player: player, renditions: automixRenditions,
+                                           model: karaokeModel, mode: mode, mix: mix) else { return false }
         player.karaoke = session
         session.start()
         return true
@@ -39,12 +39,13 @@ final class KaraokePlayback {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var monitor: Task<Void, Never>?
     @ObservationIgnored private var pressure: DispatchSourceMemoryPressure?
+    private(set) var mode: KaraokeMode
     private(set) var delayMs = 0
     private(set) var ready = false
     var mix: KaraokeMix { didSet { publish() } }
 
     fileprivate init?(player: PlayerController, renditions: AudioCacheRenditions?,
-                      model: KaraokeModel, mix: KaraokeMix) {
+                      model: KaraokeModel, mode: KaraokeMode, mix: KaraokeMix) {
         let engine = player.engine
         guard !player.settings.pureAudio, !player.isInParty, !engine.isTransitioning,
               let item = engine.currentItem, let asset = engine.currentAssetURL,
@@ -59,6 +60,7 @@ final class KaraokePlayback {
         guard file != nil || (key != nil && renditions != nil) else { return nil }
         self.player = player
         self.model = model
+        self.mode = mode
         self.renditions = renditions
         self.mix = mix
         self.asset = asset
@@ -70,7 +72,11 @@ final class KaraokePlayback {
     fileprivate func start() {
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
         source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.fail("karaoke_memory") }
+            MainActor.assumeIsolated {
+                guard let self, let player = self.player, player.karaoke === self else { return }
+                player.karaokeSafety.pressure(during: self.mode)
+                self.fail("karaoke_pressure")
+            }
         }
         pressure = source
         source.resume()
@@ -101,35 +107,50 @@ final class KaraokePlayback {
             do {
                 await player?.karaokeRelease?.value
                 try Task.checkCancellation()
-                if let reason = player?.karaokeSafety.startFailure { return fail(reason) }
-                do {
-                    try await model.prepare()
-                    try Task.checkCancellation()
-                    // First installation can finish mid-song. Set up pass-through
-                    // before inference, separately from the first audible mix.
-                    guard let player, player.karaoke === self, player.settings.karaokeFeature,
-                          !player.settings.pureAudio, !player.isInParty else { return stop() }
-                    player.engine.standbyStereoTap = true
-                } catch {
-                    if !Task.isCancelled {
-                        Self.log.error("Karaoke setup failed: \(error.localizedDescription)")
-                        fail("karaoke_setup_failed")
-                    }
-                    return
-                }
+                // Let any already-running Automix pass relinquish its ONNX graphs first.
+                await player?.automix?.waitForCurrentAnalysis()
+                try Task.checkCancellation()
                 var waitingSince: ContinuousClock.Instant?
+                var needsSetup = true
                 while !Task.isCancelled, let player, player.karaoke === self {
+                    if needsSetup {
+                        let safety = player.karaokeSafety
+                        if mode == .stems && safety.preferredMode == .vocals { mode = .vocals }
+                        if let reason = safety.startFailure(for: mode) { return fail(reason) }
+                        TrackLog.d("Karaoke", "Preparing \(mode.rawValue), \(safety.memoryDescription)")
+                        do {
+                            try await model.prepare(mode: mode) { @MainActor in
+                                // A download can outlast the original memory and power check.
+                                safety.preferredMode == .stems && safety.startFailure(for: .stems) == nil
+                            }
+                        } catch {
+                            guard !Task.isCancelled else { return }
+                            Self.log.error("Karaoke setup failed: \(error.localizedDescription)")
+                            if mode == .stems {
+                                await switchToVocals(reason: "setup failed")
+                                continue
+                            }
+                            return fail("karaoke_setup_failed")
+                        }
+                        try Task.checkCancellation()
+                        guard player.karaoke === self, player.settings.karaokeFeature,
+                              !player.settings.pureAudio, !player.isInParty else { return stop() }
+                        player.engine.standbyStereoTap = true
+                        needsSetup = false
+                    }
                     let position = player.engine.position
                     guard position.isFinite, position >= 0 else { stop(); return }
                     let index = max(0, Int((position - 0.25) / Self.step))
-                    let retained = windows.filter { (index...index + 2).contains($0.key) }
+                    let range = index...(index + 1)
+                    let retained = windows.filter { range.contains($0.key) }
                     if retained.count != windows.count {
                         windows = retained
                         publish()
                     }
                     let duration = player.duration
-                    let next = (index...index + 2).first { i in
-                        self.windows[i] == nil && (duration <= 0 || Double(i) * Self.step < duration)
+                    let next = range.first { i in
+                        // The preceding window covers the first 250 ms of the next one.
+                        self.windows[i] == nil && (i == 0 || duration <= 0 || Double(i) * Self.step + 0.25 < duration)
                     }
                     if let next {
                         let start = Double(next) * Self.step
@@ -144,13 +165,18 @@ final class KaraokePlayback {
                             guard player.karaoke === self, player.engine.currentAssetURL == asset else { return stop() }
                             if KaraokeSafety.hot { return fail("karaoke_hot") }
                             let safety = player.karaokeSafety
-                            guard safety.accepts(window: window, step: Self.step, elapsed: began.duration(to: .now),
+                            guard safety.accepts(mode: mode, window: window, step: Self.step, elapsed: began.duration(to: .now),
                                                  canMeasure: eligible && canBenchmark) else {
+                                if mode == .stems {
+                                    await switchToVocals(reason: "below real-time margin")
+                                    needsSetup = true
+                                    continue
+                                }
                                 return fail(safety.tooSlow ? "karaoke_setting_unsupported" : "karaoke_busy")
                             }
                             guard player.engine.position.isFinite else { return stop() }
                             let current = max(0, Int((player.engine.position - 0.25) / Self.step))
-                            guard (current...current + 2).contains(next) else { continue }
+                            guard (current...current + 1).contains(next) else { continue }
                             let first = !player.processors.contains { $0.karaoke.targets(self.itemID) }
                             windows[next] = window
                             publish()
@@ -180,6 +206,16 @@ final class KaraokePlayback {
         }
     }
 
+    private func switchToVocals(reason: String) async {
+        TrackLog.w("Karaoke", "Switching to vocals only: \(reason)")
+        windows.removeAll()
+        ready = false
+        mode = .vocals
+        publish()
+        // Never load both graphs together. The loop rechecks cancellation and headroom.
+        await model.release()
+    }
+
     private var canBenchmark: Bool {
         UIApplication.shared.applicationState == .active &&
             ProcessInfo.processInfo.thermalState == .nominal &&
@@ -188,6 +224,7 @@ final class KaraokePlayback {
 
     private func fail(_ key: String) {
         guard let player, player.karaoke === self else { return }
+        TrackLog.w("Karaoke", "Stopped \(mode.rawValue): \(key)")
         stop()
         player.notice = QueueNotice(message: L10n.tr(key), symbol: "mic.slash")
     }
@@ -209,11 +246,15 @@ final class KaraokePlayback {
     private func publish() {
         guard let player, player.karaoke === self else { return }
         let ordered = windows.sorted { $0.key < $1.key }.map(\.value)
+        // A muted instruments slider from a previous four-stem session must never
+        // silence the backing when the user has only a vocals control.
+        var levels = mix
+        if mode == .vocals { levels.instruments = 1 }
         for processor in player.processors {
             let mixer = processor.karaoke
             // During a seek keep the tap and its delay until the new masks arrive.
             if !ordered.isEmpty || mixer.targets(itemID) {
-                mixer.publish(item: itemID, windows: ordered, mix: mix)
+                mixer.publish(item: itemID, windows: ordered, mix: levels)
             }
         }
     }
@@ -230,12 +271,15 @@ final class KaraokePlayback {
         for processor in player.processors {
             processor.karaoke.publish(item: nil, windows: [], mix: mix)
         }
+        // A new session waits for this task before preparing. A second stop while
+        // waiting has no graph of its own to release. Keep Automix paused throughout.
+        if player.karaokeRelease == nil {
+            player.karaokeRelease = Task { [model, weak player] in
+                await model.release()
+                player?.karaokeRelease = nil
+            }
+        }
         player.karaoke = nil
         player.engine.audioProcessingDidChange()
-        let discard = player.karaokeSafety.tooSlow
-        player.karaokeRelease = Task { [model] in
-            if discard { await model.discardWeights() }
-            else { await model.release() }
-        }
     }
 }

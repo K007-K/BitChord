@@ -1,4 +1,4 @@
-// Lyrics microphone and live four-part mixer for the active playback session.
+// Lyrics microphone and adaptive mixer for the active playback session.
 import Automix
 import BitChordCore
 import SwiftUI
@@ -18,12 +18,16 @@ struct KaraokeControl: View {
                 explain("karaoke_pure")
             } else if app.player.isInParty {
                 explain("karaoke_party")
-            } else if let reason = app.player.karaokeSafety.startFailure {
-                explain(reason)
-            } else if app.karaokeModel.isInstalled {
-                start()
             } else {
-                confirming = true
+                let safety = app.player.karaokeSafety
+                let mode = safety.preferredMode
+                if let reason = safety.startFailure(for: mode) {
+                    explain(reason)
+                } else if mode == .vocals || app.karaokeModel.isInstalled {
+                    start(mode)
+                } else {
+                    confirming = true
+                }
             }
         } label: {
             Image(systemName: "mic.fill")
@@ -47,7 +51,8 @@ struct KaraokeControl: View {
         .accessibilityIdentifier("lyrics.karaoke")
         .alert(L10n.tr("karaoke_download"), isPresented: $confirming) {
             Button(L10n.cancel, role: .cancel) {}
-            Button(L10n.tr("karaoke_confirm")) { start() }
+            Button(L10n.tr("karaoke_vocals_only")) { start(.vocals) }
+            Button(L10n.tr("karaoke_confirm")) { start(.stems) }
         } message: {
             Text(L10n.tr("karaoke_explain"))
         }
@@ -55,15 +60,14 @@ struct KaraokeControl: View {
         .onDisappear { chrome.onKaraokeInteraction(false) }
     }
 
-    private func start() {
+    private func start(_ mode: KaraokeMode) {
         guard app.settings.karaokeFeature else { return }
-        if let reason = app.player.karaokeSafety.startFailure { return explain(reason) }
         var mix = KaraokeMix()
         mix.vocals = app.settings.karaokeVocals
         mix.drums = app.settings.karaokeDrums
         mix.bass = app.settings.karaokeBass
         mix.instruments = app.settings.karaokeInstruments
-        if !app.startKaraoke(mix: mix) { explain("karaoke_not_on_output") }
+        if !app.startKaraoke(mode: mode, mix: mix) { explain("karaoke_not_on_output") }
     }
 
     private func explain(_ key: String) {
@@ -105,9 +109,14 @@ struct KaraokeLevels: View {
                 .padding(.vertical, 6)
             }
             row("vocals", "mic.fill", \.vocals, \.karaokeVocals)
-            row("drums", "metronome.fill", \.drums, \.karaokeDrums)
-            row("bass", "guitars.fill", \.bass, \.karaokeBass)
-            row("other", "pianokeys", \.instruments, \.karaokeInstruments)
+            if session.mode == .stems {
+                row("drums", "metronome.fill", \.drums, \.karaokeDrums)
+                row("bass", "guitars.fill", \.bass, \.karaokeBass)
+                row("other", "pianokeys", \.instruments, \.karaokeInstruments)
+            } else {
+                Text(L10n.tr("karaoke_vocals_only"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

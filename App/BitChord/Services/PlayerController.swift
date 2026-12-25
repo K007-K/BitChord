@@ -114,7 +114,7 @@ final class PlayerController {
     @ObservationIgnored var localPlaylistStore: () -> LocalPlaylistStore? = { nil }
     @ObservationIgnored let processors: [AudioDSPProcessor]
     let karaokeSafety = KaraokeSafety()
-    @ObservationIgnored var karaokeRelease: Task<Void, Never>?
+    var karaokeRelease: Task<Void, Never>?
     var karaoke: KaraokePlayback? {
         didSet { updateTransitionSuspension() }
     }
