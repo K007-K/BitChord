@@ -189,6 +189,8 @@ extension AudioPlayerEngine {
         } onCancel: {
             flight.leave()
         }
+        // An abandoned standby open can finish after another candidate has taken its slot.
+        try Task.checkCancellation()
         openedAudio[item.id] = opened
         pruneCaches()
         return opened
