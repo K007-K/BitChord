@@ -114,7 +114,7 @@ final class PlayerController {
     @ObservationIgnored var localPlaylistStore: () -> LocalPlaylistStore? = { nil }
     @ObservationIgnored let processors: [AudioDSPProcessor]
     let karaokeSafety = KaraokeSafety()
-    @ObservationIgnored var karaokeRelease: Task<Void, Never>?
+    var karaokeRelease: Task<Void, Never>?
     var karaoke: KaraokePlayback? {
         didSet { updateTransitionSuspension() }
     }
@@ -994,6 +994,30 @@ final class PlayerController {
         queue.replaceItems(in: index..<(index + 1), with: [swapped])
         currentStream = nil
         engine.load(sources.item(for: swapped), startingAt: TimeInterval(positionMs) / 1_000, playWhenReady: nil)
+    }
+
+    /// Prepare the replacement like a silent audition. A reset or a seek during the open
+    /// must still find the original stream, cache key and queue identity.
+    func tryUpgrade(_ song: Song, tag: String, stream: ResolvedStream) async -> Bool {
+        let id = "\(PlaybackSourceFactory.itemID(for: song))#\(tag)"
+        let key = AudioCacheKey(trackID: song.videoId, rendition: tag)
+        var publishCache: (() -> Void)?
+        let factory = sources.forcedAssetFactory(for: song, stream: stream, tag: tag, silent: true) { [sources] segmented in
+            publishCache = {
+                sources.playingKeys.set(key.rawValue, for: song.videoId, item: id)
+                if let segmented { sources.completeLater(key, source: segmented, videoId: song.videoId) }
+            }
+        }
+        var item = PlayableItem(song: song, source: .asset(factory), loudnessDb: stream.loudnessDb ?? sources.facts.trackLoudness(song.videoId))
+        item.id = id
+        item.declaredFormat = stream.format
+        return await engine.tryUpgrade(to: item, replacing: sources.engineItemID(for: song)) { [sources] in
+            sources.setRendition(tag, stream: stream, for: song)
+            sources.facts.record(itemID: id, stream: stream)
+            publishCache?()
+            publishCache = nil
+            sources.noteResolved(itemID: id, videoId: song.videoId, stream: stream)
+        }
     }
 
     /// Puts the playing row onto another copy of the same recording at the current position: a

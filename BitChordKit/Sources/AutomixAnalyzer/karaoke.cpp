@@ -1,5 +1,6 @@
 // Accelerate implementation of Android BitChord's StemSeparator and StemCut (GPL-3.0).
 #include <KaraokeDSP.h>
+#include <KaraokeInference.h>
 #include <Accelerate/Accelerate.h>
 #include <algorithm>
 #include <cmath>
@@ -175,4 +176,21 @@ double bc_stem_process(BCStemMixer *m, float *left, float *right, int stride, in
     }
     const double t = double(m->blend) / hop;
     return N * t * t * (3 - 2 * t);
+}
+
+// open-unmix and SCNet share the same 44.1 kHz, 4096-point, 1024-hop frame grid.
+bool bc_vocal_shares(const float *input, const float *output, int width, int frames, uint8_t *shares) {
+    if (frames <= 0 || frames > width) return false;
+    for (int row = 0; row < 2 * bins; ++row) {
+        for (int f = 0; f < frames; ++f) {
+            const int i = row * width + f;
+            if (!std::isfinite(output[i]) || !std::isfinite(input[i])) return false;
+            const float voice = input[i] > 1e-6f ? std::clamp(output[i] / input[i], 0.f, 1.f) : 0.f;
+            auto *dst = shares + (f * 2 * bins + row) * 4;
+            dst[0] = dst[1] = 0;
+            dst[3] = uint8_t(255.f * voice + 0.5f);
+            dst[2] = 255 - dst[3];
+        }
+    }
+    return true;
 }

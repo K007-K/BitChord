@@ -12,8 +12,8 @@ struct KaraokeSetting: View {
         SettingsToggleRow(
             symbol: "mic.fill", title: L10n.tr("karaoke_setting"),
             subtitle: L10n.tr(unavailable ? "karaoke_setting_unsupported" : "karaoke_setting_subtitle"),
-            badge: L10n.beta, enabled: !unavailable,
-            isOn: Binding(get: { settings.karaokeFeature && !unavailable }, set: { enabled in
+            badge: L10n.beta, enabled: !unavailable || settings.karaokeFeature,
+            isOn: Binding(get: { settings.karaokeFeature }, set: { enabled in
                 if enabled {
                     confirming = true
                 } else {

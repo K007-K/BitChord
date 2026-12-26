@@ -276,7 +276,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke separates music on your device while you listen. This can heat up your device and drain the battery faster. Automix pauses during Karaoke. Tap the mic in Lyrics to download the model and start."
+            "value": "Tap the mic in Lyrics to start. Karaoke can use more battery and make your device warm. Automix pauses while you sing. Four separate controls require an optional download."
           }
         },
         "es": {
@@ -400,13 +400,35 @@
         }
       }
     },
+    "karaoke_pressure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke stopped to free memory. Your song will keep playing."
+          }
+        }
+      }
+    },
+    "karaoke_vocals_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocals only"
+          }
+        }
+      }
+    },
     "karaoke_memory": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Too little memory for Karaoke. Try again later."
+            "value": "Not enough free memory to start Karaoke. Try again later."
           }
         }
       }
@@ -548,7 +570,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A mic in the lyrics turns the vocals, drums, bass and instruments up or down"
+            "value": "Adjust vocals in Lyrics. Four separate controls are available when your device can run them."
           }
         },
         "es": {
@@ -792,7 +814,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download and start"
+            "value": "Download four stems"
           }
         }
       }
@@ -803,7 +825,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download Karaoke?"
+            "value": "Choose Karaoke mode"
           }
         }
       }
@@ -814,7 +836,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The 26.8 MB model separates music on your device. Automix pauses while Karaoke is on."
+            "value": "Use vocals only with no download, or download the 26.8 MB model to adjust vocals, drums, bass and instruments separately."
           }
         }
       }

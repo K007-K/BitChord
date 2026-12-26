@@ -284,6 +284,8 @@ public final class AudioPlayerEngine {
     /// A ``replaceCurrent(with:)`` in flight, and which one (a newer swap supersedes it).
     @ObservationIgnored var swapTask: Task<Void, Never>?
     @ObservationIgnored var swapGeneration = 0
+    /// Only an optional upgrade waits for a verdict. Explicit switches can still cut over.
+    @ObservationIgnored var upgradeCompletion: ((Bool) -> Void)?
     /// How the last swap's crossover began: how far the better copy was from the playing one, in
     /// the track's seconds (positive is ahead, a span skipped; negative behind, a span heard twice),
     /// and whether it was started in step by the host clock. Nil until the latest swap has crossed over
@@ -506,6 +508,7 @@ public final class AudioPlayerEngine {
     /// Moves the playhead. Drops any crossfade in flight.
     public func seek(to time: TimeInterval) {
         guard currentItem != nil else { return }
+        if upgradeCompletion != nil { cancelSwap() }
         crossfade.onSeek()
         endLiveSkip()
         shortEnd = nil
@@ -744,6 +747,7 @@ public final class AudioPlayerEngine {
 
     func setPlayWhenReady(_ value: Bool) {
         canResumeOnBluetooth = false
+        if !value, upgradeCompletion != nil { cancelSwap() }
         playWhenReady = value
         #if os(iOS)
         if value { audioSession?.activate() }

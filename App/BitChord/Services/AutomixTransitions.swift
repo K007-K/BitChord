@@ -67,6 +67,12 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     /// Whether the analyzer has been created (tests; the app releases nothing before that).
     var hasAnalyzer: Bool { analyzerStorage != nil }
 
+    /// A Karaoke request suspends new jobs. Drain the current analysis without
+    /// constructing an analyzer on devices where Automix has never run.
+    func waitForCurrentAnalysis() async {
+        await (analyzerStorage as? TrackAnalyzer)?.waitUntilIdle()
+    }
+
     // MARK: TransitionPlanning
 
     func transitionSpec(for context: TransitionContext) -> TransitionSpec? {

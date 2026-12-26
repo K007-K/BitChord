@@ -399,7 +399,9 @@ final class PlaybackSourceFactory {
     ///
     /// `key` is the entry to fill when it isn't the rendition's: a silent reopen of a copy already
     /// under another key.
-    func forcedAssetFactory(for song: Song, stream: ResolvedStream, tag: String, silent: Bool = false, key: AudioCacheKey? = nil) -> PlayableItem.AssetFactory {
+    func forcedAssetFactory(for song: Song, stream: ResolvedStream, tag: String, silent: Bool = false,
+                            key: AudioCacheKey? = nil,
+                            onCache: (@MainActor @Sendable (SegmentedAudioSource?) -> Void)? = nil) -> PlayableItem.AssetFactory {
         let cache = self.cache
         let facts = self.facts
         let session = self.session
@@ -417,6 +419,7 @@ final class PlaybackSourceFactory {
             }
             // A playlist stream goes through the cache as one file, so it is fetched once and kept.
             if let cache, SegmentedAudioSource.handles(stream), let source = await segmented?.source(for: stream) {
+                await onCache?(source)
                 if !silent {
                     playingKeys.set(key.rawValue, for: song.videoId, item: itemID)
                     let factory = self
@@ -436,6 +439,7 @@ final class PlaybackSourceFactory {
                 return asset
             }
             guard let cache else { return PlaybackSourceFactory.plainAsset(for: stream) }
+            await onCache?(nil)
             if !silent { playingKeys.set(key.rawValue, for: song.videoId, item: itemID) }
             return cache.makeAsset(for: key, stream: stream, session: session, refresh: nil, onRefused: onRefused)
         }

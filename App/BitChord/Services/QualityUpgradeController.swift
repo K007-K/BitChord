@@ -161,9 +161,6 @@ final class QualityUpgradeController {
     static let decoderWait: Duration = .seconds(10)
     /// How long the swapped-in copy has to report a length that agrees (Android `UPGRADE_PROVE_MS`).
     static let watchTimeout: Duration = .seconds(10)
-    /// How long the engine's crossover may take to land: its own 8 s deadline, the copy's open
-    /// and the wait for it to sound.
-    static let swapTimeout: Duration = .seconds(15)
     /// The longest a swap waits on a crossfade in flight (Android `UPGRADE_CROSSFADE_WAIT_TIMEOUT_MS`):
     /// well past any transition the engine plans, so it only ever binds on something stuck.
     static let crossfadeWait: Duration = .seconds(20)
@@ -589,7 +586,6 @@ final class QualityUpgradeController {
         }
         let tag = generation <= 1 ? "hifi" : "hifi-\(generation)"
         status = QualityUpgradeStatus(videoId: song.videoId, phase: .proving(found.format))
-        upgrade.force(song.videoId, stream: found)
         upgrade.beginAudition(song.videoId)
         let reference = decoded ?? (player.engine.duration > 0 ? player.engine.duration : nil)
         // A clean slot first, as Android's audition does: `hifi` names a slot, and whatever an
@@ -698,21 +694,32 @@ final class QualityUpgradeController {
 
         let previousTag = player.sources.renditionTag(for: song)
         let previousStream = player.sources.forcedStream(for: song)
-        // The engine says how it landed: crossed over with no gap, or cut over (and its first audio).
         Self.log("upgrade swap at \(String(format: "%.1f", player.engine.position)) s, "
             + "\(TrackLog.ms(since: warming))ms after the warm began", song)
-        player.reopenCurrent(onRendition: tag, stream: found)
+        let landed = await player.tryUpgrade(song, tag: tag, stream: found)
+        guard !Task.isCancelled, isStillPlaying(song) else { return }
+        guard landed, player.sources.renditionTag(for: song) == tag else {
+            Self.log("upgrade did not take over, leaving the playing copy in place", song)
+            finishUnavailable(song, restoring: preservedPhase)
+            return
+        }
+        upgrade.force(song.videoId, stream: found)
         candidate = nil
         upgrade.unshelve(song.videoId)
         nerdStats.onLosslessRaceEnd(song.videoId)
         status = QualityUpgradeStatus(videoId: song.videoId, phase: .upgraded(from: floor, to: found.format))
         TrackLog.d("PlaybackPolicy", "upgraded '\(song.title)' to \(found.format.summary)", about: song.videoId)
 
-        guard await watch(song, previousSeconds: reference) else {
+        let accepted = await watch(song, previousSeconds: reference)
+        guard !Task.isCancelled, isStillPlaying(song), player.sources.renditionTag(for: song) == tag else { return }
+        guard accepted else {
+            // A recovery already reopening this item owns the playhead and the retry.
+            guard !player.engine.isLoadingItem, player.engine.currentItem?.id == player.sources.engineItemID(for: song) else { return }
             TrackLog.w("PlaybackPolicy", "upgrade reverted: the replacement failed or disagreed on length", about: song.videoId)
             upgrade.forget(song.videoId)
             upgrade.refuseUpgrades(song.videoId)
-            if isStillPlaying(song) { player.reopenCurrent(onRendition: previousTag, stream: previousStream) }
+            if let previousStream { upgrade.force(song.videoId, stream: previousStream) }
+            player.reopenCurrent(onRendition: previousTag, stream: previousStream)
             finishUnavailable(song, restoring: preservedPhase)
             return
         }
@@ -998,10 +1005,8 @@ final class QualityUpgradeController {
     /// disagrees, fails, or never says (Android `watchUpgrade`).
     private func watch(_ song: Song, previousSeconds: TimeInterval?) async -> Bool {
         guard let previousSeconds, previousSeconds > 0 else { return true }
-        // The copy becomes current when the engine's crossover lands, seconds after the request
-        // (``AudioPlayerEngine/replaceCurrent(with:)``): its ``watchTimeout`` starts then.
-        var deadline = ContinuousClock.now + Self.swapTimeout + Self.watchTimeout
-        var landed = false
+        // Only a committed crossover is watched. A cancelled attempt never needs a revert.
+        let deadline = ContinuousClock.now + Self.watchTimeout
         while ContinuousClock.now < deadline {
             guard let player, isStillPlaying(song) else { return true }
             let expectedItemID = player.sources.engineItemID(for: song)
@@ -1011,10 +1016,6 @@ final class QualityUpgradeController {
                 return false
             }
             let current = player.engine.currentItem?.id == expectedItemID
-            if current, !landed {
-                landed = true
-                deadline = ContinuousClock.now + Self.watchTimeout
-            }
             if current, !player.engine.isBuffering, let decoded = player.engine.decodedDuration, decoded > 0 {
                 return lengthsAgree(decoded, previousSeconds)
             }

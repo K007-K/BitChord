@@ -100,6 +100,7 @@ let package = Package(
         // Never -ffast-math: the analyzer is tuned against exact IEEE behaviour.
         .target(
             name: "AutomixAnalyzer",
+            dependencies: [onnxRuntime],
             cxxSettings: [.unsafeFlags(["-O3"])],
             linkerSettings: [.linkedFramework("Accelerate")]
         ),
