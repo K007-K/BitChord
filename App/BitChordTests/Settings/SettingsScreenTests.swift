@@ -30,16 +30,35 @@ final class SettingsSearchTests: XCTestCase {
                        ids(SettingsCatalog.groups(visibility: .init(), search: SettingsSearch("crossfade"))))
     }
 
-    func testABlankQueryShowsEveryGroupInAndroidsOrder() {
-        let groups = SettingsCatalog.groups(visibility: .init(), search: SettingsSearch(""))
+    func testABlankQueryPreservesTheSettingsCatalogAndHub() {
+        let visibility = SettingsVisibility()
+        let groups = SettingsCatalog.groups(visibility: visibility, search: SettingsSearch(""))
+        XCTAssertEqual(groups, SettingsCatalog.allGroups(visibility: visibility))
         XCTAssertEqual(groups.map(\.id), ["account", "audioQuality", "downloads", "playback", "appearance",
-                                          "storage", "yourData", "widgets", "checkForUpdates",
-                                          "miscellaneous", "language", "advanced", "about"])
-        XCTAssertEqual(groups.first?.rows.map(\.id), [.account, .listenTogether])
-        XCTAssertEqual(groups[1].rows.map(\.id), [.source, .onWifi, .onMobileData, .dolbyAtmos, .directSourceStream])
-        XCTAssertEqual(groups[3].rows.last?.id, .equalizer)
-        XCTAssertEqual(groups[5].rows.map(\.id), [.songCacheLimit, .clearSongCache, .clearImageCache])
-        XCTAssertEqual(groups[6].rows.map(\.id), [.googleDriveBackup, .replay, .workOutGenres, .exportData, .importData])
+                                         "contentPreferences", "storage", "yourData", "widgets",
+                                         "checkForUpdates", "miscellaneous", "language", "advanced", "about"])
+
+        // With search cleared, the hub shows two groups, category links and a compact info card.
+        let hub = SettingsCatalog.hubGroups(visibility: visibility)
+        XCTAssertEqual(hub.map(\.id), ["account", "audioQuality"])
+        XCTAssertEqual(hub.first { $0.id == "account" }?.rows.map(\.id), [.account, .listenTogether])
+        XCTAssertEqual(hub.first { $0.id == "audioQuality" }?.rows.map(\.id),
+                       [.source, .networkProxy, .onWifi, .onMobileData, .dolbyAtmos, .youtubeAudioCodec, .directSourceStream])
+        XCTAssertEqual(SettingsCatalog.appInfoGroup(visibility: visibility).rows.map(\.id),
+                       [.widgets, .checkForUpdates, .about])
+
+        func rows(_ category: SettingsCategory) -> [SettingsRowID] {
+            ids(SettingsCatalog.groups(for: category, visibility: visibility))
+        }
+        XCTAssertEqual(SettingsCategory.allCases, [.downloads, .playback, .appearance, .contentPreferences,
+                                                   .storage, .yourData, .miscellaneous, .language, .advanced])
+        for category in SettingsCategory.allCases {
+            XCTAssertEqual(rows(category), groups.first { $0.id == category.rawValue }?.rows.map(\.id), category.rawValue)
+        }
+        XCTAssertEqual(rows(.playback).last, .equalizer)
+        XCTAssertEqual(rows(.storage), [.cachedSongs, .showCacheFolder, .localMusicFolder, .filterNonMusicAudio,
+                                        .appleMusicLibrary, .songCacheLimit, .clearSongCache, .clearImageCache])
+        XCTAssertEqual(rows(.yourData), [.googleDriveBackup, .replay, .workOutGenres, .exportData, .importData])
     }
 
     /// Searching a group's header turns up the group entire.
