@@ -17,6 +17,14 @@ final class DeckEntry {
     let declaredFormat: StreamFormat?
     /// The tap's context while the item is processed; nil while it plays without one.
     private(set) var tap: TapContext?
+    /// Only an automatic advance arms this check. A seek or a changed mix supersedes it.
+    var pendingGaplessCheck = false
+    /// Only a single, unambiguous audio track can be recovered without changing track selection.
+    var disabledAudioTrack: AVPlayerItemTrack? {
+        guard tap != nil, playerItem.tracks.count == 1, let track = playerItem.tracks.first,
+              !track.isEnabled, track.assetTrack?.mediaType == .audio else { return nil }
+        return track
+    }
     private(set) var signalPath: PlaybackSignalPath = .unprocessed
     /// Where playback is trimmed to end because of a silent outro, when skip silence found one.
     private(set) var trimmedEnd: TimeInterval?
@@ -52,6 +60,7 @@ final class DeckEntry {
     @discardableResult
     func apply(_ path: PlaybackSignalPath, context: @autoclosure () -> TapContext) -> PlaybackSignalPath {
         guard path != signalPath || (path == .processed && tap == nil) else { return signalPath }
+        pendingGaplessCheck = false
         if path == .processed {
             let made = context()
             if let audioTrack, let mix = AudioTap.audioMix(for: audioTrack, context: made) {
@@ -566,6 +575,7 @@ final class PlaybackDeck: TransitionDeck {
     func seek(to time: TimeInterval, completion: (@MainActor (Bool) -> Void)? = nil) {
         currentItemChanged()
         guard let entry = current else { return }
+        entry.pendingGaplessCheck = false
         hasEnded = false
         pendingSeek = time
         forgetBuffering()
@@ -802,6 +812,11 @@ final class PlaybackDeck: TransitionDeck {
         guard entry === current || entry === queued else { return }
         switch entry.playerItem.status {
         case .readyToPlay:
+            // A queued item with no enabled audio can also prevent the player from advancing.
+            if entry === queued, !player.isExternalPlaybackActive, let track = entry.disabledAudioTrack {
+                track.isEnabled = true
+                PlaybackLog.warning("Re-enabled the queued item's only audio track", about: entry.item.trackID)
+            }
             if entry === current {
                 attemptPreroll()
                 startIfBuffered()
