@@ -112,9 +112,13 @@ extension AudioPlayerEngine {
         )
         entry.isPreciselyTimed = isPrecise
         if entry.content == .dolbyAtmos {
-            // Let the system render the object mix spatially (multichannel out over HDMI/AirPlay,
-            // head-tracked on AirPods) rather than folding it to stereo first.
-            playerItem.allowedAudioSpatializationFormats = .monoStereoAndMultichannel
+            #if os(iOS)
+            // Queued and upgrade items can start rendering before they become current.
+            audioSession?.allowMultichannelContent()
+            #endif
+            // An add-on can return stereo under an Atmos label. Keep audio-only spatialization
+            // limited to actual multichannel layouts.
+            playerItem.allowedAudioSpatializationFormats = .multichannel
         }
         applySignalPath(to: entry, on: deck)
         if skipSilence {
@@ -267,7 +271,6 @@ extension AudioPlayerEngine {
         signalPath = entry.signalPath
         publishPipelineFacts(for: entry)
         #if os(iOS)
-        if entry.content == .dolbyAtmos { audioSession?.allowMultichannelContent() }
         // Gapless and crossfade advances ask here, as nothing runs before them; after `openItem`,
         // which asked before play, it is the same rate and a no-op.
         audioSession?.trackSampleRate = entry.trackFormat.sampleRate
