@@ -343,6 +343,7 @@ final class ShuffleAndRepeatTests: XCTestCase {
             onToggleLyrics: {}, onToggleQueue: {}, onToggleShuffle: {}, onCycleRepeat: {}, onToggleAutoplay: {},
             onOpenOutput: {}, onParty: {}
         )
+        .environment(makeTestSettings())
         assertRendered(hostAndLayOut(row.padding().background(Color.black), size: CGSize(width: 393, height: 120)))
     }
 }
