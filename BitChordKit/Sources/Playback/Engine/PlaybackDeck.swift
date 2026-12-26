@@ -15,6 +15,7 @@ final class DeckEntry {
     let content: AudioContentKind
     let loudnessDb: Double?
     let declaredFormat: StreamFormat?
+    var isrc: String?
     /// The tap's context while the item is processed; nil while it plays without one.
     private(set) var tap: TapContext?
     private(set) var signalPath: PlaybackSignalPath = .unprocessed

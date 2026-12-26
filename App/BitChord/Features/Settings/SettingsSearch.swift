@@ -1,5 +1,6 @@
 import BitChordCore
 import Foundation
+import UIKit
 
 // Ports SettingsSearch / SettingsGroupScope / SearchableSettingsGroup from ui/screens/SettingsSheet.kt.
 //
@@ -50,7 +51,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
     case pureAudio, preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
-         automixPerformance, karaoke, skipSilence, hapticFeedback, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
+         automixPerformance, karaoke, skipSilence, hapticFeedback, musicHaptics, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
     // Appearance
     case theme, appFont, reduceAnimation, liquidGlass, glassPerformance, progressiveBlur, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
          fullScreenCoverArt, portraitCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
@@ -218,6 +219,11 @@ enum SettingsCatalog {
             row(.skipSilence, L10n.skipSilence, "silence"),
             row(.hapticFeedback, L10n.hapticFeedback, L10n.hapticFeedbackSubtitle,
                 "haptics", "vibration", "vibrate", "touch", "feedback", "buzz"),
+        ]
+        if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .phone {
+            playback.append(row(.musicHaptics, L10n.tr("music_haptics"), "accessibility", "song haptics", "vibration"))
+        }
+        playback += [
             row(.sleepTimerFadeOut, L10n.sleepTimerFadeOut, L10n.sleepTimer, "sleep timer", "fade out", "fade-out"),
             row(.bluetoothAutoPlay, L10n.bluetoothAutoPlay, L10n.bluetoothAutoPlaySubtitle,
                 "bluetooth", "autoplay", "auto play", "resume", "airpods", "headphones", "speaker"),

@@ -273,13 +273,13 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             return nil
         }
         guard let streamURL = URL(string: url) else { return nil }
-        let duration = rowsLock.withLock { rowClient === client ? rows[trackId]?.durationSec : nil }
+        let row = rowsLock.withLock { rowClient === client ? rows[trackId] : nil }
         var stream = ResolvedStream(
             url: streamURL,
             origin: .addon,
             mimeType: answer.mimeType?.nonBlank,
             format: format,
-            durationSeconds: duration,
+            durationSeconds: row?.durationSec,
             sourceConfigId: configId
         )
 
@@ -299,6 +299,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         case nil:
             break
         }
+        // A stream response describes the actual rendition and supersedes its search row.
+        stream.isrc = ResolvedStream.recordingCode(answer.isrc ?? row?.isrc)
         return stream
     }
 
