@@ -1388,7 +1388,11 @@ final class QualityUpgradeWiringTests: XCTestCase {
         XCTAssertEqual(upgrades.requestByHand(for: playing, playing: harness.player.currentStream), .searching)
 
         await waitUntil("the 320 kbps copy swaps in", timeout: 20) { self.upgradeAsked(harness) }
-        XCTAssertEqual(search.searchedTitles, [song.title, song.title])
+        // The controller requests lossless. After the manual lossy win it gets one
+        // more pass, this time using the 320 kbps copy as its floor.
+        await waitUntil("the lossless follow-up searches") { search.searchedTitles.count >= 3 }
+        XCTAssertEqual(search.searchedTitles, [song.title, song.title, song.title])
+        XCTAssertEqual(search.trail, ["search", "clear", "search", "search"])
     }
 
     /// The same track reached by advancing the queue: a gapless advance does not go through the
@@ -1537,6 +1541,9 @@ final class QualityUpgradeWiringTests: XCTestCase {
             harness.engine.currentItem?.id.hasSuffix("#hifi") == true
         }
 
+        XCTAssertFalse(harness.engine.playWhenReady)
+        XCTAssertFalse(harness.engine.isPlaying)
+        XCTAssertEqual(harness.engine.position, snapshot.position, accuracy: 0.05)
         // 16-bit stereo PCM at 44.1 kHz: 176,400 bytes a second after the header.
         let audioStart = try wavAudioStart(of: body)
         let bytesPerSecond: Int64 = 176_400
@@ -1550,6 +1557,11 @@ final class QualityUpgradeWiringTests: XCTestCase {
                       "twelve seconds of audio at the swap point (byte \(swapByte)) were on disk before the swap: \(snapshot.ranges)")
         let held = snapshot.ranges.reduce(Int64(0)) { $0 + ($1.upperBound - $1.lowerBound) }
         XCTAssertLessThanOrEqual(held, 256 * 1_024 + 13 * bytesPerSecond, "the header and a window, nothing else: \(snapshot.ranges)")
+        harness.player.togglePlayPause()
+        await waitUntil("the upgraded copy resumes from the parked position") {
+            harness.engine.isPlaying && harness.engine.position > snapshot.position
+        }
+        XCTAssertTrue(harness.engine.currentItem?.id.hasSuffix("#hifi") == true)
     }
 
     /// The window is warmed around the playhead as it is once the header is in: four seconds on.

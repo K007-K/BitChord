@@ -48,7 +48,8 @@ extension AudioPlayerEngine {
     /// Keeps the playing copy unless the replacement actually crosses over. Publish its
     /// rendition synchronously with the deck change, before the delegate reads the queue.
     public func tryUpgrade(to item: PlayableItem, replacing: String, onCommit: @escaping @MainActor () -> Void) async -> Bool {
-        guard !Task.isCancelled, swapTask == nil, !crossfade.isTransitioning, isPlaying, playWhenReady,
+        guard !Task.isCancelled, swapTask == nil, !crossfade.isTransitioning, !hasEnded, !isLoadingItem,
+              isPlaying == playWhenReady, !resumeAfterInterruption, !canResumeOnBluetooth,
               currentItem?.id == replacing, active.current?.item.id == replacing, item.id != replacing else { return false }
         lastSwap = nil
         swapGeneration += 1
@@ -123,6 +124,7 @@ extension AudioPlayerEngine {
     /// `replacing` (a skip, a stop) on the way.
     private func crossOver(to item: PlayableItem, on deck: PlaybackDeck, replacing: String) async -> Bool {
         let deadline = ContinuousClock.now + Self.swapDeadline
+        let paused = !playWhenReady
         deck.retire(rate: rate)
         deck.volume = 0
         // Precisely timed: the copy is cued mid-song, and the two have to meet on the same moment.
@@ -141,11 +143,29 @@ extension AudioPlayerEngine {
         var cue: TimeInterval?
         while ContinuousClock.now < deadline {
             guard !Task.isCancelled, currentItem?.id == replacing, deck === standby else { return false }
-            // Paused (nothing to hear: the cut is as good), or the copy failed to load: no point
-            // waiting out the deadline.
-            if !playWhenReady || entry.playerItem.status == .failed || (cue != nil && deck.isIdle) { return false }
+            if entry.playerItem.status == .failed || (cue != nil && deck.isIdle) { return false }
             let session = active
             let at = session.position
+            if paused {
+                // A search can finish after Pause. Prepare at the parked playhead without
+                // starting either deck. Resume, seek or a different item invalidates this cue.
+                guard !playWhenReady, upgradeCompletion != nil, session.current?.item.id == replacing,
+                      !hasEnded, !session.isPlaying else { return false }
+                if let cue {
+                    guard deck.current === entry, abs(at - cue) < Self.swapSlack else { return false }
+                    if deck.isReadyToPlay {
+                        guard abs(deck.position - cue) < Self.swapSlack else { return false }
+                        commitSwap(entry, on: deck, audible: false)
+                        return true
+                    }
+                } else {
+                    cue = at
+                    deck.setCurrent(entry, at: at)
+                }
+                guard (try? await Task.sleep(for: .milliseconds(20))) != nil else { return false }
+                continue
+            }
+            guard playWhenReady else { return false }
             // A deck told to play is heard this long after, in the track's own seconds; and no less
             // than the time a synchronized start needs to be scheduled in (see `handOver`).
             let latency = max(crossfade.startLatency, Self.swapSyncLead) * Double(rate)
@@ -232,16 +252,20 @@ extension AudioPlayerEngine {
             guard (try? await Task.sleep(for: .seconds(Self.swapFade / Double(steps)))) != nil,
                   stillOn(), deck.isPlaying else { return false }
         }
-        active = deck
-        standby = session
         lastSwap = (skew, inStep)
+        commitSwap(entry, on: deck, audible: true)
+        return true
+    }
+
+    private func commitSwap(_ entry: DeckEntry, on deck: PlaybackDeck, audible: Bool) {
+        standby = active
+        active = deck
         deck.volume = 1
-        session.retire(rate: rate)
+        standby.retire(rate: rate)
         updateAdvancePolicy()
         finishSwap(true)
         itemBecameCurrent(entry.item, reason: .requested)
-        recovery.itemBecameAudible(entry.item.id)
+        if audible { recovery.itemBecameAudible(entry.item.id) }
         entryBecameCurrent(entry)
-        return true
     }
 }
