@@ -110,6 +110,8 @@ extension AudioPlayerEngine {
             loudnessDb: opened.loudnessDb ?? item.loudnessDb,
             declaredFormat: opened.settlesFormat ? opened.declaredFormat : opened.declaredFormat ?? item.declaredFormat
         )
+        let savedCode = source == nil && item.fileURL == asset.url ? item.localISRC : nil
+        entry.isrc = ResolvedStream.recordingCode(opened.isrc ?? savedCode)
         entry.isPreciselyTimed = isPrecise
         if entry.content == .dolbyAtmos {
             #if os(iOS)

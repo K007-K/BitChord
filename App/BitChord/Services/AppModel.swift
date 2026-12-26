@@ -1031,7 +1031,7 @@ final class AppModel {
         guard let url = library.savedFileURL(for: song.videoId) else { return nil }
         let record = library.records[song.videoId]
         let isYouTube = record.map { $0.origin == .download && url.pathExtension.lowercased() == "m4a" && ($0.downloadFormat?.hasPrefix("AAC") ?? true) } ?? false
-        return SavedAudioFile(url: url, isYouTubeOrigin: isYouTube)
+        return SavedAudioFile(url: url, isYouTubeOrigin: isYouTube, isrc: record?.isrc)
     }
 
     private func networkSource(for song: Song) -> (any AudioRangeDataSource)? {

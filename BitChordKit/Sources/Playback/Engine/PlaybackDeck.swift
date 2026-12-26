@@ -15,6 +15,7 @@ final class DeckEntry {
     let content: AudioContentKind
     let loudnessDb: Double?
     let declaredFormat: StreamFormat?
+    var isrc: String?
     /// The tap's context while the item is processed; nil while it plays without one.
     private(set) var tap: TapContext?
     /// Only an automatic advance arms this check. A seek or a changed mix supersedes it.

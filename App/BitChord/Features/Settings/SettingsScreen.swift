@@ -2,6 +2,7 @@ import BitChordCore
 import Combine
 import InnerTube
 import Lyrics
+import Playback
 import PlaybackPolicy
 import Replay
 import Sources
@@ -433,6 +434,14 @@ struct SettingsScreen: View {
         case .hapticFeedback:
             SettingsToggleRow(symbol: "iphone.radiowaves.left.and.right", title: L10n.hapticFeedback,
                               subtitle: L10n.hapticFeedbackSubtitle, titleLineLimit: 2, isOn: $settings.hapticFeedbackEnabled)
+        case .musicHaptics:
+            if #available(iOS 18.0, *) {
+                let haptics = player.engine.musicHaptics
+                SettingsRow(symbol: "apple.haptics.and.music.note", title: L10n.tr("music_haptics"),
+                            subtitle: haptics.isActive ? L10n.tr("music_haptics_enabled") : L10n.tr("music_haptics_settings"),
+                            badge: haptics.isActive ? L10n.tr("music_haptics_on") : nil)
+                    .accessibilityIdentifier("settings.musicHaptics")
+            }
         case .sleepTimerFadeOut:
             SettingsToggleRow(symbol: AppSymbol.sleepTimer, title: L10n.sleepTimerFadeOut,
                               subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)

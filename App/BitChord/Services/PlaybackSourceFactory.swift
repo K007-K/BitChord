@@ -15,6 +15,7 @@ import Sources
 struct SavedAudioFile: Hashable {
     var url: URL
     var isYouTubeOrigin: Bool
+    var isrc: String?
 }
 
 /// Builds the engine's ``PlayableItem`` for a queue row.
@@ -183,6 +184,9 @@ final class PlaybackSourceFactory {
     func item(for song: Song) -> PlayableItem {
         var item = PlayableItem(song: song, source: source(for: song), loudnessDb: facts.trackLoudness(song.videoId))
         item.id = engineItemID(for: song)
+        if let local = item.fileURL, let saved = savedFile(song), saved.url == local {
+            item.localISRC = saved.isrc
+        }
         if let stream = facts.stream(for: item.id), stream.format != StreamFormat() {
             item.declaredFormat = stream.format
         } else if let badge = Self.declaredFormat(ofDownloadBadge: song.downloadFormat) {
@@ -326,7 +330,8 @@ final class PlaybackSourceFactory {
             return .asset { cache.makeAsset(for: key, source: file) }
         }
         if let rendition = renditions[Self.itemID(for: song)], let stream = rendition.stream {
-            return .asset(forcedAssetFactory(for: song, stream: stream, tag: rendition.tag))
+            let open = forcedAssetFactory(for: song, stream: stream, tag: rendition.tag)
+            return .resolvedAsset { (try await open(), stream) }
         }
         return .resolvedAsset(streamAssetFactory(for: song))
     }
@@ -361,7 +366,8 @@ final class PlaybackSourceFactory {
         case .systemFault:
             guard let stream = facts.stream(for: item.id) else { return nil }
             let key = playingCacheKey(for: song.videoId)
-            return .asset(forcedAssetFactory(for: song, stream: stream, tag: key?.rendition ?? "", silent: true, key: key))
+            let open = forcedAssetFactory(for: song, stream: stream, tag: key?.rendition ?? "", silent: true, key: key)
+            return .resolvedAsset { (try await open(), stream) }
         }
     }
 
@@ -1415,6 +1421,7 @@ final class LookAheadCopySource: AudioRangeDataSource, @unchecked Sendable {
     }
 
     var cacheOrigin: StreamOrigin? { lock.withLock { found }?.cacheOrigin }
+    var cacheISRC: String? { lock.withLock { found }?.cacheISRC }
 
     /// The copy's own, once found; until then the cache's default.
     var maxRangeBytes: Int64 {
