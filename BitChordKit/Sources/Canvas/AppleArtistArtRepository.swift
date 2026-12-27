@@ -47,12 +47,13 @@ public actor AppleArtistArtRepository {
 
         let name = AppleArtistCatalogue.matchKey(page.title)
         let titles = AppleArtistCatalogue.titles(songs: page.songs.value ?? [], sections: page.sections)
-        let keys = AppleArtistCatalogue.keys(from: titles)
+        // A self-titled release cannot distinguish two artists with the same name.
+        let keys = AppleArtistCatalogue.keys(from: titles).subtracting([name])
         guard !name.isEmpty, !keys.isEmpty else { return nil }
 
         do {
             let art = try await AppleArtistPhotos.shared.lookup(
-                artistName: page.title, matchKey: name, titleKeys: keys
+                artistName: page.title, matchKey: name, titleKeys: keys, forArtistHeader: true
             ) { try Self.parse($0) }
             try Task.checkCancellation()
             cache.setObject(Entry(art), forKey: key)
@@ -81,7 +82,11 @@ public actor AppleArtistArtRepository {
 
         let still = header["artwork"] as? Object ?? header["colorBackdropArtwork"] as? Object
         let portrait = still?["dictionary"] as? Object
-        let hero = image(portrait, width: 1200, format: "jpg")
+        // Apple sometimes puts an album cover in the artist header. Keep the channel
+        // portrait and its palette in that case, even if we can use a logo or video.
+        let hero = image(portrait, width: 1200, format: "jpg").flatMap {
+            AppleArtistPhotos.isArtistPhoto($0.url.absoluteString) ? $0 : nil
+        }
         let logo = header["artistLogo"] as? Object
         let wordmark = image(logo?["dictionary"] as? Object, width: 1000, format: "png")
             .map { AppleArtistArt.Wordmark(url: $0.url, aspect: $0.aspect) }
@@ -97,7 +102,7 @@ public actor AppleArtistArtRepository {
         guard hero != nil || canvas != nil || wordmark != nil else { return nil }
         return AppleArtistArt(
             heroURL: hero?.url, canvas: canvas, wordmark: wordmark,
-            portraitColors: colors(portrait),
+            portraitColors: hero == nil ? nil : colors(portrait),
             videoColors: colors(square?["previewFrame"] as? Object),
             keyColor: color(header["keyColor"])
         )
