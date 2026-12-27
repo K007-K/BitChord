@@ -26,6 +26,9 @@ public protocol NowPlayingPublishing: AnyObject {
 @MainActor
 public final class SystemNowPlayingCenter: NowPlayingPublishing {
     private let center: MPNowPlayingInfoCenter
+    #if os(iOS)
+    private var lastRecordingCode: String?
+    #endif
 
     public init(center: MPNowPlayingInfoCenter = .default()) {
         self.center = center
@@ -33,6 +36,15 @@ public final class SystemNowPlayingCenter: NowPlayingPublishing {
 
     public func publish(_ info: [String: Any]?) {
         center.nowPlayingInfo = info
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            let code = info?[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] as? String
+            if code != lastRecordingCode {
+                lastRecordingCode = code
+                TrackLog.i("MusicHaptics", "Music Haptics Now Playing identifier=\(code == nil ? "cleared" : "supplied")")
+            }
+        }
+        #endif
     }
 
     public func publishPlaybackState(isPlaying: Bool, hasItem: Bool) {

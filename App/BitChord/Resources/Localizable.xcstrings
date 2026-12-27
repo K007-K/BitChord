@@ -14,13 +14,13 @@
         }
       }
     },
-    "music_haptics_on": {
+    "music_haptics_unidentified": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On"
+            "value": "No confirmed recording ID for this track."
           }
         }
       }
@@ -31,7 +31,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your iPhone plays vibrations in sync with supported recordings."
+            "value": "Play synchronized vibrations for supported recordings."
           }
         }
       }
@@ -42,7 +42,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On supported iPhones, turn on Music Haptics in Settings → Accessibility to feel the music."
+            "value": "Off in iOS. On supported iPhones, turn on Music Haptics in Settings → Accessibility."
           }
         }
       }

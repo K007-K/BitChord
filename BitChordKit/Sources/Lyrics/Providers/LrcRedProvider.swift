@@ -71,13 +71,37 @@ public struct LrcRedProvider: LyricsProvider {
     }
 
     private func search(title: String, artist: String, durationMs: Int) async -> Hit? {
+        guard let hits = await searchHits(title: title, artist: artist) else { return nil }
+        return Self.best(hits, title: title, artist: artist, durationMs: durationMs)
+    }
+
+    private func searchHits(title: String, artist: String) async -> [Hit]? {
         let query = "\(title) \(artist)".kTrimmed
         guard !query.isEmpty,
               let url = LyricsURL.make(Self.base + "search.json", [("q", query)]),
               let body = await http.get(url)
         else { return nil }
-        let hits = Self.parseHits(body)
-        return Self.best(hits, title: title, artist: artist, durationMs: durationMs)
+        return Self.parseHits(body)
+    }
+
+    /// A lyric match may ignore edition and credits. Haptics require a unique recording.
+    /// Only fetch metadata, never the lyric document or audio.
+    public func hapticRecording(title: String, artist: String, album: String, seconds: Double) async -> String? {
+        guard seconds.isFinite, seconds > 0, !title.kTrimmed.isEmpty, !artist.kTrimmed.isEmpty,
+              !album.kTrimmed.isEmpty, !Task.isCancelled,
+              let hits = await searchHits(title: title, artist: artist) else { return nil }
+        func same(_ field: String?, _ expected: String) -> Bool {
+            field?.kTrimmed.caseInsensitiveCompare(expected.kTrimmed) == .orderedSame
+        }
+        var recording: String?
+        for hit in hits {
+            guard same(hit.title, title), same(hit.artist, artist), same(hit.album, album),
+                  let length = hit.duration, abs(length - seconds) <= 1 else { continue }
+            guard let code = ResolvedStream.recordingCode(hit.isrc),
+                  recording == nil || recording == code else { return nil }
+            recording = code
+        }
+        return recording
     }
 
     static func parseHits(_ body: String) -> [Hit] {

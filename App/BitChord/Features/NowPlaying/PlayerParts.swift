@@ -16,7 +16,7 @@ private struct MusicHapticsIndicator: View {
     var body: some View {
         if let label {
             let active = playing && haptics.status == .playing
-            Image(systemName: active ? "apple.haptics.and.music.note" : "apple.haptics.and.music.note.slash")
+            Image(systemName: symbol)
                 .font(.callout)
                 .foregroundStyle(.white.opacity(active ? 1 : 0.7))
                 .fixedSize()
@@ -26,9 +26,17 @@ private struct MusicHapticsIndicator: View {
         }
     }
 
+    private var symbol: String {
+        switch haptics.status {
+        case .unavailable: return "apple.haptics.and.exclamationmark.triangle"
+        case .ready, .playing: return playing ? "apple.haptics.and.music.note" : "apple.haptics.and.music.note.slash"
+        case .inactive, .checking, .unidentified: return "questionmark.circle"
+        }
+    }
+
     private var label: String? {
         switch haptics.status {
-        case .inactive, .checking: return nil
+        case .inactive, .checking, .unidentified: return nil
         case .unavailable: return L10n.tr("music_haptics_unavailable")
         case .ready, .playing:
             if !playing { return L10n.tr("music_haptics_paused") }

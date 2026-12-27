@@ -951,6 +951,7 @@ final class AppModel {
         isInForeground = phase == .active
         if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
+            if #available(iOS 18.0, *) { player.engine.musicHaptics.refresh() }
             offlineSync.catchUpIfDue()
             spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {

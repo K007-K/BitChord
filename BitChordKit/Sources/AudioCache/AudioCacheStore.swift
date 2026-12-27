@@ -291,9 +291,10 @@ actor AudioCacheStore {
         return entries[key]?.contentLength
     }
 
-    func recordingCode(of key: AudioCacheKey) -> String? {
+    func recordingMetadata(of key: AudioCacheKey) -> (code: String?, origin: StreamOrigin?) {
         ensureLoaded()
-        return entries[key]?.isrc
+        let entry = entries[key]
+        return (entry?.isrc, entry?.origin)
     }
 
     func storedInfo(of key: AudioCacheKey) async -> AudioContentInfo? {
