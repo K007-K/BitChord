@@ -78,17 +78,13 @@ final class CurrentTrackLyrics {
     /// imported file is read for its own lyrics first. Loading what is already loaded is a
     /// cheap no-op inside the session.
     func update(song: Song?, playerDuration: TimeInterval, settings: AppSettings) {
-        guard let song else {
-            if trackId != nil {
-                trackId = nil
-                session = makeSession()
-            }
-            return
-        }
-        if song.videoId != trackId {
-            trackId = song.videoId
+        if song?.videoId != trackId {
+            // Replacing the session alone leaves its automatic and manual provider tasks running.
+            if trackId != nil { session.reset() }
+            trackId = song?.videoId
             session = makeSession()
         }
+        guard let song else { return }
         let durationMs = playerDuration > 0 ? Int(playerDuration * 1_000) : song.durationMillis
         session.load(
             LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName,
