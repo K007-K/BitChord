@@ -84,6 +84,7 @@ actor AudioCacheStore {
         var contentType: String?
         var origin: StreamOrigin?
         var isrc: String?
+        var hapticISRC: String?
         /// Sorted by start, never overlapping.
         var spans: [AudioCacheSpan] = []
         var fd: Int32 = -1
@@ -147,6 +148,7 @@ actor AudioCacheStore {
         // Optional to keep existing indexes readable. Never persist request URLs or headers.
         var origin: String?
         var isrc: String?
+        var hapticISRC: String?
         var spans: [SpanRecord]
     }
 
@@ -205,6 +207,7 @@ actor AudioCacheStore {
             fresh.contentType = entry.contentType
             fresh.origin = entry.origin
             fresh.isrc = entry.isrc
+            fresh.hapticISRC = entry.hapticISRC
             fresh.spans = entry.spans
             fresh.dirty = entry.dirty
             loaded[entry.key] = fresh
@@ -291,9 +294,26 @@ actor AudioCacheStore {
         return entries[key]?.contentLength
     }
 
-    func recordingCode(of key: AudioCacheKey) -> String? {
+    func recordingMetadata(of key: AudioCacheKey) -> (code: String?, origin: StreamOrigin?) {
         ensureLoaded()
-        return entries[key]?.isrc
+        let entry = entries[key]
+        return (entry?.isrc, entry?.origin)
+    }
+
+    // Keep an inferred match separate from a provider-supplied ISRC. It belongs only to
+    // this rendition, and dies with the cached bytes when the entry is replaced.
+    func hapticMetadata(of key: AudioCacheKey) -> AudioStreamCache.HapticMetadata {
+        ensureLoaded()
+        let entry = entries[key]
+        return (entry?.isrc, entry?.origin, entry?.hapticISRC, entry?.generation)
+    }
+
+    func rememberHapticMatch(_ code: String, for key: AudioCacheKey, generation: Int) {
+        guard let entry = entries[key], entry.generation == generation,
+              entry.origin == .youtube, entry.isrc == nil, entry.hapticISRC == nil,
+              !entry.spans.isEmpty, !Task.isCancelled else { return }
+        entry.hapticISRC = code
+        markDirty(entry, persistNow: false)
     }
 
     func storedInfo(of key: AudioCacheKey) async -> AudioContentInfo? {
@@ -1012,7 +1032,7 @@ actor AudioCacheStore {
             mimeType: entry.mimeType,
             contentType: entry.contentType,
             origin: entry.origin?.rawValue,
-            isrc: entry.isrc,
+            isrc: entry.isrc, hapticISRC: entry.hapticISRC,
             spans: entry.spans.map { SpanRecord(start: $0.start, length: $0.length, touched: $0.touched) }
         )
         do {
@@ -1031,6 +1051,7 @@ actor AudioCacheStore {
         let contentType: String?
         let origin: StreamOrigin?
         let isrc: String?
+        let hapticISRC: String?
         let spans: [AudioCacheSpan]
         let dirty: Bool
     }
@@ -1071,7 +1092,7 @@ actor AudioCacheStore {
             described.insert(base)
             loaded.append(LoadedEntry(
                 key: record.key, base: base, contentLength: record.contentLength, mimeType: record.mimeType,
-                contentType: record.contentType, origin: record.origin.flatMap(StreamOrigin.init(rawValue:)), isrc: record.isrc,
+                contentType: record.contentType, origin: record.origin.flatMap(StreamOrigin.init(rawValue:)), isrc: record.isrc, hapticISRC: record.hapticISRC,
                 spans: spans, dirty: spans.count != record.spans.count
             ))
         }

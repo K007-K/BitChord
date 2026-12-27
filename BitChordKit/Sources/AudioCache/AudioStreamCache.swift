@@ -264,8 +264,24 @@ public final class AudioStreamCache: Sendable {
 
     /// Read the exact cache entry already opened by this asset. Never resolve another copy.
     public static func recordingCode(of asset: AVAsset) async -> String? {
-        guard let loader = resourceLoader(of: asset) else { return nil }
-        return await loader.store.recordingCode(of: loader.key)
+        await recordingMetadata(of: asset).code
+    }
+
+    public static func recordingMetadata(of asset: AVAsset) async -> (code: String?, origin: StreamOrigin?) {
+        guard let loader = resourceLoader(of: asset) else { return (nil, nil) }
+        return await loader.store.recordingMetadata(of: loader.key)
+    }
+
+    package typealias HapticMetadata = (code: String?, origin: StreamOrigin?, match: String?, generation: Int?)
+
+    package static func hapticMetadata(of asset: AVAsset) async -> HapticMetadata {
+        guard let loader = resourceLoader(of: asset) else { return (nil, nil, nil, nil) }
+        return await loader.store.hapticMetadata(of: loader.key)
+    }
+
+    package static func rememberHapticMatch(_ code: String, for asset: AVAsset, generation: Int) async {
+        guard let loader = resourceLoader(of: asset) else { return }
+        await loader.store.rememberHapticMatch(code, for: loader.key, generation: generation)
     }
 
     /// Only for a discarded, privately opened asset. Its precise-timing copy shares this loader.

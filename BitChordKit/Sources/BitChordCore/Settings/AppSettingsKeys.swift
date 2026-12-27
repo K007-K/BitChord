@@ -27,6 +27,7 @@ extension AppSettings {
         case smartFadeEnabled = "smart_fade_enabled"
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"
+        case musicHapticsEnabled = "music_haptics_enabled"
         case hapticFeedbackEnabled = "haptic_feedback_enabled"
         case sleepTimerFadeOut = "sleep_timer_fade_out"
         case bluetoothAutoPlay = "auto_play_on_bluetooth_connection"
@@ -229,7 +230,7 @@ extension AppSettings {
         var isDeviceLocal: Bool {
             switch self {
             case .appAnalyticsChoice, .appAnalyticsID, .appAnalyticsReported,
-                 .lastVersionCode, .keepDiagnosticLog, .signatureAPIEnabled, .signatureAPIURL,
+                 .lastVersionCode, .keepDiagnosticLog, .musicHapticsEnabled, .signatureAPIEnabled, .signatureAPIURL,
                  .localMusicFolderBookmark, .localMusicFolderName, .localMusicMediaLibraryEnabled:
                 return true
             default:

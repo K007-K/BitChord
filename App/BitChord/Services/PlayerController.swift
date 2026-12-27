@@ -2,6 +2,7 @@ import AudioCache
 import AudioDSP
 import BitChordCore
 import Foundation
+import Lyrics
 import Observation
 import Playback
 import PlaybackPolicy
@@ -1312,8 +1313,24 @@ final class PlayerController {
         let pureAudio: Bool
     }
 
+    private struct HapticsOptions: Equatable {
+        let enabled: Bool
+        let allowLookup: Bool
+    }
+
     private func bindSettings() {
         let settings = self.settings
+        if #available(iOS 18.0, *) {
+            trackers.append(ChangeTracker.track({
+                HapticsOptions(enabled: settings.musicHapticsEnabled,
+                               allowLookup: settings.syncedLyrics && settings.lyricsSources.contains(.lrcRed))
+            }) { [weak self] options in
+                self?.engine.musicHaptics.configure(enabled: options.enabled, allowLookup: options.allowLookup) {
+                    title, artist, album, seconds in
+                    await LrcRedProvider().hapticRecording(title: title, artist: artist, album: album, seconds: seconds)
+                }
+            })
+        }
         trackers.append(ChangeTracker.track({ settings.effectiveCrossfadeSeconds }) { [weak self] seconds in
             self?.engine.crossfadeDuration = TimeInterval(seconds)
         })

@@ -178,6 +178,11 @@ public final class AppSettings {
         didSet { write(.hapticFeedbackEnabled, hapticFeedbackEnabled) }
     }
 
+    /// Local opt-out. The system accessibility setting must also allow playback.
+    public var musicHapticsEnabled: Bool = true {
+        didSet { write(.musicHapticsEnabled, musicHapticsEnabled) }
+    }
+
     /// Fade the player during the final ten seconds of a timed sleep countdown.
     public var sleepTimerFadeOut: Bool = true {
         didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
@@ -1307,6 +1312,7 @@ public final class AppSettings {
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
+        musicHapticsEnabled = readBool(.musicHapticsEnabled, default: true)
         hapticFeedbackEnabled = readBool(.hapticFeedbackEnabled, default: true)
         sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
         bluetoothAutoPlay = readBool(.bluetoothAutoPlay, default: false)

@@ -979,6 +979,7 @@ final class AppModel {
         if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
             endPlaybackStartup()
+            if #available(iOS 18.0, *) { player.engine.musicHaptics.refresh() }
             offlineSync.catchUpIfDue()
             spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {

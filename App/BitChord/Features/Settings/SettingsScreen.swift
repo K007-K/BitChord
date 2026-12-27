@@ -437,9 +437,16 @@ struct SettingsScreen: View {
         case .musicHaptics:
             if #available(iOS 18.0, *) {
                 let haptics = player.engine.musicHaptics
-                SettingsRow(symbol: "apple.haptics.and.music.note", title: L10n.tr("music_haptics"),
-                            subtitle: haptics.isActive ? L10n.tr("music_haptics_enabled") : L10n.tr("music_haptics_settings"),
-                            badge: haptics.isActive ? L10n.tr("music_haptics_on") : nil)
+                SettingsToggleRow(symbol: "apple.haptics.and.music.note", title: L10n.tr("music_haptics"),
+                                  subtitle: musicHapticsSubtitle(haptics),
+                                  enabled: haptics.systemEnabled,
+                                  isOn: Binding(get: { haptics.systemEnabled && settings.musicHapticsEnabled },
+                                                set: { enabled in
+                                                    haptics.refresh(reason: "toggle")
+                                                    guard haptics.systemEnabled else { return }
+                                                    settings.musicHapticsEnabled = enabled
+                                                }))
+                    .onAppear { haptics.refresh(reason: "settings") }
                     .accessibilityIdentifier("settings.musicHaptics")
             }
         case .sleepTimerFadeOut:
@@ -852,6 +859,16 @@ struct SettingsScreen: View {
             },
             selected: settings.downloadQuality
         ) { settings.downloadQuality = $0 }
+    }
+
+    @available(iOS 18.0, *)
+    private func musicHapticsSubtitle(_ haptics: MusicHaptics) -> String {
+        guard haptics.systemEnabled else { return L10n.tr("music_haptics_settings") }
+        switch haptics.status {
+        case .unidentified: return L10n.tr("music_haptics_unidentified")
+        case .unavailable: return L10n.tr("music_haptics_unavailable")
+        default: return L10n.tr("music_haptics_enabled")
+        }
     }
 
     private var youtubeAudioCodecSubtitle: String {
