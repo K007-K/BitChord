@@ -190,6 +190,66 @@ public struct Song: Codable, Hashable, Sendable, Identifiable {
     /// The first credited artist. See ``ArtistCredit/primary(of:)``.
     public var primaryArtist: String { ArtistCredit.primary(of: artist) }
 
+    /// Every verified credited artist whose own artist page can be opened, in byline order.
+    ///
+    /// Preserves commas and punctuation inside individual artist names by reading structured
+    /// ``artists`` runs rather than splitting display text. Unlinked credits (`browseId == nil`)
+    /// are excluded so opening an artist never guesses by name, duplicates are folded by both
+    /// `browseId` and normalized name (case/diacritic/space insensitive), and lead ``artistId`` is
+    /// folded in last when missing from ``artists``.
+    public var openableArtists: [ArtistCredit.Reference] {
+        var result: [ArtistCredit.Reference] = []
+        var seenIds = Set<String>()
+        var seenNames = Set<String>()
+
+        func append(name: String, browseId: String?) {
+            guard let rawId = browseId?.trimmingCharacters(in: .whitespacesAndNewlines), !rawId.isEmpty else {
+                return
+            }
+            let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let resolvedName = cleanName.isEmpty ? rawId : cleanName
+            let normalized = ArtistCredit.normalizedName(cleanName)
+            let nameKey = normalized.isEmpty ? rawId : normalized
+            guard !seenIds.contains(rawId), !seenNames.contains(nameKey) else { return }
+            seenIds.insert(rawId)
+            seenNames.insert(nameKey)
+            result.append(ArtistCredit.Reference(name: resolvedName, browseId: rawId))
+        }
+
+        for credit in artists {
+            append(name: credit.name, browseId: credit.browseId)
+        }
+        if let artistId {
+            append(name: artist, browseId: artistId)
+        }
+        return result
+    }
+
+    /// Merges link backfill (`extra`) into this song without discarding richer existing credits.
+    public func mergedLinks(with extra: Song?) -> Song {
+        guard let extra, extra.videoId == videoId else { return self }
+        var copy = self
+        let currentOpenableCount = openableArtists.count
+        let extraOpenableCount = extra.openableArtists.count
+        if (artists.isEmpty && !extra.artists.isEmpty) || extraOpenableCount > currentOpenableCount {
+            copy.artists = extra.artists
+        }
+        if (copy.artistId ?? "").isEmpty, let resolvedArtistId = extra.artistId, !resolvedArtistId.isEmpty {
+            copy.artistId = resolvedArtistId
+        }
+        if copy.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !extra.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            copy.artist = extra.artist
+        }
+        if (copy.albumId ?? "").isEmpty, let resolvedAlbumId = extra.albumId, !resolvedAlbumId.isEmpty {
+            copy.albumId = resolvedAlbumId
+        }
+        if (copy.albumName ?? "").isEmpty, let resolvedAlbumName = extra.albumName, !resolvedAlbumName.isEmpty {
+            copy.albumName = resolvedAlbumName
+        }
+        return copy
+    }
+
     /// Whether a row is the track the player is on, for the now-playing highlight.
     ///
     /// Title and credit, matched exactly, and nothing else. Every id a row could be matched on
@@ -387,6 +447,24 @@ public enum ArtistCredit {
         }
         let first = credit[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces)
         return blankFallback(first, credit)
+    }
+
+    /// Folds an artist name to case-, diacritic-, and spacing-insensitive form so two spellings of
+    /// one artist match across Unicode scripts without erasing non-Latin characters.
+    public static func normalizedName(_ raw: String) -> String {
+        let decomposed = raw.decomposedStringWithCanonicalMapping
+        var filtered = String.UnicodeScalarView()
+        filtered.reserveCapacity(decomposed.unicodeScalars.count)
+        for scalar in decomposed.unicodeScalars {
+            let category = scalar.properties.generalCategory
+            if category != .nonspacingMark && category != .spacingMark && category != .enclosingMark {
+                filtered.append(scalar)
+            }
+        }
+        return String(filtered)
+            .lowercased()
+            .replacing(#/\s+/#, with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func blankFallback(_ value: String, _ original: String) -> String {

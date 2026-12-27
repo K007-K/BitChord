@@ -204,6 +204,7 @@ struct SongActionsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var pickingSleepTimer = false
+    @State private var pickingArtist = false
     @State private var viewingAudioQuality = false
     @State private var viewingSongInfo = false
     @State private var loader = SongActionsLoader()
@@ -232,8 +233,9 @@ struct SongActionsSheet: View {
     /// share a link for.
     private var isOffline: Bool { song.localUri != nil || LocalPlaylistStore.isDeviceSong(song) }
 
-    private var albumId: String? { nonEmpty(song.albumId) ?? nonEmpty(loader.links?.albumId) }
-    private var artistId: String? { nonEmpty(song.artistId) ?? nonEmpty(loader.links?.artistId) }
+    private var effectiveSong: Song { loader.resolvedSong(for: song) }
+    private var albumId: String? { nonEmpty(effectiveSong.albumId) }
+    private var creditedArtists: [ArtistCredit.Reference] { effectiveSong.openableArtists }
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -246,6 +248,22 @@ struct SongActionsSheet: View {
                 if pickingSleepTimer {
                     SleepTimerPicker(accent: ink, divider: dividerInk) {
                         withAnimation(.snappy(duration: 0.24)) { pickingSleepTimer = false }
+                    }
+                    .padding(.vertical, 4)
+                } else if pickingArtist, creditedArtists.count > 1 {
+                    ArtistPickerPanel(
+                        subtitle: nonEmpty(effectiveSong.artist),
+                        artists: creditedArtists,
+                        dividerColor: dividerInk,
+                        onBack: {
+                            withAnimation(.snappy(duration: 0.24)) { pickingArtist = false }
+                        }
+                    ) { artist, portraitURL in
+                        guard let id = artist.browseId else { return }
+                        openPage(.artist(
+                            browseId: id,
+                            seed: SongMenuActions.artistSeed(for: artist, portraitURL: portraitURL)
+                        ))
                     }
                     .padding(.vertical, 4)
                 } else if viewingAudioQuality, let specs = resolvedAudioSpecs {
@@ -283,6 +301,7 @@ struct SongActionsSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .task(id: song.videoId) {
+            pickingArtist = false
             await store.loadSongMenu(song.videoId)
         }
         .task(id: song.videoId) {
@@ -395,34 +414,29 @@ struct SongActionsSheet: View {
             FrostedMenuRow(
                 symbol: AppSymbol.album,
                 label: L10n.openAlbum,
-                subtitle: nonEmpty(song.albumName),
+                subtitle: nonEmpty(effectiveSong.albumName),
                 identifier: "songActions.openAlbum"
             ) {
                 openPage(.album(
                     browseId: albumId,
-                    seed: BrowseItem(browseId: albumId, title: song.albumName ?? song.title,
-                                     subtitle: song.artist, thumbnailUrl: song.thumbnailUrl, type: .album)
+                    seed: BrowseItem(browseId: albumId, title: effectiveSong.albumName ?? effectiveSong.title,
+                                     subtitle: effectiveSong.artist, thumbnailUrl: effectiveSong.thumbnailUrl, type: .album)
                 ))
             }
         } else if loader.resolvingLinks {
             FrostedMenuLoadingRow(symbol: AppSymbol.album, label: L10n.openAlbum)
         }
-        if let artistId {
-            FrostedMenuRow(
-                symbol: AppSymbol.artist,
-                label: L10n.openArtist,
-                subtitle: nonEmpty(song.artist),
-                identifier: "songActions.openArtist"
-            ) {
-                openPage(.artist(
-                    browseId: artistId,
-                    seed: BrowseItem(browseId: artistId, title: song.artist, subtitle: L10n.artist,
-                                     thumbnailUrl: nil, type: .artist)
-                ))
+        SongOpenArtistMenuRow(
+            song: effectiveSong,
+            creditedArtists: creditedArtists,
+            resolvingLinks: loader.resolvingLinks,
+            onOpenSingle: { id, artist in
+                openPage(.artist(browseId: id, seed: SongMenuActions.artistSeed(for: artist)))
+            },
+            onOpenChooser: {
+                withAnimation(.snappy(duration: 0.24)) { pickingArtist = true }
             }
-        } else if loader.resolvingLinks {
-            FrostedMenuLoadingRow(symbol: AppSymbol.artist, label: L10n.openArtist)
-        }
+        )
         FrostedMenuRow(
             symbol: "info.circle",
             label: "Song Info & Credits",
@@ -605,8 +619,15 @@ final class SongActionsLoader {
         }
     }
 
+    func resolvedSong(for song: Song) -> Song {
+        song.mergedLinks(with: links)
+    }
+
     func resolveLinksIfNeeded(for song: Song, fromPlayer: Bool, isOffline: Bool, repository: YTMusicRepository) async {
-        guard fromPlayer, !isOffline, song.albumId == nil || song.artistId == nil else { return }
+        let needsAlbum = song.albumId == nil
+        let needsArtist = song.artistId == nil
+        let needsCredits = song.artists.isEmpty
+        guard !isOffline, needsCredits || (fromPlayer && (needsAlbum || needsArtist)) || needsAlbum || needsArtist else { return }
         resolvingLinks = true
         defer { resolvingLinks = false }
         do {
@@ -695,6 +716,16 @@ enum SongMenuActions {
         Haptics.shared.play(status == .dislike ? .toggleOff : .toggleOn)
         let next = player.toggleDislike(song)
         Task { await store.ratingChanged(song.videoId, from: status, to: next) }
+    }
+
+    static func artistSeed(for artist: ArtistCredit.Reference, portraitURL: String? = nil) -> BrowseItem {
+        BrowseItem(
+            browseId: artist.browseId ?? "",
+            title: artist.name,
+            subtitle: L10n.artist,
+            thumbnailUrl: portraitURL,
+            type: .artist
+        )
     }
 
     static func copyLog(song: Song, player: PlayerController) {
