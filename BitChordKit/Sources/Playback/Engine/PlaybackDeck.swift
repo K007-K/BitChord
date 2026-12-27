@@ -192,7 +192,13 @@ final class PlaybackDeck: TransitionDeck {
     private(set) var wantsToPlay = false
     /// Off for sleep after this track and while a planned fade owns the next start.
     var advancesAutomatically = true { didSet { updateActionAtItemEnd() } }
-    private var pendingSeek: TimeInterval?
+    /// AVFoundation can finish an interrupted seek after a newer one on the same item.
+    /// Even two seeks to the same time must have independent identities.
+    private final class PendingSeek: Sendable {
+        let target: TimeInterval
+        init(_ target: TimeInterval) { self.target = target }
+    }
+    private var pendingSeek: PendingSeek?
     /// Preroll state for a deck armed to start a crossfade: requested, running, done.
     private var wantsPreroll = false
     private var prerolling = false
@@ -252,16 +258,16 @@ final class PlaybackDeck: TransitionDeck {
     }
 
     /// Calls `handler` every `interval` seconds of playback (and on start/stop/seek).
-    func observePeriodically(every interval: TimeInterval, handler: @escaping @MainActor (PlaybackDeck) -> Void) {
+    func observePeriodically(every interval: TimeInterval, handler: @escaping @MainActor (PlaybackDeck, CMTime) -> Void) {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: interval, preferredTimescale: 1_000),
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.holdIfRunningOut()
-                handler(self)
+                handler(self, time)
             }
         }
     }
@@ -278,9 +284,10 @@ final class PlaybackDeck: TransitionDeck {
         forgetBuffering()
         watch(entry)
         if time > 0 {
-            pendingSeek = time
+            let seek = PendingSeek(time)
+            pendingSeek = seek
             entry.playerItem.seek(to: CMTime(seconds: time, preferredTimescale: 1_000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.seekFinished(entry) } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { _ = self?.seekFinished(entry, seek) } }
             }
         }
         player.insert(entry.playerItem, after: nil)
@@ -583,7 +590,8 @@ final class PlaybackDeck: TransitionDeck {
         guard let entry = current else { return }
         entry.pendingGaplessCheck = false
         hasEnded = false
-        pendingSeek = time
+        let seek = PendingSeek(time)
+        pendingSeek = seek
         forgetBuffering()
         if isHeldForBytes {
             stopHolding()
@@ -592,25 +600,26 @@ final class PlaybackDeck: TransitionDeck {
         player.seek(to: CMTime(seconds: max(time, 0), preferredTimescale: 1_000), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self?.seekFinished(entry)
-                    completion?(finished)
+                    let current = self?.seekFinished(entry, seek) == true
+                    completion?(current && finished)
                 }
             }
         }
     }
 
-    private func seekFinished(_ entry: DeckEntry) {
-        guard current === entry else { return }
+    private func seekFinished(_ entry: DeckEntry, _ seek: PendingSeek) -> Bool {
+        guard current === entry, pendingSeek === seek else { return false }
         pendingSeek = nil
         // If a seek hit EOF / `forwardPlaybackEndTime` and `AVQueuePlayer` already moved on to the
         // queued item before `currentItemChanged()` runs, do not preroll/start this finished entry.
-        guard player.currentItem === entry.playerItem else { return }
+        guard player.currentItem === entry.playerItem else { return false }
         attemptPreroll()
         startIfBuffered()
         resumeIfBytesArrived()
         if wantsToPlay, !isHeldForBytes, failure == nil, player.timeControlStatus == .paused {
             startPlayer()
         }
+        return true
     }
 
     // MARK: - Bytes still arriving
@@ -702,13 +711,17 @@ final class PlaybackDeck: TransitionDeck {
         }.max() ?? 0
     }
 
-    var position: TimeInterval {
+    var position: TimeInterval { position(at: nil) }
+
+    /// The periodic observer already sampled the clock. Asking again during a skip can wait
+    /// for the media pipeline on the main thread. Keep the same queue and seek guards for both.
+    func position(at tick: CMTime?) -> TimeInterval {
         guard let entry = current else { return 0 }
         // `AVQueuePlayer` advances `player.currentItem` before async KVO runs `currentItemChanged()`;
         // read the outgoing entry's own clock instead of leaking the queued item's `0.0s` back onto it.
         guard player.currentItem === entry.playerItem else { return entry.itemPosition }
-        if let pendingSeek { return pendingSeek }
-        let time = player.currentTime()
+        if let pendingSeek { return pendingSeek.target }
+        let time = tick ?? player.currentTime()
         return time.isNumeric && time.seconds.isFinite ? max(time.seconds, 0) : 0
     }
 

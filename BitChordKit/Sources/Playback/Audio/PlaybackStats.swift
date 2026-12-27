@@ -72,10 +72,11 @@ enum PlaybackStatsSampler {
     @MainActor
     static func sample(itemID: String, playerItem: AVPlayerItem, declared: StreamFormat?) async -> PlaybackStats {
         var stats = PlaybackStats(itemID: itemID, declared: declared)
+        guard !Task.isCancelled else { return stats }
         // An HLS asset has no asset-level tracks; its variant's track shows up on the player item.
         let assetTrack = try? await playerItem.asset.loadTracks(withMediaType: .audio).first
-        let itemTrack = playerItem.tracks.lazy.compactMap(\.assetTrack).first { $0.mediaType == .audio }
-        if let track = assetTrack ?? itemTrack {
+        guard !Task.isCancelled else { return stats }
+        if let track = assetTrack ?? playerItem.tracks.lazy.compactMap(\.assetTrack).first(where: { $0.mediaType == .audio }) {
             if let descriptions = try? await track.load(.formatDescriptions),
                let description = descriptions.first,
                let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee {
@@ -88,6 +89,9 @@ enum PlaybackStatsSampler {
                 stats.estimatedBitrateKbps = Int((Double(rate) / 1_000).rounded())
             }
         }
+        // accessLog() synchronizes with the media queue. A skip may have retired this item
+        // during either load, and itemReady will sample again if it is still opening.
+        guard !Task.isCancelled, playerItem.status == .readyToPlay else { return stats }
         if let event = playerItem.accessLog()?.events.last {
             if event.indicatedBitrate > 0 { stats.indicatedBitrateKbps = Int((event.indicatedBitrate / 1_000).rounded()) }
             if event.observedBitrate > 0 { stats.observedBitrateKbps = Int((event.observedBitrate / 1_000).rounded()) }

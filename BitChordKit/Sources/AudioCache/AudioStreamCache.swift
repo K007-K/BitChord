@@ -268,6 +268,13 @@ public final class AudioStreamCache: Sendable {
         return await loader.store.recordingCode(of: loader.key)
     }
 
+    /// Only for a discarded, privately opened asset. Its precise-timing copy shares this loader.
+    /// Other assets reading the same cache key keep their own subscriptions.
+    package static func abandonAsset(_ asset: AVURLAsset) {
+        resourceLoader(of: asset)?.invalidate()
+        asset.cancelLoading()
+    }
+
     private static func resourceLoader(of asset: AVAsset) -> AudioCacheResourceLoader? {
         objc_getAssociatedObject(asset, &AudioStreamCache.loaderAssociation) as? AudioCacheResourceLoader
     }

@@ -20,6 +20,7 @@ extension AudioPlayerEngine {
         loadTask?.cancel()
         preloadTask?.cancel()
         active.clear()
+        openingSeekTarget = nil
         position = start
         isLoadingItem = true
         // Timed only when it is meant to play (a paused restore would time the listener), and a
@@ -49,11 +50,21 @@ extension AudioPlayerEngine {
                 guard generation == self.loadGeneration, deck === self.active else { return }
                 let opened = TrackLog.ms(since: opening)
                 var at = start
-                if self.skipSilence, start <= 0.05, let lead = await self.leadingSkipTarget(for: item.id) {
+                if self.openingSeekTarget == nil, self.skipSilence, start <= 0.05, let lead = await self.leadingSkipTarget(for: item.id) {
                     at = lead
                 }
-                PlaybackLog.debug("\(item.id) opened in \(opened)ms (source and tracks); starting at \(at)s", about: item.trackID)
                 guard generation == self.loadGeneration, deck === self.active else { return }
+                // A seek can arrive during either await. Consume it only for this open and
+                // reuse the resolved asset if a mid-track start needs precise timing.
+                if let target = self.openingSeekTarget {
+                    self.openingSeekTarget = nil
+                    if target > 0, !entry.isPreciselyTimed {
+                        self.openItem(item, at: target, reason: nil)
+                        return
+                    }
+                    at = target
+                }
+                PlaybackLog.debug("\(item.id) opened in \(opened)ms (source and tracks); starting at \(at)s", about: item.trackID)
                 deck.rate = self.rate
                 deck.volume = 1
                 #if os(iOS)
@@ -63,9 +74,8 @@ extension AudioPlayerEngine {
                 #endif
                 if self.playWhenReady { deck.play() } else { deck.pause() }
                 deck.setCurrent(entry, at: at)
-                self.position = at
                 self.isLoadingItem = false
-                self.entryBecameCurrent(entry)
+                self.entryBecameCurrent(entry, startingAt: at)
             } catch is CancellationError {
                 return
             } catch {
@@ -81,21 +91,27 @@ extension AudioPlayerEngine {
     /// the DSP chain call for one (see ``desiredSignalPath(for:on:)``).
     /// `preciselyTimed` for an entry that will be sought mid-song straight away.
     func makeEntry(for item: PlayableItem, on deck: PlaybackDeck, source: PlayableItem.Source? = nil,
-                   joined: AudioOpenFlight? = nil, preciselyTimed: Bool = false) async throws -> DeckEntry {
-        let opened = try await openAudio(for: item, source: source, joined: joined)
+                   joined: AudioOpenFlight? = nil, preciselyTimed: Bool = false, isUpgrade: Bool = false) async throws -> DeckEntry {
+        // An optional upgrade owns a fresh asset. Never abandon a preload that another deck joined.
+        let opened = try await openAudio(for: item, source: isUpgrade ? item.source : source, joined: joined)
         try Task.checkCancellation()
         // An HLS asset has no asset-level tracks (they live on the player item's variants), so an
         // empty list only means "no audio" for a non-playlist asset.
         var asset = opened.asset
+        if isUpgrade { upgradeAsset = asset }
         var track = try await asset.loadTracks(withMediaType: .audio).first
+        try Task.checkCancellation()
         guard track != nil || asset.isStreamingPlaylist else { throw PlaybackSourceError.noAudioTrack }
         var isPrecise = asset.isStreamingPlaylist
         if !isPrecise { isPrecise = (try? await asset.load(.providesPreciseDurationAndTiming)) == true }
         if preciselyTimed, !isPrecise {
+            try Task.checkCancellation()
             asset = AudioStreamCache.preciselyTimed(asset)
+            if isUpgrade { upgradeAsset = asset }
             track = try await asset.loadTracks(withMediaType: .audio).first
             isPrecise = true
         }
+        try Task.checkCancellation()
         let format = if let track { await AudioTrackFormat.load(track) } else { AudioTrackFormat() }
         try Task.checkCancellation()
         let playerItem = AVPlayerItem(asset: asset)
@@ -233,6 +249,7 @@ extension AudioPlayerEngine {
         duration = item.duration ?? 0
         hasEnded = false
         lastError = nil
+        statsTask?.cancel()
         stats = nil
         signalPath = nil
         // A resolved clip never carries over to the next item: a stale clip under a changed
@@ -268,10 +285,12 @@ extension AudioPlayerEngine {
     }
 
     /// The part of becoming current that needs the loaded entry.
-    func entryBecameCurrent(_ entry: DeckEntry) {
+    func entryBecameCurrent(_ entry: DeckEntry, startingAt start: TimeInterval? = nil) {
         guard entry.item.id == currentItem?.id else { return }
         if let length = entry.duration { duration = length }
-        position = active.position
+        // A fresh start already has a position. Reading currentTime() during a queue advance
+        // can block the main actor on AVFoundation. Live handoffs still need the deck clock.
+        position = start ?? active.position
         signalPath = entry.signalPath
         publishPipelineFacts(for: entry)
         #if os(iOS)
@@ -509,9 +528,9 @@ extension AudioPlayerEngine {
         return true
     }
 
-    func positionTick(_ deck: PlaybackDeck) {
+    func positionTick(_ deck: PlaybackDeck, at time: CMTime) {
         guard deck === active, let entry = deck.current, entry.item.id == currentItem?.id else { return }
-        position = deck.position
+        position = deck.position(at: time)
         if recoverSilentAdvance(entry, on: deck) { return }
         logClockStarted(on: deck)
         if let length = entry.duration, abs(length - duration) > 0.01 {
@@ -528,10 +547,11 @@ extension AudioPlayerEngine {
 extension AudioPlayerEngine {
     /// The player's clock and what stands between it and the listener, at a start or after a seek.
     /// Then, once the clock moves, how long the player said it was playing before it did.
-    func logClock(_ moment: String, on deck: PlaybackDeck) {
+    func logClock(_ moment: String, on deck: PlaybackDeck, at sample: TimeInterval) {
         guard let entry = deck.current else { return }
+        // Reuse the caller's position. Even a diagnostic currentTime() can stall a queue advance.
         let timebase = entry.playerItem.timebase.map { String(format: "%.3f", CMTimebaseGetTime($0).seconds) } ?? "none"
-        var line = "clock at \(moment): player \(String(format: "%.3f", deck.player.currentTime().seconds))s, timebase \(timebase)s"
+        var line = "clock at \(moment): position \(String(format: "%.3f", sample))s, timebase \(timebase)s"
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         let route = session.currentRoute.outputs.map(\.portType.rawValue).joined(separator: "+")
@@ -545,14 +565,14 @@ extension AudioPlayerEngine {
             let precise = (try? await asset.load(.providesPreciseDurationAndTiming)).map { $0 ? "on" : "off" } ?? "unknown"
             PlaybackLog.info(reading + ", precise timing \(precise)", about: track)
         }
-        clockWatch = deck.isPlaying ? (entry: entry, from: deck.position, since: ContinuousClock.now, after: moment) : nil
+        clockWatch = deck.isPlaying ? (entry: entry, from: sample, since: ContinuousClock.now, after: moment) : nil
     }
 
     func logClockStarted(on deck: PlaybackDeck) {
-        guard let watch = clockWatch, deck.position != watch.from else { return }
+        guard let watch = clockWatch, position != watch.from else { return }
         clockWatch = nil
         guard watch.entry === deck.current else { return }
-        let waited = TrackLog.ms(since: watch.since) - Int64(((deck.position - watch.from) * 1_000).rounded())
+        let waited = TrackLog.ms(since: watch.since) - Int64(((position - watch.from) * 1_000).rounded())
         PlaybackLog.info("clock started \(max(waited, 0))ms after the player said it was playing, at \(watch.after)", about: watch.entry.item.trackID)
     }
 }

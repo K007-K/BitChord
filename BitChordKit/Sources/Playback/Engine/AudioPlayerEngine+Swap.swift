@@ -1,3 +1,4 @@
+import AudioCache
 import AVFoundation
 import BitChordCore
 
@@ -80,12 +81,15 @@ extension AudioPlayerEngine {
 
     private func finishSwap(_ landed: Bool) {
         let completion = upgradeCompletion
+        let candidate = upgradeAsset
+        upgradeAsset = nil
         upgradeCompletion = nil
         swapTask = nil
         if !landed {
             standby.player.automaticallyWaitsToMinimizeStalling = true
             standby.retire(rate: rate)
             active.volume = 1
+            if let candidate { AudioStreamCache.abandonAsset(candidate) }
         }
         completion?(landed)
     }
@@ -131,8 +135,7 @@ extension AudioPlayerEngine {
         let entry: DeckEntry
         do {
             // An upgrade slot can be reused for a different stream on a later attempt.
-            let source = upgradeCompletion == nil ? nil : item.source
-            entry = try await makeEntry(for: item, on: deck, source: source, preciselyTimed: true)
+            entry = try await makeEntry(for: item, on: deck, preciselyTimed: true, isUpgrade: upgradeCompletion != nil)
         } catch {
             if !Task.isCancelled {
                 PlaybackLog.warning("standby open failed for \(item.id) (code \((error as NSError).code))", about: item.trackID)
@@ -240,10 +243,11 @@ extension AudioPlayerEngine {
         deck.player.automaticallyWaitsToMinimizeStalling = true
         // Where the copy stands against the playing one as the fade begins: the swap's position,
         // pinned by the tests and the first thing to read in the log when a swap is heard to repeat.
-        let skew = deck.position - session.position
+        let incomingPosition = deck.position
+        let skew = incomingPosition - session.position
         PlaybackLog.info("swap crossover: the copy is \(Int((abs(skew) * 1_000).rounded()))ms \(skew < 0 ? "behind" : "ahead of") the playing one, "
             + (inStep ? "started in step by the host clock" : "started by the measured latency"), about: entry.item.trackID)
-        logClock("the swap's crossover", on: deck)
+        logClock("the swap's crossover", on: deck, at: incomingPosition)
         let steps = 8
         for step in 1...steps {
             let progress = Double(step) / Double(steps)

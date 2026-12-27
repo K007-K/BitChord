@@ -278,6 +278,8 @@ public final class AudioPlayerEngine {
     @ObservationIgnored var canResumeOnBluetooth = false
 
     @ObservationIgnored public internal(set) var isLoadingItem = false
+    /// A scrub before the active deck has an item. Each new open resets this, including skips.
+    @ObservationIgnored var openingSeekTarget: TimeInterval?
     /// The item opened last and when it was asked for, until its first audio is logged: the one
     /// figure a slow start or a swap's silence is measured by.
     @ObservationIgnored var awaitingFirstAudio: (itemID: String, since: ContinuousClock.Instant)?
@@ -296,6 +298,8 @@ public final class AudioPlayerEngine {
     @ObservationIgnored var swapGeneration = 0
     /// Only an optional upgrade waits for a verdict. Explicit switches can still cut over.
     @ObservationIgnored var upgradeCompletion: ((Bool) -> Void)?
+    /// The optional upgrade's private asset, including while it is still loading tracks.
+    @ObservationIgnored var upgradeAsset: AVURLAsset?
     /// How the last swap's crossover began: how far the better copy was from the playing one, in
     /// the track's seconds (positive is ahead, a span skipped; negative behind, a span heard twice),
     /// and whether it was started in step by the host clock. Nil until the latest swap has crossed over
@@ -381,8 +385,8 @@ public final class AudioPlayerEngine {
     func wire(_ deck: PlaybackDeck) {
         deck.player.isMuted = isMuted
         deck.onEvent = { [weak self] deck, event in self?.handle(event, from: deck) }
-        deck.observePeriodically(every: configuration.positionUpdateInterval) { [weak self] deck in
-            self?.positionTick(deck)
+        deck.observePeriodically(every: configuration.positionUpdateInterval) { [weak self] deck, time in
+            self?.positionTick(deck, at: time)
         }
     }
 
@@ -483,7 +487,7 @@ public final class AudioPlayerEngine {
                 active.pause()
             }
             itemBecameCurrent(entry.item, reason: .requested)
-            entryBecameCurrent(entry)
+            entryBecameCurrent(entry, startingAt: 0)
             return
         }
         openItem(item, at: start, reason: .requested)
@@ -523,12 +527,20 @@ public final class AudioPlayerEngine {
         guard currentItem != nil else { return }
         if upgradeCompletion != nil { cancelSwap() }
         crossfade.onSeek()
+        // A seek changes the timebase. Its jump isn't elapsed playback on the previous clock.
+        clockWatch = nil
         endLiveSkip()
         shortEnd = nil
         let upper = duration > 0 ? duration : max(time, 0)
         let target = min(max(time, 0), upper)
         position = target
         hasEnded = false
+        if isLoadingItem, active.current == nil {
+            openingSeekTarget = target
+            publishNowPlaying()
+            checkpoint()
+            return
+        }
         // Sought mid-song as it was opened, this entry's clock would be off from the sound for the
         // rest of the track. Opened afresh it walks its frames first: a silent wait, once per item.
         if target > 0, let item = currentItem, let entry = active.current, entry.item.id == item.id, !entry.isPreciselyTimed {
@@ -542,14 +554,14 @@ public final class AudioPlayerEngine {
         let seeking = ContinuousClock.now
         let soughtEntry = active.current
         let itemID = currentItem?.id
-        active.seek(to: target) { [weak self] _ in
-            guard let self, let soughtEntry,
+        active.seek(to: target) { [weak self] finished in
+            guard finished, let self, let soughtEntry,
                   self.active.current === soughtEntry,
                   self.currentItem?.id == itemID,
                   self.active.player.currentItem === soughtEntry.playerItem else { return }
             self.position = self.active.position
             self.publishNowPlaying()
-            self.logClock("a seek to \(String(format: "%.3f", target))s, \(TrackLog.ms(since: seeking))ms after it was asked for", on: self.active)
+            self.logClock("a seek to \(String(format: "%.3f", target))s, \(TrackLog.ms(since: seeking))ms after it was asked for", on: self.active, at: self.position)
         }
         publishNowPlaying()
         checkpoint()
@@ -788,7 +800,7 @@ public final class AudioPlayerEngine {
         if playing, let item = currentItem, let opened = awaitingFirstAudio, opened.itemID == item.id {
             PlaybackLog.info("first audio for \(item.id) \(TrackLog.ms(since: opened.since))ms after it was asked for", about: item.trackID)
             awaitingFirstAudio = nil
-            logClock("first audio", on: active)
+            logClock("first audio", on: active, at: position)
         }
         if playing != isPlaying {
             isPlaying = playing
