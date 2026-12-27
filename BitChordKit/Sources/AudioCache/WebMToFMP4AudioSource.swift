@@ -91,7 +91,10 @@ public final class WebMToFMP4AudioSource: AudioRangeDataSource, @unchecked Senda
                             try Task.checkCancellation()
                             guard let slotIndex = plan.slotIndex(containing: cursor) else { break }
                             let slot = plan.slots[slotIndex]
-                            let fragment = try await coordinator.fragment(at: slotIndex, plan: plan)
+                            // A new read (including a seek) gets its first cluster independently.
+                            let first = cursor == max(headerCount, clamped.lowerBound)
+                            let readEnd = first ? slot.mp4Offset + slot.mp4Length : clamped.upperBound
+                            let fragment = try await coordinator.fragment(at: slotIndex, plan: plan, through: readEnd)
                             try Task.checkCancellation()
                             let localStart = Int(cursor - slot.mp4Offset)
                             let end = min(clamped.upperBound, slot.mp4Offset + slot.mp4Length)
@@ -231,7 +234,7 @@ extension WebMToFMP4AudioSource {
             }
         }
 
-        func fragment(at index: Int, plan: OpusFMP4Plan) async throws -> Data {
+        func fragment(at index: Int, plan: OpusFMP4Plan, through end: Int64) async throws -> Data {
             if let cached = fragmentCache[index] {
                 touchFragment(index)
                 return cached
@@ -240,7 +243,7 @@ extension WebMToFMP4AudioSource {
                 return try await running.value
             }
             let slot = plan.slots[index]
-            let task = Task { try await self.buildFragment(slot: slot, plan: plan) }
+            let task = Task { try await self.buildFragment(slot: slot, plan: plan, through: end) }
             fragmentTasks[index] = task
             do {
                 let data = try await task.value
@@ -304,8 +307,39 @@ extension WebMToFMP4AudioSource {
             return .passthrough(info)
         }
 
-        private func buildFragment(slot: OpusFMP4Plan.Slot, plan: OpusFMP4Plan) async throws -> Data {
-            let raw = try await readWebMRange(slot.webmRange)
+        // A long AVFoundation read can visit every fragment before it opens the track.
+        // Share one bounded HTTP range across adjacent clusters without changing the MP4
+        // layout. Keep the first fragment independent so the decoder gets it immediately.
+        private var window: (range: Range<Int64>, bytes: Data)?
+
+        private func cluster(_ slot: OpusFMP4Plan.Slot, plan: OpusFMP4Plan, through end: Int64) async throws -> Data {
+            let range = slot.webmRange
+            if let window, range.lowerBound >= window.range.lowerBound, range.upperBound <= window.range.upperBound {
+                if range.upperBound == window.range.upperBound { self.window = nil }
+                let start = Int(range.lowerBound - window.range.lowerBound)
+                return window.bytes.subdata(in: start..<(start + range.count))
+            }
+            guard end > slot.mp4Offset + slot.mp4Length, let http = upstream as? HTTPAudioSource else {
+                return try await readWebMRange(range)
+            }
+            let limit = min(HTTPAudioSource.defaultChunkBytes, http.requestRangeBytes)
+            var upper = range.upperBound
+            for next in plan.slots.dropFirst(Int(slot.sequenceNumber)) {
+                guard next.mp4Offset < end, next.webmRange.upperBound - range.lowerBound <= limit else { break }
+                upper = next.webmRange.upperBound
+            }
+            guard upper > range.upperBound else { return try await readWebMRange(range) }
+            let batch = range.lowerBound..<upper
+            let data = try await readWebMRange(batch)
+            guard data.count == batch.count else {
+                throw AudioCacheError.badResponse("Incomplete WebM cluster range")
+            }
+            window = (batch, data)
+            return Data(data.prefix(range.count))
+        }
+
+        private func buildFragment(slot: OpusFMP4Plan.Slot, plan: OpusFMP4Plan, through end: Int64) async throws -> Data {
+            let raw = try await cluster(slot, plan: plan, through: end)
             let frames = try WebMParser.parseClusterFrames(
                 raw,
                 opusTrackNumber: plan.opusTrackNumber,

@@ -112,6 +112,7 @@ public actor AppleArtistPhotos {
     /// Top Picks and artist headers use different artwork from the same verified artist page.
     func lookup<Output: Sendable>(
         artistName: String, matchKey: String, titleKeys: Set<String>,
+        forArtistHeader: Bool = false,
         extract: @Sendable (String) throws -> Output?
     ) async throws -> Output? {
         guard let url = CanvasURL.make("https://itunes.apple.com/search", [
@@ -128,27 +129,27 @@ public actor AppleArtistPhotos {
             throw URLError(.badServerResponse)
         }
 
-        var checked = 0
-        var lastFailure: Error?
-        for row in results {
-            try Task.checkCancellation()
+        let candidates = results.compactMap { row -> (id: Int64, page: URL)? in
             guard let obj = row.object,
                   let foundName = obj["artistName"]?.string,
                   AppleArtistCatalogue.matchKey(foundName) == matchKey,
                   let link = obj["artistLinkUrl"]?.string,
-                  link.hasPrefix("https://music.apple.com/")
-            else {
-                continue
-            }
-            let artistId: Int64?
-            if let num = obj["artistId"]?.double {
-                artistId = Int64(exactly: num)
-            } else if let str = obj["artistId"]?.string {
-                artistId = Int64(str)
-            } else {
-                artistId = nil
-            }
-            guard let id = artistId, id > 0 else { continue }
+                  link.hasPrefix("https://music.apple.com/"),
+                  let page = URL(string: String(link.prefix { $0 != "?" })),
+                  let id = Self.artistID(obj["artistId"]), id > 0 else { return nil }
+            return (id, page)
+        }
+
+        // A single generic song title can match several namesakes. Count distinct
+        // titles once per artist, then fetch only the winning header, regardless of
+        // search order. Top Picks keeps its original first-match lookup.
+        let ambiguous = forArtistHeader && Set(candidates.map { $0.id }).count > 1
+        if ambiguous && titleKeys.count < 2 { return nil }
+        var matches: [Int64: (page: URL, count: Int)] = [:]
+        var checked = 0
+        var lastFailure: Error?
+        for (id, page) in candidates {
+            try Task.checkCancellation()
             do {
                 let catalogueURL = CanvasURL.make(lookupBase, [
                     ("id", String(id)), ("entity", "song"), ("limit", "200"),
@@ -157,11 +158,14 @@ public actor AppleArtistPhotos {
                       let rows = CanvasJSON.parse(catalogue)?.object?["results"]?.array else {
                     throw URLError(.badServerResponse)
                 }
-                guard sharesTitles(rows, keys: titleKeys) else { continue }
+                let count = Self.catalogueScore(rows, keys: titleKeys, artistID: forArtistHeader ? id : nil)
+                if ambiguous {
+                    if count >= 2 { matches[id] = (page, count) }
+                    continue
+                }
+                guard count > 0 else { continue }
                 checked += 1
-                let cleanPage = link.split(separator: "?", maxSplits: 1).first.map(String.init) ?? link
-                guard let url = URL(string: cleanPage),
-                      let html = await http.get(url, headers: ["User-Agent": CanvasHTTP.userAgent]) else {
+                guard let html = await http.get(page, headers: ["User-Agent": CanvasHTTP.userAgent]) else {
                     throw URLError(.badServerResponse)
                 }
                 try Task.checkCancellation()
@@ -170,29 +174,44 @@ public actor AppleArtistPhotos {
                 try Task.checkCancellation()
                 // Another same-name candidate can still succeed. Never persist a partial search as a miss.
                 artistPhotoLog.debug("Artist candidate failed: \(error.localizedDescription, privacy: .public)")
+                // A partial ranking could select the wrong artist. Let the header retry later.
+                if ambiguous { throw error }
                 lastFailure = error
             }
             if checked >= Self.matchesTried { break }
         }
         if let lastFailure { throw lastFailure }
+        guard let best = matches.values.max(by: { $0.count < $1.count }),
+              matches.values.filter({ $0.count == best.count }).count == 1 else { return nil }
+        try Task.checkCancellation()
+        guard let html = await http.get(best.page, headers: ["User-Agent": CanvasHTTP.userAgent]) else {
+            throw URLError(.badServerResponse)
+        }
+        try Task.checkCancellation()
+        return try extract(html)
+    }
+
+    private static func artistID(_ value: CanvasJSON?) -> Int64? {
+        if let number = value?.double { return Int64(exactly: number) }
+        if let string = value?.string { return Int64(string) }
         return nil
     }
 
-    private func sharesTitles(_ rows: [CanvasJSON], keys: Set<String>) -> Bool {
+    /// The lookup can include tracks credited to other artists. For a header, only
+    /// the candidate's own titles count. Top Picks only needs its first title hit.
+    private static func catalogueScore(_ rows: [CanvasJSON], keys: Set<String>, artistID: Int64?) -> Int {
+        var shared: Set<String> = []
         for item in rows {
             guard let obj = item.object else { continue }
-            if let track = obj["trackName"]?.string,
-               let key = AppleArtistCatalogue.titleKey(track),
-               keys.contains(key) {
-                return true
-            }
-            if let collection = obj["collectionName"]?.string,
-               let key = AppleArtistCatalogue.titleKey(collection),
-               keys.contains(key) {
-                return true
+            if let artistID, Self.artistID(obj["artistId"]) != artistID { continue }
+            for field in ["trackName", "collectionName"] {
+                guard let title = obj[field]?.string, let key = AppleArtistCatalogue.titleKey(title),
+                      keys.contains(key) else { continue }
+                if artistID == nil { return 1 }
+                shared.insert(key)
             }
         }
-        return false
+        return shared.count
     }
 
     private static func ogImage(in html: String) -> String? {
@@ -208,7 +227,7 @@ public actor AppleArtistPhotos {
         return Self.isArtistPhoto(found) ? found : nil
     }
 
-    private static func isArtistPhoto(_ url: String) -> Bool {
+    static func isArtistPhoto(_ url: String) -> Bool {
         guard let afterThumb = url.components(separatedBy: "mzstatic.com/image/thumb/").dropFirst().first else {
             return false
         }

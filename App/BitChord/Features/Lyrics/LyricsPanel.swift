@@ -190,6 +190,12 @@ struct LyricClockFeed: View {
             guard let player else { return (0, false) }
             return (LyricsOffset.adjustedPosition(positionMs: Int(player.position * 1_000), offsetMs: offset), player.isPlaying)
         }
+        clock.framePosition = { [weak player] in
+            guard let player else { return nil }
+            let mediaMs = Int(player.engine.presentationPosition * 1_000)
+            let audibleMs = max(0, mediaMs - (player.karaoke?.delayMs ?? 0))
+            return LyricsOffset.adjustedPosition(positionMs: audibleMs, offsetMs: offset)
+        }
         clock.rateSource = { [weak player] in player?.speed ?? 1 }
     }
 }

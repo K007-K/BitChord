@@ -420,6 +420,8 @@ final class AppModel {
     @ObservationIgnored private var outputRouteTask: Task<Void, Never>?
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
     @ObservationIgnored private var hasActiveWidgetSession = false
+    @ObservationIgnored private var playbackStartupTask: UIBackgroundTaskIdentifier = .invalid
+    @ObservationIgnored private var playbackStartupObserver: ChangeTracker?
     @ObservationIgnored private var sceneDisconnectObserver: NSObjectProtocol?
     @ObservationIgnored private var appTerminateObserver: NSObjectProtocol?
 
@@ -947,10 +949,36 @@ final class AppModel {
         }
     }
 
+    // The audio background mode only helps once playback has started. On lock, give
+    // an outstanding play request time to finish resolving and buffering. This task
+    // never starts playback or restores intent, even if it expires before first audio.
+    private func protectPlaybackStartup() {
+        guard playbackStartupTask == .invalid, engine.playWhenReady, engine.isBuffering,
+              !engine.isPlaying, let id = engine.currentItem?.id else { return }
+        playbackStartupTask = UIApplication.shared.beginBackgroundTask(withName: "playback-startup") { [weak self] in
+            self?.endPlaybackStartup()
+        }
+        guard playbackStartupTask != .invalid else { return }
+        playbackStartupObserver = ChangeTracker.track({ [engine] in
+            engine.currentItem?.id == id && engine.playWhenReady && engine.isBuffering && !engine.isPlaying
+        }, initial: false) { [weak self] pending in
+            if !pending { self?.endPlaybackStartup() }
+        }
+    }
+
+    private func endPlaybackStartup() {
+        guard playbackStartupTask != .invalid else { return }
+        playbackStartupObserver?.cancel()
+        playbackStartupObserver = nil
+        UIApplication.shared.endBackgroundTask(playbackStartupTask)
+        playbackStartupTask = .invalid
+    }
+
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
         if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
+            endPlaybackStartup()
             offlineSync.catchUpIfDue()
             spotifyAccount.refreshIfNeeded()
             if downloadsInitialized {
@@ -978,6 +1006,7 @@ final class AppModel {
             // every time the user switches back to the app, even from an unrelated foreground.
         }
         if phase == .background {
+            protectPlaybackStartup()
             // Held open until the list is on disk: the process may be suspended a moment from now.
             let token = UIApplication.shared.beginBackgroundTask(withName: "offline-backup")
             Task {
