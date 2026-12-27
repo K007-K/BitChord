@@ -712,6 +712,15 @@ final class PlaybackDeck: TransitionDeck {
         return time.isNumeric && time.seconds.isFinite ? max(time.seconds, 0) : 0
     }
 
+    /// The current entry's media clock freezes during preroll and stalls. While a seek
+    /// is outstanding its old timebase still points at the line we just left.
+    var presentationPosition: TimeInterval? {
+        guard pendingSeek == nil, let timebase = current?.playerItem.timebase else { return nil }
+        let time = CMTimebaseGetTime(timebase)
+        guard time.isNumeric, time.seconds.isFinite else { return nil }
+        return max(0, time.seconds)
+    }
+
     var knownDuration: TimeInterval? { current?.duration }
 
     var isPlaying: Bool { player.timeControlStatus == .playing }

@@ -12,9 +12,9 @@ protocol LyricClockListener: AnyObject {
 /// The song position, ticking every frame (Android: `rememberLyricClock` in PlayerLyrics.kt).
 ///
 /// The player reports where it is a few times a second, which is fine for a scrubber and far too
-/// coarse for a highlight that has to keep up with a singer. This carries the last report forward
-/// on a display link between reports; ``LyricClockReconciler`` decides when a report is a
-/// correction to hold through and when it is a seek to jump to.
+/// coarse for a highlight that has to keep up with a singer. Follow the item's media time on
+/// each frame, including short rewinds and stalls. Hosts without a media clock fall back to
+/// interpolating position reports with ``LyricClockReconciler``.
 ///
 /// Deliberately not observable: a value that changes sixty times a second must not invalidate
 /// SwiftUI bodies. The line views that draw from it register as listeners and redraw their own
@@ -51,6 +51,8 @@ final class LyricFrameClock {
     /// Reads the engine's position and play state (offset applied) directly, without waiting for
     /// the next report to make its way through SwiftUI. Used to re-sync the moment frames resume.
     var source: (@MainActor () -> (positionMs: Int, isPlaying: Bool))?
+    /// Offset-adjusted media time, authoritative even when it moves backwards.
+    var framePosition: (@MainActor () -> Int?)?
     /// Reads the engine's current playback rate for speed-scaled frame interpolation and reconciliation.
     var rateSource: (@MainActor () -> Float)?
 
@@ -81,7 +83,7 @@ final class LyricFrameClock {
             initialPlaying: isPlaying,
             initialPlaybackRate: rate
         )
-        self.positionMs = positionMs
+        self.positionMs = framePosition?() ?? positionMs
         self.isPlaying = isPlaying
         self.playbackRate = rate
         reportedMs = positionMs
@@ -96,13 +98,14 @@ final class LyricFrameClock {
         let effectiveRate = rate ?? playbackRate
         let at = now()
         let displayed = positionMs
-        positionMs = reconciler.reconcile(
+        let estimate = reconciler.reconcile(
             displayedMs: displayed,
             reportedMs: reported,
             observedAtMs: Int((at * 1_000).rounded()),
             isPlaying: isPlaying,
             playbackRate: effectiveRate
         )
+        positionMs = framePosition?() ?? estimate
         logComparison(displayed: displayed, reported: reported)
         reportedMs = reported
         reportedAt = at
@@ -131,7 +134,9 @@ final class LyricFrameClock {
         let resumed = lastFrameAt.map { at - $0 > Self.frameGap } ?? true
         lastFrameAt = at
         if resumed { resync() }
-        if reconciler.isAdvancing {
+        if let current = framePosition?() {
+            positionMs = current
+        } else if reconciler.isAdvancing {
             let elapsed = Int((max(now() - reportedAt, 0) * 1_000 * Double(max(playbackRate, 0.1))).rounded())
             positionMs = max(positionMs, reportedMs + max(elapsed, 0))
         }
@@ -139,13 +144,13 @@ final class LyricFrameClock {
         if !isPlaying && now() >= animatingUntil { updateLink() }
     }
 
-    /// Once a song, some seconds in with the lyrics showing: the words against the player they follow.
-    /// Against the sound the player's clock can't be read, so this says which side an early lyric is on.
+    /// Compare the last rendered frame with a periodic report. Both include the user's
+    /// offset. This measures display timing, not provider accuracy or speaker latency.
     private func logComparison(displayed: Int, reported: Int) {
         // Advancing: not paused, and this report isn't a seek.
         guard !comparedWithPlayer, reconciler.isAdvancing, isRunnable, reported >= Self.comparisonAtMs else { return }
         comparedWithPlayer = true
-        TrackLog.i("Lyrics", "lyric clock \(displayed)ms, player \(reported)ms: the words are \(displayed - reported)ms ahead of the player")
+        TrackLog.i("Lyrics", "lyric clock \(displayed)ms, player \(reported)ms, previous frame delta \(displayed - reported)ms")
     }
 
     /// Keeps frames coming for `seconds` even while paused.

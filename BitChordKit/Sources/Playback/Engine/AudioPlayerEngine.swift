@@ -88,6 +88,16 @@ public final class AudioPlayerEngine {
     public internal(set) var hasEnded = false
     /// Seconds into ``currentItem``.
     public internal(set) var position: TimeInterval = 0
+    /// For frame-driven overlays only. The published position already holds the target
+    /// while seeking or opening an item. Never borrow the previous deck's clock.
+    public var presentationPosition: TimeInterval {
+        guard let item = currentItem, active.current?.item.id == item.id else { return position }
+        // During preroll AVFoundation winds the timebase up from just before the
+        // requested point. A seek (including a rewind) updates position immediately,
+        // so use that reading as the floor until the media clock catches up.
+        return max(position, active.presentationPosition ?? position)
+    }
+
     /// Length of ``currentItem``: the decoder's once known, else the catalogue's; 0 when unknown.
     public internal(set) var duration: TimeInterval = 0
     /// Length of ``currentItem`` reported by the decoder (or known segmented playlist length), nil
