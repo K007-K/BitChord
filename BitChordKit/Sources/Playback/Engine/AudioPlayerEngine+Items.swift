@@ -552,6 +552,11 @@ extension AudioPlayerEngine {
         guard let watch = clockWatch, deck.position != watch.from else { return }
         clockWatch = nil
         guard watch.entry === deck.current else { return }
+        #if os(iOS)
+        // The system extrapolates from the rate we published before preroll.
+        // Anchor it again once the item's media time actually starts advancing.
+        if #available(iOS 18.0, *), musicHaptics.hasPublishedRecording { publishNowPlaying() }
+        #endif
         let waited = TrackLog.ms(since: watch.since) - Int64(((deck.position - watch.from) * 1_000).rounded())
         PlaybackLog.info("clock started \(max(waited, 0))ms after the player said it was playing, at \(watch.after)", about: watch.entry.item.trackID)
     }

@@ -272,6 +272,18 @@ public final class AudioStreamCache: Sendable {
         return await loader.store.recordingMetadata(of: loader.key)
     }
 
+    package typealias HapticMetadata = (code: String?, origin: StreamOrigin?, match: String?, generation: Int?)
+
+    package static func hapticMetadata(of asset: AVAsset) async -> HapticMetadata {
+        guard let loader = resourceLoader(of: asset) else { return (nil, nil, nil, nil) }
+        return await loader.store.hapticMetadata(of: loader.key)
+    }
+
+    package static func rememberHapticMatch(_ code: String, for asset: AVAsset, generation: Int) async {
+        guard let loader = resourceLoader(of: asset) else { return }
+        await loader.store.rememberHapticMatch(code, for: loader.key, generation: generation)
+    }
+
     private static func resourceLoader(of asset: AVAsset) -> AudioCacheResourceLoader? {
         objc_getAssociatedObject(asset, &AudioStreamCache.loaderAssociation) as? AudioCacheResourceLoader
     }

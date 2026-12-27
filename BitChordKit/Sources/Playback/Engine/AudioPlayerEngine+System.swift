@@ -19,11 +19,19 @@ extension AudioPlayerEngine {
     /// that the system can't extrapolate (item, play/pause, seek, rate) and every sample interval.
     func publishNowPlaying() {
         guard let publisher = nowPlaying else { return }
+        var elapsed = position
         #if os(iOS)
         var code: String?
         if #available(iOS 18.0, *) {
             let entry = active.current
             code = musicHaptics.update(entry?.item.id == currentItem?.id ? entry : nil)
+            if code != nil {
+                // Publishing an ISRC can happen between progress ticks. Use the same
+                // clock as playback, including any pending seek on this deck.
+                elapsed = active.position
+                let delta = Int(((elapsed - position) * 1_000).rounded())
+                TrackLog.i("MusicHaptics", "Now Playing elapsedMs=\(Int(elapsed * 1_000)) correctionMs=\(delta) rate=\(isPlaying ? rate : 0)", about: entry?.item.trackID)
+            }
         }
         #endif
         guard let item = currentItem else {
@@ -42,7 +50,7 @@ extension AudioPlayerEngine {
             ? storedAnimatedArtworks.filter { $0.itemID == nil || $0.itemID == item.id } : []
         var info = NowPlayingInfoBuilder.info(.init(
             item: item,
-            position: position,
+            position: elapsed,
             duration: duration,
             isPlaying: isPlaying,
             rate: rate,

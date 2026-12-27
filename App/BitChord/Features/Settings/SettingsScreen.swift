@@ -441,7 +441,11 @@ struct SettingsScreen: View {
                                   subtitle: musicHapticsSubtitle(haptics),
                                   enabled: haptics.systemEnabled,
                                   isOn: Binding(get: { haptics.systemEnabled && settings.musicHapticsEnabled },
-                                                set: { settings.musicHapticsEnabled = $0 }))
+                                                set: { enabled in
+                                                    haptics.refresh(reason: "toggle")
+                                                    guard haptics.systemEnabled else { return }
+                                                    settings.musicHapticsEnabled = enabled
+                                                }))
                     .onAppear { haptics.refresh(reason: "settings") }
                     .accessibilityIdentifier("settings.musicHaptics")
             }
