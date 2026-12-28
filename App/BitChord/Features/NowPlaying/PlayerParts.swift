@@ -521,7 +521,8 @@ enum PlayerQuality {
             stillRacing: player.qualityUpgrade?.isUpgrading == true || NerdStats.shared.isRacing(song.videoId),
             effectiveQuality: ceiling,
             stats: stats,
-            canUpgrade: initialLoad && ceiling == .lossless && canUpgrade(player: player, app: app)
+            canUpgrade: initialLoad && ceiling == .lossless && canUpgrade(player: player, app: app),
+            renderingAtmos: stats?.mimeType == "audio/eac3" && AudioOutputStatus.shared.current.renderingMode == .dolbyAtmos
         )
         switch badge {
         case .dataSaver, .mediumQuality: return nil

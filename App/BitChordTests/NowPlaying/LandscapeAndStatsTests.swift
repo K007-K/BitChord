@@ -77,7 +77,7 @@ final class StatsForNerdsTests: XCTestCase {
     }
 
     func testDolbyAtmosAndLossyTiersGetTheirBadges() throws {
-        let atmos = try XCTUnwrap(PlayerNerdStatsText.snapshot(stats: PlaybackStats(itemID: "i", codec: "ec-3", channels: 6), stream: nil, itemID: "i"))
+        let atmos = try XCTUnwrap(PlayerNerdStatsText.snapshot(stats: PlaybackStats(itemID: "i", codec: "eac3-joc", channels: 6), stream: nil, itemID: "i"))
         XCTAssertEqual(PlaybackQualityBadge.resolve(isLoading: false, stillRacing: false, effectiveQuality: .lossless, stats: atmos), .dolbyAtmos)
         let aac = try XCTUnwrap(PlayerNerdStatsText.snapshot(stats: PlaybackStats(itemID: "i", codec: "aac", estimatedBitrateKbps: 320), stream: nil, itemID: "i"))
         XCTAssertEqual(PlaybackQualityBadge.resolve(isLoading: false, stillRacing: false, effectiveQuality: .high, stats: aac), .highQuality)

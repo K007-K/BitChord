@@ -415,7 +415,7 @@ struct QualityTierBadge: View {
             return Color.primary
         case .dolbyAtmos:
             return Color(red: 0.38, green: 0.76, blue: 0.98)
-        case .high:
+        case .high, .eac3:
             return .primary.opacity(0.85)
         case .standard, .unknown:
             return .secondary
@@ -430,7 +430,7 @@ struct QualityTierBadge: View {
             return Color.primary.opacity(0.12)
         case .dolbyAtmos:
             return Color(red: 0.38, green: 0.76, blue: 0.98).opacity(0.15)
-        case .high, .standard, .unknown:
+        case .high, .standard, .unknown, .eac3:
             return Color(.tertiarySystemFill)
         }
     }
@@ -443,7 +443,7 @@ struct QualityTierBadge: View {
             return Color.primary.opacity(0.18)
         case .dolbyAtmos:
             return Color(red: 0.38, green: 0.76, blue: 0.98).opacity(0.32)
-        case .high, .standard, .unknown:
+        case .high, .standard, .unknown, .eac3:
             return Color.primary.opacity(0.08)
         }
     }

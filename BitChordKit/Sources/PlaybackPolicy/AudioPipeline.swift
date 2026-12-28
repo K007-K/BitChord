@@ -249,6 +249,11 @@ public struct AudioPipeline: Hashable, Sendable {
             // iOS does not expose the Bluetooth codec, rate or depth (PORTING.md §3).
             outputRows.append(Row("Codec", "System Managed"))
         }
+        if let mode = output.renderingMode {
+            outputRows.append(Row("iOS rendering", mode.rawValue))
+        } else if stats?.mimeType == "audio/eac3" || stats?.isDolbyAtmos == true {
+            outputRows.append(Row("iOS rendering", "Not reported"))
+        }
         if output.systemSpatialAudioEnabled {
             outputRows.append(Row("Spatial Audio", "On (system)"))
         }

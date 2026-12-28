@@ -22,17 +22,14 @@ struct AudioTrackFormat: Hashable, Sendable {
 
 /// What kind of audio an item carries, which decides whether a processing tap may touch it.
 enum AudioContentKind: Hashable, Sendable {
-    /// Dolby Atmos in E-AC-3 JOC.
+    /// Native E-AC-3 playback, including Dolby Atmos in JOC.
     case dolbyAtmos
     /// FLAC, ALAC or PCM: bit-exact once decoded.
     case lossless
     case lossy
 
-    /// The decoder's format decides when it is known; the source's claim only fills in when it is
-    /// not. A stream that promised FLAC and turned out AAC is lossy — the rule the Android stats
-    /// line followed (a claim alone never earns the Lossless badge). Any E-AC-3 counts as Atmos,
-    /// as Android's `isDolbyAtmosMime` did: the music services only ship E-AC-3 as JOC, and the
-    /// JOC flag itself is not in the format description.
+    /// Keep potential Atmos streams on the native path even before the format
+    /// is known. The UI checks the measured stream separately for JOC.
     static func classify(_ format: AudioTrackFormat, declared: StreamFormat?) -> AudioContentKind {
         if declared?.isDolbyAtmos == true { return .dolbyAtmos }
         switch format.formatID {

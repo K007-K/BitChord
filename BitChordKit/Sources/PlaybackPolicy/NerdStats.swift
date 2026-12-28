@@ -160,7 +160,7 @@ public final class NerdStats: Observable, @unchecked Sendable {
 
     public static func isDolbyAtmosMime(_ mimeType: String?) -> Bool {
         guard let mimeType else { return false }
-        return mimeType.hasSuffix("eac3-joc") || mimeType.hasSuffix("eac3")
+        return mimeType.hasSuffix("eac3-joc")
     }
 
     /// The codec under its usual name rather than its MIME type.

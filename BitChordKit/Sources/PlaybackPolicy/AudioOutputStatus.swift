@@ -23,6 +23,31 @@ import AVFoundation
 public final class AudioOutputStatus: Observable, @unchecked Sendable {
     public static let shared = AudioOutputStatus()
 
+    /// The session's resolved presentation, independent of the encoded track
+    /// and of the number of physical outputs (including spatial headphones).
+    public enum RenderingMode: String, Sendable {
+        case monoStereo = "Mono / Stereo"
+        case surround = "Surround"
+        case spatialAudio = "Spatial Audio"
+        case dolbyAudio = "Dolby Audio"
+        case dolbyAtmos = "Dolby Atmos"
+
+        #if os(iOS)
+        @available(iOS 17.2, *)
+        init?(_ mode: AVAudioSession.RenderingMode) {
+            switch mode {
+            case .monoStereo: self = .monoStereo
+            case .surround: self = .surround
+            case .spatialAudio: self = .spatialAudio
+            case .dolbyAudio: self = .dolbyAudio
+            case .dolbyAtmos: self = .dolbyAtmos
+            case .notApplicable: return nil
+            @unknown default: return nil
+            }
+        }
+        #endif
+    }
+
     public struct Snapshot: Hashable, Sendable {
         /// What renders the app's audio ("AVPlayer", "AVAudioEngine"): the pipeline's Output API row.
         public var sink: String = "AVPlayer"
@@ -45,6 +70,7 @@ public final class AudioOutputStatus: Observable, @unchecked Sendable {
         public var outputLatency: TimeInterval?
         /// Whether the system's Spatial Audio (head-tracked, on AirPods and Beats) is on for the route.
         public var systemSpatialAudioEnabled: Bool = false
+        public var renderingMode: RenderingMode?
         /// The rate the app's own audio is rendered at — the engine's or tap's processing format.
         /// Android's `actualSampleRateHz` (the AudioTrack's rate).
         public var renderSampleRateHz: Int?
@@ -128,7 +154,8 @@ public final class AudioOutputStatus: Observable, @unchecked Sendable {
         outputChannels: Int?,
         maximumOutputChannels: Int? = nil,
         ioBufferDuration: TimeInterval? = nil,
-        outputLatency: TimeInterval? = nil
+        outputLatency: TimeInterval? = nil,
+        renderingMode: RenderingMode? = nil
     ) {
         let devices = AudioRouting.devices(from: ports)
         let active = devices.first
@@ -139,6 +166,7 @@ public final class AudioOutputStatus: Observable, @unchecked Sendable {
             snapshot.routeKind = active?.kind ?? .phone
             snapshot.bluetoothProfile = active?.bluetoothProfile
             snapshot.systemSpatialAudioEnabled = active?.isSpatialAudioEnabled ?? false
+            snapshot.renderingMode = renderingMode
             snapshot.hardwareSampleRateHz = hardwareSampleRateHz.flatMap { $0 > 0 ? $0 : nil }
             snapshot.outputChannels = outputChannels.flatMap { $0 > 0 ? $0 : nil }
             snapshot.maximumOutputChannels = maximumOutputChannels.flatMap { $0 > 0 ? $0 : nil }
@@ -207,23 +235,35 @@ public final class AudioOutputStatus: Observable, @unchecked Sendable {
     #if os(iOS)
     /// Re-reads the route and hardware figures from the audio session.
     public func refreshFromAudioSession(_ session: AVAudioSession = .sharedInstance()) {
+        let mode: RenderingMode?
+        if #available(iOS 17.2, *) { mode = RenderingMode(session.renderingMode) }
+        else { mode = nil }
         publishRoute(
             ports: AudioRouting.currentPorts(session: session),
             hardwareSampleRateHz: Int(session.sampleRate.rounded()),
             outputChannels: session.outputNumberOfChannels,
             maximumOutputChannels: session.maximumOutputNumberOfChannels,
             ioBufferDuration: session.ioBufferDuration,
-            outputLatency: session.outputLatency
+            outputLatency: session.outputLatency,
+            renderingMode: mode
         )
     }
 
-    /// Keeps the route half current: refreshes now and after every route or media-services change,
-    /// until the returned task is cancelled.
+    /// A new mix can change rendering without changing the physical route.
     @discardableResult
     public func followAudioSession(_ session: AVAudioSession = .sharedInstance()) -> Task<Void, Never> {
         refreshFromAudioSession(session)
         return Task { [weak self] in
-            for await _ in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification, object: session) {
+            let center = NotificationCenter.default
+            var observer: NSObjectProtocol?
+            if #available(iOS 17.2, *) {
+                observer = center.addObserver(forName: AVAudioSession.renderingModeChangeNotification,
+                                              object: session, queue: nil) { [weak self] _ in
+                    self?.refreshFromAudioSession(session)
+                }
+            }
+            defer { if let observer { center.removeObserver(observer) } }
+            for await _ in center.notifications(named: AVAudioSession.routeChangeNotification, object: session) {
                 guard let self else { return }
                 self.refreshFromAudioSession(session)
             }

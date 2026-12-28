@@ -128,7 +128,7 @@ enum DiscordCard {
         switch codec {
         case nil: mime = nil
         case "ec-3", "eac3", "ec+3":
-            mime = stats.declared?.isDolbyAtmos == true ? "audio/eac3-joc" : "audio/eac3"
+            mime = "audio/eac3"
         case "lpcm": mime = "audio/raw"
         case let other?: mime = "audio/\(other)"
         }

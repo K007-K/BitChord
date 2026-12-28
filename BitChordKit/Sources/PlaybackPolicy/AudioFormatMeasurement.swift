@@ -100,14 +100,33 @@ public enum AudioFormatMeasurement {
             return "audio/mp4a-latm"
         case kAudioFormatMPEGLayer3: return "audio/mpeg"
         case kAudioFormatOpus: return "audio/opus"
-        // Core Audio has no separate ID for Atmos-in-JOC; E-AC-3 is what carries it, and NerdStats
-        // treats E-AC-3 as Dolby Atmos the way Android's decoder naming did.
+        // The base codec alone doesn't confirm the JOC extension.
         case kAudioFormatEnhancedAC3: return "audio/eac3"
         case kAudioFormatAC3: return "audio/ac3"
         case kAudioFormatAMR: return "audio/3gpp"
         default:
             return fourCC(formatID).map { "audio/\($0.trimmingCharacters(in: .whitespaces).lowercased())" }
         }
+    }
+
+    /// Core Audio supplies the EC3SpecificBox as a big-endian dec3 cookie.
+    /// Only the Type A extension with a complexity index signals JOC. An
+    /// ordinary 5.1 presentation can have the very same bitrate and channels.
+    private static func signalsJOC(_ cookie: Data) -> Bool {
+        guard cookie.count >= 15 else { return false }
+        let size = cookie.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
+        guard size >= 15, size <= cookie.count,
+              cookie.dropFirst(4).prefix(4).elementsEqual("dec3".utf8) else { return false }
+        let box = cookie.prefix(size)
+        let substreams = Int(box[box.startIndex + 9] & 7) + 1
+        var offset = box.startIndex + 10
+        for _ in 0..<substreams {
+            guard offset + 3 <= box.endIndex else { return false }
+            // A dependent substream adds eight more channel-location bits.
+            let dependents = (box[offset + 2] >> 1) & 0x0f
+            offset += dependents == 0 ? 3 : 4
+        }
+        return offset + 2 <= box.endIndex && box[offset] & 1 == 1 && box[offset + 1] > 0
     }
 
     /// Measures one audio stream description.
@@ -124,8 +143,14 @@ public enum AudioFormatMeasurement {
         let streamInfo = asbd.mFormatID == kAudioFormatFLAC ? magicCookie.flatMap(flacStreamInfo) : nil
         let rate = asbd.mSampleRate.isFinite && asbd.mSampleRate > 0 ? Int(asbd.mSampleRate.rounded()) : nil
         let channels = asbd.mChannelsPerFrame > 0 ? Int(asbd.mChannelsPerFrame) : nil
+        // Core Media can expose ec+3 as the richest decodable format for an
+        // ec-3 track. Inspect the same configuration in either case.
+        var mime = mimeType(forFormatID: asbd.mFormatID)
+        if mime == "audio/eac3" || mime == "audio/ec+3" {
+            mime = magicCookie.map(signalsJOC) == true ? "audio/eac3-joc" : "audio/eac3"
+        }
         return MeasuredAudioFormat(
-            mimeType: mimeType(forFormatID: asbd.mFormatID),
+            mimeType: mime,
             sampleRateHz: rate ?? streamInfo?.sampleRateHz,
             channels: channels ?? streamInfo?.channels,
             bitDepth: sourceBitDepth(asbd) ?? streamInfo?.bitDepth,

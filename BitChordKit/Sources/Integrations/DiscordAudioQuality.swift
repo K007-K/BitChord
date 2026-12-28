@@ -42,7 +42,7 @@ public struct DiscordAudioSnapshot: Hashable, Sendable {
     static func isDolbyAtmosMime(_ mimeType: String?) -> Bool {
         guard let mimeType else { return false }
         let lower = mimeType.lowercased()
-        return lower.hasSuffix("eac3-joc") || lower.hasSuffix("eac3")
+        return lower.hasSuffix("eac3-joc")
     }
 }
 

@@ -13,6 +13,7 @@ enum DownloadedQualityTier: String, CaseIterable, Identifiable, Hashable, Sendab
     case hiResLossless = "Hi-Res Lossless"
     case lossless = "Lossless"
     case dolbyAtmos = "Dolby Atmos"
+    case eac3 = "E-AC-3"
     case high = "High Quality"
     case standard = "Standard"
     case unknown = "Unknown"
@@ -24,6 +25,7 @@ enum DownloadedQualityTier: String, CaseIterable, Identifiable, Hashable, Sendab
         case .hiResLossless: return "Hi-Res"
         case .lossless: return "Lossless"
         case .dolbyAtmos: return "Dolby Atmos"
+        case .eac3: return rawValue
         case .high: return "High"
         case .standard: return "Standard"
         case .unknown: return "Unknown"
@@ -34,7 +36,7 @@ enum DownloadedQualityTier: String, CaseIterable, Identifiable, Hashable, Sendab
         switch self {
         case .hiResLossless, .lossless: return "waveform"
         case .dolbyAtmos: return "hifispeaker.2.fill"
-        case .high, .standard: return "music.note"
+        case .high, .standard, .eac3: return "music.note"
         case .unknown: return "questionmark.circle"
         }
     }
@@ -44,7 +46,7 @@ enum DownloadedQualityTier: String, CaseIterable, Identifiable, Hashable, Sendab
         case .hiResLossless: return 0
         case .lossless: return 1
         case .dolbyAtmos: return 2
-        case .high: return 3
+        case .high, .eac3: return 3
         case .standard: return 4
         case .unknown: return 5
         }
@@ -75,12 +77,8 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
         return badge.contains("FLAC") || badge.contains("ALAC") || badge.contains("WAV")
     }
 
-    var isDolbyAtmos: Bool {
-        if let codec {
-            return StreamFormat.dolbyAtmosCodecs.contains(codec) || codec == "ec-3"
-        }
-        return recordedBadge?.uppercased().contains("DOLBY") == true
-    }
+    var isDolbyAtmos: Bool { codec.map(StreamFormat.dolbyAtmosCodecs.contains) == true }
+    private var isEAC3: Bool { codec == "ec-3" || codec == "eac3" }
 
     var isHiRes: Bool {
         isLossless && ((bitDepth ?? 0) > 16 || (sampleRateHz ?? 0) > 48_000)
@@ -88,13 +86,13 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
 
     var tier: DownloadedQualityTier {
         if isDolbyAtmos { return .dolbyAtmos }
+        if isEAC3 { return .eac3 }
         if isHiRes { return .hiResLossless }
         if isLossless { return .lossless }
         if let bitrateKbps, bitrateKbps > 0 {
             return bitrateKbps >= NerdStats.hiQualityKbps ? .high : .standard
         }
         if let badge = recordedBadge?.uppercased(), !badge.isEmpty {
-            if badge.contains("DOLBY") { return .dolbyAtmos }
             if badge.contains("HI-RES") { return .hiResLossless }
             if badge.contains("FLAC") || badge.contains("ALAC") || badge.contains("WAV") { return .lossless }
             if let kbps = Self.parseKbps(from: badge) {
@@ -106,6 +104,7 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
 
     var codecDisplay: String? {
         if isDolbyAtmos { return "Dolby Atmos (E-AC-3 JOC)" }
+        if isEAC3 { return "E-AC-3" }
         guard let codec, !codec.isEmpty else {
             return container?.uppercased()
         }
@@ -115,6 +114,7 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
 
     var shortBadge: String? {
         if isDolbyAtmos { return "Dolby Atmos" }
+        if isEAC3 { return "E-AC-3" }
         let upperCodec = codec?.uppercased() ?? container?.uppercased()
         if isHiRes {
             if let upperCodec { return "Hi-Res \(upperCodec)" }
@@ -138,8 +138,8 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
     /// Detailed single-line summary combining bit depth, sample rate, codec, bitrate, and size.
     var summaryLine: String {
         var parts: [String] = []
-        if isDolbyAtmos {
-            parts.append("Dolby Atmos")
+        if isDolbyAtmos || isEAC3 {
+            parts.append(tier.shortLabel)
         } else if let codec, !codec.isEmpty {
             parts.append(codec == "lpcm" ? "PCM" : codec.uppercased())
         } else if let container, !container.isEmpty {
@@ -222,7 +222,8 @@ struct DownloadedAudioSpecs: Hashable, Sendable {
 
     static func inferredCodec(fromBadge badge: String?, extension ext: String?) -> String? {
         if let upper = badge?.uppercased() {
-            if upper.contains("DOLBY") { return "eac3-joc" }
+            // Older downloads recorded DOLBY for all E-AC-3 variants.
+            if upper.contains("DOLBY") || upper.contains("E-AC-3") { return "ec-3" }
             if upper.contains("FLAC") { return "flac" }
             if upper.contains("ALAC") { return "alac" }
             if upper.contains("AAC") { return "aac" }
@@ -371,7 +372,12 @@ actor DownloadedAudioInspector {
                     let descriptions = try await track.load(.formatDescriptions)
                     if let description = descriptions.first,
                        let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee {
-                        codec = codec ?? Self.codecName(asbd.mFormatID)
+                        if asbd.mFormatID == kAudioFormatEnhancedAC3,
+                           AudioFormatMeasurement.measure(description)?.mimeType == "audio/eac3-joc" {
+                            codec = "eac3-joc"
+                        } else {
+                            codec = codec ?? Self.codecName(asbd.mFormatID)
+                        }
                         if sampleRateHz == nil, asbd.mSampleRate > 0 {
                             sampleRateHz = Int(asbd.mSampleRate.rounded())
                         }

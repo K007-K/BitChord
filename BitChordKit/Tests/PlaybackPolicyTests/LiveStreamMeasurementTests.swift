@@ -57,7 +57,7 @@ final class LiveStreamMeasurementTests: XCTestCase {
         XCTAssertFalse(stats.current?.isLossless ?? true)
     }
 
-    func testAnEAC3RenditionReadsAsDolby() async throws {
+    func testAnEAC3RenditionReadsAsEAC3() async throws {
         let measured = try await measurePlaying(URL(string: "\(Self.base)/a3/prog_index.m3u8")!)
         print("LIVE a3:", measured)
 
@@ -67,7 +67,7 @@ final class LiveStreamMeasurementTests: XCTestCase {
         stats.publish(measured: measured, mediaId: "bipbop", sourceName: "Apple")
         XCTAssertEqual(
             PlaybackQualityBadge.resolve(isLoading: false, stillRacing: false, effectiveQuality: .lossless, stats: stats.current),
-            .dolbyAtmos
+            .eac3
         )
     }
 }

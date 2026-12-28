@@ -240,7 +240,7 @@ struct PlayerQualityGlyph: View {
                 Image("ic_lossless")
                     .resizable()
                     .frame(width: 15, height: 8)
-            case .highQuality, .mediumQuality, .dataSaver:
+            case .highQuality, .mediumQuality, .dataSaver, .eac3:
                 Image(systemName: "headphones").font(.caption2.weight(.semibold))
             }
         }

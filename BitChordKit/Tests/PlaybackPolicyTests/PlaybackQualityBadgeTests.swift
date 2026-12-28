@@ -62,7 +62,7 @@ final class PlaybackQualityBadgeTests: XCTestCase {
     }
 
     func testDolbyAtmosAndHighQuality() {
-        let atmos = PlaybackQualityBadge.resolve(isLoading: false, stillRacing: false, effectiveQuality: .lossless, stats: stats("audio/eac3", kbps: 768, rate: 48_000))
+        let atmos = PlaybackQualityBadge.resolve(isLoading: false, stillRacing: false, effectiveQuality: .lossless, stats: stats("audio/eac3-joc", kbps: 768, rate: 48_000))
         XCTAssertEqual(atmos, .dolbyAtmos)
         XCTAssertEqual(atmos?.usesDolbyAtmosGlyph, true)
         XCTAssertEqual(atmos?.shimmers, true)

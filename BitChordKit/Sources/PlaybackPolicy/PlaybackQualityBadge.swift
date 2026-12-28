@@ -17,6 +17,7 @@ public enum PlaybackQualityBadge: Hashable, Sendable {
     case lossless
     case hiResLossless
     case dolbyAtmos
+    case eac3
     /// Lossy at ≥ 256 kbps.
     case highQuality
     /// Low ceiling in force and a ≤ 80 kbps stream playing.
@@ -31,6 +32,7 @@ public enum PlaybackQualityBadge: Hashable, Sendable {
         case .lossless: return "Lossless"
         case .hiResLossless: return "Hi-Res Lossless"
         case .dolbyAtmos: return "Dolby Atmos"
+        case .eac3: return "E-AC-3"
         case .highQuality: return "High quality"
         case .dataSaver: return "Data-Saver"
         case .mediumQuality: return "Medium Quality"
@@ -42,7 +44,7 @@ public enum PlaybackQualityBadge: Hashable, Sendable {
     public var shimmers: Bool {
         switch self {
         case .lossless, .hiResLossless, .dolbyAtmos: return true
-        case .upgrading, .highQuality, .dataSaver, .mediumQuality: return false
+        case .upgrading, .highQuality, .dataSaver, .mediumQuality, .eac3: return false
         }
     }
 
@@ -73,17 +75,20 @@ public enum PlaybackQualityBadge: Hashable, Sendable {
         stillRacing: Bool,
         effectiveQuality: AudioQuality,
         stats: NerdStats.Snapshot?,
-        canUpgrade: Bool = true
+        canUpgrade: Bool = true,
+        renderingAtmos: Bool = false
     ) -> PlaybackQualityBadge? {
         let losslessRequested = effectiveQuality == .lossless
-        // Dolby Atmos is final, like lossless: nothing is looked for past it.
-        let settled = stats?.isLossless == true || stats?.isDolbyAtmos == true
+        // The codec still settles the lookup, even with no confirmed object mix.
+        let eac3 = stats?.mimeType == "audio/eac3"
+        let settled = stats?.isLossless == true || stats?.isDolbyAtmos == true || eac3
         if (stillRacing && !settled) || (isLoading && canUpgrade && losslessRequested && stats == nil) {
             return .upgrading(alreadyHighQuality: stats?.isHiQuality == true)
         }
         guard let stats else { return nil }
         if stats.isLossless { return stats.isHiRes ? .hiResLossless : .lossless }
         if stats.isDolbyAtmos { return .dolbyAtmos }
+        if eac3 { return renderingAtmos && (stats.channels ?? 0) > 2 ? .dolbyAtmos : .eac3 }
         if stats.isHiQuality { return .highQuality }
         if effectiveQuality == .low && stats.isLowQuality { return .dataSaver }
         if effectiveQuality == .medium && stats.isMediumQuality { return .mediumQuality }

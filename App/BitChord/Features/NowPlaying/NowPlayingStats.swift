@@ -109,6 +109,7 @@ extension PlaybackQualityBadge {
         case .lossless: return L10n.lossless
         case .hiResLossless: return L10n.hiResLossless
         case .dolbyAtmos: return "Dolby Atmos"
+        case .eac3: return label
         case .highQuality: return L10n.highQuality
         case .dataSaver: return L10n.dataSaver
         case .mediumQuality: return L10n.mediumQuality
@@ -124,7 +125,7 @@ extension PlaybackQualityBadge {
     var miniPlayerLabel: String? {
         switch self {
         case .hiResLossless: return DownloadedQualityTier.hiResLossless.shortLabel
-        case .lossless, .dolbyAtmos: return playerLabel
+        case .lossless, .dolbyAtmos, .eac3: return playerLabel
         case .upgrading, .highQuality, .mediumQuality, .dataSaver: return nil
         }
     }

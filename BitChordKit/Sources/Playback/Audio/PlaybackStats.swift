@@ -1,5 +1,6 @@
 import AVFoundation
 import BitChordCore
+import PlaybackPolicy
 
 /// What is actually playing, measured off the player — the values behind stats for nerds.
 ///
@@ -8,7 +9,7 @@ import BitChordCore
 public struct PlaybackStats: Hashable, Sendable {
     public var itemID: String
     /// Codec as the container names it, lowercased: `aac`, `flac`, `alac`, `mp3`, `opus`, `lpcm`,
-    /// `ec-3`.
+    /// `ec-3`, or `eac3-joc` when the audio configuration confirms the extension.
     public var codec: String?
     public var sampleRateHz: Int?
     public var channels: Int?
@@ -80,7 +81,12 @@ enum PlaybackStatsSampler {
             if let descriptions = try? await track.load(.formatDescriptions),
                let description = descriptions.first,
                let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee {
-                stats.codec = codecName(asbd.mFormatID)
+                if asbd.mFormatID == kAudioFormatEnhancedAC3,
+                   AudioFormatMeasurement.measure(description)?.mimeType == "audio/eac3-joc" {
+                    stats.codec = "eac3-joc"
+                } else {
+                    stats.codec = codecName(asbd.mFormatID)
+                }
                 stats.sampleRateHz = asbd.mSampleRate > 0 ? Int(asbd.mSampleRate.rounded()) : nil
                 stats.channels = asbd.mChannelsPerFrame > 0 ? Int(asbd.mChannelsPerFrame) : nil
                 stats.bitDepth = bitDepth(asbd)
