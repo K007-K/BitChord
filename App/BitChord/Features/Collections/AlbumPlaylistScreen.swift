@@ -118,7 +118,7 @@ struct AlbumPlaylistScreen: View {
         // would say nothing.
         let downloadedTint: Color? = LocalBrowseID.isLocal(browseId) ? nil : palette.accentColor
 
-        ScrollViewReader { reader in
+        let list = ScrollViewReader { reader in
             ScrollView {
                 // The header sits outside the lazy stack: it reports how far the page has scrolled,
                 // and a lazy stack drops it once it is out of sight — which put the bar's title
@@ -198,6 +198,15 @@ struct AlbumPlaylistScreen: View {
         }
         .overlay(alignment: .top) {
             DetailTopBarFadeScrim(bar: bar, palette: palette, topInset: topInset, fullBleed: fullBleed)
+        }
+        if page.type == .playlist, browseId.hasPrefix("VL") {
+            list.refreshable {
+                // Publishing the loading state can cancel SwiftUI's refresh task. As on initial
+                // open, let the store's page generation decide which request can publish rows.
+                await Task { await store.openPage(browseId, seed: seed, type: type, refreshing: true) }.value
+            }
+        } else {
+            list
         }
     }
 

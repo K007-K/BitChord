@@ -533,12 +533,11 @@ struct SongActionsSheet: View {
         }
     }
 
-    /// "Remove from this playlist": only on a playlist page the account can edit, for a row that
-    /// carries the per-entry id a removal is expressed in, and never from the player.
+    /// Suggested tracks share the same menu. Only actual playlist rows can be removed.
     private var editablePlaylist: UserPlaylist? {
-        guard !fromPlayer, song.setVideoId != nil else { return nil }
+        guard !fromPlayer else { return nil }
         guard let top = model.router.path(for: model.router.selectedTab).last, case .playlist(let browseId, _) = top else { return nil }
-        return store.editablePlaylist(browseId)
+        return store.removablePlaylist(browseId, song: song)
     }
 
     private func close() {

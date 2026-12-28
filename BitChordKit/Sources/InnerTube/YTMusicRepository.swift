@@ -642,12 +642,17 @@ public final class YTMusicRepository: Sendable {
     /// before returning meant a long playlist spent up to ten round trips on a spinner; the rest
     /// arrives through ``moreSongs(token:)`` behind a page that is already being read.
     public func browseSongs(browseId: String) async throws -> SongPage {
+        try await browseSongs(browseId: browseId, preservingEntries: false)
+    }
+
+    /// An editable playlist must expose each occurrence. Other consumers keep their unique tracks.
+    public func browseSongs(browseId: String, preservingEntries: Bool) async throws -> SongPage {
         try await call("browse:\(browseId)") {
             let response = try await self.client.browse(browseId)
-            var page = browseId.hasPrefix("MPREb") ? try await self.albumPage(response) : Self.page(of: response)
-            // Only a playlist has an owner in the sense that matters, and only its own first
-            // response can be asked.
-            if browseId.hasPrefix("VL") { page.owned = InnerTubeParser.parsePlaylistOwned(response) }
+            if browseId.hasPrefix("MPREb") { return try await self.albumPage(response) }
+            let owned = browseId.hasPrefix("VL") ? InnerTubeParser.parsePlaylistOwned(response) : nil
+            var page = Self.page(of: response, preservingEntries: preservingEntries && owned == true)
+            page.owned = owned
             return page
         }
     }
@@ -667,9 +672,9 @@ public final class YTMusicRepository: Sendable {
     }
 
     /// The page ``SongPage/continuation`` points at.
-    public func moreSongs(token: String) async throws -> SongPage {
+    public func moreSongs(token: String, preservingEntries: Bool = false) async throws -> SongPage {
         try await call("browse:more") {
-            let page = Self.page(of: try await self.client.browseContinuation(token))
+            let page = Self.page(of: try await self.client.browseContinuation(token), preservingEntries: preservingEntries)
             guard !page.songs.isEmpty || page.continuation != nil else {
                 throw InnerTubeError.missingData("Couldn't load the rest of the tracks. Please try again.")
             }
@@ -684,19 +689,20 @@ public final class YTMusicRepository: Sendable {
         try await call("owner:\(browseId)") { InnerTubeParser.parsePlaylistOwned(try await self.client.browse(browseId)) }
     }
 
-    static func page(of response: InnerTubeJSON) -> SongPage {
+    static func page(of response: InnerTubeJSON, preservingEntries: Bool = false) -> SongPage {
         let library = InnerTubeParser.parseLibraryState(response)
         let header = InnerTubeParser.parseBrowseHeader(response)
         // A playlist page is scoped to its own shelf so its suggestions never read as songs the user
         // added. Anything else (album, library, history, or a continuation delivered as
         // onResponseReceivedActions) falls back to the layout-agnostic walk.
-        if let shelf = InnerTubeParser.parsePlaylistShelf(response) {
-            return SongPage(songs: shelf.songs, continuation: shelf.continuation, suggested: shelf.suggested, library: library, header: header)
+        if let shelf = InnerTubeParser.parsePlaylistShelf(response, preservingEntries: preservingEntries) {
+            let songs = preservingEntries ? shelf.songs.distinct(by: \.id) : shelf.songs
+            return SongPage(songs: songs, continuation: shelf.continuation, suggested: shelf.suggested, library: library, header: header)
         }
         return SongPage(
             // One response can name the same track twice — an album page with a "you might also
             // like" shelf, say.
-            songs: InnerTubeParser.collectSongsDeep(response).distinct(by: \.videoId),
+            songs: InnerTubeParser.collectSongsDeep(response).distinct { preservingEntries ? $0.id : $0.videoId },
             continuation: InnerTubeParser.continuationToken(response),
             library: library,
             header: header,
