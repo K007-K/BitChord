@@ -5,6 +5,20 @@ import BitChordCore
 import PlaybackPolicy
 
 extension AudioPlayerEngine {
+    /// Once the entire timeline is gone, neither deck can reuse its assets. Cancelling
+    /// the task awaiting loadTracks alone leaves AVFoundation requesting more ranges.
+    public func stopAndDiscardQueue() {
+        stop()
+        preloadGeneration += 1
+        preloadingItemID = nil
+        for flight in openingAudio.values { flight.task.cancel() }
+        openingAudio.removeAll()
+        for opened in openedAudio.values {
+            AudioStreamCache.abandonAsset(opened.asset)
+        }
+        openedAudio.removeAll()
+    }
+
     // MARK: - Opening items
 
     /// Opens `item` on the session deck at `start`. `reason` nil is a retry of the same item

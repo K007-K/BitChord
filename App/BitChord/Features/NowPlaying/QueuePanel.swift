@@ -622,6 +622,7 @@ private struct QueuePlaybackControls: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shuffleTaps = PlayerTapThrottle(window: PlayerTapThrottle.shuffle)
     @State private var autoplayTaps = PlayerTapThrottle(window: PlayerTapThrottle.autoplay)
+    @State private var confirmingStop = false
 
     var body: some View {
         let shuffle = player.shuffleEnabled
@@ -659,6 +660,34 @@ private struct QueuePlaybackControls: View {
             .opacity(player.settings.pureAudio ? 0.45 : 1)
             .accessibilityValue(autoMix ? L10n.enabled : L10n.off)
             .accessibilityIdentifier("nowPlaying.automix")
+            if player.canStopAndClearQueue {
+                Button {
+                    confirmingStop = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .modifier(QueueGlassCapsule(opacity: 0.14))
+                        .frame(height: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.tr("queue_stop_clear"))
+                .accessibilityIdentifier("queue.stopAndClear")
+                .confirmationDialog(L10n.tr("queue_stop_clear_confirmation"),
+                                    isPresented: $confirmingStop, titleVisibility: .visible) {
+                    Button(L10n.tr("queue_stop_clear"), role: .destructive) {
+                        player.stopAndClearQueue()
+                    }
+                    Button(L10n.cancel, role: .cancel) {}
+                }
+            }
+        }
+        .onChange(of: player.currentSong?.queueEntryId) { _, _ in confirmingStop = false }
+        .onChange(of: player.canStopAndClearQueue) { _, allowed in
+            if !allowed { confirmingStop = false }
         }
         .disabled(player.controlsLocked)
         .opacity(player.controlsLocked ? 0.45 : 1)

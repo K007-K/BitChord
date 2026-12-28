@@ -471,6 +471,15 @@ final class PlayerController {
         return removeEntries(IndexSet(indices), message: L10n.tr("queue_cleared"))
     }
 
+    var canStopAndClearQueue: Bool {
+        currentSong != nil && !isInParty && !queue.party.inParty && !controlsLocked
+    }
+
+    func stopAndClearQueue() {
+        guard canStopAndClearQueue, queue.stopAndClearQueue() == .done else { return }
+        notice = nil
+    }
+
     @discardableResult
     func undoQueueEdit() -> QueueEditResult {
         guard let undo = queueUndo else { return .ignored }
@@ -1138,7 +1147,12 @@ final class PlayerController {
         transportGeneration &+= 1
         guard let song = change.song else {
             karaoke?.stop()
-            engine.stop()
+            musicOnlyHold = nil
+            invalidateMusicOnlyLookups()
+            lastReportedPlaying = false
+            awaitingFirstCheckpoint = nil
+            lastCheckpointMs.removeAll()
+            engine.stopAndDiscardQueue()
             currentStream = nil
             heldStreams.removeAll()
             heldStreamOrder.removeAll()
