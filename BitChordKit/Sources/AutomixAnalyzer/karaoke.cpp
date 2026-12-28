@@ -92,7 +92,10 @@ struct BCStemMixer {
             gain[s] = std::abs(delta) < 0.01f ? levels[s] : gain[s] + delta * 0.5f;
             unity &= gain[s] == 1.f;
         }
-        if (mask && !unity) wet = N / hop;
+        // Without separation we can still honor the common gain ceiling. In
+        // particular, a seek with all stems muted must never reveal the input.
+        const float ceiling = *std::max_element(gain, gain + 4);
+        if ((mask && !unity) || ceiling < 1.f) wet = N / hop;
         for (int c = 0; c < 2; ++c) {
             float *x = history[c], *acc = sum[c];
             if (mask && !unity) {
@@ -119,7 +122,7 @@ struct BCStemMixer {
                 // Four quarter-hop Hann squared windows sum to 1.5.
                 for (int i = 0; i < N; ++i) acc[i] += fft.re[i] * window[i] / (N * 1.5f);
             } else {
-                for (int i = 0; i < N; ++i) acc[i] += x[i] * window[i] * window[i] / 1.5f;
+                for (int i = 0; i < N; ++i) acc[i] += ceiling * x[i] * window[i] * window[i] / 1.5f;
             }
             std::copy_n(wet ? acc : x, hop, ready[c]);
             std::memmove(acc, acc + hop, (N - hop) * sizeof(float));
@@ -148,14 +151,18 @@ void bc_stem_reset(BCStemMixer *m) {
 double bc_stem_process(BCStemMixer *m, float *left, float *right, int stride, int count,
                      double rate, double start, double secondsPerFrame,
                      const uint8_t *shares, int frames, const float *levels, bool enabled) {
+    if (m->priming == N) std::copy_n(levels, 4, m->gain);
+    const float liveGain = enabled ? *std::max_element(levels, levels + 4) : 1.f;
     for (int i = 0; i < count; ++i) {
         if (!enabled && !m->blend) return 0;
         m->history[0][N - hop + m->filled] = left[i * stride];
         m->history[1][N - hop + m->filled] = right[i * stride];
-        // A reset (including a seek) leaves N invalid output frames. Play the input
-        // untouched until they have passed, then smoothly splice over one hop.
+        // A reset (including a seek) leaves N invalid output frames. Keep the
+        // same gain ceiling during priming and the splice to delayed output.
         // A missing mask still uses the same delayed timeline as separated audio.
         if (m->priming) {
+            left[i * stride] *= liveGain;
+            right[i * stride] *= liveGain;
             --m->priming;
         } else if (enabled && m->blend == hop) {
             left[i * stride] = m->ready[0][m->filled];
@@ -164,6 +171,8 @@ double bc_stem_process(BCStemMixer *m, float *left, float *right, int stride, in
             m->blend = enabled ? std::min(hop, m->blend + 1) : m->blend - 1;
             const float t = float(m->blend) / hop;
             const float weight = t * t * (3.f - 2.f * t);
+            left[i * stride] *= liveGain;
+            right[i * stride] *= liveGain;
             left[i * stride] += weight * (m->ready[0][m->filled] - left[i * stride]);
             right[i * stride] += weight * (m->ready[1][m->filled] - right[i * stride]);
         }
