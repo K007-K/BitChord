@@ -307,6 +307,18 @@ final class NowPlayingScreenTests: XCTestCase {
         let handle = try await openPlayersHandle(host: host, router: app.router)
         let rest = handle.accessibilityFrame.minY
 
+        // The final display tick sets fraction to zero and drops the cover synchronously.
+        // An accessibility poll can only see the previous frame. Observe the dismissal
+        // itself, before the dock stops presenting, and keep sampling the visible motion below.
+        let dock = app.router.nowPlaying
+        var travelAtDismissal: CGFloat?
+        withObservationTracking {
+            _ = dock.isPresented
+        } onChange: {
+            MainActor.assumeIsolated {
+                travelAtDismissal = (1 - dock.fraction) * dock.travel
+            }
+        }
         XCTAssertTrue(handle.accessibilityActivate())
         var coverSlid: CGFloat = 0
         var animatedDismissal = false
@@ -332,7 +344,7 @@ final class NowPlayingScreenTests: XCTestCase {
         XCTAssertFalse(app.router.nowPlaying.isPresented)
         XCTAssertEqual(coverSlid, 0, accuracy: 0.5, "the cover slid on its own instead of the player carrying on")
         XCTAssertFalse(animatedDismissal, "the cover went with an animation of its own")
-        XCTAssertGreaterThanOrEqual(lastWhileUp - rest, window.bounds.height - 1, "the cover went while the player was still on the window")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(travelAtDismissal), window.bounds.height - 1, "the cover went while the player was still on the window")
         XCTAssertFalse(movedBackUp, "the player moved back up on its way off")
         let frame = try XCTUnwrap(midway, "the player never got a third of the way down while it was up")
         // Above the player: the tabs, under a scrim that has thinned, not the player's dark floor.
