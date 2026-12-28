@@ -45,6 +45,8 @@ public struct PlayableItem: Identifiable, Sendable {
     public enum Source: Sendable {
         /// A file on this device: a download or a Files import.
         case file(URL)
+        /// The row has no playable source. A fresh selection will check the library again.
+        case unavailable(AudioSourcesExhausted)
         /// An asset made on demand, typically by the audio cache's resource loader.
         case asset(AssetFactory)
         /// A stream resolved on demand. The engine opens it with the stream's headers and MIME type.
@@ -154,6 +156,8 @@ extension PlayableItem.Source {
                 }
             }
             return OpenedAudio(asset: AVURLAsset(url: url), loudnessDb: nil, declaredFormat: nil)
+        case .unavailable(let error):
+            throw error
         case .asset(let factory):
             return OpenedAudio(asset: try await factory(), loudnessDb: nil, declaredFormat: nil)
         case .stream(let factory):

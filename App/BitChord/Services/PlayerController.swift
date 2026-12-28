@@ -539,6 +539,11 @@ final class PlayerController {
             engine.load(sources.item(for: song), startingAt: 0, playWhenReady: true)
             return
         }
+        // A re-import can restore the file while its failed queue row is still selected.
+        if case .unavailable? = engine.currentItem?.source, let song = currentSong {
+            engine.load(sources.item(for: song), startingAt: engine.position, playWhenReady: true)
+            return
+        }
         if engine.hasEnded {
             // Replaying a queue that ran out goes through the queue, or a late AutoPlay batch
             // would start over the replay (PlaybackQueue report, known gaps).

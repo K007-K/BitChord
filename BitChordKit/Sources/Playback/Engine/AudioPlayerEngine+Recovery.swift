@@ -30,6 +30,10 @@ extension AudioPlayerEngine {
                     self.recordFailure(item: item, error: error, at: at)
                     return
                 }
+                if case .unavailable(let failure) = replacement {
+                    self.recordFailure(item: item, error: failure, at: at, source: replacement)
+                    return
+                }
                 PlaybackLog.warning("\(item.id) was downloaded but \(missing.lastPathComponent) is gone; streaming it instead", about: item.trackID)
                 var restreamed = item
                 restreamed.source = replacement
@@ -82,11 +86,18 @@ extension AudioPlayerEngine {
         loadTask = task
     }
 
-    private func recordFailure(item: PlayableItem, error: Error, at position: TimeInterval) {
+    private func recordFailure(item: PlayableItem, error: Error, at position: TimeInterval,
+                               source: PlayableItem.Source? = nil) {
         let verdict = RecoveryLedger.permanentVerdict(in: error)
         // Repeating the full source search can hold the player at zero for a minute.
         // Keep the normal retry budget for a track that already started.
-        let exhausted = position == 0 ? RecoveryLedger.exhaustedSources(in: error) : nil
+        // A paused restore can have a nonzero position even when the file is gone.
+        let exhausted: AudioSourcesExhausted?
+        if case .unavailable(let failure) = source ?? item.source {
+            exhausted = failure
+        } else {
+            exhausted = position == 0 ? RecoveryLedger.exhaustedSources(in: error) : nil
+        }
         let decision = recovery.recordFailure(itemID: item.id, verdict: verdict, sourcesExhausted: exhausted != nil)
         let message = verdict ?? exhausted?.message ?? "Playback failed: \(Self.describe(error))"
         switch decision {
@@ -130,10 +141,11 @@ extension AudioPlayerEngine {
                 return
             }
             let generation = loadGeneration
+            let reason = exhausted?.message ?? skipReason
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(RecoveryLedger.recoveryDelay))
                 guard let self, self.loadGeneration == generation, self.currentItem?.id == item.id else { return }
-                self.skipPastUnplayable(item, reason: skipReason)
+                self.skipPastUnplayable(item, reason: reason)
             }
         }
     }

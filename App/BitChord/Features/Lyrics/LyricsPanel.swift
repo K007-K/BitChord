@@ -122,11 +122,9 @@ struct LyricsPanel: View {
                  artworkUrl: player?.currentSong?.thumbnailUrl)
     }
 
-    private var ownLookupKey: String {
-        guard injectedSession == nil, ownSession != nil, let player, let song = player.currentSong else { return "" }
-        let sources = settings.lyricsSources.map(\.rawValue).sorted().joined(separator: ",")
-        let expiry = BetterLyricsConnection.shared.expiresAt?.timeIntervalSince1970 ?? 0
-        return "\(song.videoId)|\(player.duration > 0)|\(settings.syncedLyrics)|\(sources)|\(expiry)"
+    private var ownLookupKey: CurrentTrackLyrics.Key? {
+        guard injectedSession == nil, ownSession != nil, let player else { return nil }
+        return CurrentTrackLyrics.key(player: player, settings: settings)
     }
 
     /// The panel on its own does the player's lookup (the same inputs MainViewModel uses).

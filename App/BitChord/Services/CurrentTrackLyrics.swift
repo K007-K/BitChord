@@ -31,6 +31,8 @@ final class CurrentTrackLyrics {
     /// track already playing, not only the next one.
     struct Key: Equatable {
         var videoId: String?
+        // Re-importing a missing track can restore its file without changing its ID or length.
+        var fileURL: URL?
         var playerDurationMs: Int
         var syncedLyrics: Bool
         var lyricsSources: [String]
@@ -50,7 +52,7 @@ final class CurrentTrackLyrics {
     func follow(player: PlayerController, settings: AppSettings) {
         tracker?.cancel()
         tracker = ChangeTracker.track({ [weak player] in
-            Self.key(song: player?.currentSong, playerDuration: player?.duration ?? 0, settings: settings)
+            Self.key(player: player, settings: settings)
         }) { [weak self, weak player] _ in
             guard let self, let player else { return }
             self.update(song: player.currentSong, playerDuration: player.duration,
@@ -61,6 +63,12 @@ final class CurrentTrackLyrics {
     func stopFollowing() {
         tracker?.cancel()
         tracker = nil
+    }
+
+    static func key(player: PlayerController?, settings: AppSettings) -> Key {
+        var key = key(song: player?.currentSong, playerDuration: player?.duration ?? 0, settings: settings)
+        key.fileURL = player?.engine.currentItem?.fileURL
+        return key
     }
 
     static func key(song: Song?, playerDuration: TimeInterval, settings: AppSettings) -> Key {

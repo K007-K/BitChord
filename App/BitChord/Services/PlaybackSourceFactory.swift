@@ -1,6 +1,7 @@
 import AudioCache
 import AVFoundation
 import BitChordCore
+import Downloads
 import Playback
 import PlaybackPolicy
 import Sources
@@ -329,6 +330,11 @@ final class PlaybackSourceFactory {
             let file = FileAudioSource(url: saved.url, mimeType: "audio/mp4", requiresYouTubeDurationFix: true)
             return .asset { cache.makeAsset(for: key, source: file) }
         }
+        // Imports have no remote recording ID. Check the library first because an update
+        // may have moved a valid file out from under the queue's saved absolute path.
+        if LocalMusicImporter.isImportedID(song.videoId) {
+            return .unavailable(AudioSourcesExhausted("This imported file is missing. Import it again in Local Music."))
+        }
         if let rendition = renditions[Self.itemID(for: song)], let stream = rendition.stream {
             let open = forcedAssetFactory(for: song, stream: stream, tag: rendition.tag)
             return .resolvedAsset { (try await open(), stream) }
@@ -561,7 +567,7 @@ final class PlaybackSourceFactory {
 
     /// Whether `song` plays straight from a file on disk or a local `MPMediaLibrary` asset.
     static func isLocalDeviceTrack(_ song: Song) -> Bool {
-        localFileURL(of: song) != nil || mediaLibraryURL(of: song) != nil
+        LocalMusicImporter.isImportedID(song.videoId) || localFileURL(of: song) != nil || mediaLibraryURL(of: song) != nil
     }
 
     /// Best local file or `ipod-library://` asset URL for audio spec inspection.

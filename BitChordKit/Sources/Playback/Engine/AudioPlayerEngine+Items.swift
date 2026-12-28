@@ -378,6 +378,11 @@ extension AudioPlayerEngine {
             active.removeQueued()
             return
         }
+        if case .unavailable = next.source {
+            preloadTask?.cancel()
+            active.removeQueued()
+            return
+        }
         guard let currentEntry = active.current, currentEntry.item.id == currentItem?.id else { return }
         if let queued = active.queued, queued.item.id == next.id { return }
         // Every refresh of the queue asks again; restarting an open that is already under way for
