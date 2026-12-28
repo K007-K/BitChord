@@ -133,10 +133,8 @@ struct LyricsPanel: View {
     private func loadOwnLookup() {
         guard injectedSession == nil, let session = ownSession, let player else { return }
         guard let song = player.currentSong else { return session.reset() }
-        let durationMs = player.duration > 0 ? Int(player.duration * 1_000) : song.durationMillis
         session.load(
-            LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName,
-                        durationMs: durationMs, localFileURL: PlaybackSourceFactory.localFileURL(of: song)),
+            CurrentTrackLyrics.track(for: song, playerDuration: player.duration, sources: player.sources),
             preferences: LyricsPreferences(settings: settings)
         )
     }

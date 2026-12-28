@@ -53,7 +53,8 @@ final class CurrentTrackLyrics {
             Self.key(song: player?.currentSong, playerDuration: player?.duration ?? 0, settings: settings)
         }) { [weak self, weak player] _ in
             guard let self, let player else { return }
-            self.update(song: player.currentSong, playerDuration: player.duration, settings: settings)
+            self.update(song: player.currentSong, playerDuration: player.duration,
+                        settings: settings, sources: player.sources)
         }
     }
 
@@ -72,12 +73,25 @@ final class CurrentTrackLyrics {
         )
     }
 
+    /// Restored rows can still name the previous app container. For a stale file reference,
+    /// use the same ID-based library lookup as playback, including while the queue is paused.
+    static func track(for song: Song, playerDuration: TimeInterval, sources: PlaybackSourceFactory?) -> LyricsTrack {
+        var file = PlaybackSourceFactory.localFileURL(of: song)
+        if file == nil, song.localPath != nil || song.localUri?.hasPrefix("file://") == true {
+            file = sources?.savedFile(song)?.url
+        }
+        return LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName,
+                           durationMs: playerDuration > 0 ? Int(playerDuration * 1_000) : song.durationMillis,
+                           localFileURL: file)
+    }
+
     /// Android's `MainViewModel.loadLyrics` call site: the player's length, and the catalogue's
     /// where it has none yet (a paused track the engine never finished preparing reports no
     /// duration at all, and a lookup that waited for one would wait for ever); a downloaded or
     /// imported file is read for its own lyrics first. Loading what is already loaded is a
     /// cheap no-op inside the session.
-    func update(song: Song?, playerDuration: TimeInterval, settings: AppSettings) {
+    func update(song: Song?, playerDuration: TimeInterval, settings: AppSettings,
+                sources: PlaybackSourceFactory? = nil) {
         if song?.videoId != trackId {
             // Replacing the session alone leaves its automatic and manual provider tasks running.
             if trackId != nil { session.reset() }
@@ -85,10 +99,8 @@ final class CurrentTrackLyrics {
             session = makeSession()
         }
         guard let song else { return }
-        let durationMs = playerDuration > 0 ? Int(playerDuration * 1_000) : song.durationMillis
         session.load(
-            LyricsTrack(videoId: song.videoId, title: song.title, artist: song.artist, album: song.albumName,
-                        durationMs: durationMs, localFileURL: PlaybackSourceFactory.localFileURL(of: song)),
+            Self.track(for: song, playerDuration: playerDuration, sources: sources),
             preferences: LyricsPreferences(settings: settings)
         )
     }
