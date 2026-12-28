@@ -21,6 +21,14 @@ public final class DiagnosticLog: @unchecked Sendable {
     /// temporary directory.
     public internal(set) static var shared = DiagnosticLog(directory: DiagnosticLog.standardDirectory)
 
+    /// Only the diagnostic IPA and explicitly marked simulator builds opt into these probes.
+    public static let playbackTracing = Bundle.main.object(forInfoDictionaryKey: "BitChordPlaybackDiagnostics") as? Bool == true
+
+    public func playbackEvent(_ message: @autoclosure () -> String) {
+        guard Self.playbackTracing, isEnabled else { return }
+        record(.info, category: "Responsiveness", track: nil, message: message())
+    }
+
     public static let fileName = "bitchord.log"
     public static let rotatedFileName = "bitchord.1.log"
 

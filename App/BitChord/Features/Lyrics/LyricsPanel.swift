@@ -65,7 +65,10 @@ struct LyricsPanel: View {
                 appLanguageTag: LanguageBundle.override ?? LyricsTranslationTarget.appLanguageTag
             )
         }
-        .onChange(of: runnable, initial: true) { clock.isRunnable = runnable }
+        .onChange(of: runnable, initial: true) {
+            clock.isRunnable = runnable
+            DiagnosticLog.shared.playbackEvent("lyrics active=\(runnable)")
+        }
         // The panel's own lines, and the player's sleeve, for the card: the pick indexes into these
         // and the sheet draws them, so a new track or a re-fetched verse starts the pick over rather
         // than leaving stale indices behind.
@@ -85,7 +88,10 @@ struct LyricsPanel: View {
             guard let notice else { return }
             player?.notice = QueueNotice(message: LyricsStatus.message(for: notice.kind), symbol: nil)
         }
-        .onDisappear { clock.stop() }
+        .onDisappear {
+            clock.stop()
+            DiagnosticLog.shared.playbackEvent("lyrics closed")
+        }
     }
 
     private var runnable: Bool {
@@ -465,7 +471,10 @@ private struct LyricsList: View {
                 chrome.onRevealControls()
             })
             .onChange(of: followKey, initial: true) { follow(proxy) }
-            .onChange(of: model.isScrolling) { _, scrolling in chrome.onScrollingChange(scrolling) }
+            .onChange(of: model.isScrolling) { _, scrolling in
+                chrome.onScrollingChange(scrolling)
+                DiagnosticLog.shared.playbackEvent("lyrics scrolling=\(scrolling)")
+            }
             .task(id: catchUpDeadline) {
                 guard let wake = catchUpDeadline else { return }
                 do { try await Task.sleep(for: .seconds(max(wake.timeIntervalSinceNow, 0))) } catch { return }

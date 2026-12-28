@@ -1,3 +1,4 @@
+import BitChordCore
 import Foundation
 import MediaPlayer
 
@@ -37,7 +38,22 @@ public final class SystemRemoteCommandCenter: RemoteCommandRegistering {
             command.isEnabled = true
             let target = command.addTarget { event in
                 guard let mapped = map(event) else { return .commandFailed }
-                return Self.onMain { handler(mapped) }.status
+                guard DiagnosticLog.playbackTracing, DiagnosticLog.shared.isEnabled,
+                      [.pause, .play, .togglePlayPause, .stop].contains(mapped) else {
+                    return Self.onMain { handler(mapped) }.status
+                }
+                // Measure from callback entry. Time spent upstream in iOS is unknown.
+                let start = DispatchTime.now().uptimeNanoseconds
+                let label = "remote \(mapped) id=\(start)"
+                DiagnosticLog.shared.playbackEvent("\(label) received main=\(Thread.isMainThread)")
+                let result = Self.onMain {
+                    let wait = (DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+                    DiagnosticLog.shared.playbackEvent("\(label) handling waitMs=\(wait)")
+                    return handler(mapped)
+                }
+                let total = (DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+                DiagnosticLog.shared.playbackEvent("\(label) result=\(result) totalMs=\(total)")
+                return result.status
             }
             targets.append((command, target))
         }

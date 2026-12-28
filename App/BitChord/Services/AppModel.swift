@@ -79,6 +79,7 @@ final class AppModel {
     /// Whether the app is on screen (ui/ForegroundState.kt): work that only feeds the screen
     /// (position polling, canvas video) stops while it isn't.
     private(set) var isInForeground = true
+    @ObservationIgnored private let playbackDiagnostics = PlaybackDiagnostics()
     /// Bumped after the in-app language changes (LanguageBundle.override), so the whole tree is
     /// rebuilt with the new strings and layout direction without a relaunch.
     var languageRevision = 0
@@ -679,8 +680,10 @@ final class AppModel {
         }
         if let audioCache { _ = audioCache.followLimit(of: settings) }
         // The settings switch: off deletes the log file, on starts a fresh one.
-        trackers.append(ChangeTracker.track({ [settings] in settings.keepDiagnosticLog }, initial: false) { on in
+        trackers.append(ChangeTracker.track({ [settings] in settings.keepDiagnosticLog }, initial: false) { [weak self] on in
             DiagnosticLog.shared.setEnabled(on, header: DiagnosticLog.launchHeader())
+            guard let self else { return }
+            self.playbackDiagnostics.configure(self, active: UIApplication.shared.applicationState == .active)
         })
 
         // Keep the same tap across mic toggles. This checks for the file only,
@@ -724,6 +727,7 @@ final class AppModel {
         trackers.append(ChangeTracker.track({ [settings] in ReplayText.genresAvailable(settings: settings) }) { facts.genresEnabled = $0 })
         // Lyrics load when the track changes, whether or not the player is open.
         currentLyrics.follow(player: player, settings: settings)
+        playbackDiagnostics.configure(self, active: UIApplication.shared.applicationState == .active)
         // And the lock screen's animated cover is resolved on the same trigger, for the
         // `MPMediaItemAnimatedArtwork` the engine publishes.
         currentCanvas.follow(app: self)
@@ -976,6 +980,8 @@ final class AppModel {
 
     func scenePhaseChanged(_ phase: ScenePhase) {
         isInForeground = phase == .active
+        DiagnosticLog.shared.playbackEvent("scene=\(phase)")
+        if started { playbackDiagnostics.configure(self, active: isInForeground) }
         if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
             endPlaybackStartup()
