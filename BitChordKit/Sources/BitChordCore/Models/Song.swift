@@ -190,6 +190,25 @@ public struct Song: Codable, Hashable, Sendable, Identifiable {
     /// The first credited artist. See ``ArtistCredit/primary(of:)``.
     public var primaryArtist: String { ArtistCredit.primary(of: artist) }
 
+    /// Only a linked page identifies an artist. Preserve credit order and punctuation,
+    /// including different artists with the same name. Older queues may only have artistId.
+    public var openableArtists: [ArtistCredit.Reference] {
+        var seen = Set<String>()
+        var result = artists.compactMap { credit -> ArtistCredit.Reference? in
+            let name = credit.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let id = credit.browseId?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty,
+                  !name.isEmpty, seen.insert(id).inserted else { return nil }
+            return ArtistCredit.Reference(name: name, browseId: id)
+        }
+        let byline = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let id = artistId?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !id.isEmpty, !seen.contains(id), !byline.isEmpty {
+            let name = result.isEmpty ? byline : primaryArtist
+            result.insert(ArtistCredit.Reference(name: name, browseId: id), at: 0)
+        }
+        return result
+    }
+
     /// Whether a row is the track the player is on, for the now-playing highlight.
     ///
     /// Title and credit, matched exactly, and nothing else. Every id a row could be matched on

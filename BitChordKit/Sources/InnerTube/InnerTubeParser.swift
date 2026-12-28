@@ -891,13 +891,19 @@ public enum InnerTubeParser {
         guard let artistGroup = groups.first(where: { group in
             group.contains { pageTypeOf($0.o("navigationEndpoint").o("browseEndpoint")).contains("ARTIST") }
         }) else { return [] }
-        var seen = Set<String>()
+        var linkedIDs = Set<String>()
+        var unlinkedNames = Set<String>()
         return artistGroup.enumerated().compactMap { index, run in
             let endpoint = run.o("navigationEndpoint").o("browseEndpoint")
             let linked = pageTypeOf(endpoint).contains("ARTIST")
             guard linked || index.isMultiple(of: 2), let name = run.s("text")?.trimmedText,
-                  !name.isBlankText, seen.insert(name).inserted else { return nil }
-            return ArtistCredit.Reference(name: name, browseId: linked ? endpoint.s("browseId") : nil)
+                  !name.isBlankText else { return nil }
+            if linked, let id = endpoint.s("browseId")?.trimmedText, !id.isEmpty {
+                guard linkedIDs.insert(id).inserted else { return nil }
+                return ArtistCredit.Reference(name: name, browseId: id)
+            }
+            guard unlinkedNames.insert(name).inserted else { return nil }
+            return ArtistCredit.Reference(name: name, browseId: nil)
         }
     }
 
