@@ -118,11 +118,17 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     static func spec(for plan: TransitionPlan, currentState: AutomixAnalysisState, nextState: AutomixAnalysisState) -> TransitionSpec? {
         guard !plan.blocked, plan.fadeSeconds > 0 else { return nil }
         let markable = plan.markerVisible && currentState == .analysed && (nextState == .analysed || nextState == .refining)
+        // Restoring a stretched AVPlayer to the listener's speed stalls its timebase
+        // just as the outgoing deck goes silent. Cue the incoming deck at that speed
+        // from the start, aligning the planned beat at the bass swap or gain midpoint.
+        let swapsBass = plan.transitionStyle == .djBlend && plan.bassSwap
+        let pivot = plan.fadeSeconds * (swapsBass ? plan.bassSwapFraction : 0.5)
+        let cue = max(0, plan.incomingCueTime + pivot * (plan.incomingPlaybackRate - 1))
         return TransitionSpec(
             startTime: plan.transitionStart,
             overlap: plan.fadeSeconds,
-            incomingCueTime: plan.incomingCueTime,
-            incomingRate: plan.incomingPlaybackRate,
+            incomingCueTime: cue,
+            incomingRate: 1,
             outgoingGain: .equalPowerFall,
             incomingGain: .equalPowerRise,
             filters: .ride(TransitionFilterRide(
@@ -192,8 +198,8 @@ final class AutomixTransitionPlanner: TransitionPlanning {
 
     /// One line per distinct verdict rather than one per tick (as Android logged it).
     private func log(_ plan: TransitionPlan, from: String, to: String, current: TrackAnalysis, next: TrackAnalysis) {
-        let verdict = "\(plan.reason)|\(plan.transitionStyle.rawValue)|fade=\(plan.fadeMs)|cue=\(plan.incomingCueTime)"
-            + "|rate=\(plan.incomingPlaybackRate)|blocked=\(plan.blocked)|policy=\(plan.policyReasons.joined(separator: ","))"
+        let verdict = "\(plan.reason)|\(plan.transitionStyle.rawValue)|fade=\(plan.fadeMs)|plannedCue=\(plan.incomingCueTime)"
+            + "|plannedRate=\(plan.incomingPlaybackRate)|blocked=\(plan.blocked)|policy=\(plan.policyReasons.joined(separator: ","))"
         guard verdict != lastVerdict else { return }
         lastVerdict = verdict
         DebugLog.d("Automix", "plan \(from)->\(to): \(verdict) bpm=\(current.bpm)/\(next.bpm) conf=\(current.beatConfidence)/\(next.beatConfidence)")

@@ -259,6 +259,7 @@ Core features come first. Each item has: what the user can do, the source files,
   - Note: Overlap is asserted on the gains of two real decks; hearing it is a device check.
 - [x] **Automix (beta)**
   - DJ-style transitions chosen by beat, tempo and vocal analysis.
+  - iOS keeps AVPlayer at the listener's speed during the blend. The incoming cue aligns the bass handoff or gain midpoint. Different tempos can drift on either side of that beat. Changing the rate back on the audible deck can briefly stop its media clock.
   - Files: `playback/smart/*`, `playback/TransitionFilterProcessor.kt`, `native/analyzer/*`, `app/src/main/assets/*.onnx`
   - Done: two songs in a row blend on the beat, without two vocals clashing.
   - Tests: AutomixTests/TransitionPlannerTests.testBeatMatchedPairGetsAPhraseSwitchThatRespectsThePolicy, AutomixTests/TransitionPlannerTests.testBothSidesSingingShrinksTheOverlapAndReportsTheClash, AutomixTests/VocalTrackerTests.testTheShippedModelHearsWhenTheVoiceIsThere, PlaybackTests/CrossfadePlaybackTests.testAnAutomixSpecIsExecutedWithItsCueRateAndFilters

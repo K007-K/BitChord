@@ -88,12 +88,14 @@ final class AutomixPlannerWiringTests: XCTestCase {
         // carried over into the engine's terms.
         XCTAssertEqual(spec.startTime, 361.810, accuracy: 0.01, "the blend starts at the analysed mix-out")
         XCTAssertEqual(spec.overlap, 5.329, accuracy: 0.01, "eight beats long")
-        XCTAssertEqual(spec.incomingCueTime, 40.576, accuracy: 0.01, "the incoming track is cued into its intro, not 0:00")
-        let expectedRate = (1 / (incoming.bpm / outgoing.bpm) * 10000).rounded() / 10000
-        XCTAssertEqual(spec.incomingRate, expectedRate, accuracy: 1e-9, "stretched onto the outgoing tempo")
+        XCTAssertEqual(spec.incomingRate, 1, "no speed reset on the audible deck")
         guard case .ride(let ride) = spec.filters else { return XCTFail("a DJ blend rides the filters") }
         XCTAssertEqual(ride.style, .djBlend)
         XCTAssertTrue(ride.bassSwap, "the low end changes hands on the beat")
+        // The incoming track should reach the planned beat at the actual bass swap.
+        let swapTime = spec.overlap * ride.bassSwapFraction
+        let plannedPosition = 40.576 + swapTime * outgoing.bpm / incoming.bpm
+        XCTAssertEqual(spec.incomingCueTime + swapTime, plannedPosition, accuracy: 0.01, "the mix aligns at the bass swap")
         XCTAssertTrue(spec.isRealMix)
         XCTAssertTrue(spec.markerVisible, "both sides measured: the window may be drawn")
 
