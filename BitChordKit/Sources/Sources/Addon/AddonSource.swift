@@ -72,13 +72,11 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
 
     // MARK: Health
 
-    /// Whether this addon is there and usable. The manifest answers reachable, well formed and
-    /// searchable at once; ``AddonError/rejected(_:)`` is a rejection, anything else is a bad
-    /// minute. No readable manifest is not no addon: one that answers a search is healthy, and says
-    /// which kind of working it is.
+    /// A public manifest can describe a protected search endpoint even when it
+    /// omits the verification flag. Check both when the user checks a source.
     public func health() async -> SourceHealth {
         if sourceConfig.baseUrl.nonBlank == nil { return .rejected("An addon URL is required") }
-        client.clearAuthRejection()
+        await client.prepareForHealthCheck()
         rowsLock.withLock { loggedAuthSkip = false }
         if renewal != nil {
             let result: Result<AddonManifest?, Error> = await call { client, manifest in
@@ -99,7 +97,9 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             rowsLock.withLock {
                 cachedAllowDownloads = manifest.allowDownloads
             }
-            if manifest.bitchordAuth, case .failure(let probeError) = await client.probeSearch() {
+            // A missing probe result is still a catalogue miss for legacy addons.
+            if case .failure(let probeError) = await client.probeSearch(),
+               manifest.bitchordAuth || probeError as? AddonError != .notFound {
                 if let failure = probeError as? AddonAddress.Failure { return .addressBlocked(failure) }
                 if case AddonError.verificationRequired = probeError { return .verificationRequired }
                 if case AddonError.rejected(let probeReason) = probeError {

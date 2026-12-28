@@ -325,6 +325,8 @@ public final class SourceRegistry {
         let found: SourceConfig
         do {
             found = try await identify(url, editing: existing)
+        } catch AddonError.verificationRequired {
+            return SourceCheck(config: nil, health: .verificationRequired, message: AddonClient.bitChordAuthUnsupportedReason, isGood: false, saved: false)
         } catch {
             return SourceCheck(config: nil, health: nil, message: error.localizedDescription, isGood: false, saved: false)
         }
@@ -354,6 +356,8 @@ public final class SourceRegistry {
         for config in configs where config.kind.needsServer && config.isComplete {
             guard let source = instance(config.id) else { continue }
             results[config.id] = await source.health()
+            // Avoid another manifest request or rebuilding a rejected source to rename it.
+            if case .verificationRequired = results[config.id] { continue }
             if case .addressBlocked = results[config.id] { continue }
             if config.renewalID != nil, results[config.id]?.isOk != true { continue }
             if let addon = source as? AddonSource, let named = await addon.manifestName(),

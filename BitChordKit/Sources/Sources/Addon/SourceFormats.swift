@@ -41,6 +41,9 @@ public enum SourceFormats {
                 body = try await fetch(attemptURL, session: session)
             } catch let failure as AddonAddress.Failure {
                 throw failure
+            } catch AddonError.verificationRequired {
+                // A later root or search 404 must not hide a manifest challenge.
+                throw AddonError.verificationRequired
             } catch {
                 lastFailure = error
                 continue

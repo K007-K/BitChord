@@ -414,8 +414,17 @@ final class AddonClient: @unchecked Sendable {
         }
     }
 
-    /// Clears any recorded HTTP 401 BitChord verification rejection so the next probe or lookup asks live.
-    func clearAuthRejection() {
+    /// Recheck provider policy in Settings without evicting track answers, cancelling
+    /// in-flight requests or resetting the server's rate limit.
+    func prepareForHealthCheck() async {
+        await manifests.clearCompleted()
+        quietLock.withLock {
+            settingsMemo.removeAll()
+            authRejected = false
+        }
+    }
+
+    private func clearAuthRejection() {
         quietLock.withLock { authRejected = false }
     }
 
