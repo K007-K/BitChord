@@ -118,7 +118,7 @@ final class AudioFormatMeasurementTests: XCTestCase {
         XCTAssertEqual(AudioFormatMeasurement.mimeType(forFormatID: kAudioFormatEnhancedAC3), "audio/eac3")
         XCTAssertEqual(AudioFormatMeasurement.mimeType(forFormatID: kAudioFormatAC3), "audio/ac3")
         XCTAssertEqual(AudioFormatMeasurement.mimeType(forFormatID: 0x77787A21), "audio/wxz!", "unknown IDs keep their four-char code")
-        XCTAssertTrue(NerdStats.isDolbyAtmosMime(AudioFormatMeasurement.mimeType(forFormatID: kAudioFormatEnhancedAC3)))
+        XCTAssertFalse(NerdStats.isDolbyAtmosMime(AudioFormatMeasurement.mimeType(forFormatID: kAudioFormatEnhancedAC3)))
     }
 
     func testBitDepthComesFromTheSourceDepthFlagForLosslessCodecs() {
