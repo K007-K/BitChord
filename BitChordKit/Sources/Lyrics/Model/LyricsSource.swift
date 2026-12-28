@@ -21,19 +21,19 @@ extension BitChordCore.LyricsSource {
     ///
     /// Stored as a joined list of names rather than a set: a name that no longer exists — a
     /// source dropped in a later build — has to fall out quietly, and the default when
-    /// nothing has been saved is "all of them", which a missing key and an empty set would
+    /// nothing has been saved is the default set, which a missing key and an empty set would
     /// otherwise be unable to tell apart.
     ///
-    /// A source *added* by an upgrade is enabled rather than left out. Absence from a saved
+    /// A source added by an upgrade inherits its own default. Absence from a saved
     /// list is a decision only about the sources that list was chosen from; a new one was
     /// never on it. `seen` (written alongside the set, see `storageString(allCases)`) is what
     /// makes the two cases distinguishable — before it existed, Core's `legacySources` stands
     /// in as the list of everything there was to have an opinion about.
     public static func enabledSources(stored: String?, seen: String?) -> Set<LyricsSource> {
-        guard let stored else { return Set(allCases) }
+        guard let stored else { return defaultEnabled }
         let chosen = sources(named: stored)
         let known = seen.map(sources(named:)) ?? legacySources
-        return chosen.union(allCases.filter { !known.contains($0) })
+        return chosen.union(defaultEnabled.subtracting(known))
     }
 
     /// The priority order, read back from what was stored. A named source dropped since it

@@ -26,6 +26,10 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
     case kuGou = "KUGOU"
     case lrcLib = "LRCLIB"
     case genius = "GENIUS"
+    case netEase = "NETEASE"
+
+    /// New installations, upgrades and resets wait for opt-in before sending metadata to NetEase.
+    public static let defaultEnabled = Set(allCases).subtracting([.netEase])
 
     public var id: String { rawValue }
 
@@ -45,6 +49,7 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .kuGou: return "KuGou"
         case .lrcLib: return "LRCLIB"
         case .genius: return "Genius"
+        case .netEase: return "NetEase"
         }
     }
 
@@ -64,13 +69,14 @@ public enum LyricsSource: String, Codable, Hashable, Sendable, CaseIterable, Ide
         case .kuGou: return "Whole lines, strong outside the English catalogue"
         case .lrcLib: return "Word and line timings, and always up"
         case .genius: return "Plain text fallback, massive web catalogue"
+        case .netEase: return "Line and word timing when available"
         }
     }
 
     /// Whether it can return per-word timings, or only whole lines.
     public var wordSynced: Bool {
         switch self {
-        case .lrcRed, .biniLyrics, .betterLyrics, .betterLyricsPortato, .spicyLyrics, .lyricsPlus, .simpMusic, .unison, .lrcLib:
+        case .lrcRed, .biniLyrics, .betterLyrics, .betterLyricsPortato, .spicyLyrics, .lyricsPlus, .simpMusic, .unison, .lrcLib, .netEase:
             return true
         case .youtubeTranscript, .youtubeMusic, .megalobiz, .kuGou, .genius:
             return false

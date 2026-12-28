@@ -15,6 +15,7 @@ import os
 ///  - LRCLIB, KuGou, Megalobiz — line-synced, but between them almost always up.
 ///  - YouTube captions and the YouTube Music Lyrics tab — keyed on the playing video.
 ///  - Genius — plain text, last resort.
+///  - NetEase — optional search by title and artist, checked against the recording duration.
 ///
 /// Every enabled source is asked *at the same time*, but their answers are taken in order:
 /// the loop awaits them one at a time in that sequence, so a lower-priority source finishing
@@ -88,6 +89,7 @@ public final class LyricsRepository: Sendable {
             .kuGou: KuGouProvider(session: session),
             .lrcLib: LrcLibProvider(session: session),
             .genius: GeniusProvider(session: session),
+            .netEase: NetEaseProvider(session: session),
         ]
         for (source, provider) in overrides { providers[source] = provider }
         self.providers = providers

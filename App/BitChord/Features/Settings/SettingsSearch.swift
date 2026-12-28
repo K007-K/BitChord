@@ -279,7 +279,7 @@ enum SettingsCatalog {
             appearance += [
                 row(.hideLyricsPreview, L10n.hideLyricsPreview, "lyrics preview", "player", "progress bar", sub: true),
                 row(.lyricsBlur, L10n.blurUnfocusedLyrics, "lyrics", "blur"),
-                row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib"),
+                row(.lyricsSources, L10n.lyricsSources, "lyrics", "lrclib", "netease", "网易云音乐"),
                 row(.translationLanguage, L10n.translationLanguage, "lyrics", "translate"),
             ]
         }

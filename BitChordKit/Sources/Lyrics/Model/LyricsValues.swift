@@ -68,7 +68,7 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
 
     public init(
         syncedLyricsEnabled: Bool = true,
-        enabledSources: Set<LyricsSource> = Set(LyricsSource.allCases),
+        enabledSources: Set<LyricsSource> = LyricsSource.defaultEnabled,
         sourceOrder: [LyricsSource] = LyricsSource.allCases,
         prioritizeSyllableSync: Bool = false,
         offsetMs: Int = 0,
@@ -90,11 +90,11 @@ public struct LyricsPreferences: Hashable, Sendable, Codable {
     /// The sources a lookup may contact: none when synced lyrics are off.
     public var activeSources: Set<LyricsSource> { syncedLyricsEnabled ? enabledSources : [] }
 
-    /// "Start over on *which* lyrics" (`resetLyricsSourceSettings`): every source on, in the
+    /// "Start over on *which* lyrics" (`resetLyricsSourceSettings`): default sources on, in the
     /// default order, syllable priority off. Synced lyrics themselves are left alone.
     public func resettingSources() -> LyricsPreferences {
         var copy = self
-        copy.enabledSources = Set(LyricsSource.allCases)
+        copy.enabledSources = LyricsSource.defaultEnabled
         copy.sourceOrder = LyricsSource.allCases
         copy.prioritizeSyllableSync = false
         return copy

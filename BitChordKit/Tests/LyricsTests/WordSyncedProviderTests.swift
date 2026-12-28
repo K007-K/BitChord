@@ -4,8 +4,8 @@ import XCTest
 /// The wire formats the smaller providers use (ported from Android's `ProviderLyricsTest`).
 final class ProviderLyricsFormatTests: XCTestCase {
 
-    func testAllFourteenProvidersAreExposed() {
-        XCTAssertEqual(LyricsSource.allCases.count, 14)
+    func testAllFifteenProvidersAreExposed() {
+        XCTAssertEqual(LyricsSource.allCases.count, 15)
         for source in [LyricsSource.lrcRed, .betterLyricsPortato, .spicyLyrics, .megalobiz, .youtubeTranscript, .youtubeMusic] {
             XCTAssertTrue(LyricsSource.allCases.contains(source))
         }

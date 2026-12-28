@@ -68,7 +68,7 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(s.lyricsBlur)
         XCTAssertEqual(s.lyricsOffsetMs, 0)
         XCTAssertEqual(s.translationLanguage, "")
-        XCTAssertEqual(s.lyricsSources, Set(LyricsSource.allCases))
+        XCTAssertEqual(s.lyricsSources, Set(LyricsSource.allCases).subtracting([.netEase]))
         XCTAssertEqual(s.lyricsSourceOrder, LyricsSource.allCases)
         XCTAssertFalse(s.prioritizeSyllableSync)
         XCTAssertEqual(s.paxSenixApiKey, "")
@@ -477,9 +477,9 @@ final class AppSettingsTests: XCTestCase {
 
     // MARK: Lyrics sources
 
-    func testLyricsSourcesDefaultToAllInDeclarationOrder() {
+    func testLyricsSourcesDefaultToEnabledSourcesInDeclarationOrder() {
         let s = makeSettings()
-        XCTAssertEqual(s.enabledLyricsSourcesInOrder, LyricsSource.allCases)
+        XCTAssertEqual(s.enabledLyricsSourcesInOrder, LyricsSource.allCases.filter { $0 != .netEase })
         s.syncedLyrics = false
         XCTAssertTrue(s.enabledLyricsSourcesInOrder.isEmpty)
     }
@@ -515,7 +515,7 @@ final class AppSettingsTests: XCTestCase {
         s.lyricsSourceOrder = [.genius]
         s.prioritizeSyllableSync = true
         s.resetLyricsSourceSettings()
-        XCTAssertEqual(s.lyricsSources, Set(LyricsSource.allCases))
+        XCTAssertEqual(s.lyricsSources, Set(LyricsSource.allCases).subtracting([.netEase]))
         XCTAssertEqual(s.lyricsSourceOrder, LyricsSource.allCases)
         XCTAssertFalse(s.prioritizeSyllableSync)
         XCTAssertFalse(s.syncedLyrics)

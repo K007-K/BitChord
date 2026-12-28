@@ -47,9 +47,9 @@ final class LyricsSourceSettingsTests: XCTestCase {
 
     func testTheDefaultOrderIsTheDeclarationOrder() {
         XCTAssertEqual(LyricsSource.allCases.first, .lrcRed)
-        XCTAssertEqual(LyricsSource.allCases.last, .genius)
+        XCTAssertEqual(LyricsSource.allCases.last, .netEase)
         XCTAssertEqual(LyricsSource.sourceOrder(stored: nil), LyricsSource.allCases)
-        XCTAssertEqual(LyricsSource.enabledSources(stored: nil, seen: nil), Set(LyricsSource.allCases))
+        XCTAssertEqual(LyricsSource.enabledSources(stored: nil, seen: nil), Set(LyricsSource.allCases).subtracting([.netEase]))
     }
 
     func testStoredNamesAreTheAndroidEnumNames() {
@@ -83,7 +83,7 @@ final class LyricsSourceSettingsTests: XCTestCase {
         preferences.offsetMs = -7_000
         XCTAssertEqual(preferences.offsetMs, -5_000)
         let reset = preferences.resettingSources()
-        XCTAssertEqual(reset.enabledSources, Set(LyricsSource.allCases))
+        XCTAssertEqual(reset.enabledSources, Set(LyricsSource.allCases).subtracting([.netEase]))
         XCTAssertEqual(reset.sourceOrder, LyricsSource.allCases)
         XCTAssertFalse(reset.prioritizeSyllableSync)
         XCTAssertEqual(reset.offsetMs, -5_000)
