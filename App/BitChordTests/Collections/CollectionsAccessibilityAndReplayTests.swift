@@ -72,10 +72,16 @@ final class ListBottomInsetTests: XCTestCase {
         let service = FakeCollectionsService()
         service.historySongs = (0..<30).map { CollectionsFixtures.song("h\($0)", "Song \($0)") }
         let (model, _, _) = makeCollectionsTestModel(self, service: service)
-        let host = await host(HistoryScreen(), model: model)
-        let scrolls = host.view.collectionsSubviews.compactMap { $0 as? UIScrollView }
-        XCTAssertFalse(scrolls.isEmpty, "the history is not a scroll view")
-        let bottom = scrolls.map(\.adjustedContentInset.bottom).max() ?? 0
+        let host = await host(HistoryScreen(), model: model, inScene: true)
+        // SwiftUI can put the bottom margin in the list layout or in the scroll inset.
+        guard let list = host.view.collectionsSubviews.compactMap({ $0 as? UICollectionView }).first,
+              let section = (0..<list.numberOfSections).last(where: { list.numberOfItems(inSection: $0) > 0 })
+        else { return XCTFail("History did not render its rows") }
+        let last = IndexPath(item: list.numberOfItems(inSection: section) - 1, section: section)
+        list.scrollToItem(at: last, at: .bottom, animated: false)
+        list.layoutIfNeeded()
+        guard let row = list.layoutAttributesForItem(at: last) else { return XCTFail("No last History row") }
+        let bottom = list.contentSize.height - row.frame.maxY + list.adjustedContentInset.bottom
         XCTAssertGreaterThanOrEqual(bottom, 140, "the list's foot is only \(bottom) pt above the screen's bottom edge")
     }
 

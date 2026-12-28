@@ -63,10 +63,11 @@ final class LocalizedScreensRenderingTests: XCTestCase {
         await enableAccessibilityTree()
 
         let settings = makeSettingsTestSettings()
+        settings.smartFadeEnabled = false
         settings.crossfadeSeconds = 12
         let app = makeSettingsTestApp(settings: settings)
         // Tall enough that the list draws the Playback rows without scrolling.
-        let controller = settingsHostAndLayOut(NavigationStack { SettingsScreen() }.settingsTestEnvironment(app),
+        let controller = settingsHostAndLayOut(NavigationStack { SettingsScreen(category: .playback) }.settingsTestEnvironment(app),
                                                size: CGSize(width: 393, height: 3_000))
         addTeardownBlock { @MainActor in controller.view.window?.isHidden = true }
 

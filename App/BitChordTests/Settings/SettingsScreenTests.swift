@@ -64,7 +64,8 @@ final class SettingsSearchTests: XCTestCase {
     /// Searching a group's header turns up the group entire.
     func testAHeaderMatchesEveryRowUnderIt() {
         let groups = SettingsCatalog.groups(visibility: .init(), search: SettingsSearch(L10n.storage))
-        XCTAssertEqual(groups.first { $0.id == "storage" }?.rows.count, 3)
+        let storage = SettingsCatalog.allGroups(visibility: .init()).first { $0.id == "storage" }!
+        XCTAssertEqual(groups.first { $0.id == "storage" }?.rows.map(\.id), storage.rows.map(\.id))
     }
 
     func testCrossfadeGoesWhileAutomixIsOn() {
@@ -103,8 +104,11 @@ final class SettingsSearchTests: XCTestCase {
 
     /// Android-only rows (PORTING §3) are not offered on iOS.
     func testAndroidOnlyRowsAreNotListed() {
-        for query in ["usb", "pcm", "refresh rate", "liquid glass", "music folder"] {
+        for query in ["pcm", "refresh rate"] {
             XCTAssertTrue(SettingsCatalog.groups(visibility: .init(), search: SettingsSearch(query)).isEmpty, query)
+        }
+        for (query, row) in [("usb", SettingsRowID.pureAudio), ("liquid glass", .liquidGlass), ("music folder", .localMusicFolder)] {
+            XCTAssertTrue(ids(SettingsCatalog.groups(visibility: .init(), search: SettingsSearch(query))).contains(row), query)
         }
     }
 
@@ -132,7 +136,9 @@ final class SettingsThemeTests: XCTestCase {
 
     func testTheAppearanceGroupCarriesTheThemeSwitches() {
         let appearance = SettingsCatalog.allGroups(visibility: .init()).first { $0.id == "appearance" }!.rows.map(\.id)
-        XCTAssertEqual(Array(appearance.prefix(4)), [.theme, .reduceAnimation, .reduceDynamicBlur, .fullScreenCoverArt])
+        XCTAssertEqual(Array(appearance.prefix(4)), [.theme, .appFont, .playerTheme, .reduceAnimation])
+        XCTAssertTrue(appearance.contains(.reduceDynamicBlur))
+        XCTAssertTrue(appearance.contains(.fullScreenCoverArt))
     }
 
     func testTheScreenRendersInDarkAndLight() {
@@ -175,7 +181,8 @@ final class SettingsQualityTests: XCTestCase {
         XCTAssertTrue(settings.downloadsAllowed(on: .wifi))
         let downloads = SettingsCatalog.allGroups(visibility: .init()).first { $0.id == "downloads" }!
         XCTAssertEqual(downloads.rows.map(\.id), [
-            .downloadQuality, .downloadWifiOnly, .keepLikedDownloaded, .autoSyncPlaylists, .syncedPlaylists,
+            .downloadQuality, .downloadWifiOnly, .exportCompatibleDownloads, .downloadCanvas,
+            .keepLikedDownloaded, .autoSyncPlaylists, .syncedPlaylists,
         ])
         XCTAssertTrue(downloads.rows[1].isSubRow)
     }

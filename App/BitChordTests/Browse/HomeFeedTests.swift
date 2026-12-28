@@ -397,14 +397,15 @@ extension HomeFeedTests {
     /// the reader was, so opening Home walked the whole continuation chain with the list at the
     /// top. HomeScreen.kt only pages while one of the last three shelves is on screen.
     ///
-    /// The recorded first page is short (four shelves, the tail on screen), so it legitimately
-    /// asks for page two once. That page adds two shelves and pushes the tail below the fold: no
-    /// further request may follow while the reader stays at the top.
+    /// Use a short viewport to keep the last three shelves out of view. The tall-window
+    /// case below exercises the same feed with those shelves visible.
     func testHomeDoesNotPageWhileTheTailIsOffScreen() async throws {
         let app = makeBrowseTestApp()
-        await host(HomeScreen(), app: app, timeout: 5) { Self.continuationRequests() > 0 }
-        // Let page two land and the page settle: the count must hold still for a stretch long
-        // enough that a further request, if Home still walked the chain, would have shown up.
+        await host(HomeScreen(), app: app, size: CGSize(width: 393, height: 480), timeout: 5) {
+            InnerTubeStub.requests.contains { $0.contains("FEmusic_home") }
+        }
+        XCTAssertTrue(InnerTubeStub.requests.contains { $0.contains("FEmusic_home") })
+        // Let the first page settle before checking for an unwanted continuation.
         var seen = Self.continuationRequests()
         var quietSince = Date()
         let giveUp = Date().addingTimeInterval(20)
@@ -413,7 +414,7 @@ extension HomeFeedTests {
             let now = Self.continuationRequests()
             if now != seen { seen = now; quietSince = Date() }
         }
-        XCTAssertEqual(Self.continuationRequests(), 1, InnerTubeStub.requests.joined(separator: "\n"))
+        XCTAssertEqual(Self.continuationRequests(), 0, InnerTubeStub.requests.joined(separator: "\n"))
     }
 
     /// With the whole feed on screen (a very tall window), the real shelves' rows appear — so the

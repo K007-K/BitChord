@@ -195,6 +195,7 @@ final class QueuePanelTests: XCTestCase {
     func testTheAutoPlayIconDrawsInsideItsBox() {
         let host = hostAndLayOut(
             AutoplayHeading(hasTracks: true)
+                .foregroundStyle(.white)
                 .padding(.leading, 20)
                 .frame(width: 400, height: 100, alignment: .leading)
                 .background(Color.black),

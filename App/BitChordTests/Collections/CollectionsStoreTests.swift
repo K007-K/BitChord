@@ -424,8 +424,8 @@ final class LibraryTests: XCTestCase {
         XCTAssertNotNil(mine, "\(labels)")
         XCTAssertNotNil(liked, "\(labels)")
         if let create, let mine, let liked {
-            XCTAssertLessThan(create, mine, "the New playlist tile leads the grid")
             XCTAssertLessThan(mine, liked, "the pinned playlist comes first")
+            XCTAssertLessThan(liked, create, "New playlist follows the saved cards, as on the Library shelf")
         }
     }
 }
@@ -751,7 +751,7 @@ final class MultiPlaylistAddTests: XCTestCase {
     }
 }
 
-private extension UIView {
+extension UIView {
     /// The controls under this view that speak `label` and carry `identifier` — what a tap from a
     /// VoiceOver user lands on, never a plain view — then those that only speak the one or only
     /// carry the other. The sheet's heading reads "Add to playlist" too, so a match is a button.
@@ -1007,15 +1007,20 @@ final class DetailScrollTitleTests: XCTestCase {
     private func all(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(all) }
 
     private func check(_ screen: some View, model: AppModel, title: String) async throws {
-        let host = await host(screen, model: model, settle: 1)
+        await enableAccessibilityTree()
+        let host = await host(screen, model: model, inScene: true, settle: 1)
         let scroll = try XCTUnwrap(all(host.view).compactMap { $0 as? UIScrollView }.max { $0.contentSize.height < $1.contentSize.height })
-        // A root page with no title and nothing in its bar may have no bar drawn at all yet.
-        func barTitle() -> String { all(host.view).compactMap { $0 as? UINavigationBar }.first?.topItem?.title ?? "" }
+        // Compact album pages fade in a principal toolbar item. Artists use the native title.
+        func barTitle() -> String {
+            guard let bar = all(host.view).compactMap({ $0 as? UINavigationBar }).first else { return "" }
+            if let native = bar.topItem?.title, !native.isEmpty { return native }
+            return (bar.topItem?.titleView?.renderedLabels ?? bar.renderedLabels).first(where: { $0 == title }) ?? ""
+        }
         XCTAssertEqual(barTitle(), "", "the header shows the title at the top of the page")
         scroll.setContentOffset(CGPoint(x: 0, y: 1500), animated: false)
         host.view.layoutIfNeeded()
         try await Task.sleep(for: .seconds(0.6))
-        XCTAssertEqual(barTitle(), title)
+        XCTAssertEqual(barTitle(), title, "bar labels: \(all(host.view).compactMap { ($0 as? UINavigationBar)?.renderedLabels })")
         scroll.setContentOffset(.zero, animated: false)
         host.view.layoutIfNeeded()
         try await Task.sleep(for: .seconds(0.6))

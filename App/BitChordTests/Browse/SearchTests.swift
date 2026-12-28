@@ -177,7 +177,7 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(catalog.calls.filter { $0.hasPrefix("search:") }.count, 2, "re-picking the same filter is a no-op")
     }
 
-    func testANarrowerQueryShowsTheBroaderAnswerWhileItLoads() async throws {
+    func testSubmittingANarrowerQueryWaitsForItsOwnRanking() async throws {
         let catalog = ScriptedCatalog()
         let gate = AsyncGate()
         catalog.searchAnswer = { query, _ in
@@ -191,7 +191,7 @@ final class SearchTests: XCTestCase {
 
         search.onQueryChange("daft punk")
         search.submit()
-        XCTAssertEqual(search.results?.value?.first?.song?.videoId, "daft", "the earlier answer stays up")
+        XCTAssertTrue(search.results?.isLoading == true, "an explicit submit refreshes the regional ranking")
         await gate.open()
         await waitUntil("daft punk") { search.results?.value?.first?.song?.videoId == "daft punk" }
     }
@@ -209,9 +209,11 @@ final class SearchTests: XCTestCase {
         await waitUntil("daft") { search.results?.value != nil }
         XCTAssertTrue(search.resultsAreFinal)
 
+        // Changing filters can reuse prefix results. Explicit submit forces a new ranking.
+        search.onFilterChange(.songs)
         search.onQueryChange("daft punk")
-        search.submit()
-        XCTAssertNotNil(search.results?.value, "the earlier answer is up")
+        search.onFilterChange(.all)
+        XCTAssertEqual(search.results?.value?.first?.song?.videoId, "daft", "the earlier answer is up")
         XCTAssertFalse(search.resultsAreFinal, "but it is not the answer to what was asked")
         await gate.open()
         await waitUntil("the real answer") { search.resultsAreFinal }

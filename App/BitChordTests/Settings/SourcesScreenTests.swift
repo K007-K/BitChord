@@ -171,17 +171,22 @@ final class SourcesScreenModelTests: XCTestCase {
     // MARK: Rendering
 
     /// Rows only drag in edit mode; a list that never enters it has an onMove nothing can fire.
-    func testTheAddonsListIsInEditModeSoItsRowsCanBeDragged() throws {
+    func testTheAddonsListIsInEditModeSoItsRowsCanBeDragged() async throws {
+        await enableAccessibilityTree()
         let app = makeSettingsTestApp(settings: makeSettingsTestSettings())
         let registry = makeSettingsTestRegistry([
             SourceConfig(id: "a", kind: .addon, label: "A", baseUrl: "https://a.test"),
             SourceConfig(id: "b", kind: .addon, label: "B", baseUrl: "https://b.test"),
         ])
-        let host = settingsHostAndLayOut(NavigationStack {
+        let host = hostInScene(NavigationStack {
             SourcesList(model: SourcesModel(registry: registry), metered: false, editing: .constant(nil),
                         editingLibrary: .constant(nil), confirmJioSaavn: .constant(false), tester: { _, _ in })
-        }.settingsTestEnvironment(app))
+        }.settingsTestEnvironment(app), test: self)
+        let edit = await host.view.control(identifier: "sources.edit", label: "Edit")
         let list = try XCTUnwrap(host.view.allSubviews.compactMap { $0 as? UICollectionView }.first, "the sources are a List")
+        XCTAssertFalse(list.isEditing)
+        XCTAssertTrue(try XCTUnwrap(edit).accessibilityActivate())
+        await waitUntil("editing exposes the reorder controls") { list.isEditing }
         XCTAssertTrue(list.isEditing)
     }
 
