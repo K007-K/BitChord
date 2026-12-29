@@ -260,6 +260,9 @@ struct LyricsPanelContent: View {
                     onToggle: { refused(share?.toggle($0) ?? false) },
                     onSeek: onSeek
                 )
+                // A shorter replacement can otherwise lay out every row to
+                // recover the scroll offset of the previous provider.
+                .id(ObjectIdentifier(model))
             }
             LyricsTranslationDiscs(translation: translation, hasLyrics: !lines.isEmpty,
                                    shown: chrome.active && chrome.controlsOpen && !picking,
@@ -283,17 +286,26 @@ struct LyricsPanelContent: View {
             }
         }
         .onChange(of: lines, initial: true) {
+            if lines.count < model.lines.count {
+                // Leave the outgoing list bound to its own rows until it disappears.
+                if model.isScrolling { chrome.onScrollingChange(false) }
+                model = LyricsPanelModel()
+                connectClock()
+            }
             model.setLines(lines)
             model.update(positionMs: clock.positionMs)
         }
         .onAppear {
-            let panel = model
-            clock.onTick = { [weak panel] position in panel?.update(positionMs: position) }
+            connectClock()
             model.update(positionMs: clock.positionMs)
         }
         // A container: without this the identifier lands on every child and hides theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lyrics.panel")
+    }
+
+    private func connectClock() {
+        clock.onTick = { [weak model] position in model?.update(positionMs: position) }
     }
 
     /// Either setting turns off the glow, the particles and the sub-lyric reveal. Only iOS's own
@@ -550,7 +562,7 @@ private struct LyricsList: View {
         // Moving now: a wait still under way is for a line this move already covers.
         if catchUpAt != nil { catchUpAt = nil }
         let runUp = runUpMs
-        let motion = LyricMotion.follow(
+        let motion: LyricFollow = rowTops.isDistant(focus) ? .jump : LyricMotion.follow(
             placed: placedTrack == trackKey,
             systemReduceMotion: systemReduceMotion,
             rowOnScreen: rowTops.visibleRows.contains(focus),
@@ -833,6 +845,12 @@ private final class RowTops {
     // row insertion/removal can keep invalidating the layout during a seek.
     var visibleRows: Set<Int> = []
     var tops: [Int: CGFloat] = [:]
+
+    // Animating a long seek or provider change lays out intermediate rows.
+    // Keep travel within roughly one screen of the visible lyrics.
+    func isDistant(_ target: Int) -> Bool {
+        !visibleRows.contains { abs($0 - target) <= visibleRows.count }
+    }
 }
 
 /// Holds a row back against the page's own scroll (Android: the row's `translationY`). The page has
