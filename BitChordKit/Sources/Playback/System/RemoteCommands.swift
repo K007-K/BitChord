@@ -38,8 +38,7 @@ public final class SystemRemoteCommandCenter: RemoteCommandRegistering {
             command.isEnabled = true
             let target = command.addTarget { event in
                 guard let mapped = map(event) else { return .commandFailed }
-                guard DiagnosticLog.playbackTracing, DiagnosticLog.shared.isEnabled,
-                      [.pause, .play, .togglePlayPause, .stop].contains(mapped) else {
+                guard DiagnosticLog.playbackTracing, DiagnosticLog.shared.isEnabled, mapped.tracesTransport else {
                     return Self.onMain { handler(mapped) }.status
                 }
                 // Measure from callback entry. Time spent upstream in iOS is unknown.
@@ -105,6 +104,15 @@ public final class SystemRemoteCommandCenter: RemoteCommandRegistering {
             return MainActor.assumeIsolated { body() }
         }
         return DispatchQueue.main.sync { MainActor.assumeIsolated { body() } }
+    }
+}
+
+extension RemoteCommand {
+    var tracesTransport: Bool {
+        switch self {
+        case .like, .dislike: false
+        default: true
+        }
     }
 }
 

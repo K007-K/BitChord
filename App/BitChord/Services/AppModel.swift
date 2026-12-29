@@ -652,7 +652,10 @@ final class AppModel {
     func start() {
         guard !started else { return }
         started = true
-        if UIApplication.shared.applicationState == .background { isInForeground = false }
+        if UIApplication.shared.applicationState == .background {
+            isInForeground = false
+            observeBackgroundStartup()
+        }
         spotifyAccount.refreshIfNeeded()
         Self.atmosSetting.value = settings.dolbyAtmos
         trackers.append(ChangeTracker.track({ [settings] in settings.dolbyAtmos }) { on in Self.atmosSetting.value = on })
@@ -953,29 +956,33 @@ final class AppModel {
         }
     }
 
-    // The audio background mode only helps once playback has started. On lock, give
-    // an outstanding play request time to finish resolving and buffering. This task
-    // never starts playback or restores intent, even if it expires before first audio.
-    private func protectPlaybackStartup() {
-        guard playbackStartupTask == .invalid, engine.playWhenReady, engine.isBuffering,
-              !engine.isPlaying, let id = engine.currentItem?.id else { return }
-        playbackStartupTask = UIApplication.shared.beginBackgroundTask(withName: "playback-startup") { [weak self] in
-            self?.endPlaybackStartup()
-        }
-        guard playbackStartupTask != .invalid else { return }
+    // A remote Play or skip may arrive long after lock. Keep observing until foreground,
+    // including across pauses and item changes. A run of rapid skips shares one task.
+    private func observeBackgroundStartup() {
+        guard playbackStartupObserver == nil else { return }
         playbackStartupObserver = ChangeTracker.track({ [engine] in
-            engine.currentItem?.id == id && engine.playWhenReady && engine.isBuffering && !engine.isPlaying
-        }, initial: false) { [weak self] pending in
-            if !pending { self?.endPlaybackStartup() }
+            engine.playWhenReady && engine.isBuffering && !engine.isPlaying && engine.currentItem != nil
+        }) { [weak self] pending in
+            guard let self else { return }
+            if !pending {
+                self.endPlaybackStartup()
+                return
+            }
+            guard self.playbackStartupTask == .invalid else { return }
+            self.playbackStartupTask = UIApplication.shared.beginBackgroundTask(withName: "playback-startup") { [weak self] in
+                // Expiry never changes play intent or renews the same pending request.
+                DiagnosticLog.shared.playbackEvent("background playback startup expired")
+                self?.endPlaybackStartup()
+            }
+            DiagnosticLog.shared.playbackEvent("background playback startup protected=\(self.playbackStartupTask != .invalid)")
         }
     }
 
     private func endPlaybackStartup() {
         guard playbackStartupTask != .invalid else { return }
-        playbackStartupObserver?.cancel()
-        playbackStartupObserver = nil
         UIApplication.shared.endBackgroundTask(playbackStartupTask)
         playbackStartupTask = .invalid
+        DiagnosticLog.shared.playbackEvent("background playback startup ended")
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
@@ -984,6 +991,8 @@ final class AppModel {
         if started { playbackDiagnostics.configure(self, active: isInForeground) }
         if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
+            playbackStartupObserver?.cancel()
+            playbackStartupObserver = nil
             endPlaybackStartup()
             if #available(iOS 18.0, *) { player.engine.musicHaptics.refresh() }
             offlineSync.catchUpIfDue()
@@ -1013,7 +1022,7 @@ final class AppModel {
             // every time the user switches back to the app, even from an unrelated foreground.
         }
         if phase == .background {
-            protectPlaybackStartup()
+            observeBackgroundStartup()
             // Held open until the list is on disk: the process may be suspended a moment from now.
             let token = UIApplication.shared.beginBackgroundTask(withName: "offline-backup")
             Task {

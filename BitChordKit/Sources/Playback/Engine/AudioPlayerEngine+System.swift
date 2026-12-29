@@ -83,8 +83,26 @@ extension AudioPlayerEngine {
 
     /// Routes a remote command to the delegate, or performs the default when there is none.
     func dispatchRemoteCommand(_ command: RemoteCommand) -> RemoteCommandResult {
+        if DiagnosticLog.playbackTracing, DiagnosticLog.shared.isEnabled, command.tracesTransport {
+            let label = "transport \(command) sample=\(DispatchTime.now().uptimeNanoseconds)"
+            traceTransport(label, phase: "before")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.traceTransport(label, phase: "after1s")
+            }
+        }
         if let delegate { return delegate.audioPlayerEngine(self, handle: command) }
         return performDefault(command)
+    }
+
+    // Sample the engine's existing clock. Querying AVPlayer.currentTime() here can
+    // synchronously wait for a network-backed item during a remote command.
+    private func traceTransport(_ label: String, phase: String) {
+        DiagnosticLog.shared.playbackEvent(
+            "\(label) \(phase) generation=\(loadGeneration) track=\(currentItem?.trackID ?? "-") "
+            + "intent=\(playWhenReady) loading=\(isLoadingItem) buffering=\(isBuffering) "
+            + "ready=\(active.current?.playerItem.status == .readyToPlay) playing=\(isPlaying) "
+            + "rate=\(isPlaying ? rate : 0) position=\(position)"
+        )
     }
 
     /// What a remote command does when the app doesn't handle it: transport on the engine. Next
