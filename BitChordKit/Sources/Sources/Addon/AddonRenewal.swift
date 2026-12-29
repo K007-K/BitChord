@@ -62,10 +62,10 @@ public actor AddonRenewal {
         var errorDescription: String? { reason.localizedDescription }
     }
 
-    func run<T: Sendable>(sourceID: String, environment: SourceEnvironment,
+    func run<T: Sendable>(sourceID: String, environment: SourceEnvironment, cooldown: AddonCooldown,
                           _ action: @Sendable (AddonClient) async -> Result<T, Error>) async -> Result<T, Error> {
         do {
-            var client = try await current(sourceID, environment)
+            var client = try await current(sourceID, environment, cooldown)
             var retried = false
             while true {
                 try Task.checkCancellation()
@@ -82,7 +82,7 @@ public actor AddonRenewal {
                 }
                 guard !retried else { return .failure(refusal.reason) }
                 retried = true
-                client = try await current(sourceID, environment)
+                client = try await current(sourceID, environment, cooldown)
             }
         } catch {
             if !(error is CancellationError) { SourcesLog.w("Addon URL renewal failed") }
@@ -95,10 +95,11 @@ public actor AddonRenewal {
         let refreshAt: Date
     }
 
-    private func current(_ sourceID: String, _ environment: SourceEnvironment) async throws -> AddonClient {
+    private func current(_ sourceID: String, _ environment: SourceEnvironment, _ cooldown: AddonCooldown) async throws -> AddonClient {
         try Task.checkCancellation()
         guard !stopped else { throw CancellationError() }
         if let client = active.value, refreshAt > Date() { return client }
+        guard cooldown.deadline == nil else { throw AddonError.rateLimited }
         guard Date() >= retryAt else {
             throw AddonError.unavailable("URL renewal failed. Try again in 30 seconds.")
         }
@@ -110,14 +111,14 @@ public actor AddonRenewal {
                 let link = try draft ?? Self.read(id)
                 let session = try AddonProxyStore.shared.session(for: sourceID) ?? environment.session
                 let lease = try await withDeadline(AddonClient.callTimeout) {
-                    try await Self.fetch(link, session, sourceID, environment)
+                    try await Self.fetch(link, session, sourceID, environment, cooldown)
                 }
                 try Task.checkCancellation()
                 active.value = lease.client
                 refreshAt = lease.refreshAt
                 return .success(lease.client)
             } catch {
-                if error is CancellationError { return .failure(error) }
+                if error is CancellationError || error as? AddonError == .rateLimited { return .failure(error) }
                 retryAt = Date().addingTimeInterval(30)
                 SourcesLog.w("Could not obtain a fresh addon URL")
                 if error is AddonError { return .failure(error) }
@@ -145,7 +146,7 @@ public actor AddonRenewal {
     }
 
     private static func fetch(_ link: String, _ session: URLSession, _ sourceID: String,
-                              _ environment: SourceEnvironment) async throws -> Lease {
+                              _ environment: SourceEnvironment, _ cooldown: AddonCooldown) async throws -> Lease {
         guard validLink(link), let url = URL(string: link) else { throw invalidLink }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: AddonClient.callTimeout)
         request.httpShouldHandleCookies = false
@@ -154,6 +155,7 @@ public actor AddonRenewal {
         request.setValue(BitChordHTTP.UserAgent.addon, forHTTPHeaderField: "User-Agent")
         let (bytes, response) = try await session.bytes(for: request, delegate: NoRedirects())
         guard let http = response as? HTTPURLResponse else { throw invalidResponse }
+        try cooldown.check(http)
         guard (200..<300).contains(http.statusCode) else {
             throw AddonClient.httpError(status: http.statusCode, response: http)
         }
@@ -184,7 +186,7 @@ public actor AddonRenewal {
         }
         let lifetime = expiry.timeIntervalSince(now)
         guard lifetime >= 1 else { throw invalidResponse }
-        let client = AddonClient(baseUrl: raw, session: environment.session, sourceID: sourceID, leased: true) {
+        let client = AddonClient(baseUrl: raw, session: environment.session, sourceID: sourceID, leased: true, cooldown: cooldown) {
             await environment.atmosWanted()
         }
         return Lease(client: client, refreshAt: expiry.addingTimeInterval(-min(30, lifetime / 10)))

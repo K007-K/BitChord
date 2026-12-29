@@ -33,7 +33,10 @@ struct SourcesScreen: View {
                 for await status in app.network.statusUpdates() { metered = status.isMetered }
             }
             .sheet(item: $editing) { config in
-                AddonEditorSheet(model: AddonEditorModel(registry: app.sourceRegistry, config: config)) {
+                let editor = AddonEditorModel(registry: app.sourceRegistry, config: config) { result in
+                    model.recordHealth(result, for: config.id)
+                }
+                AddonEditorSheet(model: editor) {
                     Task { await model.refreshHealth() }
                 }
             }
@@ -199,6 +202,7 @@ struct SourcesList: View {
             position: position,
             config: config,
             status: model.statusLine(config, ceiling: ceiling, metered: metered == true),
+            retryDate: config.kind == .addon ? model.registry.retryDate(for: config.baseUrl) : nil,
             statusIsError: model.isRejected(config) && !skipped,
             dimmed: !config.enabled || skipped,
             isOn: SourcesModel.hasSwitch(config) ? Binding(
@@ -217,6 +221,7 @@ private struct SourceRow: View {
     let position: Int
     let config: SourceConfig
     let status: String
+    let retryDate: Date?
     let statusIsError: Bool
     let dimmed: Bool
     let isOn: Binding<Bool>?
@@ -249,7 +254,10 @@ private struct SourceRow: View {
                                 .foregroundStyle(.tertiary)
                         }
                     }
-                    Text(status)
+                    Group {
+                        if let retryDate { AddonRetryLabel(deadline: retryDate) }
+                        else { Text(status) }
+                    }
                         .font(.subheadline)
                         .foregroundStyle(statusIsError ? Color.red : Color.secondary)
                         .lineLimit(large || statusIsError ? nil : 2)
@@ -416,9 +424,13 @@ struct AddonEditorSheet: View {
                         .onSubmit { save() }
                         .accessibilityIdentifier("addonEditor.url")
                 } footer: {
-                    EditorStatus(status: model.addressError ?? model.status,
-                                 isGood: model.addressError == nil && model.statusIsGood,
-                                 description: L10n.addonUrlDescription)
+                    if let deadline = model.retryDate {
+                        AddonRetryLabel(deadline: deadline)
+                    } else {
+                        EditorStatus(status: model.addressError ?? model.status,
+                                     isGood: model.addressError == nil && model.statusIsGood,
+                                     description: L10n.addonUrlDescription)
+                    }
                 }
                 if model.original.kind == .addon {
                     if model.showsChoices { formatChoices }
@@ -490,7 +502,6 @@ struct AddonEditorSheet: View {
         Task {
             if await model.run(save: true) {
                 dismiss()
-                onDone()
             }
         }
     }
@@ -582,6 +593,20 @@ struct ServerEditorSheet: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .disabled(testing)
+        }
+    }
+}
+
+private struct AddonRetryLabel: View {
+    let deadline: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let seconds = min(ceil(deadline.timeIntervalSince(context.date)), Double(Int32.max))
+            Text(seconds > 0
+                 ? String(format: L10n.tr("addon_retry_in"), locale: LanguageBundle.locale, L10n.secondsShort(Int(seconds)))
+                 : L10n.tr("addon_retry_ready"))
+                .monospacedDigit()
         }
     }
 }

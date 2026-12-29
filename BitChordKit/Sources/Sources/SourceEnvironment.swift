@@ -10,6 +10,8 @@ public protocol YouTubeSongSearching: Sendable {
 
 /// What every source needs from the app, injected once into ``SourceRegistry``.
 public struct SourceEnvironment: Sendable {
+    let addonCooldowns = AddonCooldowns()
+
     /// For addons, JioSaavn and module fetches.
     public var session: URLSession
     public var deviceCodecs: DeviceCodecs

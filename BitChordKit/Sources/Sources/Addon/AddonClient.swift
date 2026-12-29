@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import BitChordCore
 
 // Ports data/sources/addon/AddonClient.kt.
@@ -27,6 +28,75 @@ public enum AddonError: LocalizedError, Hashable, Sendable {
     }
 }
 
+/// Shared by one source environment, including temporary editor clients. The path
+/// distinguishes addons on the same host. Never persist or log the keys.
+@Observable
+final class AddonCooldowns: @unchecked Sendable {
+    private let lock = NSLock()
+    @ObservationIgnored private var deadlines: [String: Date] = [:]
+
+    func deadline(for base: String) -> Date? {
+        access(keyPath: \.deadlines)
+        return lock.withLock {
+            guard let end = deadlines[base], end > Date() else { return nil }
+            return end
+        }
+    }
+
+    func extend(_ base: String, by delay: TimeInterval) {
+        let end = Date().addingTimeInterval(delay)
+        withMutation(keyPath: \.deadlines) {
+            lock.withLock {
+                deadlines[base] = max(deadlines[base] ?? end, end)
+            }
+        }
+        // Wake Settings once at expiry, without polling or retrying a provider.
+        Task { [weak self] in
+            do {
+                while end.timeIntervalSinceNow > 0 {
+                    let wait = min(end.timeIntervalSinceNow, 86_400)
+                    try await Task.sleep(for: .seconds(wait), tolerance: .zero)
+                }
+                self?.removeExpired()
+            } catch {
+                if !(error is CancellationError) { SourcesLog.w("Addon cooldown timer stopped") }
+            }
+        }
+    }
+
+    private func removeExpired() {
+        withMutation(keyPath: \.deadlines) {
+            lock.withLock {
+                let now = Date()
+                deadlines = deadlines.filter { $0.value > now }
+            }
+        }
+    }
+}
+
+/// A renewed URL and its original address use the same deadline.
+struct AddonCooldown: Sendable {
+    private let store: AddonCooldowns
+    private let key: String
+
+    init(_ url: String, in store: AddonCooldowns) {
+        self.store = store
+        key = SourceRegistry.canonicalUrl(AddonClient.normalizeBase(url))
+    }
+
+    var deadline: Date? { store.deadline(for: key) }
+
+    func extend(by delay: TimeInterval) { store.extend(key, by: delay) }
+
+    /// Discovery and renewal make a single attempt without inline retries.
+    func check(_ response: HTTPURLResponse) throws {
+        guard response.statusCode == 429 else { return }
+        let delay = AddonClient.serverDelay(response.value(forHTTPHeaderField: "Retry-After"))
+        extend(by: max(delay ?? AddonClient.defaultCooldown, AddonClient.backoffBase))
+        throw AddonError.rateLimited
+    }
+}
+
 /// One addon server, and every question the app knows how to ask it.
 ///
 /// Three endpoints, all GETs returning JSON. One instance is held per configured source, so the
@@ -45,11 +115,8 @@ final class AddonClient: @unchecked Sendable {
     private let searches: SharedCalls<AddonSearchResponse>
     private let streams: SharedCalls<AddonStream>
 
-    /// When this addon may be spoken to again after a 429. Per instance, not per request: a 429 is
-    /// a statement about the server, so a search drawing one holds back the stream lookup queued
-    /// behind it too, and the addon gets the quiet it asked for.
+    let cooldown: AddonCooldown
     private let quietLock = NSLock()
-    private var quietUntil: Date = .distantPast
     /// Learned when an endpoint rejects requests with `401` + `WWW-Authenticate: BitChord`.
     private var authRejected = false
     /// A change to a source preference or the global Atmos switch takes effect immediately.
@@ -73,12 +140,14 @@ final class AddonClient: @unchecked Sendable {
         session: URLSession,
         sourceID: String? = nil,
         leased: Bool = false,
+        cooldown: AddonCooldown? = nil,
         atmosWanted: @escaping @Sendable () async -> Bool
     ) {
         baseUrl = Self.normalizeBase(rawBaseUrl)
         self.session = session
         self.sourceID = sourceID
         self.leased = leased
+        self.cooldown = cooldown ?? AddonCooldown(rawBaseUrl, in: AddonCooldowns())
         self.atmosWanted = atmosWanted
         let log: @Sendable (String) -> Void = { SourcesLog.d($0) }
         manifests = SharedCalls(ttl: Self.manifestTTL, log: log)
@@ -352,7 +421,7 @@ final class AddonClient: @unchecked Sendable {
         var attempt = 0
         while true {
             try Task.checkCancellation()
-            let wait = quietLock.withLock { quietUntil.timeIntervalSinceNow }
+            let wait = cooldown.deadline?.timeIntervalSinceNow ?? 0
             if wait > 0 {
                 guard wait <= Self.backoffCap, !search || (attempt > 0 && wait <= Self.searchRetryLimit) else {
                     throw AddonError.rateLimited
@@ -394,8 +463,7 @@ final class AddonClient: @unchecked Sendable {
                 let retry = search
                     ? attempt == 0 && delay <= Self.searchRetryLimit
                     : attempt < Self.maxRetries && delay <= Self.backoffCap
-                let cooldown = retry || stated != nil ? delay : Self.defaultCooldown
-                quietLock.withLock { quietUntil = max(quietUntil, Date().addingTimeInterval(cooldown)) }
+                cooldown.extend(by: retry || stated != nil ? delay : Self.defaultCooldown)
                 guard retry else { throw AddonError.rateLimited }
                 attempt += 1
             default:
@@ -412,7 +480,7 @@ final class AddonClient: @unchecked Sendable {
 
     /// Retry-After can be delta seconds or an HTTP date. The inline wait cap must never
     /// shorten the server's quiet period.
-    private static func serverDelay(_ header: String?) -> TimeInterval? {
+    fileprivate static func serverDelay(_ header: String?) -> TimeInterval? {
         guard let value = header?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { return nil }
         if let seconds = Double(value), seconds.isFinite, seconds >= 0 { return seconds }
         let formatter = DateFormatter()
@@ -437,7 +505,6 @@ final class AddonClient: @unchecked Sendable {
         await searches.clear()
         await streams.clear()
         quietLock.withLock {
-            quietUntil = .distantPast
             authRejected = false
             settingsMemo = [:]
         }
@@ -511,8 +578,8 @@ final class AddonClient: @unchecked Sendable {
     static let streamTTL: TimeInterval = 5 * 60
     private static let maxRetries = 2
     private static let searchRetryLimit: TimeInterval = 1
-    private static let defaultCooldown: TimeInterval = 30
-    private static let backoffBase: TimeInterval = 0.5
+    fileprivate static let defaultCooldown: TimeInterval = 30
+    fileprivate static let backoffBase: TimeInterval = 0.5
     private static let backoffCap: TimeInterval = 8
     /// A ceiling on the whole call: a server dribbling a byte at a time never trips an idle timeout.
     /// The spec asks addons to answer search in under 5 s and streams in under 3.

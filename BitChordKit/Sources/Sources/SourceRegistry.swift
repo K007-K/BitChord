@@ -251,6 +251,17 @@ public final class SourceRegistry {
 
     // MARK: Identifying a pasted URL
 
+    public nonisolated func retryDate(for address: String) -> Date? {
+        AddonCooldown(address, in: environment.addonCooldowns).deadline
+    }
+
+    /// Ephemeral evidence from one editor submission. Never saved with the user's config.
+    public struct Candidate: Sendable {
+        public let config: SourceConfig
+        fileprivate let evidence: SourceFormats.Evidence
+    }
+
+
     /// Works out what is at `url` and returns a config that speaks to it, or throws a refusal
     /// saying what was found instead. The kind is detected, not chosen: an addon's root, its
     /// `manifest.json`, or a module index all end here. `existing` keeps an edited source's id and
@@ -259,21 +270,27 @@ public final class SourceRegistry {
     /// iOS difference (PORTING Q4): a module index is accepted only when editing a source that is
     /// already a custom module. Legacy configs keep running; new ones can't be added.
     public nonisolated func identify(_ url: String, editing existing: SourceConfig? = nil, newAddonID: String? = nil) async throws -> SourceConfig {
+        try await discover(url, editing: existing, newAddonID: newAddonID).config
+    }
+
+    public nonisolated func discover(
+        _ url: String, editing existing: SourceConfig? = nil, newAddonID: String? = nil
+    ) async throws -> Candidate {
         let environment = environment
         let id = existing?.id ?? newAddonID ?? UUID().uuidString.lowercased()
         let isAddon = existing == nil || existing?.kind == .addon
         let session = try isAddon ? AddonProxyStore.shared.session(for: id) ?? environment.session : environment.session
-        let detected = try await SourceFormats.identify(url, session: session, atmosWanted: {
+        let detected = try await SourceFormats.discover(url, session: session, cooldowns: environment.addonCooldowns, atmosWanted: {
             await environment.atmosWanted()
         })
-        switch detected {
+        switch detected.format {
         case .addon(let manifest, let baseUrl):
             var config = existing ?? SourceConfig(id: id, kind: .addon)
             config.kind = .addon
             config.renewalID = nil
             config.baseUrl = baseUrl
             config.apply(manifest)
-            return config
+            return Candidate(config: config, evidence: detected.evidence)
         case .moduleIndex(_, let indexUrl):
             guard var config = existing, config.kind == .customModule else {
                 throw AddonError.rejected(
@@ -282,7 +299,7 @@ public final class SourceRegistry {
             }
             // The index URL itself, not a base: a module index is the document.
             config.baseUrl = indexUrl
-            return config
+            return Candidate(config: config, evidence: .none)
         case .unsupported(let reason):
             throw AddonError.rejected(reason)
         }
@@ -313,8 +330,22 @@ public final class SourceRegistry {
     /// Health-checks a config that hasn't been saved — the editor's Test button. Built fresh: the
     /// stored instance would report on the old address, which is what the user is correcting.
     public nonisolated func probeCandidate(_ config: SourceConfig) async -> SourceHealth {
+        await probeCandidate(Candidate(config: config, evidence: .none))
+    }
+
+    public nonisolated func probeCandidate(_ candidate: Candidate, saving: Bool = false) async -> SourceHealth {
+        let config = candidate.config
+        // Save replaces the old refresh of every source. Recheck the retained client
+        // so its learned verification state agrees with the result displayed in Settings.
+        if saving, config.renewalID == nil,
+           let stored = snapshot.value.instances[config.id] as? AddonSource, stored.config == config {
+            return await stored.health(evidence: candidate.evidence)
+        }
         let source = factory(config, environment)
         defer { source.release() }
+        if let addon = source as? AddonSource {
+            return await addon.health(evidence: candidate.evidence)
+        }
         return await source.health()
     }
 
@@ -322,31 +353,35 @@ public final class SourceRegistry {
     /// a recognised server even during an outage. A confirmed app verification challenge
     /// or a blocked address leaves the current configuration intact.
     public func check(_ url: String, editing existing: SourceConfig? = nil, save: Bool) async -> SourceCheck {
-        let found: SourceConfig
+        let candidate: Candidate
         do {
-            found = try await identify(url, editing: existing)
+            candidate = try await discover(url, editing: existing)
         } catch AddonError.verificationRequired {
             return SourceCheck(config: nil, health: .verificationRequired, message: AddonClient.bitChordAuthUnsupportedReason, isGood: false, saved: false)
         } catch {
             return SourceCheck(config: nil, health: nil, message: error.localizedDescription, isGood: false, saved: false)
         }
+        let found = candidate.config
         if let duplicate = duplicateOf(found.baseUrl, exceptId: existing?.id) {
             return SourceCheck(config: found, health: nil, message: "\(duplicate.displayName) is already added", isGood: false, saved: false)
         }
-        let health = await probeCandidate(found)
+        let health = await probeCandidate(candidate, saving: save)
         let message: String
         switch health {
         case .ok(let detail): message = (["Connected", found.kind.label] + [detail].compactMap { $0 }).joined(separator: " · ")
         case .rejected(let reason), .unreachable(let reason): message = reason
+        case .rateLimited:
+            return SourceCheck(config: found, health: health, message: AddonError.rateLimited.localizedDescription, isGood: false, saved: false)
         case .verificationRequired:
             return SourceCheck(config: found, health: health, message: AddonClient.bitChordAuthUnsupportedReason, isGood: false, saved: false)
         case .addressBlocked(let failure):
             return SourceCheck(config: found, health: health, message: failure.localizedDescription, isGood: false, saved: false)
         }
-        if save {
+        let shouldSave = save && retryDate(for: found.baseUrl) == nil
+        if shouldSave {
             if existing == nil { add(found) } else { update(found) }
         }
-        return SourceCheck(config: found, health: health, message: message, isGood: health.isOk, saved: save)
+        return SourceCheck(config: found, health: health, message: message, isGood: health.isOk, saved: shouldSave)
     }
 
     /// Probes every configured server-backed source, for the Sources screen's status lines, and
@@ -360,6 +395,7 @@ public final class SourceRegistry {
             if case .verificationRequired = results[config.id] { continue }
             if case .addressBlocked = results[config.id] { continue }
             if config.renewalID != nil, results[config.id]?.isOk != true { continue }
+            if retryDate(for: config.baseUrl) != nil { continue }
             if let addon = source as? AddonSource, let manifest = await addon.currentManifest(),
                self.config(config.id) == config {
                 var refreshed = config

@@ -25,22 +25,40 @@ public enum SourceFormats {
     /// Three passes, cheapest first: the link as given when it names a `.json` document; then
     /// `{base}/manifest.json`; then `{base}/search`, which makes a manifest optional.
     public static func identify(_ rawUrl: String, session: URLSession, atmosWanted: @escaping @Sendable () async -> Bool = { false }) async throws -> DetectedSourceFormat {
+        try await discover(rawUrl, session: session, cooldowns: AddonCooldowns(), atmosWanted: atmosWanted).format
+    }
+
+    enum Evidence: Sendable {
+        case manifest(AddonManifest)
+        case search
+        case none
+    }
+
+    static func discover(
+        _ rawUrl: String, session: URLSession, cooldowns: AddonCooldowns,
+        atmosWanted: @escaping @Sendable () async -> Bool
+    ) async throws -> (format: DetectedSourceFormat, evidence: Evidence) {
         let url = rawUrl.trimmingCharacters(in: .whitespacesAndNewlines).trimmingTrailing("/")
         if let failure = AddonAddress.issue(for: URL(string: url)) { throw failure }
 
         let base = AddonClient.normalizeBase(url)
+        let cooldown = AddonCooldown(url, in: cooldowns)
         let isDocument = url.before("?").lowercased().hasSuffix(".json")
         let attempts = isDocument ? [url, base + "/manifest.json"] : [url + "/manifest.json", url]
 
         var lastFailure: Error?
         var firstUnsupported: DetectedSourceFormat?
-        for attempt in attempts {
+        var visited = Set<String>()
+        for attempt in attempts where visited.insert(attempt).inserted {
+            guard cooldown.deadline == nil else { throw AddonError.rateLimited }
             guard let attemptURL = URL(string: attempt) else { continue }
             let body: Data
             do {
-                body = try await fetch(attemptURL, session: session)
+                body = try await fetch(attemptURL, session: session, cooldown: cooldown)
             } catch let failure as AddonAddress.Failure {
                 throw failure
+            } catch AddonError.rateLimited {
+                throw AddonError.rateLimited
             } catch AddonError.verificationRequired {
                 // A later root or search 404 must not hide a manifest challenge.
                 throw AddonError.verificationRequired
@@ -52,23 +70,30 @@ public enum SourceFormats {
             if case .unsupported = found {
                 if firstUnsupported == nil { firstUnsupported = found }
             } else {
-                return found
+                // A custom JSON document can describe a different service policy.
+                // Only reuse a response from the actual playback manifest endpoint.
+                if case .addon(let manifest, let address) = found,
+                   attemptURL == AddonClient.manifestURL(address), manifest.id.nonBlank != nil, manifest.isPlayable {
+                    return (found, .manifest(manifest))
+                }
+                return (found, .none)
             }
         }
 
         // Nothing readable was published. Ask the endpoints — the pass that lets an addon with no
         // manifest be added at all.
-        let probe = AddonClient(baseUrl: base, session: session, atmosWanted: atmosWanted)
+        let probe = AddonClient(baseUrl: base, session: session, cooldown: cooldown, atmosWanted: atmosWanted)
         switch await probe.probeSearch() {
         case .success:
             SourcesLog.d("identify(\(AddonClient.redact(base))) — no manifest, but /search answered")
-            return .addon(manifest: synthesised(base), baseUrl: base)
+            return (.addon(manifest: synthesised(base), baseUrl: base), .search)
         case .failure(let failure as AddonAddress.Failure): throw failure
         case .failure(AddonError.verificationRequired): throw AddonError.verificationRequired
+        case .failure(AddonError.rateLimited): throw AddonError.rateLimited
         case .failure: break
         }
         // What was actually found beats the transport error from a URL the user never typed.
-        if let firstUnsupported { return firstUnsupported }
+        if let firstUnsupported { return (firstUnsupported, .none) }
         throw lastFailure ?? AddonError.unavailable("Nothing answered at that address")
     }
 
@@ -130,13 +155,14 @@ public enum SourceFormats {
     }
 
     /// One GET, as plain as it gets: this runs before anything is configured.
-    private static func fetch(_ url: URL, session: URLSession) async throws -> Data {
+    private static func fetch(_ url: URL, session: URLSession, cooldown: AddonCooldown) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(BitChordHTTP.UserAgent.addon, forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = AddonClient.callTimeout
         do {
             let (data, response) = try await AddonAddress.data(for: request, using: session)
+            if let http = response as? HTTPURLResponse { try cooldown.check(http) }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 200
             guard (200..<300).contains(status) else {
                 throw AddonClient.httpError(status: status, response: response as? HTTPURLResponse)
