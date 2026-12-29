@@ -7,6 +7,7 @@ struct KaraokeControl: View {
     let app: AppModel
     @Environment(\.lyricsPanelChrome) private var chrome
     @State private var confirming = false
+    @State private var installed = false
 
     var body: some View {
         let active = app.player.karaoke != nil
@@ -23,9 +24,10 @@ struct KaraokeControl: View {
                 let mode = safety.preferredMode
                 if let reason = safety.startFailure(for: mode) {
                     explain(reason)
-                } else if mode == .vocals || app.karaokeModel.isInstalled {
-                    start(mode)
+                } else if mode == .vocals {
+                    start(.vocals)
                 } else {
+                    installed = app.karaokeModel.isInstalled
                     confirming = true
                 }
             }
@@ -52,9 +54,9 @@ struct KaraokeControl: View {
         .alert(L10n.tr("karaoke_download"), isPresented: $confirming) {
             Button(L10n.cancel, role: .cancel) {}
             Button(L10n.tr("karaoke_vocals_only")) { start(.vocals) }
-            Button(L10n.tr("karaoke_confirm")) { start(.stems) }
+            Button(L10n.tr(installed ? "karaoke_four_stems" : "karaoke_confirm")) { start(.stems) }
         } message: {
-            Text(L10n.tr("karaoke_explain"))
+            Text(L10n.tr(installed ? "karaoke_choose_installed" : "karaoke_explain"))
         }
         .onChange(of: confirming) { _, open in chrome.onKaraokeInteraction(open) }
         .onDisappear { chrome.onKaraokeInteraction(false) }
@@ -71,7 +73,7 @@ struct KaraokeControl: View {
     }
 
     private func explain(_ key: String) {
-        app.player.notice = QueueNotice(message: L10n.tr(key), symbol: "mic.slash")
+        app.player.notice = app.player.karaokeSafety.notice(for: key)
     }
 }
 

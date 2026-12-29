@@ -510,6 +510,39 @@
         }
       }
     },
+    "karaoke_recovering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke is recovering. Try again in %lld s."
+          }
+        }
+      }
+    },
+    "karaoke_four_stems": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four stems"
+          }
+        }
+      }
+    },
+    "karaoke_choose_installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocals only uses less memory. Four stems lets you adjust vocals, drums, bass and instruments separately."
+          }
+        }
+      }
+    },
     "karaoke_memory": {
       "extractionState": "manual",
       "localizations": {

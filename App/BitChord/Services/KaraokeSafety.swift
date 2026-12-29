@@ -56,7 +56,7 @@ final class KaraokeSafety {
     func startFailure(for mode: KaraokeMode) -> String? {
         let reason: String?
         if Self.hot { reason = "karaoke_hot" }
-        else if let pressureUntil, pressureUntil > .now { reason = "karaoke_memory" }
+        else if let pressureUntil, pressureUntil > .now { reason = "karaoke_recovering" }
         else if headroom < (mode == .stems ? 1_200_000_000 : 512_000_000) { reason = "karaoke_memory" }
         else if measured[mode.rawValue] == false { reason = "karaoke_setting_unsupported" }
         else { reason = nil }
@@ -64,6 +64,17 @@ final class KaraokeSafety {
             TrackLog.w("Karaoke", "Startup refused (\(mode.rawValue)): \(reason), \(memoryDescription)")
         }
         return reason
+    }
+
+    /// Recalculate on every retry. Headroom can recover before the pressure guard expires.
+    func notice(for key: String) -> QueueNotice {
+        if key == "karaoke_recovering", let pressureUntil {
+            let remaining = ContinuousClock.now.duration(to: pressureUntil).components
+            let seconds = max(1, remaining.seconds + (remaining.attoseconds > 0 ? 1 : 0))
+            let message = String(format: L10n.tr(key), locale: LanguageBundle.locale, seconds)
+            return QueueNotice(message: message, symbol: "timer")
+        }
+        return QueueNotice(message: L10n.tr(key), symbol: "mic.slash")
     }
 
     var memoryDescription: String {

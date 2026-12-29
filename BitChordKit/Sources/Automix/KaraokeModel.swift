@@ -8,6 +8,21 @@ public enum KaraokeMode: String, Sendable {
     case stems, vocals
 }
 
+/// One run owns one termination flag. ONNX permits SetTerminate from another thread.
+/// ARC keeps the options alive until both the caller and the model have finished.
+public final class KaraokePass: @unchecked Sendable {
+    fileprivate let handle: OpaquePointer
+
+    public init() throws {
+        guard let handle = bc_karaoke_pass_create() else { throw KaraokeModel.Failure.unavailable }
+        self.handle = handle
+    }
+
+    public func cancel() { bc_karaoke_pass_cancel(handle) }
+    public var isCancelled: Bool { bc_karaoke_pass_cancelled(handle) }
+    deinit { bc_karaoke_pass_destroy(handle) }
+}
+
 /// Owned and used exclusively by the model actor. No graph or tensor crosses into the audio tap.
 private final class KaraokeSession {
     let mode: KaraokeMode
@@ -21,14 +36,17 @@ private final class KaraokeSession {
 
     deinit { bc_karaoke_close(handle) }
 
-    func run<T>(_ input: inout [Float], read: (UnsafePointer<Float>, UnsafePointer<Float>) throws -> T) throws -> T {
+    func run<T>(_ input: inout [Float], pass: KaraokePass, read: (UnsafePointer<Float>, UnsafePointer<Float>) throws -> T) throws -> T {
         try Task.checkCancellation()
+        if pass.isCancelled { throw CancellationError() }
         return try input.withUnsafeMutableBufferPointer { buffer in
-            guard let base = buffer.baseAddress, let output = bc_karaoke_run(handle, base, buffer.count) else {
+            guard let base = buffer.baseAddress, let output = bc_karaoke_run(handle, base, buffer.count, pass.handle) else {
+                if pass.isCancelled { throw CancellationError() }
                 throw KaraokeModel.Failure.inference
             }
             defer { bc_karaoke_clear(handle) }
             try Task.checkCancellation()
+            if pass.isCancelled { throw CancellationError() }
             return try read(base, output)
         }
     }
@@ -111,7 +129,7 @@ public actor KaraokeModel {
         guard let session, session.mode == .stems else { throw Failure.unavailable }
         guard spectrum.count == Self.inputCount else { throw Failure.invalidSpectrum }
         var input = spectrum
-        return try session.run(&input) { _, output in
+        return try session.run(&input, pass: KaraokePass()) { _, output in
             Array(UnsafeBufferPointer(start: output, count: 4 * Self.inputCount))
         }
     }
@@ -178,12 +196,17 @@ extension KaraokeModel {
     /// Decode only the playing rendition. All resampling, inference and packing happen
     /// off the audio tap. Pack directly from ORT's borrowed output to avoid a 44 MB copy.
     public func separate(file: URL, from start: Double) async throws -> KaraokeWindow {
+        try await separate(file: file, from: start, pass: KaraokePass())
+    }
+
+    public func separate(file: URL, from start: Double, pass: KaraokePass) async throws -> KaraokeWindow {
         guard file.isFileURL else { throw Failure.missingSource }
         do {
             try Task.checkCancellation()
             guard let pcm = await AutomixAudioDecoder.decodeStereo(file, from: start, to: start + Self.segmentSeconds),
                   pcm.startSeconds.isFinite else { throw Failure.missingSource }
             try Task.checkCancellation()
+            if pass.isCancelled { throw CancellationError() }
             guard let left = AutomixResampler.resample(pcm.left, from: pcm.sampleRate, to: 44_100),
                   let right = AutomixResampler.resample(pcm.right, from: pcm.sampleRate, to: 44_100),
                   let session else { throw Failure.unavailable }
@@ -199,7 +222,7 @@ extension KaraokeModel {
                 guard bc_stem_input(left, right, Int32(count), &input, &mean, &sigma) else {
                     throw Failure.invalidSpectrum
                 }
-                valid = try session.run(&input) { _, output in
+                valid = try session.run(&input, pass: pass) { _, output in
                     bc_stem_shares(output, mean, sigma, Int32(frames), &bytes)
                 }
             case .vocals:
@@ -212,15 +235,16 @@ extension KaraokeModel {
                 input.withUnsafeMutableBufferPointer {
                     VocalTracker.fillFixedFrames($0, values: spec.values, bins: spec.bins, frames: spec.frames)
                 }
-                valid = try session.run(&input) { mix, output in
+                valid = try session.run(&input, pass: pass) { mix, output in
                     bc_vocal_shares(mix, output, Int32(width), Int32(frames), &bytes)
                 }
             }
             try Task.checkCancellation()
+            if pass.isCancelled { throw CancellationError() }
             guard valid else { throw Failure.inference }
             return KaraokeWindow(start: pcm.startSeconds, frames: frames, shares: bytes)
         } catch {
-            if !Task.isCancelled { Self.logger.error("Stem analysis failed: \(error.localizedDescription)") }
+            if !Task.isCancelled && !pass.isCancelled { Self.logger.error("Stem analysis failed: \(error.localizedDescription)") }
             throw error
         }
     }

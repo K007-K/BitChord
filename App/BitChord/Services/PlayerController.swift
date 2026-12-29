@@ -599,6 +599,7 @@ final class PlayerController {
             return
         }
         engine.seek(to: seconds)
+        karaoke?.didSeek(to: engine.position)
         // Here rather than in the checkpoint handler, which drops zeros: a seek to the start is real. The engine's
         // position is the clamped target.
         if let song = currentSong {

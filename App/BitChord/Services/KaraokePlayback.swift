@@ -37,6 +37,7 @@ final class KaraokePlayback {
     private let key: AudioCacheKey?
     private var windows: [Int: KaraokeWindow] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var pending: (start: Double, pass: KaraokePass)?
     @ObservationIgnored private var monitor: Task<Void, Never>?
     @ObservationIgnored private var pressure: DispatchSourceMemoryPressure?
     private(set) var mode: KaraokeMode
@@ -165,9 +166,12 @@ final class KaraokePlayback {
                         publish()
                     }
                     let duration = player.duration
+                    // While paused, prepare only the current position, including after a seek.
+                    // A second graph pass can consume hundreds of MB for audio we may never play.
                     let next = range.first { i in
+                        guard i == index || player.isPlaying else { return false }
                         // The preceding window covers the first 250 ms of the next one.
-                        self.windows[i] == nil && (i == 0 || duration <= 0 || origin + Double(i) * Self.step + 0.25 < duration)
+                        return self.windows[i] == nil && (i == 0 || duration <= 0 || origin + Double(i) * Self.step + 0.25 < duration)
                     }
                     if let next {
                         let start = origin + Double(next) * Self.step
@@ -177,8 +181,18 @@ final class KaraokePlayback {
                             if KaraokeSafety.hot { return fail("karaoke_hot") }
                             let eligible = canBenchmark
                             let began = ContinuousClock.now
-                            let window = try await model.separate(file: url, from: start)
+                            let pass = try KaraokePass()
+                            pending = (start, pass)
+                            defer { pending = nil }
+                            let window: KaraokeWindow
+                            do {
+                                window = try await model.separate(file: url, from: start, pass: pass)
+                            } catch is CancellationError where pass.isCancelled && !Task.isCancelled {
+                                // An uncovered seek superseded this pass. Recompute from the new position.
+                                continue
+                            }
                             try Task.checkCancellation()
+                            if pass.isCancelled { continue }
                             guard player.karaoke === self, player.engine.currentAssetURL == asset else { return stop() }
                             if KaraokeSafety.hot { return fail("karaoke_hot") }
                             let safety = player.karaokeSafety
@@ -245,7 +259,7 @@ final class KaraokePlayback {
         guard let player, player.karaoke === self else { return }
         TrackLog.w("Karaoke", "Stopped \(mode.rawValue): \(key)")
         stop()
-        player.notice = QueueNotice(message: L10n.tr(key), symbol: "mic.slash")
+        player.notice = player.karaokeSafety.notice(for: key)
     }
 
     /// Never substitute the cheapest Automix copy. Wait for a contiguous prefix when streaming.
@@ -278,8 +292,16 @@ final class KaraokePlayback {
         }
     }
 
+    func didSeek(to position: Double) {
+        guard let pending, !windows.values.contains(where: { $0.start <= position && position < $0.end }) else { return }
+        if position < pending.start || position >= pending.start + KaraokeModel.segmentSeconds {
+            pending.pass.cancel()
+        }
+    }
+
     func stop() {
         guard let player, player.karaoke === self else { return }
+        pending?.pass.cancel()
         task?.cancel()
         task = nil
         pressure?.cancel()
