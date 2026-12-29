@@ -243,6 +243,8 @@ public final class LyricsRepository: Sendable {
         } catch {
             if Task.isCancelled || error is CancellationError {
                 await onEvent?(.cancelled(source))
+            } else if let failure = error as? LyricsProviderFailure {
+                await onEvent?(.failed(source, failure))
             } else {
                 lyricsLog.debug("\(source.rawValue, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
                 await onEvent?(.finished(source, nil))

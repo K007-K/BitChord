@@ -47,7 +47,7 @@ struct PlayerLyricStrip: View {
                 .accessibilityLabel(L10n.openLyrics)
             }
         } else if session.isChecked {
-            LyricsUnavailableLine(trackKey: player.currentSong?.videoId ?? "")
+            LyricsUnavailableLine(trackKey: player.currentSong?.videoId ?? "", message: session.emptyMessage)
         } else {
             // Android names the wait with a rotating phrase; those phrases are a string array
             // the catalog doesn't carry, so the wait is shown as a quiet note instead.
@@ -467,7 +467,8 @@ struct PlayerLyricsStatus: View {
     static func status(_ session: LyricsSession) -> String {
         if let source = session.source { return L10n.lyricsBy(source.label) }
         let hasLyrics = !(session.lines ?? []).isEmpty
-        if session.isChecked, !hasLyrics { return L10n.noLyricsFound }
+        // The empty panel already explains a provider error. Leave Change visible on its own.
+        if session.isChecked, !hasLyrics { return session.emptyMessage == nil ? L10n.noLyricsFound : "" }
         if !hasLyrics { return "" }
         return L10n.lyricsSavedWithDownload
     }
@@ -477,6 +478,7 @@ struct PlayerLyricsStatus: View {
 /// doesn't carry the notice for its whole length (PlayerLyrics.kt's `LyricsUnavailableLine`).
 private struct LyricsUnavailableLine: View {
     let trackKey: String
+    let message: String?
 
     static let hold: TimeInterval = 5
     static let fade: TimeInterval = 0.9
@@ -484,7 +486,7 @@ private struct LyricsUnavailableLine: View {
     @State private var visible = true
 
     var body: some View {
-        Text(L10n.lyricsNotAvailable)
+        Text(message ?? L10n.lyricsNotAvailable)
             .foregroundStyle(.white.opacity(0.55))
             .opacity(visible ? 1 : 0)
             .task(id: trackKey) {

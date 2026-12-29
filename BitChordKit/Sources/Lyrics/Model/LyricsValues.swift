@@ -120,12 +120,19 @@ public struct LyricsResult: Hashable, Sendable {
     public var isTimed: Bool { lines.contains { $0.timeMs > 0 } }
 }
 
+/// Retryable lookup outcomes. Never carry a URL, query or response into the UI.
+public enum LyricsProviderFailure: String, Error, Sendable, Hashable {
+    case secureConnection, connection, timedOut, serviceUnavailable, rateLimited
+    case invalidResponse, missingMetadata, noMatch, noTiming
+}
+
 /// One row of the per-track provider picker.
-public enum LyricsProviderState: String, Hashable, Sendable {
+public enum LyricsProviderState: Hashable, Sendable {
     case notFetched
     case fetching
     case found
     case notFound
+    case failed(LyricsProviderFailure)
 }
 
 /// What a lookup reports about each provider as it goes (Android's `onSourceStarted`,
@@ -135,13 +142,14 @@ public enum LyricsProviderEvent: Hashable, Sendable {
     case started(LyricsSource)
     /// A completed attempt. A nil result is a genuine miss.
     case finished(LyricsSource, LyricsResult?)
+    case failed(LyricsSource, LyricsProviderFailure)
     /// A race loser that was cancelled mid-flight — deliberately not reported as a miss, so
     /// the picker can turn it back into "not fetched".
     case cancelled(LyricsSource)
 
     public var source: LyricsSource {
         switch self {
-        case .started(let source), .finished(let source, _), .cancelled(let source): source
+        case .started(let source), .finished(let source, _), .failed(let source, _), .cancelled(let source): source
         }
     }
 }

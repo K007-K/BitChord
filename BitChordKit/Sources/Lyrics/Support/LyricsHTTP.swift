@@ -25,7 +25,7 @@ struct LyricsHTTP: Sendable {
 
     /// Body of a successful GET, or nil for any failure at all (Android: `lyricsGet`).
     func get(_ url: URL?) async -> String? {
-        await get(url, headers: ["User-Agent": Self.agent, "Accept": "application/json"])
+        try? await getResponse(url)
     }
 
     /// `lyricsGetAuthorized`: a bearer token plus the headers Apple's own web player sends
@@ -46,11 +46,20 @@ struct LyricsHTTP: Sendable {
 
     /// A GET with exactly [headers]; nil for a non-2xx answer, a network error or the deadline.
     func get(_ url: URL?, headers: [String: String], deadline: TimeInterval = standardDeadline) async -> String? {
-        guard let url else { return nil }
+        try? await getResponse(url, headers: headers, deadline: deadline)
+    }
+
+    /// Preserve transport errors for providers that can explain a failed lookup.
+    func getResponse(
+        _ url: URL?,
+        headers: [String: String] = ["User-Agent": Self.agent, "Accept": "application/json"],
+        deadline: TimeInterval = standardDeadline
+    ) async throws -> String {
+        guard let url else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
-        return try? await send(request, deadline: deadline)
+        return try await send(request, deadline: deadline)
     }
 
     /// A form POST (OkHttp's `FormBody`). Throws on any failure, so a caller can tell a

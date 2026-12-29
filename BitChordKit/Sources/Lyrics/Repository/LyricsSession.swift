@@ -162,7 +162,7 @@ public final class LyricsSession {
         case .fetching:
             // Applied as soon as the already-running automatic attempt completes.
             selectedSource = source
-        case .notFetched, .notFound:
+        case .notFetched, .notFound, .failed:
             selectedSource = source
             // After verification the automatic lookup can still be identifying the song.
             // Its pending Spicy Lyrics request will honour this selection when it finishes.
@@ -200,6 +200,8 @@ public final class LyricsSession {
         switch event {
         case .started(let source):
             providerStates[source] = .fetching
+        case .failed(let source, let failure):
+            providerStates[source] = .failed(failure)
         case .finished(let source, let result):
             guard let result else {
                 providerStates[source] = .notFound

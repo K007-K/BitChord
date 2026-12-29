@@ -23,6 +23,7 @@ struct LyricsProviderRowState: Equatable {
         if current { return L10n.lyricsProviderCurrent }
         switch state {
         case .found: return L10n.lyricsProviderFound
+        case .failed(let failure): return failure.message
         case .notFound: return L10n.lyricsProviderNotFound
         case .fetching: return L10n.lyricsProviderFetching
         case .notFetched: return L10n.lyricsProviderNotFetched
@@ -32,6 +33,7 @@ struct LyricsProviderRowState: Equatable {
     var mark: Mark {
         if state == .fetching { return .spinner }
         if current || state == .found { return .check }
+        if case .failed = state { return .cross }
         if state == .notFound { return .cross }
         return .search
     }
@@ -45,7 +47,7 @@ struct LyricsProviderRowState: Equatable {
 /// The picker behind "Change" on the lyrics status line (ports ui/player/LyricsProviderSheet.kt):
 /// every provider with where it stands for this track. A provider the automatic lookup already
 /// found switches at once and closes the sheet; one not yet asked is asked now, and the sheet
-/// closes when its lyrics arrive; a miss can't be asked twice.
+/// closes when its lyrics arrive; tapping a failed lookup retries it.
 ///
 /// A player drawer on Android, so dark over the player whatever the app theme; the system sheet
 /// supplies the handle and the drag to dismiss.
@@ -163,10 +165,10 @@ private struct LyricsProviderRow: View {
                     Text(needsConnection ? L10n.betterLyricsConnect : row.status)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.white.opacity(row.current ? 0.7 : 0.5))
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if !needsConnection && row.state == .notFound {
+                if !needsConnection && row.mark == .cross {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.45))

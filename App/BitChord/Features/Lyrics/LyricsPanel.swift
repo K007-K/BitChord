@@ -44,6 +44,7 @@ struct LyricsPanel: View {
             isPlaying: player?.isPlaying ?? false,
             translation: translation,
             spicyCredit: session?.spicyCredit,
+            emptyMessage: session?.emptyMessage,
             onSeek: seek
         )
         .background {
@@ -215,6 +216,7 @@ struct LyricsPanelContent: View {
     let isPlaying: Bool
     let translation: LyricsTranslationController
     var spicyCredit: SpicyLyricsCredit? = nil
+    var emptyMessage: String? = nil
     let onSeek: (Int) -> Void
 
     @Environment(AppSettings.self) private var settings
@@ -329,7 +331,7 @@ struct LyricsPanelContent: View {
                 LyricsSkeleton()
                     .accessibilityHidden(true)
             } else {
-                Text(L10n.noLyricsForTrack)
+                Text(emptyMessage ?? L10n.noLyricsForTrack)
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.6))
                     .multilineTextAlignment(.center)

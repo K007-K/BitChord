@@ -78061,6 +78061,105 @@
         }
       }
     },
+    "lyrics_netease_secure_connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t connect securely to NetEase"
+          }
+        }
+      }
+    },
+    "lyrics_netease_connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t reach NetEase"
+          }
+        }
+      }
+    },
+    "lyrics_netease_timed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NetEase timed out"
+          }
+        }
+      }
+    },
+    "lyrics_netease_service_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NetEase is unavailable"
+          }
+        }
+      }
+    },
+    "lyrics_netease_rate_limited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many NetEase requests. Try again later."
+          }
+        }
+      }
+    },
+    "lyrics_netease_invalid_response": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid response from NetEase"
+          }
+        }
+      }
+    },
+    "lyrics_netease_missing_metadata": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NetEase needs more track details"
+          }
+        }
+      }
+    },
+    "lyrics_netease_no_match": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching recording on NetEase"
+          }
+        }
+      }
+    },
+    "lyrics_netease_no_timing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No usable timing from NetEase"
+          }
+        }
+      }
+    },
     "lyrics_provider_not_found": {
       "extractionState": "manual",
       "localizations": {
