@@ -385,7 +385,7 @@ public final class AudioPlayerEngine {
         remoteCommands?.deactivate()
         remoteCommandsActive = false
         #if os(iOS)
-        if #available(iOS 18.0, *) { _ = (hapticsObserver as? MusicHaptics)?.update(nil) }
+        if #available(iOS 18.0, *) { _ = (hapticsObserver as? MusicHaptics)?.update(nil, playing: false) }
         #endif
         nowPlaying?.publish(nil)
         nowPlaying?.publishPlaybackState(isPlaying: false, hasItem: false)

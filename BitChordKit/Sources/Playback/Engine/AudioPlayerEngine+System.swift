@@ -24,7 +24,8 @@ extension AudioPlayerEngine {
         var code: String?
         if #available(iOS 18.0, *) {
             let entry = active.current
-            code = musicHaptics.update(entry?.item.id == currentItem?.id ? entry : nil)
+            let current = entry?.item.id == currentItem?.id ? entry : nil
+            code = musicHaptics.update(current, playing: playWhenReady && isPlaying && active.isPlaying)
             if code != nil {
                 // Publishing an ISRC can happen between progress ticks. Use the same
                 // clock as playback, including any pending seek on this deck.

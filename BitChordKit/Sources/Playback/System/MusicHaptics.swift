@@ -18,11 +18,12 @@ public final class MusicHaptics {
     public private(set) var appEnabled = false
     public var isActive: Bool { systemEnabled && appEnabled }
 
-    var hasPublishedRecording: Bool { isActive && publishedCode != nil }
+    var hasPublishedRecording: Bool { isActive && audioPlaying && matchedCode != nil }
 
     public typealias CatalogLookup = @Sendable (String, String, String, Double) async -> String?
     @ObservationIgnored private var catalog: CatalogLookup?
-    @ObservationIgnored private var publishedCode: String?
+    @ObservationIgnored private var audioPlaying = false
+    @ObservationIgnored private var matchedCode: String?
     @ObservationIgnored private weak var entry: DeckEntry?
     @ObservationIgnored private var lookup: Task<Void, Never>?
     @ObservationIgnored private var revision = 0
@@ -84,7 +85,7 @@ public final class MusicHaptics {
 
     private func refresh(reason: String, force: Bool) {
         let active = MAMusicHapticsManager.shared.isActive
-        TrackLog.i("MusicHaptics", "Music Haptics \(reason) system=\(active) previous=\(systemEnabled) app=\(appEnabled) status=\(status) published=\(publishedCode != nil)")
+        TrackLog.i("MusicHaptics", "Music Haptics \(reason) system=\(active) previous=\(systemEnabled) app=\(appEnabled) status=\(status) published=\(hasPublishedRecording)")
         guard force || active != systemEnabled else { return }
         systemEnabled = active
         observe(entry)
@@ -92,9 +93,13 @@ public final class MusicHaptics {
     }
 
     /// Deck identity changes on a retry, quality upgrade or crossfade, even for the same queue slot.
-    func update(_ current: DeckEntry?) -> String? {
+    /// Keep the match through pauses, but only publish it for audible music. A
+    /// separate artwork player may be running while the music deck is parked.
+    func update(_ current: DeckEntry?, playing: Bool) -> String? {
+        audioPlaying = playing && current != nil
         if entry !== current || (current == nil && status != .inactive) { observe(current) }
-        return isActive ? publishedCode : nil
+        if !audioPlaying, status == .playing { status = .ready }
+        return hasPublishedRecording ? matchedCode : nil
     }
 
     private func observe(_ current: DeckEntry?) {
@@ -108,7 +113,7 @@ public final class MusicHaptics {
             MAMusicHapticsManager.shared.removeStatusObserver(playback)
             self.playback = nil
         }
-        publishedCode = nil
+        matchedCode = nil
         entry = current
         guard isActive, let current else {
             status = .inactive
@@ -172,7 +177,7 @@ public final class MusicHaptics {
                 TrackLog.i("MusicHaptics", "Music Haptics source=\(source) identifier=missing", about: track)
                 return
             }
-            if self?.publishedCode != code {
+            if self?.matchedCode != code {
                 self?.listen(for: code, generation: generation)
                 self?.republish()
             }
@@ -182,7 +187,7 @@ public final class MusicHaptics {
     }
 
     private func checkAvailability(reason: String) {
-        guard let code = publishedCode, availability == nil, status != .playing else { return }
+        guard let code = matchedCode, availability == nil, status != .playing else { return }
         if let lastCheck, lastCheck.duration(to: .now) < .seconds(1) { return }
         let generation = revision
         lastCheck = .now
@@ -197,13 +202,13 @@ public final class MusicHaptics {
     }
 
     private func listen(for code: String, generation: Int) {
-        publishedCode = code
+        matchedCode = code
         playback = MAMusicHapticsManager.shared.addStatusObserver { [weak self] recording, playing in
             guard recording == code else { return }
             Task { @MainActor in
                 guard let self, self.revision == generation else { return }
                 TrackLog.i("MusicHaptics", "Music Haptics callback playing=\(playing)", about: self.entry?.item.trackID)
-                if playing {
+                if playing && self.audioPlaying {
                     if self.status != .playing {
                         self.status = .playing
                         self.republish()

@@ -9,8 +9,8 @@ import UIKit
 
 // Ports ui/player/PlayerState.kt's `rememberCanvasArtwork` (which clip belongs to the playing
 // track) and ui/player/PlayerCanvasView.kt (the silent looping video over the sleeve). Android
-// used a second ExoPlayer on a TextureView; iOS loops an AVPlayerLayer: AVPlayerLooper for a
-// progressive MP4 served from CanvasClipCache, seek-to-zero for Apple's HLS.
+// used a second ExoPlayer on a TextureView; iOS loops an AVPlayerLayer: AVPlayerLooper over the
+// video track alone, including HLS clips joined by CanvasClipCache.
 
 // MARK: - Which clip
 
@@ -390,7 +390,6 @@ final class PlayerCanvasUIView: UIView {
     private var itemObservation: NSKeyValueObservation?
     private var videoOutput: AVPlayerItemVideoOutput?
     private weak var attachedItem: AVPlayerItem?
-    private var endObserver: NSObjectProtocol?
     private var compositionTask: Task<Void, Never>?
     private let blurRadiusBox = BlurRadiusBox()
     private static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
@@ -413,7 +412,6 @@ final class PlayerCanvasUIView: UIView {
         if wasBlurred != isBlurred, let active = mountState.requested {
             tearDownPlayer()
             start(active)
-            if wantsPlay { player?.play() }
         }
     }
 
@@ -432,12 +430,31 @@ final class PlayerCanvasUIView: UIView {
 
     private func start(_ url: URL) {
         guard url.isFileURL || !AddonProxyStore.requiresRoutedMedia else { return }
-        let asset = AVURLAsset(url: url)
-        let needsBlurComposition = blurRadiusBox.value > 0 && url.pathExtension.lowercased() != "m3u8"
-        if needsBlurComposition {
-            let radiusBox = blurRadiusBox
-            compositionTask = Task { @MainActor [weak self] in
-                guard let self else { return }
+        let radiusBox = blurRadiusBox
+        compositionTask = Task { @MainActor [weak self] in
+            // HLS variants can carry audio and don't expose editable asset tracks.
+            // Use the same bounded local assembly as the lock screen.
+            var file = url
+            if url.absoluteString.lowercased().contains(".m3u8") {
+                guard let local = await PlayerCanvasClips.cache.fetchLocalClip(for: CanvasArtwork(url: url.absoluteString)) else {
+                    if !Task.isCancelled { self?.failed() }
+                    return
+                }
+                file = local
+            }
+            guard !Task.isCancelled else { return }
+            let asset: AVAsset
+            do {
+                asset = try await Self.videoOnlyAsset(at: file)
+            } catch {
+                guard !Task.isCancelled else { return }
+                DebugLog.w("CanvasArtworkPlayer", "Could not isolate artwork video", error: error)
+                self?.failed()
+                return
+            }
+            guard !Task.isCancelled else { return }
+            let item = AVPlayerItem(asset: asset)
+            if radiusBox.value > 0 {
                 do {
                     let composition = try await AVVideoComposition.videoComposition(with: asset) { request in
                         let radius = Double(radiusBox.value)
@@ -452,41 +469,54 @@ final class PlayerCanvasUIView: UIView {
                             .cropped(to: source.extent)
                         request.finish(with: blurred, context: Self.ciContext)
                     }
-                    guard !Task.isCancelled else { return }
-                    let item = AVPlayerItem(asset: asset)
                     item.videoComposition = composition
-                    self.startPlayer(with: item, url: url)
                 } catch {
                     guard !Task.isCancelled else { return }
-                    DebugLog.w("CanvasArtworkPlayer", "Blur composition failed; falling back to unblurred item", error: error)
-                    self.startPlayer(with: AVPlayerItem(asset: asset), url: url)
+                    DebugLog.w("CanvasArtworkPlayer", "Blur composition failed, keeping the video unblurred", error: error)
                 }
             }
-        } else {
-            startPlayer(with: AVPlayerItem(asset: asset), url: url)
+            guard !Task.isCancelled else { return }
+            let player = AVQueuePlayer()
+            player.isMuted = true
+            player.preventsDisplaySleepDuringVideoPlayback = false
+            player.allowsExternalPlayback = false
+            #if compiler(>=6.4) && !targetEnvironment(macCatalyst)
+            if #available(iOS 27.0, *) {
+                // Disconnect only the decorative player, before it can acquire a session.
+                await withCheckedContinuation { continuation in
+                    player.setDisconnectedFromSystemAudio(true) { continuation.resume() }
+                }
+            }
+            #endif
+            guard !Task.isCancelled else { return }
+            self?.startPlayer(player, with: item)
         }
     }
 
-    private func startPlayer(with item: AVPlayerItem, url: URL) {
-        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
-        videoOutput = output
-        let player = AVQueuePlayer()
-        // Silent, and never the app's audio: taking focus here would duck the music it decorates.
-        player.isMuted = true
-        player.preventsDisplaySleepDuringVideoPlayback = false
-        player.allowsExternalPlayback = false
-        if url.pathExtension.lowercased() == "m3u8" {
-            // AVPlayerLooper can't loop an HLS playlist; going back to zero at the end can, as long
-            // as the queue keeps the finished item rather than advancing past it.
-            player.actionAtItemEnd = .none
-            player.insert(item, after: nil)
-            endObserver = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak player] _ in
-                player?.seek(to: .zero)
-                player?.play()
-            }
-        } else {
-            looper = AVPlayerLooper(player: player, templateItem: item)
+    /// Muting still creates an audio output for every loop of a clip with an AAC track.
+    /// A video-only composition references the original samples without re-encoding.
+    private static func videoOnlyAsset(at url: URL) async throws -> AVAsset {
+        let asset = AVURLAsset(url: url)
+        guard let video = try await asset.loadTracks(withMediaType: .video).first else {
+            throw CocoaError(.fileReadCorruptFile)
         }
+        if try await asset.loadTracks(withMediaType: .audio).isEmpty { return asset }
+        let range = try await video.load(.timeRange)
+        let transform = try await video.load(.preferredTransform)
+        try Task.checkCancellation()
+        let composition = AVMutableComposition()
+        guard range.isValid, range.duration.isNumeric, range.duration > .zero,
+              let track = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try track.insertTimeRange(range, of: video, at: .zero)
+        track.preferredTransform = transform
+        return composition
+    }
+
+    private func startPlayer(_ player: AVQueuePlayer, with item: AVPlayerItem) {
+        videoOutput = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+        looper = AVPlayerLooper(player: player, templateItem: item)
         self.player = player
 
         // The looper plays copies of its template item; the output follows whichever is current,
@@ -620,8 +650,6 @@ final class PlayerCanvasUIView: UIView {
         readyObservation = nil
         statusObservation = nil
         itemObservation = nil
-        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
-        endObserver = nil
         looper?.disableLooping()
         looper = nil
         player?.pause()
