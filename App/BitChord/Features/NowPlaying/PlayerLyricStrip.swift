@@ -36,15 +36,27 @@ struct PlayerLyricStrip: View {
     private var content: some View {
         let lines = session.lines ?? []
         if !lines.isEmpty {
-            if session.allowsExport && PlayerLyricLine.isSynced(lines) {
+            let timed = PlayerLyricLine.isSynced(lines)
+            if timed && (session.allowsExport || session.spicyCredit != nil) {
                 SyncedLyricStripLine(lines: lines, player: player, offsetMs: settings.lyricsOffsetMs, onOpen: onOpen)
+                    .overlay(alignment: .topLeading) {
+                        // Credits stay with the in-app preview. The panel has full profile links.
+                        if let credit = session.spicyCredit {
+                            let names = [credit.uploader.username, credit.maker?.username].compactMap { $0 }
+                            Text(verbatim: "Spicy Lyrics · BetterLyrics · " + names.joined(separator: " · "))
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(1)
+                                .offset(y: -15)
+                                .allowsHitTesting(false)
+                        }
+                    }
             } else {
-                // Open the full panel for plain lyrics and for syncs that require contributor credits.
+                let label = timed ? L10n.openLyrics : L10n.tr("lyrics_plain_preview")
                 LyricStripRow(instrumental: true, onOpen: onOpen) {
-                    Text(L10n.openLyrics)
-                        .truncationMode(.tail)
+                    Text(label).truncationMode(.tail)
                 }
-                .accessibilityLabel(L10n.openLyrics)
+                .accessibilityLabel(label)
             }
         } else if session.isChecked {
             LyricsUnavailableLine(trackKey: player.currentSong?.videoId ?? "", message: session.emptyMessage)
@@ -502,7 +514,7 @@ private struct LyricsUnavailableLine: View {
 enum PlayerLyricLine {
     /// Whether any line carries a time: plain lyrics have none to follow.
     static func isSynced(_ lines: [LyricLine]) -> Bool {
-        lines.contains { $0.timeMs > 0 }
+        lines.contains { $0.timeMs > 0 || $0.isWordSynced }
     }
 
     /// Whether the strip is between sung lines at `positionMs`: before the first, or in a gap.

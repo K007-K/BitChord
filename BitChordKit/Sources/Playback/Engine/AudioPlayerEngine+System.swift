@@ -18,13 +18,18 @@ extension AudioPlayerEngine {
     /// Publishes the current item, position and rate to the lock screen. Called on every change
     /// that the system can't extrapolate (item, play/pause, seek, rate) and every sample interval.
     func publishNowPlaying() {
+        let entry = active.current
+        let current = entry?.item.id == currentItem?.id ? entry : nil
+        if let current, let code = current.isrc {
+            if currentRecordingCode != code { publishedRecording = (current.item.id, code) }
+        } else if publishedRecording != nil {
+            publishedRecording = nil
+        }
         guard let publisher = nowPlaying else { return }
         var elapsed = position
         #if os(iOS)
         var code: String?
         if #available(iOS 18.0, *) {
-            let entry = active.current
-            let current = entry?.item.id == currentItem?.id ? entry : nil
             code = musicHaptics.update(current, playing: playWhenReady && isPlaying && active.isPlaying)
             if code != nil {
                 // Publishing an ISRC can happen between progress ticks. Use the same

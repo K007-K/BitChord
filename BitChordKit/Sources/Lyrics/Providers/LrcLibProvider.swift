@@ -21,34 +21,38 @@ public struct LrcLibProvider: LyricsProvider {
     }
 
     public func lyrics(for request: LyricsProviderRequest) async throws -> LyricsProviderAnswer? {
-        try await lyrics(title: request.title, artist: request.artist, durationMs: request.durationMs)?.answer
+        try await lyrics(title: request.title, artist: request.artist, durationMs: request.durationMs, originalTitle: request.originalTitle)?.answer
     }
 
     /// Synced lyrics for a track, preferring word-synced `lyricsfile` records over line-synced LRC.
-    public func lyrics(title: String, artist: String, durationMs: Int) async throws -> [LyricLine]? {
+    public func lyrics(title: String, artist: String, durationMs: Int, originalTitle: String? = nil) async throws -> [LyricLine]? {
         let cleanTitle = Self.clean(title)
         let cleanArtist = Self.clean(artist)
         let seconds = durationMs / 1000
 
-        if let exact = await exactMatch(cleanTitle, cleanArtist, seconds) {
+        if let exact = await exactMatch(cleanTitle, cleanArtist, seconds, originalTitle: originalTitle ?? title) {
             if exact.contains(where: \.isWordSynced) {
                 return exact
             }
-            if let wordUpgrade = await bestSearchHit(cleanTitle, cleanArtist, seconds, maxWordUpgradeDistance: Self.wordUpgradeToleranceSec),
+            if let wordUpgrade = await bestSearchHit(cleanTitle, cleanArtist, seconds, originalTitle: originalTitle ?? title, maxWordUpgradeDistance: Self.wordUpgradeToleranceSec),
                wordUpgrade.contains(where: \.isWordSynced) {
                 return wordUpgrade
             }
             return exact
         }
-        return await bestSearchHit(cleanTitle, cleanArtist, seconds)
+        return await bestSearchHit(cleanTitle, cleanArtist, seconds, originalTitle: originalTitle ?? title)
     }
 
-    private func exactMatch(_ title: String, _ artist: String, _ seconds: Int) async -> [LyricLine]? {
+    private func exactMatch(_ title: String, _ artist: String, _ seconds: Int, originalTitle: String) async -> [LyricLine]? {
         let url = LyricsURL.make(Self.base + "/get", [
             ("track_name", title), ("artist_name", artist), ("duration", String(seconds)),
         ])
         guard let body = await get(url) else { return nil }
-        return Self.lines(inExactAnswer: body)
+        guard let hit = LyricsJSON.parse(body)?.object,
+              LrcRedProvider.matches(title: originalTitle, artist: artist, candidate: hit["trackName"]?.content,
+                                     by: hit["artistName"]?.content) else { return nil }
+        if seconds > 0, let length = hit["duration"]?.double, abs(length - Double(seconds)) > 5 { return nil }
+        return Self.parsedLines(in: hit)
     }
 
     /// Fuzzy fallback. Prefers word-synced hits near the target duration, then closest duration.
@@ -56,11 +60,13 @@ public struct LrcLibProvider: LyricsProvider {
         _ title: String,
         _ artist: String,
         _ seconds: Int,
+        originalTitle: String,
         maxWordUpgradeDistance: Double? = nil
     ) async -> [LyricLine]? {
         let url = LyricsURL.make(Self.base + "/search", [("track_name", title), ("artist_name", artist)])
         guard let body = await get(url) else { return nil }
-        return Self.bestLines(inSearchAnswer: body, seconds: seconds, maxWordUpgradeDistance: maxWordUpgradeDistance)
+        return Self.bestLines(inSearchAnswer: body, seconds: seconds, maxWordUpgradeDistance: maxWordUpgradeDistance,
+                              title: originalTitle, artist: artist)
     }
 
     private func get(_ url: URL?) async -> String? {
@@ -86,13 +92,19 @@ public struct LrcLibProvider: LyricsProvider {
         return parsedLines(in: object)
     }
 
-    static func bestLines(inSearchAnswer body: String, seconds: Int, maxWordUpgradeDistance: Double? = nil) -> [LyricLine]? {
+    static func bestLines(inSearchAnswer body: String, seconds: Int, maxWordUpgradeDistance: Double? = nil,
+                          title: String? = nil, artist: String? = nil) -> [LyricLine]? {
         guard let hits = LyricsJSON.parse(body)?.array else { return nil }
         let candidates: [(object: LyricsJSONObject, distance: Double, lines: [LyricLine], wordSynced: Bool)] = hits
             .compactMap(\.object)
             .compactMap { hit in
+                if let title, let artist {
+                    guard LrcRedProvider.matches(title: title, artist: artist, candidate: hit["trackName"]?.content,
+                                                 by: hit["artistName"]?.content) else { return nil }
+                }
+                let dist = hit["duration"]?.double.map { abs($0 - Double(seconds)) } ?? .infinity
+                if title != nil, seconds > 0, dist.isFinite, dist > 5 { return nil }
                 guard let parsed = parsedLines(in: hit) else { return nil }
-                let dist = abs((hit["duration"]?.double ?? Double(seconds)) - Double(seconds))
                 let wordSynced = parsed.contains(where: \.isWordSynced)
                 return (hit, dist, parsed, wordSynced)
             }

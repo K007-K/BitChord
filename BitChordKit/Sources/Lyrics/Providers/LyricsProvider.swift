@@ -5,6 +5,8 @@ public struct LyricsProviderRequest: Hashable, Sendable {
     public var videoId: String
     /// Already cleaned with `forLyricsSearch`.
     public var title: String
+    /// Keep edition and guest credits for validation even when a search omits them.
+    var originalTitle: String?
     /// Already cleaned with `artistForLyricsSearch`.
     public var artist: String
     /// Zero when unknown; providers treat it as "don't filter on length".

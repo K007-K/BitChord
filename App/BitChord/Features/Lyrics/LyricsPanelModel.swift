@@ -33,7 +33,7 @@ final class LyricsPanelModel {
     func setLines(_ lines: [LyricLine]) {
         guard lines != self.lines else { return }
         self.lines = lines
-        let synced = lines.contains { $0.timeMs > 0 }
+        let synced = lines.contains { $0.timeMs > 0 || $0.isWordSynced }
         if synced != isSynced { isSynced = synced }
         let duet = lines.contains { $0.alignment == .end }
         if duet != isDuet { isDuet = duet }

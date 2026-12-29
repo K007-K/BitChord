@@ -98,7 +98,8 @@ public final class BiniLyricsProvider: LyricsProvider, LyricsRecordingIdentifier
 
     public func lyrics(for request: LyricsProviderRequest) async throws -> LyricsProviderAnswer? {
         let remembered = recentHits.withLock { $0[request.withoutISRC] }
-        if let remembered, let found = await lyrics(for: remembered) { return found }
+        if let remembered, request.isrc == nil || remembered.isrc == request.isrc,
+           let found = await lyrics(for: remembered) { return found }
         guard let hit = await search(request) else { return nil }
         return await lyrics(for: hit)
     }
@@ -117,7 +118,20 @@ public final class BiniLyricsProvider: LyricsProvider, LyricsRecordingIdentifier
         }
         // A miss is a 404 here rather than an empty result set, which `get` turns into nil.
         guard let body = await http.get(LyricsURL.make(Self.base, query)) else { return nil }
-        return Self.firstHit(body)
+        guard let hit = Self.firstHit(body) else { return nil }
+        if let expected = ResolvedStream.recordingCode(request.isrc) {
+            guard ResolvedStream.recordingCode(hit.isrc) == expected else { return nil }
+        } else {
+            guard LrcRedProvider.matches(title: request.originalTitle ?? request.title, artist: request.artist,
+                                         candidate: hit.trackName, by: hit.artistName),
+                  !LyricLanguage.conflicts(LyricLanguage.requested(request.originalTitle ?? request.title, request.album), hit.trackName ?? "", hit.albumName)
+            else { return nil }
+            if let duration = hit.duration, duration > 0, request.durationMs > 0 {
+                let seconds = Double(duration) / (duration > 10_000 ? 1_000 : 1)
+                guard abs(seconds - Double(request.durationMs) / 1_000) <= 3 else { return nil }
+            }
+        }
+        return hit
     }
 
     /// The document a search already found, fetched and parsed.
@@ -199,14 +213,18 @@ public final class LyricsPlusProvider: LyricsProvider, Sendable {
             for host in hosts {
                 group.addTask { (host, await self.fetch(host: host, title: title, artist: artist, durationMs: durationMs, album: album, isrc: isrc)) }
             }
+            var plain: [LyricLine]?
             for await (host, lines) in group {
-                if let lines, !lines.isEmpty {
+                guard !Task.isCancelled else { return nil }
+                guard let lines else { continue }
+                if lines.contains(where: { $0.timeMs > 0 || $0.isWordSynced }) {
                     lastGood.withLock { $0 = host }
                     group.cancelAll()
                     return lines
                 }
+                if plain == nil { plain = lines }
             }
-            return nil
+            return plain
         }
     }
 
@@ -222,7 +240,7 @@ public final class LyricsPlusProvider: LyricsProvider, Sendable {
         guard let body = await http.get(LyricsURL.make(host + "/v2/lyrics/get", query)),
               let response = Response(json: body)
         else { return nil }
-        return Self.parse(response).nonEmpty
+        return LyricsValidation.checked(Self.parse(response), title: title, album: album, durationMs: durationMs)
     }
 
     struct Response {
@@ -295,8 +313,9 @@ public final class LyricsPlusProvider: LyricsProvider, Sendable {
 
     static func parse(_ response: Response) -> [LyricLine] {
         let sung = (response.lines ?? []).compactMap { line -> (LyricLine, LyricsJSON?)? in
-            guard let start = line.time else { return nil }
             let words = mergeSyllables(line.syllabus ?? [])
+            // Some mirrors omit the line timestamp but include real per-word positions.
+            let start = line.time ?? words.first?.startMs ?? 0
             if let first = words.first {
                 return (LyricLine(timeMs: min(start, first.startMs), text: words.map(\.text).joined(separator: " "), words: words), line.element)
             }
@@ -304,7 +323,7 @@ public final class LyricsPlusProvider: LyricsProvider, Sendable {
             // the only end it gets, and without it an interlude can't be told from a slowly
             // sung line.
             if let text = line.text, !text.kIsBlank {
-                let end = line.duration.flatMap { $0 > 0 ? start + $0 : nil }
+                let end = line.duration.flatMap { $0 > 0 && start <= Int.max - $0 ? start + $0 : nil }
                 return (LyricLine(timeMs: start, text: text.kTrimmed, sungUntilMs: end), line.element)
             }
             return nil

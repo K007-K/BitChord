@@ -139,7 +139,8 @@ struct LyricsPanel: View {
         guard injectedSession == nil, let session = ownSession, let player else { return }
         guard let song = player.currentSong else { return session.reset() }
         session.load(
-            CurrentTrackLyrics.track(for: song, playerDuration: player.duration, sources: player.sources),
+            CurrentTrackLyrics.track(for: song, playerDuration: player.duration, sources: player.sources,
+                                     recording: ownLookupKey?.recording),
             preferences: LyricsPreferences(settings: settings)
         )
     }

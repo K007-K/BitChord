@@ -76752,6 +76752,17 @@
         }
       }
     },
+    "lyrics_plain_preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lyrics without timing"
+          }
+        }
+      }
+    },
     "lyrics_not_available": {
       "extractionState": "manual",
       "localizations": {

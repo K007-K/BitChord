@@ -106,6 +106,8 @@ public struct LyricsResult: Hashable, Sendable {
     public var source: LyricsSource
     public var lines: [LyricLine]
 
+    /// A validated provider match. Only the winning answer can seed future searches.
+    var recordingCode: String?
     public var spicyCredit: SpicyLyricsCredit?
 
     public init(source: LyricsSource, lines: [LyricLine], spicyCredit: SpicyLyricsCredit? = nil) {
@@ -117,7 +119,7 @@ public struct LyricsResult: Hashable, Sendable {
     /// Whether any line carries word timings.
     public var isWordSynced: Bool { lines.contains(where: \.isWordSynced) }
     /// Whether the lines are stamped at all, rather than plain text to scroll by hand.
-    public var isTimed: Bool { lines.contains { $0.timeMs > 0 } }
+    public var isTimed: Bool { lines.contains { $0.timeMs > 0 || $0.isWordSynced } }
 }
 
 /// Retryable lookup outcomes. Never carry a URL, query or response into the UI.

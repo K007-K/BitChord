@@ -49,7 +49,7 @@ public struct LrcRedProvider: LyricsProvider {
             return LyricsProviderAnswer(lines: lines, isrc: cleanISRC)
         }
 
-        guard let hit = await search(title: request.title, artist: request.artist, durationMs: request.durationMs),
+        guard let hit = await search(request),
               let hitISRC = hit.isrc,
               let foundURL = Self.documentURL(isrc: hitISRC),
               foundURL != knownURL,
@@ -70,9 +70,10 @@ public struct LrcRedProvider: LyricsProvider {
         return TTMLLyrics.parse(ttml).nonEmpty
     }
 
-    private func search(title: String, artist: String, durationMs: Int) async -> Hit? {
-        guard let hits = await searchHits(title: title, artist: artist) else { return nil }
-        return Self.best(hits, title: title, artist: artist, durationMs: durationMs)
+    private func search(_ request: LyricsProviderRequest) async -> Hit? {
+        guard let hits = await searchHits(title: request.title, artist: request.artist) else { return nil }
+        return Self.best(hits, title: request.originalTitle ?? request.title, artist: request.artist,
+                         durationMs: request.durationMs, album: request.album)
     }
 
     private func searchHits(title: String, artist: String) async -> [Hit]? {
@@ -84,7 +85,7 @@ public struct LrcRedProvider: LyricsProvider {
         return Self.parseHits(body)
     }
 
-    /// A lyric match may ignore edition and credits. Haptics require a unique recording.
+    /// Haptics additionally require a unique recording and exact, unmodified credits.
     /// Only fetch metadata, never the lyric document or audio.
     public func hapticRecording(title: String, artist: String, album: String, seconds: Double) async -> String? {
         guard seconds.isFinite, seconds > 0, !title.kTrimmed.isEmpty, !artist.kTrimmed.isEmpty,
@@ -125,30 +126,54 @@ public struct LrcRedProvider: LyricsProvider {
         }
     }
 
-    static func best(_ hits: [Hit], title: String, artist: String, durationMs: Int) -> Hit? {
-        let wantedTitle = coreOf(title)
-        let wantedVersion = versionOf(title)
-        let wantedArtists = artistsOf(artist)
-        let seconds = Double(durationMs) / 1000.0
-
-        func distance(_ hit: Hit) -> Double {
-            guard durationMs > 0, let duration = hit.duration else { return 0.0 }
-            return abs(duration - seconds)
+    static func best(_ hits: [Hit], title: String, artist: String, durationMs: Int, album: String? = nil) -> Hit? {
+        let seconds = Double(durationMs) / 1000
+        let wantedAlbum = album.map(normalized)
+        let wantedTitle = normalized(title)
+        let wantedArtist = normalized(artist)
+        let language = LyricLanguage.requested(title, album)
+        var winner: Hit?
+        var rank: (Int, Int, Int, Int, Double)?
+        for hit in hits {
+            guard let name = hit.title, hit.artist?.kIsBlank == false || artist.kIsBlank,
+                  let code = hit.isrc, documentURL(isrc: code) != nil,
+                  matches(title: title, artist: artist, candidate: name, by: hit.artist),
+                  !LyricLanguage.conflicts(language, name, hit.album) else { continue }
+            let measured = hit.duration.flatMap { $0.isFinite && $0 > 0 && seconds > 0 ? $0 : nil }
+            let distance = measured.map { abs($0 - seconds) }
+            if let distance, distance > durationToleranceSeconds { continue }
+            let score = (normalized(name) == wantedTitle ? 0 : 1,
+                         normalized(hit.artist ?? "") == wantedArtist ? 0 : 1,
+                         distance == nil ? 1 : 0,
+                         wantedAlbum != nil && hit.album.map(normalized) == wantedAlbum ? 0 : 1,
+                         distance ?? .infinity)
+            if let rank, score >= rank { continue }
+            winner = hit
+            rank = score
         }
+        return winner
+    }
 
-        let filtered = hits.filter { hit in
-            guard let name = hit.title,
-                  let isrc = hit.isrc, documentURL(isrc: isrc) != nil,
-                  coreOf(name) == wantedTitle,
-                  versionOf(name) == wantedVersion
-            else { return false }
-            if !wantedArtists.isEmpty {
-                let candidateArtists = artistsOf(hit.artist ?? "")
-                guard candidateArtists.contains(where: wantedArtists.contains) else { return false }
-            }
-            return distance(hit) <= durationToleranceSeconds
-        }
-        return filtered.kMinBy(distance)
+    /// Compare the search names and the edition before considering a timing upgrade.
+    static func matches(title: String, artist: String, candidate: String?, by candidateArtist: String?) -> Bool {
+        let artists = artistsOf(artist)
+        if let candidateArtist, !candidateArtist.kIsBlank, !artists.isEmpty,
+           artists.isDisjoint(with: artistsOf(candidateArtist)) { return false }
+        guard let candidate, !candidate.kIsBlank else { return true }
+        let cleaned = title.forLyricsSearch
+        guard coreOf(candidate.forLyricsSearch) == coreOf(cleaned),
+              versionOf(candidate) == versionOf(title),
+              !LyricLanguage.conflicts(LyricLanguage.requested(title, nil), candidate, nil) else { return false }
+        let guests = featuredArtists(candidate)
+        let expected = featuredArtists(title)
+        if !guests.isEmpty && !guests.isSubset(of: artists.union(expected)) { return false }
+        return expected.isEmpty || expected.isSubset(of: guests.union(artistsOf(candidateArtist ?? "")))
+    }
+
+    private static func featuredArtists(_ title: String) -> Set<String> {
+        guard let range = title.range(of: #"\b(?:feat(?:uring)?|ft)\.?\s+"#, options: [.regularExpression, .caseInsensitive]) else { return [] }
+        let guest = title[range.upperBound...].prefix { $0 != ")" && $0 != "]" }
+        return artistsOf(String(guest))
     }
 
     private static func coreOf(_ title: String) -> String {

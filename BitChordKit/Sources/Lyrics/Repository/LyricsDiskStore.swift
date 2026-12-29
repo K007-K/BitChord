@@ -28,6 +28,7 @@ public final class LyricsDiskStore: Sendable {
     private struct Saved: Codable {
         var version: Int
         var source: String
+        var recording: String?
         var lines: [LyricLine]
     }
 
@@ -38,10 +39,10 @@ public final class LyricsDiskStore: Sendable {
         return directory.appending(path: name + ".json")
     }
 
-    public func save(_ result: LyricsResult, for videoId: String) {
+    public func save(_ result: LyricsResult, for videoId: String, recording: String? = nil) {
         // Community syncs stay in the current playback session only.
         guard result.source != .spicyLyrics, let file = file(for: videoId),
-              let data = try? JSONEncoder().encode(Saved(version: Self.version, source: result.source.rawValue, lines: result.lines)) else { return }
+              let data = try? JSONEncoder().encode(Saved(version: Self.version, source: result.source.rawValue, recording: recording, lines: result.lines)) else { return }
         if !FileManager.default.fileExists(atPath: directory.path) {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
@@ -55,10 +56,11 @@ public final class LyricsDiskStore: Sendable {
         if Int.random(in: 0..<50) == 0 { Task.detached(priority: .utility) { self.prune() } }
     }
 
-    public func load(_ videoId: String) -> LyricsResult? {
+    public func load(_ videoId: String, recording: String? = nil) -> LyricsResult? {
         guard let file = file(for: videoId), let data = try? Data(contentsOf: file),
               let saved = try? JSONDecoder().decode(Saved.self, from: data), saved.version == Self.version,
               let source = LyricsSource(rawValue: saved.source), !saved.lines.isEmpty else { return nil }
+        if let recording, let previous = saved.recording, previous != recording { return nil }
         if source == .spicyLyrics {
             // Pre-migration responses lack attribution and a trustworthy fetch date.
             do { try FileManager.default.removeItem(at: file) }

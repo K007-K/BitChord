@@ -109,6 +109,12 @@ public final class AudioPlayerEngine {
         guard let entry = active.current, entry.item.id == currentItem?.id else { return nil }
         return entry.asset.url
     }
+    /// Only recording metadata supplied by the current deck, independent of Music Haptics.
+    var publishedRecording: (itemID: String, code: String)?
+    public var currentRecordingCode: String? {
+        guard let publishedRecording, publishedRecording.itemID == currentItem?.id else { return nil }
+        return publishedRecording.code
+    }
     public internal(set) var lastError: PlaybackError?
     public internal(set) var stats: PlaybackStats?
     /// How ``currentItem``'s audio reaches the output: through the DSP tap, bit-transparent
