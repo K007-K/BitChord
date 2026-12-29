@@ -447,7 +447,8 @@ actor AudioCacheStore {
 
     /// Bytes readable from disk: committed spans plus what in-flight fetches have written but not
     /// yet committed.
-    private func availableRuns(_ key: AudioCacheKey) -> [Range<Int64>] {
+    func availableRuns(_ key: AudioCacheKey) -> [Range<Int64>] {
+        ensureLoaded()
         guard let entry = entries[key] else { return [] }
         var ranges = entry.spans.map { $0.start..<$0.end }
         for fetch in fetches.values where fetch.key == key && fetch.persist && fetch.generation == entry.generation

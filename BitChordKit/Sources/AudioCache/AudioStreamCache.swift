@@ -396,7 +396,13 @@ public final class AudioStreamCache: Sendable {
         await store.cachedPrefixBytes(key)
     }
 
-    /// The byte ranges of `key` on disk, merged.
+    /// Ranges a player can read now, including bytes written by an active fetch in
+    /// this rendition's generation. Use cachedRanges for durable cache accounting.
+    public func readableRanges(of key: AudioCacheKey) async -> [Range<Int64>] {
+        await store.availableRuns(key)
+    }
+
+    /// The committed byte ranges of `key` on disk, merged.
     public func cachedRanges(of key: AudioCacheKey) async -> [Range<Int64>] {
         AudioCacheStore.merge(await store.spans(of: key))
     }

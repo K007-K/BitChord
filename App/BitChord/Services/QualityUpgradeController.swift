@@ -151,7 +151,7 @@ final class QualityUpgradeController {
     /// How much of the track must be left for a swap to be worth its fetch (Android
     /// `UPGRADE_MIN_REMAINING_MS`).
     nonisolated static let minRemaining: TimeInterval = 20
-    /// How long a swap can hold the standby deck: the engine's crossover deadline (8 s) and a margin.
+    /// Reserve one crossover window (8 s) plus a margin. Check again before extending.
     /// A crossfade or Automix due meanwhile is held back by the engine, so it has to start after.
     static let swapHold: TimeInterval = 10
     /// How long a resolved row's second look waits for the decoder's length before it searches with
@@ -658,7 +658,9 @@ final class QualityUpgradeController {
                 guard let window = await sources.warmUpgradeSwapPoint(for: song, stream: found, tag: tag, layout: layout,
                                                                       position: position, duration: reference),
                       let cache else { return true }
-                let ranges = await cache.cachedRanges(of: key)
+                // A warm can share a longer player read and finish before its fragment
+                // commits. Count only bytes the player can already read from disk.
+                let ranges = await cache.readableRanges(of: key)
                 return UpgradeWarm.covers(ranges, window)
             }
             guard !Task.isCancelled else { return }
@@ -696,7 +698,18 @@ final class QualityUpgradeController {
         let previousStream = player.sources.forcedStream(for: song)
         Self.log("upgrade swap at \(String(format: "%.1f", player.engine.position)) s, "
             + "\(TrackLog.ms(since: warming))ms after the warm began", song)
-        let landed = await player.tryUpgrade(song, tag: tag, stream: found)
+        // A precisely timed FLAC can keep indexing past the cue. Only offer extra
+        // time while its contiguous prefix grows ahead of the moving playhead.
+        let landed = await player.tryUpgrade(song, tag: tag, stream: found) { [weak self] in
+            guard let self, let cache = sources.cache, let reference, let layout = warmed.layout,
+                  layout.isWalkedFromTheStart, self.isStillPlaying(song), !self.isPinned(song.videoId),
+                  self.upgrade.permitsForPlayback(found), self.roomToSwap(length: reference),
+                  let window = UpgradeWarm.window(layout, position: engine.position, duration: reference) else { return nil }
+            let key = AudioCacheKey(trackID: song.videoId, rendition: tag)
+            let ranges = await cache.readableRanges(of: key)
+            guard let prefix = ranges.first, prefix.lowerBound == 0, prefix.upperBound >= window.upperBound else { return nil }
+            return prefix.upperBound
+        }
         guard !Task.isCancelled, isStillPlaying(song) else { return }
         guard landed, player.sources.renditionTag(for: song) == tag else {
             Self.log("upgrade did not take over, leaving the playing copy in place", song)
@@ -758,7 +771,7 @@ final class QualityUpgradeController {
 
     /// Whether enough of a track `length` seconds long is left to swap in: ``minRemaining``, and with a
     /// crossfade or Automix on, enough for the swap to be done before the transition starts. The
-    /// engine holds transitions while its crossover has the standby deck (up to ``swapHold``), and
+    /// engine holds transitions while its crossover has the standby deck, and
     /// one due meanwhile came late or as a hard cut. Unknown length is a yes.
     private func roomToSwap(length: TimeInterval?) -> Bool {
         guard let player, let length, length > 0 else { return true }

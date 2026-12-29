@@ -1013,7 +1013,8 @@ final class PlayerController {
 
     /// Prepare the replacement like a silent audition. A reset or a seek during the open
     /// must still find the original stream, cache key and queue identity.
-    func tryUpgrade(_ song: Song, tag: String, stream: ResolvedStream) async -> Bool {
+    func tryUpgrade(_ song: Song, tag: String, stream: ResolvedStream,
+                    progress: @escaping @MainActor () async -> Int64?) async -> Bool {
         let id = "\(PlaybackSourceFactory.itemID(for: song))#\(tag)"
         let key = AudioCacheKey(trackID: song.videoId, rendition: tag)
         var publishCache: (() -> Void)?
@@ -1026,7 +1027,7 @@ final class PlayerController {
         var item = PlayableItem(song: song, source: .asset(factory), loudnessDb: stream.loudnessDb ?? sources.facts.trackLoudness(song.videoId))
         item.id = id
         item.declaredFormat = stream.format
-        return await engine.tryUpgrade(to: item, replacing: sources.engineItemID(for: song)) { [sources] in
+        return await engine.tryUpgrade(to: item, replacing: sources.engineItemID(for: song), progress: progress) { [sources] in
             sources.setRendition(tag, stream: stream, for: song)
             sources.facts.record(itemID: id, stream: stream)
             publishCache?()
