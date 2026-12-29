@@ -137,6 +137,9 @@ public final class AudioPlayerEngine {
     var storedTransitionsSuspended = false
     /// The resolved animated covers for the current item; the app sets them, item changes clear them.
     var storedAnimatedArtworks: [NowPlayingAnimatedArtwork] = []
+    #if os(iOS)
+    @ObservationIgnored var lastArtworkReport: String?
+    #endif
 
     // MARK: - Settings
 

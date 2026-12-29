@@ -41,6 +41,9 @@ extension AudioPlayerEngine {
         }
         #endif
         guard let item = currentItem else {
+            #if os(iOS)
+            lastArtworkReport = nil
+            #endif
             artwork.cancel()
             publisher.publish(nil)
             publisher.publishPlaybackState(isPlaying: false, hasItem: false)
@@ -69,9 +72,23 @@ extension AudioPlayerEngine {
             info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = code
         }
         if #available(iOS 26.0, *) {
-            let needsPortrait = art != nil && !clips.contains { NowPlayingInfoBuilder.clipShape(of: $0.pixels) != nil }
-            if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled) {
+            // A square can coexist with a generated portrait. Only a published 3:4
+            // clip can take over the full-screen slot.
+            let hasTallClip = info[MPNowPlayingInfoProperty3x4AnimatedArtwork] != nil
+            let needsPortrait = art != nil && !hasTallClip
+            if let portrait = artwork.portrait(style: needsPortrait ? portraitStyle : .disabled, track: item.trackID) {
                 info[MPNowPlayingInfoProperty3x4AnimatedArtwork] = portrait
+            }
+            if DiagnosticLog.playbackTracing {
+                let square = info[MPNowPlayingInfoProperty1x1AnimatedArtwork] != nil
+                let generated = !hasTallClip && info[MPNowPlayingInfoProperty3x4AnimatedArtwork] != nil
+                let kind = hasTallClip ? "clip" : (generated ? "generated" : "none")
+                let report = "published square=\(square) portrait=\(kind) still=\(art != nil)"
+                let state = item.id + report
+                if lastArtworkReport != state {
+                    lastArtworkReport = state
+                    TrackLog.i("LockArtwork", report, about: item.trackID)
+                }
             }
         }
         #endif

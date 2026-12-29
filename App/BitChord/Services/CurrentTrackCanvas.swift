@@ -172,11 +172,11 @@ final class CurrentTrackCanvas {
         rekey(key)
         // A saved clip requires neither the catalogue nor a network connection.
         guard let song else { diagnostic.decision = "no song"; return }
-        guard offline != nil || allowed else { diagnostic.decision = "skipped: canvas off or network unavailable"; return }
-        guard offline != nil || song.localUri == nil else { diagnostic.decision = "skipped: a local file"; return }
+        guard offline != nil || allowed else { return record("skipped: canvas off or network unavailable", for: song) }
+        guard offline != nil || song.localUri == nil else { return record("skipped: a local file", for: song) }
         // Nor below iOS 26, where the system takes no animated artwork at all: resolving here
         // would only spend downloads the dictionary has nowhere to put.
-        guard #available(iOS 26.0, *) else { diagnostic.decision = "skipped: iOS below 26"; return }
+        guard #available(iOS 26.0, *) else { return record("skipped: iOS below 26", for: song) }
         diagnostic.decision = "looking up a clip"
         loader?.cancel()
         let tag = key
@@ -188,103 +188,97 @@ final class CurrentTrackCanvas {
         await loader.value
     }
 
+    private func record(_ decision: String, for song: Song) {
+        diagnostic.decision = decision
+        if DiagnosticLog.playbackTracing {
+            TrackLog.i("LockArtwork", decision, about: song.videoId)
+        }
+    }
+
     private func resolve(_ song: Song, spotifyFirst: Bool, for tag: Key) async {
         var canvas = tag.offline
         if canvas == nil { canvas = await lookup.lookUpCanvas(for: song, spotifyFirst: spotifyFirst) }
         guard stillWanted(tag) else { return }
-        guard let canvas else { diagnostic.decision = "no clip for this track"; return }
+        guard let canvas else { return record("no clip for this track", for: song) }
 
+        let square = canvas.squareCoverArtwork
+        let skip = tallSkip()
+        let nativeTall = canvas.source == .spotify ? nil : canvas.tallUrl
+        var tall: NowPlayingAnimatedArtwork?
+        var tallNote = skip ?? "no tall clip"
         var main: NowPlayingAnimatedArtwork?
-        var mainNote = "no 1x1 clip"
-        var uncroppedPortraitCandidate = false
+        var mainNote = "no square clip"
+        var needsCrop = false
 
-        let primarySquareSource: CanvasArtwork? = canvas.source == .spotify ? canvas.companionArtwork : canvas
-        if let primarySquareSource {
-            let (candidate, note) = await localClip(primarySquareSource, song: song, for: tag)
+        // A cached primary can go out immediately. Otherwise the iPhone's native
+        // portrait gets the first download, before a square HLS join or poster decode.
+        let tallFirst = skip == nil && nativeTall != nil
+            && cache.cachedLocalClip(for: CanvasArtwork(url: canvas.url)) == nil
+        if tallFirst, let nativeTall {
+            (tall, tallNote) = await localClip(CanvasArtwork(url: nativeTall), song: song, for: tag)
             guard stillWanted(tag) else { return }
-            if let candidate, Self.isLockScreenSupportedAspect(candidate.pixels) {
-                main = candidate
-                mainNote = note
-            } else if candidate != nil {
-                uncroppedPortraitCandidate = true
-                mainNote = "\(note) (9:16 cropped for 3x4)"
-            } else {
-                mainNote = note
+            if let tall { publish([tall]) }
+        }
+
+        if let square {
+            let (candidate, note) = await localClip(square, song: song, for: tag)
+            guard stillWanted(tag) else { return }
+            mainNote = note
+            if let candidate {
+                if Self.isLockScreenSupportedAspect(candidate.pixels) {
+                    main = candidate
+                    publish([candidate, tall].compactMap { $0 })
+                } else {
+                    needsCrop = true
+                }
             }
         }
 
-        // The main clip goes out at once, not behind the tall one's download or crop.
-        var published = main != nil
-        if let main { publish([main]) }
-        // Ready before the player is next opened, so the sheet rises with the clip's own frame.
+        if skip == nil, !tallFirst {
+            if canvas.source == .spotify {
+                (tall, tallNote) = await croppedTallClip(canvas, song: song, for: tag)
+                guard stillWanted(tag) else { return }
+                if tall == nil, let fallback = canvas.companionArtwork?.tallUrl {
+                    (tall, tallNote) = await localClip(CanvasArtwork(url: fallback), song: song, for: tag)
+                }
+            } else if let nativeTall {
+                (tall, tallNote) = await localClip(CanvasArtwork(url: nativeTall), song: song, for: tag)
+            } else if needsCrop {
+                (tall, tallNote) = await croppedTallClip(canvas, song: song, for: tag)
+            } else if let companion = canvas.companionArtwork, companion.source == .spotify {
+                (tall, tallNote) = await croppedTallClip(companion, song: song, for: tag)
+            }
+            guard stillWanted(tag) else { return }
+            if let tall { publish([main, tall].compactMap { $0 }) }
+        }
+        let decision = "clip \(mainNote) · 3x4: \(tallNote)"
+            + (main != nil || tall != nil ? " · handed to the engine" : " · skipped")
+
+        record(decision, for: song)
+
+        // Poster preparation belongs to the in-app player and must not delay publication.
         await PlayerCanvasPosters.load(for: canvas)
         guard stillWanted(tag) else { return }
         if let companion = canvas.companionArtwork {
             await PlayerCanvasPosters.load(for: companion)
         }
-        guard stillWanted(tag) else { return }
+    }
 
-        // The 3:4 rendition beside it, for the iPhone's full-screen lock screen, under the same
-        // switch and Wi-Fi rule the gate above already applied.
-        var tallNote = "no tall clip"
-        if let skip = tallSkip() {
-            tallNote = skip
-        } else if canvas.source == .spotify {
-            let (tall, note) = await croppedTallClip(canvas, song: song, for: tag)
-            guard stillWanted(tag) else { return }
-            if let tall {
-                tallNote = note
-                publish([main, tall].compactMap { $0 })
-                published = true
-            } else if let fallbackTallUrl = canvas.companionArtwork?.tallUrl {
-                let (fallbackTall, fallbackNote) = await localClip(CanvasArtwork(url: fallbackTallUrl), song: song, for: tag)
-                guard stillWanted(tag) else { return }
-                tallNote = fallbackNote
-                if let fallbackTall {
-                    publish([main, fallbackTall].compactMap { $0 })
-                    published = true
-                }
-            } else {
-                tallNote = note
-            }
-        } else if let tallUrl = canvas.tallUrl {
-            let (tall, note) = await localClip(CanvasArtwork(url: tallUrl), song: song, for: tag)
-            guard stillWanted(tag) else { return }
-            tallNote = note
-            if let tall {
-                publish([main, tall].compactMap { $0 })
-                published = true
-            }
-        } else if uncroppedPortraitCandidate {
-            let (tall, note) = await croppedTallClip(canvas, song: song, for: tag)
-            guard stillWanted(tag) else { return }
-            tallNote = note
-            if let tall {
-                publish([main, tall].compactMap { $0 })
-                published = true
-            }
-        } else if let companionSpotify = canvas.companionArtwork, companionSpotify.source == .spotify {
-            let (tall, note) = await croppedTallClip(companionSpotify, song: song, for: tag)
-            guard stillWanted(tag) else { return }
-            tallNote = note
-            if let tall {
-                publish([main, tall].compactMap { $0 })
-                published = true
-            }
-        }
-        diagnostic.decision = "clip \(mainNote) · 3x4: \(tallNote)"
-            + (published ? " · handed to the engine" : ": skipped")
+    private static func provider(_ canvas: CanvasArtwork) -> String {
+        if URL(string: canvas.url)?.isFileURL == true { return "offline" }
+        if canvas.source == .spotify { return "Spotify" }
+        return canvas.isHLS ? "cover HLS" : "cover MP4"
     }
 
     private func croppedTallClip(
         _ canvas: CanvasArtwork, song: Song, for tag: Key
     ) async -> (NowPlayingAnimatedArtwork?, String) {
-        let host = URL(string: canvas.url)?.host ?? "?"
+        let provider = Self.provider(canvas)
         guard let croppedURL = await cache.fetchTallCroppedClip(for: canvas, session: session) else {
-            return (nil, "from \(host) could not crop to 3:4")
+            return (nil, "from \(provider) could not crop to 3:4")
         }
         guard let size = await videoSize(croppedURL), size.width > 0, size.height > 0 else {
-            return (nil, "cropped \(host) has no readable video size")
+            return (nil, "cropped \(provider) has no readable video size")
         }
         let artwork = NowPlayingAnimatedArtwork(
             fileURL: croppedURL,
@@ -292,7 +286,7 @@ final class CurrentTrackCanvas {
             artworkID: Self.artworkID(for: croppedURL, still: song.thumbnailUrl),
             itemID: tag.itemID
         )
-        return (artwork, "\(Int(size.width))x\(Int(size.height)) (3:4 crop) from \(host)")
+        return (artwork, "\(Int(size.width))x\(Int(size.height)) (3:4 crop) from \(provider)")
     }
 
     private static func isLockScreenSupportedAspect(_ pixels: CGSize) -> Bool {
@@ -305,16 +299,16 @@ final class CurrentTrackCanvas {
     private func localClip(
         _ canvas: CanvasArtwork, song: Song, for tag: Key
     ) async -> (NowPlayingAnimatedArtwork?, String) {
-        let host = URL(string: canvas.url)?.host ?? "?"
+        let provider = Self.provider(canvas)
         // The local file under the system's rule: progressive MP4s download once to
         // CanvasClipCache and loop from disk; Apple's HLS is joined into one local MP4 there.
         guard let url = await cache.fetchLocalClip(for: canvas, session: session) else {
-            return (nil, canvas.isHLS ? "HLS from \(host) could not be joined into a file" : "from \(host) did not download")
+            return (nil, canvas.isHLS ? "HLS from \(provider) could not be joined into a file" : "from \(provider) did not download")
         }
         // A size that answers non-positively (corrupt video, audio-only) is as good as none:
         // no key can be chosen from it.
         guard let size = await videoSize(url), size.width > 0, size.height > 0 else {
-            return (nil, "from \(host) has no readable video size")
+            return (nil, "from \(provider) has no readable video size")
         }
         let artwork = NowPlayingAnimatedArtwork(
             fileURL: url,
@@ -322,7 +316,7 @@ final class CurrentTrackCanvas {
             artworkID: Self.artworkID(for: url, still: song.thumbnailUrl),
             itemID: tag.itemID
         )
-        return (artwork, "\(Int(size.width))x\(Int(size.height)) from \(host)")
+        return (artwork, "\(Int(size.width))x\(Int(size.height)) from \(provider)")
     }
 
     /// Still this key's turn, in the loader: a change of track, policy or network cancels and

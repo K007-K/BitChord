@@ -140,7 +140,7 @@ enum NowPlayingInfoBuilder {
             for animated in snapshot.animatedArtworks {
                 guard let key = animatedArtworkKey(for: animated.pixels, isAllowed: true, supportedKeys: supported),
                       let dictionaryKey = systemKey(for: key), info[dictionaryKey] == nil else { continue }
-                info[dictionaryKey] = mediaItemAnimatedArtwork(animated, previewing: snapshot.artwork)
+                info[dictionaryKey] = mediaItemAnimatedArtwork(animated, previewing: snapshot.artwork, track: snapshot.item.trackID)
             }
             #endif
         }
@@ -249,25 +249,31 @@ enum NowPlayingInfoBuilder {
     /// nothing next to the tick it sits inside.
     @available(iOS 26.0, *)
     static func mediaItemAnimatedArtwork(
-        _ animated: NowPlayingAnimatedArtwork, previewing still: MPMediaItemArtwork?
+        _ animated: NowPlayingAnimatedArtwork, previewing still: MPMediaItemArtwork?, track: String
     ) -> MPMediaItemAnimatedArtwork {
-        MPMediaItemAnimatedArtwork(
+        let label = "\(Int(animated.pixels.width))x\(Int(animated.pixels.height))"
+        return MPMediaItemAnimatedArtwork(
             artworkID: animated.artworkID,
             // The headers want the preview to match the video's first frame and its shape: a
             // square still cover under a 3:4 clip is what the iPhone's tall lock screen refused.
             // The still stands in only for a square clip whose frame can't be read.
             previewImageRequestHandler: { size, completion in
                 Task {
-                    if let frame = await firstFrame(of: animated.fileURL, fitting: size) {
-                        completion(UIImage(cgImage: frame))
-                    } else {
-                        completion(clipShape(of: animated.pixels) == .square ? still?.image(at: size) : nil)
+                    let frame = await firstFrame(of: animated.fileURL, fitting: size)
+                    let image = frame.map { UIImage(cgImage: $0) }
+                        ?? (clipShape(of: animated.pixels) == .square ? still?.image(at: size) : nil)
+                    if DiagnosticLog.playbackTracing {
+                        TrackLog.i("LockArtwork", "clip \(label) preview requested ready=\(image != nil)", about: track)
                     }
+                    completion(image)
                 }
             },
             // CanvasClipCache files answer instantly and stay valid for the artwork's lifetime;
             // the download itself was finished (and Wi-Fi-gated) by the resolving side.
             videoAssetFileURLRequestHandler: { _, completion in
+                if DiagnosticLog.playbackTracing {
+                    TrackLog.i("LockArtwork", "clip \(label) video requested", about: track)
+                }
                 completion(animated.fileURL)
             })
     }
@@ -319,7 +325,7 @@ final class NowPlayingArtworkLoader {
 
     /// Publish the tall preview and regular cover together, without waiting for the video encoder.
     @available(iOS 26.0, *)
-    func portrait(style: AudioPlayerEngine.PortraitStyle) -> MPMediaItemAnimatedArtwork? {
+    func portrait(style: AudioPlayerEngine.PortraitStyle, track: String) -> MPMediaItemAnimatedArtwork? {
         guard style != .disabled, let coverData else {
             clearPortrait()
             return nil
@@ -329,7 +335,7 @@ final class NowPlayingArtworkLoader {
             clearPortrait()
             activePortrait = LockScreenPortrait(data: coverData, motion: motion, priority: .userInitiated)
         }
-        return activePortrait?.mediaArtwork()
+        return activePortrait?.mediaArtwork(track: track)
     }
     #endif
 

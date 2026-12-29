@@ -56,8 +56,11 @@ final class LockScreenPortrait: Sendable {
     func cancel() { video.cancel() }
 
     @available(iOS 26.0, *)
-    func mediaArtwork() -> MPMediaItemAnimatedArtwork {
+    func mediaArtwork(track: String) -> MPMediaItemAnimatedArtwork {
         MPMediaItemAnimatedArtwork(artworkID: identifier, previewImageRequestHandler: { [preview] _, completion in
+            if DiagnosticLog.playbackTracing {
+                TrackLog.i("LockArtwork", "generated preview requested", about: track)
+            }
             let ready = preview.withLockUnchecked { state -> Bool in
                 guard state.waiting != nil else { return true }
                 state.waiting?.append(completion)
@@ -65,7 +68,13 @@ final class LockScreenPortrait: Sendable {
             }
             if ready { completion(preview.withLockUnchecked { $0.image }) }
         }, videoAssetFileURLRequestHandler: { [video] _, completion in
-            Task { completion(await video.value) }
+            Task {
+                let file = await video.value
+                if DiagnosticLog.playbackTracing {
+                    TrackLog.i("LockArtwork", "generated video requested ready=\(file != nil)", about: track)
+                }
+                completion(file)
+            }
         })
     }
 }
