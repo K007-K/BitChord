@@ -17,6 +17,7 @@ public struct SourceConfig: Codable, Hashable, Sendable, Identifiable {
     public var baseUrl: String
     /// A reference to a provider link in Keychain. Nil keeps ordinary addon behaviour.
     public internal(set) var renewalID: UUID?
+    public var addonPreferences: AddonPreferences?
     /// JioSaavn is opt-in because catalogue matches can select the wrong recording.
     public var enabled: Bool
 
@@ -49,7 +50,7 @@ public struct SourceConfig: Codable, Hashable, Sendable, Identifiable {
         !kind.needsServer || baseUrl.nonBlank != nil
     }
 
-    private enum CodingKeys: String, CodingKey { case id, kind, label, baseUrl, enabled, renewalID }
+    private enum CodingKeys: String, CodingKey { case id, kind, label, baseUrl, enabled, renewalID, addonPreferences }
 
     /// Android's `SourceConfig` defaults, so a stored entry missing a field still loads. A kind this
     /// build doesn't know is a decode failure; ``SourceConfigStore`` drops that one entry only.
@@ -63,7 +64,17 @@ public struct SourceConfig: Codable, Hashable, Sendable, Identifiable {
             baseUrl: try c.decodeIfPresent(String.self, forKey: .baseUrl) ?? "",
             enabled: try c.decodeIfPresent(Bool.self, forKey: .enabled)
         )
-        if kind == .addon { renewalID = try c.decodeIfPresent(UUID.self, forKey: .renewalID) }
+        if kind == .addon {
+            renewalID = try c.decodeIfPresent(UUID.self, forKey: .renewalID)
+            addonPreferences = try? c.decodeIfPresent(AddonPreferences.self, forKey: .addonPreferences)
+        }
+    }
+
+    mutating func apply(_ manifest: AddonManifest) {
+        if let name = manifest.displayName.nonBlank { label = name }
+        var choices = addonPreferences ?? AddonPreferences()
+        choices.refresh(from: manifest)
+        addonPreferences = choices.qualities.isEmpty && choices.atmosModes.isEmpty ? nil : choices
     }
 }
 

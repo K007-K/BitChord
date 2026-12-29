@@ -63,11 +63,22 @@ struct AudioPipelineSheet: View {
     /// behind the engine's signal path.
     @MainActor
     static func build(player: PlayerController, settings: AppSettings) -> AudioPipeline {
-        AudioPipeline.build(
+        var pipeline = AudioPipeline.build(
             stats: PlayerQuality.snapshot(player: player),
             output: AudioOutputStatus.shared.current,
             dsp: PlayerPipelineWording.dspSettings(settings, signalPath: player.signalPath)
         )
+        if let stream = player.currentStream, let quality = stream.requestedAddonQuality,
+           let index = pipeline.stages.firstIndex(where: { $0.kind == .trackInfo }) {
+            pipeline.stages[index].rows.append(.init(L10n.tr("addon_requested_quality"), quality))
+            if let mode = stream.requestedAddonAtmos {
+                pipeline.stages[index].rows.append(.init(L10n.tr("addon_requested_atmos"), mode))
+            }
+            let fallback = stream.isAddonAtmosFallback && stream.format.codec != nil
+            let label = L10n.tr(fallback ? "addon_fallback_format" : "addon_returned_format")
+            pipeline.stages[index].rows.append(.init(label, stream.format.summary))
+        }
+        return pipeline
     }
 }
 

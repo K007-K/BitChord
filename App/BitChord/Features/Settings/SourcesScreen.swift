@@ -362,7 +362,41 @@ private struct RemoteLibrarySection: View {
 /// Test / Save / Remove / Cancel). An iOS alert can't stay open across a Test or show its result,
 /// so the closest native control is a small form sheet with the same fields and actions.
 struct AddonEditorSheet: View {
+    @Environment(AppSettings.self) private var settings
     @State var model: AddonEditorModel
+
+    private var atmosEnabled: Bool {
+        settings.dolbyAtmos && DeviceCodecs.shared.playsDolbyAtmos
+    }
+
+    private var formatChoices: some View {
+        Section {
+            if !model.choices.qualities.isEmpty {
+                Picker(L10n.pipelineQuality, selection: $model.quality) {
+                    Text(L10n.youtubeAudioCodecAuto).tag(String?.none)
+                    ForEach(model.choices.qualities, id: \.value) { option in
+                        Text(verbatim: option.title).tag(Optional(option.value))
+                            .disabled(option.isImmersive && !atmosEnabled)
+                    }
+                }
+                .accessibilityIdentifier("addonEditor.quality")
+            }
+            if !model.choices.atmosModes.isEmpty {
+                Picker(L10n.dolbyAtmos, selection: $model.atmos) {
+                    Text(L10n.tr("addon_provider_default")).tag(String?.none)
+                    ForEach(model.choices.atmosModes, id: \.value) { option in
+                        Text(verbatim: option.title).tag(Optional(option.value))
+                    }
+                }
+                .disabled(!atmosEnabled)
+                .accessibilityIdentifier("addonEditor.atmos")
+            }
+        } footer: {
+            Text(L10n.tr(atmosEnabled ? "addon_format_help" : "addon_format_limited"))
+        }
+        .disabled(model.busy)
+    }
+
     @State private var proxyTarget: ProxyTarget?
     @State private var proxySummary: String?
     var onDone: () -> Void = {}
@@ -387,6 +421,7 @@ struct AddonEditorSheet: View {
                                  description: L10n.addonUrlDescription)
                 }
                 if model.original.kind == .addon {
+                    if model.showsChoices { formatChoices }
                     Section {
                         Toggle(L10n.tr("addon_renewal"), isOn: $model.renewURL)
                             .accessibilityIdentifier("addonEditor.renew")

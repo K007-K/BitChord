@@ -15,10 +15,7 @@ public struct AddonManifest: Decodable, Hashable, Sendable {
     public var name: String
     public var version: String
     public var resources: [String]
-    /// The settings schema the addon declares. Read for its *defaults*, not to build a UI: the
-    /// protocol has the host send what the user picked as query parameters, and with no form the
-    /// declared defaults are what the reference host sends. That is what reaches an addon that
-    /// gates its lossless tier behind a `quality` setting.
+    /// Defaults and choices exposed by this provider.
     var settings: [AddonSetting]
     /// Whether the addon allows its streams to be saved (`allowDownloads`). Defaults to true when absent.
     public var allowDownloads: Bool
@@ -73,10 +70,22 @@ public struct AddonManifest: Decodable, Hashable, Sendable {
 
 /// One declared setting, reduced to what the app uses: its default (sent) and its options (what a
 /// `quality` request is matched against).
-struct AddonSetting: Decodable, Hashable, Sendable {
-    struct Option: Hashable, Sendable {
-        var value: String
-        var label: String?
+public struct AddonSetting: Decodable, Hashable, Sendable {
+    public struct Option: Codable, Hashable, Sendable {
+        public var value: String
+        public var label: String?
+
+        public var title: String {
+            if let label = label?.nonBlank { return label }
+            return value.prefix(1).uppercased() + value.dropFirst()
+        }
+        public var isImmersive: Bool {
+            let text = searchText.lowercased()
+            return text.contains("atmos") || text.contains("joc")
+        }
+        public var isOff: Bool {
+            ["off", "false", "never", "none", "0", "stereo", "disabled", "no"].contains(value.lowercased())
+        }
 
         var searchText: String {
             guard let label = label?.nonBlank else { return value }
@@ -89,7 +98,7 @@ struct AddonSetting: Decodable, Hashable, Sendable {
     var optionChoices: [Option]
     var options: [String] { optionChoices.map(\.value) }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: AnyCodingKey.self)
         key = c.lenientString("key") ?? ""
         defaultValue = c.json("default")?.queryValue
@@ -101,6 +110,34 @@ struct AddonSetting: Decodable, Hashable, Sendable {
             }
             return option.queryValue.map { Option(value: $0, label: nil) }
         }
+    }
+}
+
+/// Keep the wire values separate from their display names. Only these two
+/// settings belong in the editor, even if the manifest declares other fields.
+public struct AddonPreferences: Codable, Hashable, Sendable {
+    public private(set) var qualities: [AddonSetting.Option] = []
+    public private(set) var atmosModes: [AddonSetting.Option] = []
+    public var quality: String?
+    public var atmos: String?
+
+    public init() {}
+
+    public var hasOverride: Bool { quality != nil || atmos != nil }
+    public var stereoOnly: Bool { atmosModes.contains { $0.value == atmos && $0.isOff } }
+    public var immersiveQuality: Bool { qualities.contains { $0.value == quality && $0.isImmersive } }
+
+    mutating func refresh(from manifest: AddonManifest) {
+        func options(_ key: String) -> [AddonSetting.Option] {
+            var seen = Set<String>()
+            return (manifest.settings.first { $0.key == key }?.optionChoices ?? []).filter {
+                $0.value.nonBlank != nil && seen.insert($0.value).inserted
+            }
+        }
+        qualities = options("quality")
+        atmosModes = options("atmos")
+        if !qualities.contains(where: { $0.value == quality }) { quality = nil }
+        if !atmosModes.contains(where: { $0.value == atmos }) { atmos = nil }
     }
 }
 
@@ -193,6 +230,8 @@ let addonAtmosHint = Pattern(#"atmos|dolby|eac3[_-]?joc|ec-?3"#, caseInsensitive
 /// this protocol fits better than the module one: the addon states the transport up front instead
 /// of leaving the player to sniff an extensionless URL.
 struct AddonStream: Decodable, Hashable, Sendable {
+    var requestedQuality: String?
+    var requestedAtmos: String?
     var isrc: String?
     var url: String
     /// Free text: `mp3`, `flac`, `dash`. Describes the audio, not the transport — mostly.

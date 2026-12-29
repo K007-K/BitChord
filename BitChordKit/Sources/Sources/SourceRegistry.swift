@@ -144,7 +144,7 @@ public final class SourceRegistry {
         candidate.baseUrl = AddonClient.normalizeBase(url)
         let source = AddonSource(config: candidate, environment: environment, renewal: renewal)
         let health = await source.health()
-        if case .ok(let name) = health { candidate.label = name ?? "" }
+        if health.isOk, let manifest = await source.currentManifest() { candidate.apply(manifest) }
         return (candidate, health)
     }
 
@@ -272,7 +272,7 @@ public final class SourceRegistry {
             config.kind = .addon
             config.renewalID = nil
             config.baseUrl = baseUrl
-            config.label = manifest.displayName
+            config.apply(manifest)
             return config
         case .moduleIndex(_, let indexUrl):
             guard var config = existing, config.kind == .customModule else {
@@ -360,11 +360,11 @@ public final class SourceRegistry {
             if case .verificationRequired = results[config.id] { continue }
             if case .addressBlocked = results[config.id] { continue }
             if config.renewalID != nil, results[config.id]?.isOk != true { continue }
-            if let addon = source as? AddonSource, let named = await addon.manifestName(),
-               let current = self.configs.first(where: { $0.id == config.id }), named != current.label {
-                var renamed = current
-                renamed.label = named
-                update(renamed)
+            if let addon = source as? AddonSource, let manifest = await addon.currentManifest(),
+               self.config(config.id) == config {
+                var refreshed = config
+                refreshed.apply(manifest)
+                if refreshed != config { update(refreshed) }
             }
         }
         return results

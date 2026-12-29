@@ -603,13 +603,14 @@ struct SearchScreen: View {
     private static func addonMatches(for query: String, in model: AppModel) async -> AddonSearchOutcome {
         let addons = model.sourceRegistry.active().compactMap { $0 as? AddonSource }
         guard !addons.isEmpty else { return .noAddons }
+        let tier = model.qualityCeiling.currentRequest.tier
         let timeout = Self.addonSearchTimeout
         let limit = Self.addonSearchLimit
         var perAddon: [SingleAddonSearchResult] = Array(repeating: .songs([]), count: addons.count)
         await withTaskGroup(of: (Int, SingleAddonSearchResult).self) { group in
             for (index, addon) in addons.enumerated() {
                 group.addTask {
-                    let result = await Self.searchSingleAddon(addon, query: query, limit: limit, timeout: timeout)
+                    let result = await Self.searchSingleAddon(addon, query: query, tier: tier, limit: limit, timeout: timeout)
                     return (index, result)
                 }
             }
@@ -642,11 +643,12 @@ struct SearchScreen: View {
     private nonisolated static func searchSingleAddon(
         _ addon: AddonSource,
         query: String,
+        tier: StreamRequest.Tier,
         limit: Int,
         timeout: Duration
     ) async -> SingleAddonSearchResult {
         await withDeadline(timeout) { () async -> SingleAddonSearchResult? in
-            switch await addon.searchOutcome(query, limit: limit, waitForAll: true, tier: nil) {
+            switch await addon.searchOutcome(query, limit: limit, waitForAll: true, tier: tier) {
             case .success(let songs):
                 return .songs(songs)
             case .failure(let error):

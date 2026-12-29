@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import BitChordCore
 import os
@@ -35,6 +36,30 @@ public enum SourceResolutionError: LocalizedError, Equatable {
 /// Downloads: source ladder first, YouTube (the injected resolver) as the fallback.
 public final class SourceResolver: StreamResolving, @unchecked Sendable {
     private let registry: SourceRegistry
+
+    /// A provider choice changes the bytes even for the same track and tier.
+    /// Keep opaque manifest strings out of filenames and diagnostic logs.
+    public func addonCacheVariant(for request: StreamRequest, sourceID: String? = nil, atmos: Bool) -> String? {
+        let configs: [SourceConfig]
+        if let sourceID {
+            guard let config = registry.config(sourceID), config.kind == .addon else { return nil }
+            configs = [config]
+        } else {
+            configs = registry.activeForPlayback(request).compactMap(\.config)
+        }
+        let choices = configs.compactMap { config -> String? in
+            guard let pick = config.addonPreferences, pick.hasOverride else { return nil }
+            return [config.id, pick.quality ?? "", pick.atmos ?? ""].joined(separator: "\u{0}")
+        }
+        guard !choices.isEmpty else {
+            // Older direct-source entries may contain immersive audio.
+            return sourceID != nil && !atmos ? "noatmos" : nil
+        }
+        let identity = ["v1", ModuleSource.tierName(request.tier)] + choices
+        let digest = SHA256.hash(data: Data(identity.joined(separator: "\u{1}").utf8))
+        return (atmos ? "mix-" : "noatmos-") + digest.prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+
     private let environment: SourceEnvironment
     private let directSourceWait: TimeInterval
     private let aheadSourceWait: TimeInterval
@@ -806,7 +831,8 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     ) async throws -> ResolvedStream? {
         let wantsLossless = tier == .lossless
         var settleFor: ResolvedStream?
-        for match in Self.preferred(matches, target: target, wantsLossless: wantsLossless, atmosWanted: atmosWanted).prefix(Self.streamAttempts) {
+        let preferAtmos = wantsLossless && atmosWanted && source.config?.addonPreferences?.stereoOnly != true
+        for match in Self.preferred(matches, target: target, wantsLossless: wantsLossless, atmosWanted: preferAtmos).prefix(Self.streamAttempts) {
             let trackId = SourceRegistry.parseTrackKey(match.videoId)?.trackId ?? match.videoId
             guard var stream = try await attempt(source, {
                 // Matched YouTube downloads must use the download cap and the same codec on refresh.

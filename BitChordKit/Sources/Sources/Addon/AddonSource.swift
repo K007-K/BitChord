@@ -131,6 +131,10 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     /// What the addon calls itself, or nil. The Sources screen stores it as the row's label ("Unified
     /// · Quality First" rather than a hostname). Free after ``health()``: the manifest is cached.
     public func manifestName() async -> String? {
+        await currentManifest()?.displayName.nonBlank
+    }
+
+    func currentManifest() async -> AddonManifest? {
         let result: Result<AddonManifest, Error>
         if let renewal {
             result = await renewal.run(sourceID: configId, environment: environment) { await $0.manifest() }
@@ -141,7 +145,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         rowsLock.withLock {
             cachedAllowDownloads = manifest.allowDownloads
         }
-        return manifest.displayName.nonBlank
+        return manifest
     }
 
     // MARK: Search
@@ -188,7 +192,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         let tracks: [AddonTrack]
         let origin: AddonClient
         switch await call({ client, _ in
-            await client.search(query, tier: tierName, title: target?.title ?? "", artist: target?.artist ?? "")
+            await client.search(query, tier: tierName, preferences: self.sourceConfig.addonPreferences, title: target?.title ?? "", artist: target?.artist ?? "")
                 .map { ($0, client) }
         }) {
         case .success(let found):
@@ -219,7 +223,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         if isAuthBlocked() { return nil }
         let tierName = ModuleSource.tierName(tier)
         let answer: AddonStream
-        switch await call({ client, _ in await client.stream(trackId, tier: tierName) }) {
+        switch await call({ client, _ in await client.stream(trackId, tier: tierName, preferences: self.sourceConfig.addonPreferences) }) {
         case .success(let found):
             answer = found
         case .failure(let failure):
@@ -266,9 +270,11 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         }
         let format = Self.format(of: answer, url: url, tierName: tierName)
         let playsAtmos = environment.deviceCodecs.playsDolbyAtmos
-        let atmosAllowed = playsAtmos ? await environment.dolbyAtmosEnabled() : false
+        let choices = sourceConfig.addonPreferences
+        let stereoOnly = choices?.stereoOnly == true
+        let atmosAllowed = playsAtmos && tierName == AddonClient.tierLossless && !stereoOnly ? await environment.dolbyAtmosEnabled() : false
         if ModuleSource.unplayable(format, atmosAllowed: atmosAllowed) {
-            let why = playsAtmos ? "which is switched off in Settings" : "which this device has no decoder for"
+            let why = playsAtmos ? "which is switched off for this request" : "which this device has no decoder for"
             SourcesLog.w("\(displayName): answered a \(tierName) request with \(format.summary), \(why) — passing")
             return nil
         }
@@ -301,6 +307,16 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         }
         // A stream response describes the actual rendition and supersedes its search row.
         stream.isrc = ResolvedStream.recordingCode(answer.isrc ?? row?.isrc)
+        stream.requestedAddonQuality = answer.requestedQuality
+        stream.requestedAddonAtmos = answer.requestedAtmos
+        if let quality = answer.requestedQuality {
+            let requestedMix = choices?.qualities.contains { $0.value == quality && $0.isImmersive } == true
+            let requestedMode = answer.requestedAtmos.map { !AddonSetting.Option(value: $0).isOff } ?? false
+            stream.addonAtmosRequested = requestedMix || requestedMode
+            if stream.isAddonAtmosFallback {
+                SourcesLog.d("\(displayName): Atmos requested, provider returned \(stream.format.summary)")
+            }
+        }
         return stream
     }
 

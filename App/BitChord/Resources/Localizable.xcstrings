@@ -6161,6 +6161,83 @@
         }
       }
     },
+    "addon_provider_default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider default"
+          }
+        }
+      }
+    },
+    "addon_format_help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies at Lossless quality. The provider may return another format if your choice is unavailable."
+          }
+        }
+      }
+    },
+    "addon_format_limited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies at Lossless quality. Dolby Atmos is unavailable or turned off in Audio Quality. Your choices are saved."
+          }
+        }
+      }
+    },
+    "addon_requested_quality": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requested quality"
+          }
+        }
+      }
+    },
+    "addon_requested_atmos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atmos request"
+          }
+        }
+      }
+    },
+    "addon_fallback_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atmos fallback"
+          }
+        }
+      }
+    },
+    "addon_returned_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provider format"
+          }
+        }
+      }
+    },
     "addon_renewal": {
       "extractionState": "manual",
       "localizations": {
