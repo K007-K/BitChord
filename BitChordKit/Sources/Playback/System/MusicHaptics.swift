@@ -30,7 +30,9 @@ public final class MusicHaptics {
     @ObservationIgnored private var activation: [NSObjectProtocol] = []
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var availability: Task<Void, Never>?
-    @ObservationIgnored private var lastCheck: ContinuousClock.Instant?
+    @ObservationIgnored private var checkCount = 0
+    @ObservationIgnored private var waitingForDuration = false
+    @ObservationIgnored private var observedAt = ContinuousClock.now
     @ObservationIgnored private var playback: NSCopying?
     @ObservationIgnored private let republish: () -> Void
 
@@ -73,8 +75,6 @@ public final class MusicHaptics {
                     try await Task.sleep(for: .milliseconds(delay))
                     self?.refresh(reason: "\(reason).settled", force: false)
                 }
-                guard let self, self.isActive, self.status == .unavailable else { return }
-                self.checkAvailability(reason: reason)
             } catch is CancellationError {
                 return
             } catch {
@@ -96,16 +96,30 @@ public final class MusicHaptics {
     /// Keep the match through pauses, but only publish it for audible music. A
     /// separate artwork player may be running while the music deck is parked.
     func update(_ current: DeckEntry?, playing: Bool) -> String? {
+        let wasPlaying = audioPlaying
         audioPlaying = playing && current != nil
-        if entry !== current || (current == nil && status != .inactive) { observe(current) }
-        if !audioPlaying, status == .playing { status = .ready }
+        if entry !== current || (current == nil && status != .inactive) {
+            observe(current)
+        } else if waitingForDuration, current?.decodedDuration != nil {
+            // Restored paused items may only report a duration after playback starts.
+            observe(current)
+        } else if audioPlaying != wasPlaying, isActive, let current {
+            if !audioPlaying, status == .playing { status = .ready }
+            TrackLog.i("MusicHaptics", "Music Haptics audioPlaying=\(audioPlaying) status=\(status) afterMs=\(elapsedMs)", about: current.item.trackID)
+            if audioPlaying { checkAvailability() }
+        }
         return hasPublishedRecording ? matchedCode : nil
+    }
+
+    private var elapsedMs: Int64 {
+        TrackLog.ms(since: observedAt)
     }
 
     private func observe(_ current: DeckEntry?) {
         availability?.cancel()
         availability = nil
-        lastCheck = nil
+        checkCount = 0
+        waitingForDuration = false
         revision &+= 1
         lookup?.cancel()
         lookup = nil
@@ -119,6 +133,7 @@ public final class MusicHaptics {
             status = .inactive
             return
         }
+        observedAt = .now
         status = .checking
         let generation = revision
         let asset = current.asset
@@ -133,12 +148,12 @@ public final class MusicHaptics {
                 source = "file"
             } else if code == nil {
                 var metadata = await AudioStreamCache.hapticMetadata(of: asset)
-                // The cache learns its origin on the first persisted read. A new item may
-                // also have no measured duration yet. Do not resolve songs skipped quickly.
+                // Let fast skips settle before a catalogue request. A supplied identifier
+                // or an existing match needs no delay. Keep the same total metadata budget.
                 if metadata.code == nil, metadata.match == nil, catalog != nil, metadata.origin == nil || metadata.origin == .youtube {
                     do {
-                        for attempt in 0..<5 {
-                            try await Task.sleep(for: .milliseconds(attempt == 0 ? 800 : 500))
+                        for delay in [200, 300, 500, 800, 1_000] {
+                            try await Task.sleep(for: .milliseconds(delay))
                             guard self?.revision == generation, let current else { return }
                             metadata = await AudioStreamCache.hapticMetadata(of: asset)
                             if metadata.code != nil || metadata.match != nil || (metadata.origin != nil &&
@@ -155,49 +170,83 @@ public final class MusicHaptics {
                 if code == nil, metadata.origin == .youtube, let catalog,
                    !Task.isCancelled, self?.revision == generation, let current {
                     let item = current.item
+                    let duration = current.decodedDuration
                     if !item.isVideoOrigin, let match = metadata.match {
                         code = match
                         source = "cachedMatch"
-                    } else if !item.isVideoOrigin, let album = item.album, !album.isEmpty,
-                              let seconds = current.decodedDuration {
-                        source = "catalog"
-                        code = await catalog(item.title, item.artist, album, seconds)
-                        if let match = ResolvedStream.recordingCode(code), let version = metadata.generation,
-                           !Task.isCancelled, self?.revision == generation {
+                    } else if !item.isVideoOrigin, let seconds = duration {
+                        let album = item.album ?? ""
+                        source = album.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "catalogNoAlbum" : "catalog"
+                        let result = await catalog(item.title, item.artist, album, seconds)
+                        guard !Task.isCancelled, self?.revision == generation else { return }
+                        // A replacement may have supplied a real code during the search.
+                        let latest = await AudioStreamCache.hapticMetadata(of: asset)
+                        if let supplied = latest.code {
+                            source = "cache"
+                            code = supplied
+                        } else if let version = metadata.generation, latest.generation == version,
+                                  latest.origin == .youtube, let match = ResolvedStream.recordingCode(result),
+                                  !Task.isCancelled, self?.revision == generation {
+                            code = match
                             await AudioStreamCache.rememberHapticMatch(match, for: asset, generation: version)
                         }
                     } else {
-                        TrackLog.i("MusicHaptics", "Lookup skipped video=\(item.isVideoOrigin) album=\(item.album?.isEmpty == false) duration=\(current.decodedDuration != nil)", about: track)
+                        self?.waitingForDuration = !item.isVideoOrigin && duration == nil
+                        TrackLog.i("MusicHaptics", "Lookup skipped video=\(item.isVideoOrigin) album=\(item.album?.isEmpty == false) duration=\(duration != nil)", about: track)
                     }
                 }
             }
-            guard !Task.isCancelled, self?.revision == generation, let current, self?.entry === current else { return }
+            guard !Task.isCancelled, let self, self.revision == generation, let current, self.entry === current else { return }
             guard let code = ResolvedStream.recordingCode(code) else {
-                self?.status = .unidentified
-                TrackLog.i("MusicHaptics", "Music Haptics source=\(source) identifier=missing", about: track)
+                self.status = .unidentified
+                TrackLog.i("MusicHaptics", "Music Haptics source=\(source) identifier=missing afterMs=\(self.elapsedMs)", about: track)
                 return
             }
-            if self?.matchedCode != code {
-                self?.listen(for: code, generation: generation)
-                self?.republish()
+            if self.matchedCode != code {
+                self.listen(for: code, generation: generation)
+                self.republish()
             }
-            TrackLog.i("MusicHaptics", "Music Haptics source=\(source) identifier=present", about: track)
-            self?.checkAvailability(reason: "match")
+            TrackLog.i("MusicHaptics", "Music Haptics source=\(source) identifier=present afterMs=\(self.elapsedMs)", about: track)
+            self.checkAvailability()
         }
     }
 
-    private func checkAvailability(reason: String) {
-        guard let code = matchedCode, availability == nil, status != .playing else { return }
-        if let lastCheck, lastCheck.duration(to: .now) < .seconds(1) { return }
+    /// The first availability answer can precede haptic playback. Keep observing
+    /// after the last check, but never poll indefinitely or reset a positive result.
+    private func checkAvailability() {
+        guard let code = matchedCode, availability == nil, status == .checking else { return }
         let generation = revision
-        lastCheck = .now
         availability = Task { [weak self] in
-            let available = await MAMusicHapticsManager.shared.isHapticTrackAvailable(forMediaMatching: code)
-            guard let self, self.revision == generation, !Task.isCancelled else { return }
-            self.availability = nil
-            TrackLog.i("MusicHaptics", "Music Haptics availability=\(available) reason=\(reason)", about: self.entry?.item.trackID)
-            // The live observer can report playback before this query returns.
-            if self.status != .playing { self.status = available ? .ready : .unavailable }
+            defer {
+                if let self, self.revision == generation { self.availability = nil }
+            }
+            do {
+                let delays = [0, 2, 8]
+                while let attempt = self?.checkCount, attempt < delays.count {
+                    if attempt > 0 {
+                        try await Task.sleep(for: .seconds(delays[attempt]))
+                        guard self?.audioPlaying == true else { return }
+                    }
+                    try Task.checkCancellation()
+                    let available = await MAMusicHapticsManager.shared.isHapticTrackAvailable(forMediaMatching: code)
+                    guard let self, !Task.isCancelled, self.revision == generation, self.status == .checking else { return }
+                    self.checkCount += 1
+                    TrackLog.i("MusicHaptics", "Music Haptics availability=\(available) attempt=\(self.checkCount) afterMs=\(self.elapsedMs)", about: self.entry?.item.trackID)
+                    if available {
+                        self.status = .ready
+                        return
+                    }
+                    if self.checkCount == delays.count {
+                        self.status = .unavailable
+                        return
+                    }
+                    guard self.audioPlaying else { return }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                TrackLog.w("MusicHaptics", "Availability retry interrupted", error: error, about: self?.entry?.item.trackID)
+            }
         }
     }
 
@@ -207,8 +256,13 @@ public final class MusicHaptics {
             guard recording == code else { return }
             Task { @MainActor in
                 guard let self, self.revision == generation else { return }
-                TrackLog.i("MusicHaptics", "Music Haptics callback playing=\(playing)", about: self.entry?.item.trackID)
-                if playing && self.audioPlaying {
+                TrackLog.i("MusicHaptics", "Music Haptics callback playing=\(playing) audioPlaying=\(self.audioPlaying) afterMs=\(self.elapsedMs)", about: self.entry?.item.trackID)
+                if playing {
+                    self.availability?.cancel()
+                    guard self.audioPlaying else {
+                        self.status = .ready
+                        return
+                    }
                     if self.status != .playing {
                         self.status = .playing
                         self.republish()

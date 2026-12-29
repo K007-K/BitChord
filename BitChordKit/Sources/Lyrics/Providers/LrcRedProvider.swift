@@ -88,15 +88,20 @@ public struct LrcRedProvider: LyricsProvider {
     /// Only fetch metadata, never the lyric document or audio.
     public func hapticRecording(title: String, artist: String, album: String, seconds: Double) async -> String? {
         guard seconds.isFinite, seconds > 0, !title.kTrimmed.isEmpty, !artist.kTrimmed.isEmpty,
-              !album.kTrimmed.isEmpty, !Task.isCancelled,
-              let hits = await searchHits(title: title, artist: artist) else { return nil }
+              !Task.isCancelled, let hits = await searchHits(title: title, artist: artist),
+              !Task.isCancelled else { return nil }
+        let hasAlbum = !album.kTrimmed.isEmpty
         func same(_ field: String?, _ expected: String) -> Bool {
             field?.kTrimmed.caseInsensitiveCompare(expected.kTrimmed) == .orderedSame
         }
         var recording: String?
         for hit in hits {
-            guard same(hit.title, title), same(hit.artist, artist), same(hit.album, album),
+            // Never strip a featured artist or edition. Two editions can be the same length.
+            guard same(hit.title, title), same(hit.artist, artist),
+                  !hasAlbum || same(hit.album, album),
                   let length = hit.duration, abs(length - seconds) <= 1 else { continue }
+            if !hasAlbum, let record = hit.album,
+               !Self.versionOf(record).isSubset(of: Self.versionOf(title)) { return nil }
             guard let code = ResolvedStream.recordingCode(hit.isrc),
                   recording == nil || recording == code else { return nil }
             recording = code

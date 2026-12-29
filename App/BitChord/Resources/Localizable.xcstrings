@@ -14,6 +14,17 @@
         }
       }
     },
+    "music_haptics_checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking Music Haptics for this recording…"
+          }
+        }
+      }
+    },
     "music_haptics_unidentified": {
       "extractionState": "manual",
       "localizations": {

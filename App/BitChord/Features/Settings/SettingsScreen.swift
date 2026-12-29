@@ -865,6 +865,7 @@ struct SettingsScreen: View {
     private func musicHapticsSubtitle(_ haptics: MusicHaptics) -> String {
         guard haptics.systemEnabled else { return L10n.tr("music_haptics_settings") }
         switch haptics.status {
+        case .checking: return L10n.tr("music_haptics_checking")
         case .unidentified: return L10n.tr("music_haptics_unidentified")
         case .unavailable: return L10n.tr("music_haptics_unavailable")
         default: return L10n.tr("music_haptics_enabled")
