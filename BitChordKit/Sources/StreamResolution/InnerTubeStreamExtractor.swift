@@ -64,9 +64,15 @@ actor InnerTubeStreamExtractor {
     private var minted: [URL: ExtractedStream] = [:]
     /// Clients refused a track mid-playback, by videoId, and until when.
     private var excluded: [String: [String: Date]] = [:]
-    /// Clients whose URLs keep failing the probe across tracks, and until when. See `noteProbe`.
-    private var benchedUntil: [String: Date] = [:]
-    private var consecutiveProbeFailures: [String: Int] = [:]
+    // Gapless preload, cache fill and URL warming can all probe the same upcoming row.
+    // Keep their cooldown local to speculative work. Playback cooldowns apply to both.
+    private struct ProbeHistory {
+        var failures = 0
+        var benchedUntil = Date.distantPast
+        var readAheadFailures = 0
+        var readAheadBenchedUntil = Date.distantPast
+    }
+    private var probes: [String: ProbeHistory] = [:]
     /// Pause only the priority boost. The account remains available for tracks that need it.
     private var musicPriorityPausedUntil: Date = .distantPast
     private var musicMisses = 0
@@ -405,8 +411,7 @@ actor InnerTubeStreamExtractor {
     func onSessionChanged() {
         excluded.removeAll()
         minted.removeAll()
-        benchedUntil.removeAll()
-        consecutiveProbeFailures.removeAll()
+        probes.removeAll()
         musicMisses = 0
         musicPriorityPausedUntil = .distantPast
     }
@@ -419,10 +424,7 @@ actor InnerTubeStreamExtractor {
         }
     }
 
-    /// Feeds the probe's verdict back. A client whose URLs are refused on three different tracks
-    /// in a row sits the walk out for ten minutes, so a whole-catalog regression (ANDROID_VR's
-    /// one-minute URLs, today) costs three tracks a wasted request each rather than every track.
-    /// One success clears the count.
+    /// A successful probe from either path clears the client's refusal streaks.
     func noteProbe(profileId: String, ok: Bool) {
         if profileId == StreamClientProfile.webRemix.id {
             if ok {
@@ -433,30 +435,28 @@ actor InnerTubeStreamExtractor {
             }
         }
         if ok {
-            consecutiveProbeFailures[profileId] = nil
-            benchedUntil[profileId] = nil
+            probes[profileId] = nil
             return
         }
-        let failures = (consecutiveProbeFailures[profileId] ?? 0) + 1
-        if consecutiveProbeFailures.count >= Self.maxRemembered { consecutiveProbeFailures.removeAll() }
-        consecutiveProbeFailures[profileId] = failures
-        if failures >= Self.benchAfterFailures {
-            streamLog.warning("\(profileId, privacy: .public) benched after \(failures) refused URLs in a row")
-            if benchedUntil.count >= Self.maxRemembered {
-                let current = now()
-                benchedUntil = benchedUntil.filter { $0.value > current }
-                if benchedUntil.count >= Self.maxRemembered { benchedUntil.removeAll() }
-            }
-            benchedUntil[profileId] = now().addingTimeInterval(Self.benchDuration)
-            consecutiveProbeFailures[profileId] = 0
+        if probes[profileId] == nil, probes.count >= Self.maxRemembered { probes.removeAll() }
+        var history = probes[profileId] ?? ProbeHistory()
+        let readAhead = StreamRequest.isReadAhead
+        let counter = readAhead ? \ProbeHistory.readAheadFailures : \ProbeHistory.failures
+        let deadline = readAhead ? \ProbeHistory.readAheadBenchedUntil : \ProbeHistory.benchedUntil
+        history[keyPath: counter] += 1
+        if history[keyPath: counter] >= Self.benchAfterFailures {
+            streamLog.warning("\(profileId, privacy: .public) benched after repeated refusals, read-ahead only: \(readAhead)")
+            history[keyPath: deadline] = now().addingTimeInterval(Self.benchDuration)
+            history[keyPath: counter] = 0
         }
+        probes[profileId] = history
     }
 
     func isBenched(_ profileId: String) -> Bool {
-        guard let until = benchedUntil[profileId] else { return false }
-        if now() < until { return true }
-        benchedUntil[profileId] = nil
-        return false
+        guard let history = probes[profileId] else { return false }
+        let current = now()
+        return current < history.benchedUntil
+            || (StreamRequest.isReadAhead && current < history.readAheadBenchedUntil)
     }
 
     private func excludedClients(for videoId: String) -> Set<String> {

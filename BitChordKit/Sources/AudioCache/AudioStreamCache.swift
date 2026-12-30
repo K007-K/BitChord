@@ -668,16 +668,27 @@ public struct AudioCachePrefetchItem: Sendable {
     /// The entry playback will open this track under. Must be the same key playback uses, or every
     /// byte lands in an entry nothing reads.
     public var key: AudioCacheKey
-    /// Where its bytes come from, or nil when read-ahead must not write bytes for it (a
-    /// substitution that isn't pinned yet: read-ahead resolving to YouTube on its own would write
-    /// Opus into the entry a higher-ranked source is about to fill).
+    /// A known byte source. A deferred lookup can instead pin a source or skip the byte pass.
     public var source: (any AudioRangeDataSource)?
+    public typealias SourceLookup = @Sendable () async throws -> (any AudioRangeDataSource)?
+    let resolveSource: SourceLookup?
+    var fetchesBytes: Bool { source != nil || resolveSource != nil }
+
     /// The cheap half: resolve the stream URL into the resolver's own cache without fetching bytes.
     public var warmUp: (@Sendable () async throws -> Void)?
 
     public init(key: AudioCacheKey, source: (any AudioRangeDataSource)?, warmUp: (@Sendable () async throws -> Void)? = nil) {
         self.key = key
+        self.resolveSource = nil
         self.source = source
+        self.warmUp = warmUp
+    }
+
+    /// Resolve outside the cache. A speculative miss must never complete a player's metadata task.
+    public init(key: AudioCacheKey, resolveSource: @escaping SourceLookup, warmUp: (@Sendable () async throws -> Void)? = nil) {
+        self.key = key
+        self.resolveSource = resolveSource
+        self.source = nil
         self.warmUp = warmUp
     }
 }

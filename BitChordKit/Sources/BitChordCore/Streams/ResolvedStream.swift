@@ -151,6 +151,9 @@ public struct ResolvedStream: Codable, Hashable, Sendable {
 /// on the download setting for a file being kept (``AppSettings/downloadStreamRequest``) — never on
 /// what was chosen an hour ago on a different network.
 public struct StreamRequest: Codable, Hashable, Sendable {
+    /// Inherited by resolver tasks, without changing persisted requests or cache identity.
+    @TaskLocal package static var isReadAhead = false
+
     /// The per-source ask (Android's `StreamRequest` sealed interface).
     public enum Tier: Codable, Hashable, Sendable {
         /// Bit-exact, whatever it costs. Sources that can't do it should say so rather than substitute.

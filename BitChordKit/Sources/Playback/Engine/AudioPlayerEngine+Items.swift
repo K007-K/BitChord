@@ -413,7 +413,9 @@ extension AudioPlayerEngine {
             // Done, one way or another: the next refresh may start it again (a failed open is retried).
             defer { if generation == self.preloadGeneration { self.preloadingItemID = nil } }
             do {
-                let entry = try await self.makeEntry(for: next, on: deck)
+                let entry = try await StreamRequest.$isReadAhead.withValue(true) {
+                    try await self.makeEntry(for: next, on: deck)
+                }
                 guard self.upcomingItem?.id == next.id, deck === self.active, deck.current === currentEntry else { return }
                 if self.skipSilence, let target = self.silenceMaps[next.id]?.startPosition(policy: self.configuration.skipSilencePolicy) {
                     // Pre-seeked while queued, so the gapless advance lands past the silent intro.

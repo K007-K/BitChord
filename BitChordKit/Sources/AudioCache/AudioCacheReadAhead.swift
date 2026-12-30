@@ -74,7 +74,7 @@ actor AudioCacheReadAhead {
     var target: AudioCacheKey? { pendingPlan.first?.key }
 
     func prefetch(_ upcoming: [AudioCachePrefetchItem]) {
-        let plan = upcoming.map { PlanStep(key: $0.key, fetchesBytes: $0.source != nil, warmsURL: $0.warmUp != nil) }
+        let plan = upcoming.map { PlanStep(key: $0.key, fetchesBytes: $0.fetchesBytes, warmsURL: $0.warmUp != nil) }
         if plan == pendingPlan { return }
         pendingPlan = plan
         job?.cancel()
@@ -82,36 +82,52 @@ actor AudioCacheReadAhead {
             job = nil
             return
         }
+        let warm = Array(upcoming.prefix(Self.queueLookahead + 1).dropFirst(next.fetchesBytes ? 1 : 0))
+        job = Task {
+            await StreamRequest.$isReadAhead.withValue(true) {
+                await self.run(next: next, warm: warm)
+            }
+        }
+    }
+
+    private func run(next: AudioCachePrefetchItem, warm: [AudioCachePrefetchItem]) async {
         let delay = prefetchDelay
         let stagger = stagger
-        let cacheBytes = next.source != nil
-        let warm = Array(upcoming.prefix(Self.queueLookahead + 1).dropFirst(cacheBytes ? 1 : 0))
-        job = Task {
-            await withTaskGroup(of: Void.self) { group in
-                if let source = next.source {
-                    group.addTask {
-                        await TrackLog.about(next.key.trackID) {
-                            guard (try? await Task.sleep(for: delay)) != nil else { return }
+        await withTaskGroup(of: Void.self) { group in
+            if next.fetchesBytes {
+                group.addTask {
+                    await TrackLog.about(next.key.trackID) {
+                        guard (try? await Task.sleep(for: delay)) != nil else { return }
+                        do {
+                            guard !(await self.store.isFullyCached(next.key)), !Task.isCancelled else { return }
+                            // The store shares metadata work by key with foreground playback.
+                            // Only hand it a real source, never a pending lookup or a miss.
+                            let resolved = try await next.resolveSource?()
+                            guard let source = resolved ?? next.source, !Task.isCancelled else { return }
                             await self.fetch(next.key, range: 0..<Self.preloadBytes, source: source)
                             await self.fetchWhole(next.key, source: source)
+                        } catch is CancellationError {
+                            return
+                        } catch {
+                            TrackLog.d(AudioCacheStore.category, "read-ahead lookup skipped \(next.key): \(error)", about: next.key.trackID)
                         }
                     }
                 }
-                group.addTask {
-                    guard (try? await Task.sleep(for: min(delay, Self.warmUpDelay))) != nil else { return }
-                    for item in warm {
-                        guard !Task.isCancelled else { return }
-                        if let warmUp = item.warmUp, !(await self.isWarm(item.key)) {
-                            do {
-                                // Filed under the track it warms, not the one playing.
-                                try await TrackLog.about(item.key.trackID) { try await warmUp() }
-                                await self.noteWarmed(item.key)
-                            } catch {
-                                TrackLog.d(AudioCacheStore.category, "queue warm-up skipped \(item.key): \(error)", about: item.key.trackID)
-                            }
+            }
+            group.addTask {
+                guard (try? await Task.sleep(for: min(delay, Self.warmUpDelay))) != nil else { return }
+                for item in warm {
+                    guard !Task.isCancelled else { return }
+                    if let warmUp = item.warmUp, !(await self.isWarm(item.key)) {
+                        do {
+                            // Filed under the track it warms, not the one playing.
+                            try await TrackLog.about(item.key.trackID) { try await warmUp() }
+                            await self.noteWarmed(item.key)
+                        } catch {
+                            TrackLog.d(AudioCacheStore.category, "queue warm-up skipped \(item.key): \(error)", about: item.key.trackID)
                         }
-                        guard (try? await Task.sleep(for: stagger)) != nil else { return }
                     }
+                    guard (try? await Task.sleep(for: stagger)) != nil else { return }
                 }
             }
         }

@@ -1031,6 +1031,7 @@ final class PlaybackSourceFactory {
                 // (`lookupJoinWait`).
                 warmUp = {
                     await holdForStart()
+                    try Task.checkCancellation()
                     _ = try await lookUp().value
                 }
                 // By design, the whole copy only on an unmetered connection; on cellular or in
@@ -1040,29 +1041,31 @@ final class PlaybackSourceFactory {
                     // rather than on what a slow link delivers past the opening. Read-ahead's own
                     // pass for the next track fetches it (no byte twice, and it stops when the
                     // queue moves on), from whatever the look ahead finds.
-                    let copy = LookAheadCopySource {
+                    let copy: AudioCachePrefetchItem.SourceLookup = {
                         let stream: ResolvedStream
                         if let kept = readAheadStreams.stream(for: song.videoId, request: request, atmosAllowed: atmos) {
                             stream = kept
                         } else {
                             await holdForStart()
+                            try Task.checkCancellation()
                             stream = try await lookUp().value
                         }
                         guard !stream.belowRequest, variant == nil || !stream.isAddonAtmosFallback else { return nil }
                         return await copySource(stream)
                     }
-                    return AudioCachePrefetchItem(key: copyKey, source: copy, warmUp: warmUp)
+                    return AudioCachePrefetchItem(key: copyKey, resolveSource: copy, warmUp: warmUp)
                 }
             } else {
                 warmUp = {
                     await holdForStart()
+                    try Task.checkCancellation()
                     _ = try await warmer.resolveStream(for: song, request: request)
                 }
                 if isNext, !needsSource, !request.readsAheadFromSources, !refused, quickCopy != nil {
                     // Off: the quick sources' copy of the next track, whole onto disk. Only the
                     // track's open (the engine's gapless preload) asks them, and it starts on what
                     // it keeps, so read-ahead never fetches a copy the open didn't choose.
-                    let copy = LookAheadCopySource {
+                    let copy: AudioCachePrefetchItem.SourceLookup = {
                         // The open asks once the playing track sounds; give it that long to start.
                         let deadline = ContinuousClock.now + soundingWait + .seconds(5)
                         while readAheadStreams.stream(for: song.videoId, request: request, atmosAllowed: atmos) == nil, ContinuousClock.now < deadline {
@@ -1072,17 +1075,18 @@ final class PlaybackSourceFactory {
                             }
                             try await Task.sleep(for: .milliseconds(250))
                         }
+                        try Task.checkCancellation()
                         // Only a kept answer: one the open let go of (it started the row on another
                         // copy, under the same key) isn't. Without one, YouTube's URL is warmed, as
                         // for the tracks after it.
                         guard let kept = readAheadStreams.stream(for: song.videoId, request: request, atmosAllowed: atmos) else {
-                            _ = try? await warmer.resolveStream(for: song, request: request)
+                            _ = try await warmer.resolveStream(for: song, request: request)
                             return nil
                         }
                         guard variant == nil || !kept.isAddonAtmosFallback else { return nil }
                         return await copySource(kept)
                     }
-                    return AudioCachePrefetchItem(key: copyKey, source: copy, warmUp: warmUp)
+                    return AudioCachePrefetchItem(key: copyKey, resolveSource: copy, warmUp: warmUp)
                 }
             }
             guard needsSource else {
@@ -1090,14 +1094,18 @@ final class PlaybackSourceFactory {
             }
             // YouTube's next track: its first bytes wait for the playing track's start too, not just
             // read-ahead's own 2 s grace.
-            let source = WebMToFMP4AudioSource(
-                upstream: HTTPAudioSource(session: session, onRefused: onRefused) {
-                    await holdForStart()
-                    return try await resolver.resolveStream(for: song, request: request)
-                },
-                key: key
-            )
-            return AudioCachePrefetchItem(key: key, source: source, warmUp: warmUp)
+            let refresh: HTTPAudioSource.Resolver = {
+                try await resolver.resolveStream(for: song, request: request)
+            }
+            return AudioCachePrefetchItem(key: key, resolveSource: {
+                await holdForStart()
+                try Task.checkCancellation()
+                let stream = try await refresh()
+                return WebMToFMP4AudioSource(
+                    upstream: HTTPAudioSource(stream: stream, session: session, refresh: refresh, onRefused: onRefused),
+                    key: key
+                )
+            }, warmUp: warmUp)
         }
     }
 
@@ -1369,94 +1377,6 @@ final class ReadAheadStreams: @unchecked Sendable {
             return tasks
         }
         for task in running { task.cancel() }
-    }
-}
-
-/// The next track's own copy as read-ahead's byte source, before anyone knows what it is: `find`
-/// waits for the look ahead and hands back the copy's source, or nil when there is nothing to put
-/// under the sources' key (YouTube's stand-in). Found once, however often the cache asks (its
-/// whole-file pass retries); only a lookup that failed is asked again.
-final class LookAheadCopySource: AudioRangeDataSource, @unchecked Sendable {
-    struct NoCopy: Error, CustomStringConvertible {
-        var description: String { "the look ahead found no copy of the sources' to fetch" }
-    }
-
-    private let find: @Sendable () async throws -> (any AudioRangeDataSource)?
-    private let lock = NSLock()
-    private var finding: Task<any AudioRangeDataSource, Error>?
-    private var found: (any AudioRangeDataSource)?
-    private var expected: Int64?
-
-    init(find: @escaping @Sendable () async throws -> (any AudioRangeDataSource)?) {
-        self.find = find
-    }
-
-    private func copy() async throws -> any AudioRangeDataSource {
-        let task = lock.withLock { () -> Task<any AudioRangeDataSource, Error> in
-            if let finding { return finding }
-            let find = self.find
-            let task = Task<any AudioRangeDataSource, Error> {
-                guard let source = try await find() else { throw NoCopy() }
-                return source
-            }
-            finding = task
-            return task
-        }
-        let source: any AudioRangeDataSource
-        do {
-            source = try await task.value
-        } catch {
-            // A failed lookup is asked again on the cache's next retry; a copy that isn't the
-            // sources' stays the answer, rather than a fresh race on every retry.
-            if !(error is NoCopy) { lock.withLock { if finding == task { finding = nil } } }
-            throw error
-        }
-        let expected = lock.withLock { () -> Int64? in
-            found = source
-            return self.expected
-        }
-        source.expectContentLength(expected)
-        return source
-    }
-
-    func expectContentLength(_ length: Int64?) {
-        let source = lock.withLock { () -> (any AudioRangeDataSource)? in
-            expected = length
-            return found
-        }
-        source?.expectContentLength(length)
-    }
-
-    func contentInfo() async throws -> AudioContentInfo {
-        try await copy().contentInfo()
-    }
-
-    func read(_ range: Range<Int64>) async throws -> Data {
-        try await copy().read(range)
-    }
-
-    func stream(_ range: Range<Int64>) -> AsyncThrowingStream<Data, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    let source = try await self.copy()
-                    try Task.checkCancellation()
-                    for try await piece in source.stream(range) { continuation.yield(piece) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-
-    var cacheOrigin: StreamOrigin? { lock.withLock { found }?.cacheOrigin }
-    var cacheISRC: String? { lock.withLock { found }?.cacheISRC }
-
-    /// The copy's own, once found; until then the cache's default.
-    var maxRangeBytes: Int64 {
-        lock.withLock { found }?.maxRangeBytes ?? 1_024 * 1_024
     }
 }
 
