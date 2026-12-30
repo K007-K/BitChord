@@ -526,11 +526,11 @@ extension AudioPlayerEngine {
     }
 
     /// AVQueuePlayer can stay in .playing across the boundary without delivering audio.
-    /// Check once after preroll. Quiet recordings still deliver frames, and direct output
-    /// deliberately has no tap. Neither is evidence of a failed start.
+    /// Check direct playback as soon as it starts. A processing tap needs time to deliver
+    /// frames before its count is meaningful, even for a quiet recording.
     private func recoverSilentAdvance(_ entry: DeckEntry, on deck: PlaybackDeck) -> Bool {
-        guard entry.pendingGaplessCheck, position >= 1.5, deck.isPlaying,
-              deck.player.currentItem === entry.playerItem else { return false }
+        guard entry.pendingGaplessCheck, entry.signalPath == .bitTransparent || position >= 1.5,
+              deck.isPlaying, deck.player.currentItem === entry.playerItem else { return false }
         entry.pendingGaplessCheck = false
         let frames = entry.tap?.processedFrameCount
         PlaybackLog.debug(
@@ -538,10 +538,18 @@ extension AudioPlayerEngine {
                 + "volume=\(deck.player.volume) muted=\(deck.player.isMuted)",
             about: entry.item.trackID
         )
-        guard frames == 0, position < 3, playWhenReady, !hasEnded, !entry.hasFailed,
+        guard position < 3, playWhenReady, !hasEnded, !entry.hasFailed,
               entry.playerItem.status == .readyToPlay, !deck.player.isMuted, deck.player.volume > 0,
               !deck.player.isExternalPlaybackActive, swapTask == nil, !crossfade.isTransitioning else { return false }
-        guard entry.disabledAudioTrack != nil else { return false }
+        guard entry.signalPath == .bitTransparent || frames == 0,
+              let track = entry.disabledAudioTrack else { return false }
+        if entry.signalPath == .bitTransparent {
+            // Direct playback has no frame counter. Restore only a demonstrably disabled
+            // sole audio track, keeping the playhead and the queued successor intact.
+            track.isEnabled = true
+            PlaybackLog.warning("Re-enabled the only audio track after a direct gapless advance", about: entry.item.trackID)
+            return false
+        }
         // Rebuild the item from the same source. A reopen is not an advance, so this cannot
         // retry in a loop or announce a second play to the queue.
         PlaybackLog.warning("Gapless start delivered no frames and the only audio track is disabled. Reopening.", about: entry.item.trackID)

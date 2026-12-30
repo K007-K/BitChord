@@ -22,7 +22,8 @@ final class DeckEntry {
     var pendingGaplessCheck = false
     /// Only a single, unambiguous audio track can be recovered without changing track selection.
     var disabledAudioTrack: AVPlayerItemTrack? {
-        guard tap != nil, playerItem.tracks.count == 1, let track = playerItem.tracks.first,
+        guard tap != nil || (signalPath == .bitTransparent && audioTrack != nil),
+              playerItem.tracks.count == 1, let track = playerItem.tracks.first,
               !track.isEnabled, track.assetTrack?.mediaType == .audio else { return nil }
         return track
     }
