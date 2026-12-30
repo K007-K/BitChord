@@ -442,23 +442,33 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let pinned = active.first { $0.configId == configId }
 
         if tier == .lossless, pinned?.kind.canServeLossless != true {
-            var bestUpgrade: (source: MusicSource, stream: ResolvedStream)?
-            for source in Self.rankedAbove(configId, active) where source.kind.canServeLossless {
-                guard let upgraded = try await matchAndStream(source, target, tier) else { continue }
-                // Only a genuinely lossless answer beats the pin: a lossless-capable source that
-                // settled for a transcode of this track has not beaten the listener's own source.
-                guard upgraded.format.isLossless == true else { continue }
-                if isDownload, !(await firstBytesArrive(upgraded)) {
-                    SourcesLog.w("\(source.displayName)'s lossless upgrade URL for '\(target.title)' failed reachability check; skipping")
-                    continue
+            let candidates = Self.rankedAbove(configId, active).filter { $0.kind.canServeLossless }
+            let bestUpgrade: (MusicSource, ResolvedStream)?
+            if isDownload {
+                // Downloads can wait for a better edition and must verify the URL before choosing it.
+                var best: (source: MusicSource, stream: ResolvedStream)?
+                for source in candidates {
+                    guard let upgraded = try await matchAndStream(source, target, tier),
+                          upgraded.format.isLossless == true else { continue }
+                    guard await firstBytesArrive(upgraded) else {
+                        SourcesLog.w("\(source.displayName)'s lossless upgrade URL for '\(target.title)' failed reachability check; skipping")
+                        continue
+                    }
+                    if upgraded.format.isHiRes || upgraded.format.isDolbyAtmos {
+                        best = (source, upgraded)
+                        break
+                    }
+                    if Self.isBetter(upgraded.format, than: best?.stream.format) {
+                        best = (source, upgraded)
+                    }
                 }
-                if upgraded.format.isHiRes || upgraded.format.isDolbyAtmos {
-                    SourcesLog.d("lossless upgrade: '\(target.title)' served by \(source.displayName)")
-                    return upgraded
-                }
-                if bestUpgrade == nil || Self.isBetter(upgraded.format, than: bestUpgrade?.stream.format) {
-                    bestUpgrade = (source, upgraded)
-                }
+                bestUpgrade = best
+            } else {
+                // Let prompt Hi-Res answers compete without waiting for every provider to finish.
+                // A lossy transcode must never start the comparison window or displace the pin.
+                bestUpgrade = try await bestAcross(candidates, target, tier, accept: { _, stream in
+                    stream.format.isLossless == true
+                })
             }
             if let (source, upgraded) = bestUpgrade {
                 SourcesLog.d("lossless upgrade: '\(target.title)' served by \(source.displayName)")
