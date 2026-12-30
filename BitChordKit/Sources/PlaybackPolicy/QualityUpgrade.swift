@@ -16,6 +16,7 @@ public protocol QualityUpgradeSearching: Sendable {
     /// alone, without a search. Read on the player's hot path (every progress sample), so it must be
     /// cheap and synchronous; keep a cached value.
     var canSubstituteForYouTube: Bool { get }
+    var wantsAtmos: Bool { get }
 
     /// A stream from a source ranked above YouTube for `target`, or nil if none exists.
     ///
@@ -47,6 +48,10 @@ public protocol QualityUpgradeSearching: Sendable {
     /// "Upgrade quality" means "ask now": an add-on whose upstream was briefly down answers "nothing"
     /// with a 200, and that answer is otherwise served again until it expires.
     func clearCompletedAnswers() async
+}
+
+public extension QualityUpgradeSearching {
+    var wantsAtmos: Bool { false }
 }
 
 /// The second look: a track that started on less than was asked for gets the question asked again,
@@ -286,6 +291,10 @@ public final class QualityUpgrade: @unchecked Sendable {
         return playingSec ?? expectedSec
     }
 
+    public func needsAtmosFollowUp(_ format: StreamFormat) -> Bool {
+        format.isLossless == true && search.wantsAtmos
+    }
+
     /// The upgraded stream should be followed by a lossless pass: lossless is what the connection
     /// and settings add up to, and this stream is neither lossless nor the (final) Atmos tier.
     func needsLosslessFollowUp(_ format: StreamFormat) -> Bool {
@@ -373,7 +382,7 @@ public final class QualityUpgrade: @unchecked Sendable {
         lock.withLock {
             state.pending[mediaId] = Pending(target: target, inFlight: inFlight, playing: playing, servedBy: servedBy)
         }
-        nerdStats.onLosslessRaceStart(mediaId)
+        if playing?.isLossless != true { nerdStats.onLosslessRaceStart(mediaId) }
         TrackLog.d(
             Self.logCategory,
             inFlight != nil
@@ -450,7 +459,7 @@ public final class QualityUpgrade: @unchecked Sendable {
         // `asked` is set only on the two *verdicts* below, not on adoption: pending keeps
         // couldStillUpgrade off an adopted track for exactly as long as the question is open, and
         // marking it answered before it was asked is what made a skip permanent.
-        if NerdStats.isLosslessMime(playingMime) {
+        if NerdStats.isLosslessMime(playingMime), playing.map(needsAtmosFollowUp) != true {
             _ = lock.withLock { state.asked.insert(mediaId) }
             // The codec is named because this line is a dead end, and without it a correct verdict
             // can't be told from one reached on the previous track's format.
@@ -468,7 +477,7 @@ public final class QualityUpgrade: @unchecked Sendable {
         lock.withLock {
             state.pending[mediaId] = Pending(target: target, inFlight: nil, playing: playing, servedBy: nil)
         }
-        nerdStats.onLosslessRaceStart(mediaId)
+        if playing?.isLossless != true { nerdStats.onLosslessRaceStart(mediaId) }
         TrackLog.d(
             Self.logCategory,
             "'\(target.title)' is playing \(playing?.summary ?? "an unmeasured stream") from cache "
@@ -511,6 +520,11 @@ public final class QualityUpgrade: @unchecked Sendable {
         }
         let target = waiting.target.with(durationSec: effectiveSec)
         let playing = waiting.playing
+        let atmosOnly = playing?.isLossless == true
+        if atmosOnly && !search.wantsAtmos {
+            waiting.inFlight?.cancel()
+            return answered(mediaId, with: nil, target: target)
+        }
 
         // The lookup still running when the fallback won the race gets first refusal: what it
         // returns is the stream that would have played with no seam at all. It is not taken on
@@ -520,7 +534,7 @@ public final class QualityUpgrade: @unchecked Sendable {
         if let lookup = waiting.inFlight {
             let late = await awaitUnlessCancelled(lookup)
             if Task.isCancelled { return notAnswered(mediaId) }
-            if let late, Self.worthSwapping(late.format, over: playing),
+            if let late, (!atmosOnly || late.format.isDolbyAtmos), Self.worthSwapping(late.format, over: playing),
                Self.sameRecording(candidateSec: late.durationSeconds, playingSec: effectiveSec) {
                 return answered(mediaId, with: late, target: target)
             }
@@ -552,7 +566,7 @@ public final class QualityUpgrade: @unchecked Sendable {
                 for: target,
                 playing: playing,
                 excluding: waiting.servedBy,
-                isWorthSwapping: { Self.worthSwapping($0.format, over: playing) }
+                isWorthSwapping: { atmosOnly ? $0.format.isDolbyAtmos : Self.worthSwapping($0.format, over: playing) }
             )
             if Task.isCancelled { return notAnswered(mediaId) }
             return answered(mediaId, with: found, target: target)
@@ -572,7 +586,7 @@ public final class QualityUpgrade: @unchecked Sendable {
     /// adoptUnresolved offer it again at the next progress sample. Only a *no* ends the race here.
     private func answered(_ mediaId: String, with found: ResolvedStream?, target: Target) -> ResolvedStream? {
         let followUp = found.flatMap { stream -> Pending? in
-            guard needsLosslessFollowUp(stream.format) else { return nil }
+            guard needsLosslessFollowUp(stream.format) || needsAtmosFollowUp(stream.format) else { return nil }
             return Pending(target: target, inFlight: nil, playing: stream.format, servedBy: stream.sourceConfigId)
         }
         lock.withLock {
@@ -796,7 +810,7 @@ public final class QualityUpgrade: @unchecked Sendable {
         lock.withLock { state.forced[mediaId] = stream }
     }
 
-    /// Re-arms the lossless pass only after a lossy stream has actually swapped in. A failed
+    /// Re-arm only after a lossy or stereo lossless stream has actually swapped in. A failed
     /// audition must leave the original search as the last word rather than trigger a second
     /// interruption attempt.
     @discardableResult

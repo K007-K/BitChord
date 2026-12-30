@@ -545,16 +545,19 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         _ target: TrackMatcher.Target,
         playing: StreamFormat?,
         servedBy: String? = nil,
+        atmosOnly: Bool = false,
         request: StreamRequest
     ) async throws -> ResolvedStream? {
         guard target.title.nonBlank != nil, target.durationSec != nil, !target.isVideo else { return nil }
         let active = registry.activeForPlayback(request)
         guard let youtube = active.first(where: { $0.kind == .youtube }) else { return nil }
-        let candidates = Self.rankedAbove(youtube.configId, active).filter { $0.configId != servedBy }
+        let candidates = Self.rankedAbove(youtube.configId, active).filter {
+            atmosOnly ? Self.allowsAtmos($0) : $0.configId != servedBy
+        }
         guard let (source, chosen) = try await bestAcross(
             candidates, target, request.tier,
             waitForAll: true, strictLength: true, requireSharedArtist: true, provesFirstBytes: true,
-            patience: Self.upgradePatience, firstBytesTimeout: Self.upgradeFirstBytesTimeout,
+            patience: Self.upgradePatience, firstBytesTimeout: Self.upgradeFirstBytesTimeout, atmosOnly: atmosOnly,
             accept: { candidate, stream in
                 let worth = Self.worthSwapping(stream.format, playing: playing)
                 if !worth {
@@ -657,6 +660,20 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         (registry.activeForPlayback(request).firstIndex { $0.kind == .youtube } ?? 0) > 0
     }
 
+    /// Use the same playback ordering and network ceiling as the initial resolution.
+    public func canSearchAtmos(_ request: StreamRequest, sourceID: String? = nil) -> Bool {
+        guard request.tier == .lossless else { return false }
+        let active = registry.activeForPlayback(request)
+        guard let youtube = active.first(where: { $0.kind == .youtube }) else { return false }
+        return Self.rankedAbove(youtube.configId, active).contains {
+            (sourceID == nil || $0.configId == sourceID) && Self.allowsAtmos($0)
+        }
+    }
+
+    private static func allowsAtmos(_ source: MusicSource) -> Bool {
+        source.kind != .jioSaavn && source.config?.addonPreferences?.stereoOnly != true
+    }
+
     // MARK: The race
 
     /// The best stream `sources` can serve for `target` — all asked at once — with the source that
@@ -684,6 +701,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         provesFirstBytes: Bool = false,
         patience: TimeInterval? = nil,
         firstBytesTimeout: TimeInterval = SourceResolver.firstBytesTimeout,
+        atmosOnly: Bool = false,
         accept: @escaping @Sendable (MusicSource, ResolvedStream) -> Bool = { _, _ in true }
     ) async throws -> (MusicSource, ResolvedStream)? {
         guard !sources.isEmpty else { return nil }
@@ -692,7 +710,15 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             case settle
         }
         let atmos = await environment.atmosWanted()
+        guard !atmosOnly || (atmos && tier == .lossless) else { return nil }
         return try await withThrowingTaskGroup(of: Event.self) { group in
+            // Bound the whole optional search, even when no provider returns a usable answer.
+            if atmosOnly {
+                group.addTask {
+                    try await Task.sleep(for: .seconds(Self.upgradePatience))
+                    return .settle
+                }
+            }
             for (index, source) in sources.enumerated() {
                 group.addTask {
                     // One line per source asked, answer or not: a source that had nothing, or was
@@ -702,7 +728,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                         var stream = try await self.matchAndStream(
                             source, target, tier,
                             waitForAll: waitForAll, strictLength: strictLength,
-                            requireSharedArtist: requireSharedArtist, atmosWanted: atmos
+                            requireSharedArtist: requireSharedArtist, atmosWanted: atmos, atmosOnly: atmosOnly
                         )
                         SourcesLog.d("\(source.displayName) answered '\(target.title)' with \(stream?.format.summary ?? "nothing") "
                             + "in \(TrackLog.ms(since: asked))ms")
@@ -735,6 +761,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 case .answer(let index, let stream):
                     outstanding -= 1
                     guard let stream else { break }
+                    if atmosOnly { return (sources[index], stream) }
                     // Ties go to rank: an equal stream from a lower-ranked source doesn't displace.
                     if best == nil || Self.isBetter(stream.format, than: best!.stream.format)
                         || (!Self.isBetter(best!.stream.format, than: stream.format) && index < best!.index) {
@@ -769,6 +796,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         strictLength: Bool = false,
         requireSharedArtist: Bool = false,
         atmosWanted: Bool? = nil,
+        atmosOnly: Bool = false,
         youtubeDownload: StreamRequest? = nil
     ) async throws -> ResolvedStream? {
         let atmos: Bool
@@ -800,7 +828,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 matches = matches.filter { Self.mayStartSongRow($0, target, from: source) }
             }
             if matches.isEmpty { continue }
-            return try await streamBest(source, matches, target, tier, atmosWanted: atmos, youtubeDownload: youtubeDownload)
+            return try await streamBest(source, matches, target, tier, atmosWanted: atmos, atmosOnly: atmosOnly, youtubeDownload: youtubeDownload)
         }
         return nil
     }
@@ -827,6 +855,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         _ target: TrackMatcher.Target,
         _ tier: StreamRequest.Tier,
         atmosWanted: Bool,
+        atmosOnly: Bool = false,
         youtubeDownload: StreamRequest? = nil
     ) async throws -> ResolvedStream? {
         let wantsLossless = tier == .lossless
@@ -835,6 +864,9 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         for match in Self.preferred(matches, target: target, wantsLossless: wantsLossless, atmosWanted: preferAtmos).prefix(Self.streamAttempts) {
             let trackId = SourceRegistry.parseTrackKey(match.videoId)?.trackId ?? match.videoId
             guard var stream = try await attempt(source, {
+                if atmosOnly, let addon = source as? AddonSource {
+                    return try await addon.stream(trackId: trackId, tier: tier, atmosOnly: true)
+                }
                 // Matched YouTube downloads must use the download cap and the same codec on refresh.
                 if let youtubeDownload, source.kind == .youtube {
                     return try await self.youTube(match, request: youtubeDownload)
@@ -844,6 +876,8 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 SourcesLog.d("\(source.displayName) has no stream for '\(match.title)' (\(trackId)); trying its next match, if any")
                 continue
             }
+            // Another matching row may carry the mix even if the first returned FLAC.
+            if atmosOnly && !stream.format.isDolbyAtmos { continue }
             // The row knows how long the recording is; the URL doesn't.
             stream.durationSeconds = TrackMatcher.secondsOf(match.durationText) ?? stream.durationSeconds
             stream.sourceConfigId = source.configId

@@ -71,6 +71,14 @@ final class SourceUpgradeSearch: QualityUpgradeSearching, @unchecked Sendable {
 
     var canSubstituteForYouTube: Bool { resolver.canSubstituteForYouTube(request()) }
 
+    var wantsAtmos: Bool {
+        AppModel.atmosSetting.value && DeviceCodecs.shared.playsDolbyAtmos && resolver.canSearchAtmos(request())
+    }
+
+    func permitsAtmos(_ stream: ResolvedStream) -> Bool {
+        !stream.format.isDolbyAtmos || (wantsAtmos && resolver.canSearchAtmos(request(), sourceID: stream.sourceConfigId))
+    }
+
     /// The sources' lookup for `videoId` that lost the start's race to YouTube and is still running:
     /// the second look takes its answer before searching again (Android `DirectSourceGate.startedOnYouTube`).
     func lookupStillRunning(for videoId: String) -> Task<ResolvedStream?, Never>? {
@@ -85,15 +93,16 @@ final class SourceUpgradeSearch: QualityUpgradeSearching, @unchecked Sendable {
     ) async throws -> ResolvedStream? {
         let matcherTarget = TrackMatcher.Target(target.title, target.artist, durationSec: target.durationSec, album: target.album,
                                                 isExplicit: target.isExplicit, isVideo: target.isVideo)
-        guard let found = try await resolver.upgradeFor(matcherTarget, playing: format, servedBy: servedBy, request: request()) else { return nil }
+        guard let found = try await resolver.upgradeFor(matcherTarget, playing: format, servedBy: servedBy,
+                                                         atmosOnly: format?.isLossless == true, request: request()) else { return nil }
         return isWorthSwapping(found) ? found : nil
     }
 }
 
 /// Runs the second look for the playing track and swaps the better copy in.
 ///
-/// One upgrade per play, plus at most one lossless follow-up after a lossy win (JioSaavn's 320
-/// first, then the slower FLAC): the rendition tags are `hifi`, then `hifi-2`, and nothing after.
+/// At most two handoffs per play. After a lossy win we can still find lossless, or
+/// after a lossless win we can still find Atmos. The slots are `hifi` and `hifi-2`.
 /// Before a note of the playing stream is touched the found copy is opened silently and its length
 /// checked against the one playing (the listener's upgrade-length slack); after the swap the new
 /// copy is watched the same way and the old one put back if it disagrees.
@@ -127,7 +136,7 @@ final class QualityUpgradeController {
     @ObservationIgnored private let nowMs: () -> Int64
 
     /// How long a proof may take before the upgrade is let go (Android `UPGRADE_AUDITION_MS`),
-    /// unless its copy is still arriving faster than it plays (see ``proof(of:stream:tag:against:)``).
+    /// unless its copy is still arriving faster than it plays (see ``proof(of:stream:tag:against:requireAtmos:)``).
     nonisolated static let proveTimeout: Duration = .seconds(20)
     /// How often a proof past ``proveTimeout`` looks at how much of its copy has arrived.
     nonisolated static let proveCheck: Duration = .seconds(1)
@@ -213,7 +222,8 @@ final class QualityUpgradeController {
     func streamResolved(_ stream: ResolvedStream, for song: Song) {
         // A copy the row was forced onto (an upgrade landing) is not the row resolving afresh.
         guard player?.sources.forcedStream(for: song) == nil else { return }
-        guard stream.belowRequest, !song.isVideo, !isPinned(song.videoId) else {
+        let needsMix = upgrade.needsAtmosFollowUp(stream.format)
+        guard stream.belowRequest || needsMix, !song.isVideo, !isPinned(song.videoId) else {
             // A fresh copy that already meets the request settles whatever an earlier visit left
             // open (``setAside(_:)`` keeps it), so no stale second look cuts into a track that
             // needs none.
@@ -226,6 +236,9 @@ final class QualityUpgradeController {
         let inFlight = search?.lookupStillRunning(for: song.videoId)
         guard upgrade.settledForLess(song.videoId, target: target, inFlight: inFlight, playing: stream.format,
                                      servedBy: stream.sourceConfigId) else { return }
+        // Restoring a queue can resolve the row while paused. The playing-state callback
+        // resumes this pending search once the engine can actually accept the handoff.
+        if needsMix && player?.isPlaying != true { return }
         start(for: song, playing: stream.format, generation: 1)
     }
 
@@ -257,9 +270,11 @@ final class QualityUpgradeController {
         guard roomToSwap(length: player.engine.duration) else { return }
         // Back on a row whose better copy was found on an earlier visit: the row plays its ordinary
         // copy again, and the shelved one is proved back in rather than searched for.
-        let returning = player.sources.renditionTag(for: song) == nil && !isPinned(song.videoId)
-            && upgrade.shelved(song.videoId) != nil
+        let saved = upgrade.shelved(song.videoId)
+        let resumingMix = saved?.format.isDolbyAtmos == true && player.currentStream?.format.isLossless == true
+        let returning = saved != nil && !isPinned(song.videoId) && (player.sources.renditionTag(for: song) == nil || resumingMix)
         let alreadyPending = returning || upgrade.isPending(song.videoId)
+        if !player.isPlaying && (player.currentStream?.format.isLossless == true || !alreadyPending) { return }
         if !alreadyPending {
             // Only a YouTube-origin stream row served from the cache is a candidate (Android: a
             // `watch` URI). A source's own catalogue row, a file on this device and a download all
@@ -458,7 +473,9 @@ final class QualityUpgradeController {
         jobVideoId = song.videoId
         // The cached path only earns the badge once adoption has actually made the track a
         // candidate: a track that turns out already to be lossless must not flash "Upgrading".
-        if afresh || !adoptCached { status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching) }
+        if afresh || (!adoptCached && playing?.isLossless != true) {
+            status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching)
+        }
         job = Task { @MainActor [weak self] in
             // A press asks the sources as they are now (Android `upgradeQualityNow`): an answer
             // cached a minute ago, an add-on's "nothing" while its upstream was down, is dropped.
@@ -534,7 +551,9 @@ final class QualityUpgradeController {
                 status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching)
             case .adopted(let adoptedFloor):
                 floor = adoptedFloor
-                status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching)
+                if afresh || floor?.isLossless != true {
+                    status = QualityUpgradeStatus(videoId: song.videoId, phase: .searching)
+                }
             }
         }
         // Back on a row that opened its shelved copy whole off the disk (`cachedCopy` picks a whole
@@ -547,6 +566,20 @@ final class QualityUpgradeController {
             finish(song, phase: .upgraded(from: nil, to: shelved.format))
             return
         }
+        let atmosOnly = floor?.isLossless == true
+        if atmosOnly {
+            Self.log("looking for Dolby Atmos while lossless continues", song)
+            // A stereo copy saved during an earlier play cannot answer an Atmos request.
+            if let saved = upgrade.shelved(song.videoId), !saved.format.isDolbyAtmos {
+                upgrade.unshelve(song.videoId)
+            }
+        }
+        defer {
+            // Failure to find an optional mix does not mean the playing quality is unavailable.
+            if atmosOnly && !afresh && !Task.isCancelled && status?.videoId == song.videoId && status?.phase == .unavailable {
+                status = preservedPhase.map { QualityUpgradeStatus(videoId: song.videoId, phase: $0) }
+            }
+        }
         let searched = ContinuousClock.now
         // A copy shelved on an earlier visit is proved again (mostly from disk) instead of searched for.
         var found = upgrade.shelved(song.videoId)
@@ -554,13 +587,13 @@ final class QualityUpgradeController {
         guard !Task.isCancelled else { return }
         Self.log("second look for '\(song.title)' answered in \(TrackLog.ms(since: searched))ms: "
             + (found.map { "\($0.format.summary) from \($0.sourceConfigId ?? "\($0.origin)")" } ?? "nothing better"), song)
-        guard let found else {
+        guard let found, !atmosOnly || found.format.isDolbyAtmos else {
             finishUnavailable(song, restoring: preservedPhase)
             return
         }
         // Found or shelved under a higher ceiling (on Wi-Fi, before the listener left it): asked again
         // here, before it costs data, and again before the cut (Android `swapIn`).
-        guard upgrade.permitsForPlayback(found) else {
+        guard upgrade.permitsForPlayback(found), search?.permitsAtmos(found) != false else {
             Self.log("upgrade dropped: the quality ceiling no longer allows \(found.sourceConfigId ?? found.origin.rawValue)", song)
             finishUnavailable(song, restoring: preservedPhase)
             return
@@ -628,7 +661,7 @@ final class QualityUpgradeController {
         }
         let proving = ContinuousClock.now
         Self.log("upgrade audition: proving \(found.format.summary)", song)
-        let proved = await proof(of: song, stream: found, tag: tag, against: reference)
+        let proved = await proof(of: song, stream: found, tag: tag, against: reference, requireAtmos: atmosOnly)
         upgrade.endAudition(song.videoId)
         guard !Task.isCancelled else { return }
         Self.log("upgrade proof: " + (proved.map { "\(String(format: "%.1f", $0)) s long" } ?? "never opened")
@@ -676,6 +709,10 @@ final class QualityUpgradeController {
             return
         }
         // A blend that began during the hold: the proof is kept for next time rather than thrown away.
+        if atmosOnly && !player.isPlaying {
+            shelve(song, stream: found, fallback: preservedPhase)
+            return
+        }
         guard !crossfadeReading().isRunning else {
             Self.log("upgrade shelved: a crossfade was still running", song)
             shelve(song, stream: found, fallback: preservedPhase)
@@ -683,7 +720,7 @@ final class QualityUpgradeController {
         }
         // The proof and the warm take seconds: long enough for the ceiling to drop under them, or the
         // track to near its end (Android asks both again right before `replaceMediaItem`).
-        guard upgrade.permitsForPlayback(found) else {
+        guard upgrade.permitsForPlayback(found), search?.permitsAtmos(found) != false else {
             Self.log("upgrade dropped: the quality ceiling no longer allows \(found.sourceConfigId ?? found.origin.rawValue)", song)
             finishUnavailable(song, restoring: preservedPhase)
             return
@@ -886,7 +923,13 @@ final class QualityUpgradeController {
                 await cache.discardRendition(key)
             }
         }
-        let floor = await cachedFloor(for: song, stats: stats, durationSec: durationSec)
+        let floor: StreamFormat?
+        if NerdStats.isLosslessMime(mime) {
+            // Decoder MIME is authoritative for the current cached item. Raw PCM is lossless too.
+            floor = StreamFormat(codec: mime.hasSuffix("raw") ? "wav" : String(mime.suffix(4)))
+        } else {
+            floor = await cachedFloor(for: song, stats: stats, durationSec: durationSec)
+        }
         guard upgrade.adoptUnresolved(song.videoId, uri: playbackURI(for: song), target: target,
                                       playingMime: mime, playing: floor) else { return .refused }
         return .adopted(floor)
@@ -897,7 +940,7 @@ final class QualityUpgradeController {
     /// usually does), otherwise the cache entry's full size over the decoder's runtime — which is
     /// what a YouTube entry needs, since WebM/Opus states no bitrate at all.
     ///
-    /// The codec is deliberately not filled in: ``StreamFormat/isLossless`` reads it, and a name
+    /// For lossy cache hits the codec is omitted: ``StreamFormat/isLossless`` reads it, and a name
     /// carried over from the decoder's MIME type would have to be translated to be recognised —
     /// where being wrong means claiming a cached stream is already lossless. Only the bitrate is
     /// wanted; ``QualityUpgrade/adoptUnresolved(_:uri:target:playingMime:playing:)`` settles the
@@ -929,7 +972,7 @@ final class QualityUpgradeController {
     /// Bounded however the copy behaves: only bytes that arrive during the proof count, it
     /// ends once nothing has arrived for ``proveStall`` and at ``proveCeiling`` regardless, and each
     /// look at the cache is under the check's own deadline.
-    private func proof(of song: Song, stream: ResolvedStream, tag: String, against reference: TimeInterval?) async -> TimeInterval? {
+    private func proof(of song: Song, stream: ResolvedStream, tag: String, against reference: TimeInterval?, requireAtmos: Bool) async -> TimeInterval? {
         if !usesDefaultProof { return await prove(song, stream, tag) }
         let clock = proofClock
         guard let player else { return nil }
@@ -954,6 +997,14 @@ final class QualityUpgradeController {
             // verdict): a copy that promised lossless and decodes lossy buys a break in the
             // audio for nothing, under a "Lossless" badge. A codec nothing states is let through, as
             // on Android: only a stated one can contradict the promise.
+            if requireAtmos {
+                // A provider label or plain 5.1 E-AC-3 is insufficient to displace lossless.
+                let mime = try? await AudioFormatMeasurement.measure(asset: asset)?.mimeType
+                guard NerdStats.isDolbyAtmosMime(mime) else {
+                    TrackLog.w("PlaybackPolicy", "keeping lossless: Atmos unconfirmed (\(mime ?? "unknown"))", about: videoId)
+                    return nil
+                }
+            }
             if promised.isLossless == true, let mime = try? await AudioFormatMeasurement.measure(asset: asset)?.mimeType,
                !NerdStats.isLosslessMime(mime) {
                 TrackLog.w("PlaybackPolicy", "upgrade refused: it promised \(promised.summary), the decoder was handed \(mime)", about: videoId)

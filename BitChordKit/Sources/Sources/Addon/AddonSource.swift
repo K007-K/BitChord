@@ -237,10 +237,16 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
     // MARK: Stream
 
     public func stream(trackId: String, tier: StreamRequest.Tier) async throws -> ResolvedStream? {
+        try await stream(trackId: trackId, tier: tier, atmosOnly: false)
+    }
+
+    func stream(trackId: String, tier: StreamRequest.Tier, atmosOnly: Bool) async throws -> ResolvedStream? {
         if isAuthBlocked() { return nil }
         let tierName = ModuleSource.tierName(tier)
         let answer: AddonStream
-        switch await call({ client, _ in await client.stream(trackId, tier: tierName, preferences: self.sourceConfig.addonPreferences) }) {
+        switch await call({ client, _ in
+            await client.stream(trackId, tier: tierName, preferences: self.sourceConfig.addonPreferences, atmosOnly: atmosOnly)
+        }) {
         case .success(let found):
             answer = found
         case .failure(let failure):

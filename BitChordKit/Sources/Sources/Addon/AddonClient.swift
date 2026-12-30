@@ -227,14 +227,16 @@ final class AddonClient: @unchecked Sendable {
 
     /// A playable URL for one of this addon's own track ids. The id goes in as one path segment, so
     /// an id holding `/` or `?` can't rewrite the request into another endpoint.
-    func stream(_ trackId: String, tier: String, preferences: AddonPreferences? = nil) async -> Result<AddonStream, Error> {
+    func stream(_ trackId: String, tier: String, preferences: AddonPreferences? = nil, atmosOnly: Bool = false) async -> Result<AddonStream, Error> {
         let params = await settings(for: tier, preferences: preferences)
         guard let url = endpoint(["stream", trackId], params) else {
             return .failure(AddonError.rejected("That is not a usable address"))
         }
         let base = baseUrl
         return await streams.get(
-            sharedCallKey(trackId, Self.describe(params)),
+            // A stereo start must not answer the immersive retry from its five-minute cache.
+            // Repeated retries still coalesce and retain their own completed answer.
+            sharedCallKey(trackId, Self.describe(params), atmosOnly ? "atmos" : "normal"),
             describe: { "▶ addon stream(\(Self.redact(base))) id=\(trackId) tier=\(tier)" }
         ) { [self] in
             await fetch(url, as: AddonStream.self)
