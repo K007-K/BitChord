@@ -1522,7 +1522,7 @@ final class QualityUpgradeWiringTests: XCTestCase {
             snapshot.ranges = await cache.cachedRanges(of: AudioCacheKey(trackID: song.videoId, rendition: tag))
             return 20 // the copy's real length, so the lengths agree and the swap proceeds
         })
-        let song = try harness.song("swapPoint1", seconds: 20, format: .wav)
+        let song = try harness.song("swapPoint1", seconds: 20, format: .m4a)
         harness.resolver.markBelowRequest(song.videoId)
         // The better copy is remote: an upgrade is fetched over HTTP in production, and the swap
         // then reads the entry back through the same session.
@@ -1576,7 +1576,7 @@ final class QualityUpgradeWiringTests: XCTestCase {
         let harness = PlayerHarness(test: self, cache: cache, session: FileRangeProtocol.session())
         let search = FakeUpgradeSearch()
         search.delay = .seconds(3)
-        let song = try harness.song("driftWarm1", seconds: 30, format: .wav)
+        let song = try harness.song("driftWarm1", seconds: 30, format: .m4a)
         harness.resolver.markBelowRequest(song.videoId)
         let body = try TestAudio.tone(seconds: 30, format: .wav, in: harness.directory, name: "driftWarmBody")
         let remote = URL(string: "http://upgrade.test/driftWarmBody.wav")!
@@ -1677,7 +1677,7 @@ final class QualityUpgradeWiringTests: XCTestCase {
             try? await Task.sleep(for: .seconds(5))
             return 30
         })
-        let song = try harness.song("gaplessSwap1", seconds: 30, format: .wav)
+        let song = try harness.song("gaplessSwap1", seconds: 30, format: .m4a)
         harness.resolver.markBelowRequest(song.videoId)
         let body = try TestAudio.tone(seconds: 30, format: .wav, in: harness.directory, name: "gaplessSwapBody")
         let remote = URL(string: "http://upgrade.test/gaplessSwapBody.wav")!
@@ -1941,7 +1941,7 @@ final class QualityUpgradeWiringTests: XCTestCase {
             snapshot.position = harness.engine.position
             return 20
         })
-        let song = try harness.song("staleSlot01", seconds: 20, format: .wav)
+        let song = try harness.song("staleSlot01", seconds: 20, format: .m4a)
         harness.resolver.markBelowRequest(song.videoId)
         // Two files of one length that differ from the first second on: what an earlier session
         // left in the slot, and the copy found now.
