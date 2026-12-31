@@ -114,7 +114,13 @@ final class AppModel {
     @ObservationIgnored private(set) lazy var lyrics = LyricsRepository(
         session: BitChordHTTP.session,
         innerTube: InnerTubeLyricsClient(client: innerTube),
-        store: launch.integratesWithSystem && !launch.isUITest ? .standard : nil
+        store: launch.integratesWithSystem && !launch.isUITest ? .standard : nil,
+        netEaseSongID: { [weak self] videoId in
+            if let key = SourceRegistry.parseTrackKey(videoId),
+               let id = ResolvedStream.netEaseSongID(from: key.trackId) { return id }
+            guard let self, let item = self.engine.currentItem, item.trackID == videoId else { return nil }
+            return self.streamFacts.stream(for: item.id)?.netEaseSongID
+        }
     )
 
     /// The playing track's lyrics, looked up as the track changes and shared by everything that

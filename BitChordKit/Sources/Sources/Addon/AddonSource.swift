@@ -330,6 +330,7 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         }
         // A stream response describes the actual rendition and supersedes its search row.
         stream.isrc = ResolvedStream.recordingCode(answer.isrc ?? row?.isrc)
+        stream.netEaseSongID = ResolvedStream.netEaseSongID(from: trackId)
         stream.requestedAddonQuality = answer.requestedQuality
         stream.requestedAddonAtmos = answer.requestedAtmos
         if let quality = answer.requestedQuality {
