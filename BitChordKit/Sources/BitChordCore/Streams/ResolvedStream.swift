@@ -83,6 +83,16 @@ public struct ResolvedStream: Codable, Hashable, Sendable {
     public var isAddonAtmosFallback: Bool { addonAtmosRequested == true && !format.isDolbyAtmos }
     /// Identifier declared by the provider for this specific audio rendition.
     public var isrc: String?
+    /// An add-on hint only. NetEase must confirm the recording before fetching lyrics.
+    public var netEaseSongID: Int?
+
+    public static func netEaseSongID(from trackID: String) -> Int? {
+        let prefix = "netease_"
+        guard trackID.hasPrefix(prefix) else { return nil }
+        let digits = trackID.dropFirst(prefix.count)
+        guard let id = Int(digits), id > 0, String(id) == digits else { return nil }
+        return id
+    }
 
     /// ISO 3901, with or without the display hyphens. Never infer a code from a song title.
     public static func recordingCode(_ raw: String?) -> String? {

@@ -69,7 +69,8 @@ public final class LyricsRepository: Sendable {
         innerTube: (any LyricsInnerTubeClient)? = nil,
         overrides: [LyricsSource: any LyricsProvider] = [:],
         identifier: (any LyricsRecordingIdentifier)? = nil,
-        store: LyricsDiskStore? = nil
+        store: LyricsDiskStore? = nil,
+        netEaseSongID: @escaping @MainActor @Sendable (String) -> Int? = { _ in nil }
     ) {
         self.store = store
         let innerTube = innerTube ?? LyricsWebRemixClient(session: session)
@@ -89,7 +90,7 @@ public final class LyricsRepository: Sendable {
             .kuGou: KuGouProvider(session: session),
             .lrcLib: LrcLibProvider(session: session),
             .genius: GeniusProvider(session: session),
-            .netEase: NetEaseProvider(session: session),
+            .netEase: NetEaseProvider(session: session, songID: netEaseSongID),
         ]
         for (source, provider) in overrides { providers[source] = provider }
         self.providers = providers

@@ -5,8 +5,10 @@ import Foundation
 struct NetEaseProvider: LyricsProvider {
     private let http: LyricsHTTP
     private let base: String?
+    private let songID: @MainActor @Sendable (String) -> Int?
 
-    init(session: URLSession) {
+    init(session: URLSession, songID: @escaping @MainActor @Sendable (String) -> Int? = { _ in nil }) {
+        self.songID = songID
         http = LyricsHTTP(session: session)
         let host = Bundle.main.object(forInfoDictionaryKey: "NETEASE_LYRICS_HOST") as? String
         base = host.flatMap { host in
@@ -26,27 +28,65 @@ struct NetEaseProvider: LyricsProvider {
             guard !request.title.kIsBlank, !request.artist.kIsBlank, request.durationMs > 0 else {
                 throw LyricsProviderFailure.missingMetadata
             }
-            // Both requests share one budget, including time spent matching the recording.
+            // All routes share one budget. Resolve the hint lazily so manual retries can
+            // use a stream that arrived after playback started without reloading the session.
             let deadline = ProcessInfo.processInfo.systemUptime + LyricsHTTP.standardDeadline
-            stage = "search"
-            let search = LyricsURL.make(base + "/api/search/get/web", [
-                ("s", request.title + " " + request.artist), ("type", "1"), ("limit", "10"), ("offset", "0")
-            ])
-            let result = try await response(search, deadline: deadline)
-            guard let songs = result["result"]?["songs"]?.array else {
-                if result["result"]?["songCount"]?.long == 0 { throw LyricsProviderFailure.noMatch }
-                throw LyricsProviderFailure.invalidResponse
+            var recordingID: Int?
+            if let hint = await songID(request.videoId), hint > 0 {
+                stage = "detail"
+                let detail = LyricsURL.make(base + "/api/song/detail", [
+                    ("id", String(hint)), ("ids", "[\(hint)]")
+                ])
+                do {
+                    let value = try await response(detail, deadline: deadline)
+                    if let songs = value["songs"]?.array,
+                       Self.recording(in: songs, for: request) == hint {
+                        recordingID = hint
+                    }
+                    TrackLog.d("Lyrics", "NetEase stage=detail result=\(recordingID == nil ? "unverified" : "matched")", about: request.videoId)
+                } catch where Self.canTryAlternate(error) {
+                    TrackLog.d("Lyrics", "NetEase stage=detail fallback=search", about: request.videoId)
+                }
             }
-            guard let id = Self.recording(in: songs, for: request) else { throw LyricsProviderFailure.noMatch }
+
+            if recordingID == nil {
+                let query = [
+                    ("s", request.title + " " + request.artist), ("type", "1"), ("limit", "10"), ("offset", "0")
+                ]
+                stage = "search"
+                let songs: [LyricsJSON]
+                do {
+                    let search = LyricsURL.make(base + "/api/search/get/web", query)
+                    songs = try Self.searchResults(await response(search, deadline: deadline))
+                } catch where Self.canTryAlternate(error) {
+                    TrackLog.d("Lyrics", "NetEase stage=search fallback=cloudSearch", about: request.videoId)
+                    stage = "cloudSearch"
+                    let cloud = LyricsURL.make(base + "/api/cloudsearch/pc", query)
+                    songs = try Self.searchResults(await response(cloud, deadline: deadline))
+                }
+                recordingID = Self.recording(in: songs, for: request)
+            }
+            guard let id = recordingID else { throw LyricsProviderFailure.noMatch }
 
             stage = "lyrics"
-            let lyrics = LyricsURL.make(base + "/api/song/lyric", [
-                ("id", String(id)), ("lv", "-1"), ("kv", "-1"), ("yv", "-1")
-            ])
-            let body = try await response(lyrics, deadline: deadline)
-            let answer = try Self.answer(body, duration: request.durationMs)
+            let answer: LyricsProviderAnswer?
+            do {
+                let lyrics = LyricsURL.make(base + "/api/song/lyric", [
+                    ("id", String(id)), ("lv", "-1"), ("kv", "-1"), ("yv", "-1")
+                ])
+                let body = try await response(lyrics, deadline: deadline)
+                answer = try Self.answer(body, duration: request.durationMs)
+            } catch where Self.canTryAlternate(error) {
+                TrackLog.d("Lyrics", "NetEase stage=lyrics fallback=lyricsV1", about: request.videoId)
+                stage = "lyricsV1"
+                let lyrics = LyricsURL.make(base + "/api/song/lyric/v1", [
+                    ("id", String(id)), ("lv", "1"), ("kv", "1"), ("yv", "1"), ("tv", "-1")
+                ])
+                let body = try await response(lyrics, deadline: deadline)
+                answer = try Self.answer(body, duration: request.durationMs)
+            }
             try Task.checkCancellation()
-            TrackLog.d("Lyrics", "NetEase stage=lyrics result=\(answer == nil ? "noLyrics" : "found")", about: request.videoId)
+            TrackLog.d("Lyrics", "NetEase stage=\(stage) result=\(answer == nil ? "noLyrics" : "found")", about: request.videoId)
             return answer
         } catch {
             if Task.isCancelled || error is CancellationError { throw CancellationError() }
@@ -79,6 +119,14 @@ struct NetEaseProvider: LyricsProvider {
         }
     }
 
+    // Only retry incompatible endpoints. Respect TLS errors, throttling and genuine misses.
+    private static func canTryAlternate(_ error: Error) -> Bool {
+        switch error {
+        case LyricsProviderFailure.invalidResponse, LyricsHTTPError.status(404), LyricsHTTPError.status(405): true
+        default: false
+        }
+    }
+
     private func response(_ url: URL?, deadline: TimeInterval) async throws -> LyricsJSON {
         try Task.checkCancellation()
         let remaining = deadline - ProcessInfo.processInfo.systemUptime
@@ -90,6 +138,14 @@ struct NetEaseProvider: LyricsProvider {
         }
         guard code == 200 else { throw LyricsHTTPError.status(code) }
         return root
+    }
+
+    private static func searchResults(_ root: LyricsJSON) throws -> [LyricsJSON] {
+        guard let songs = root["result"]?["songs"]?.array else {
+            if root["result"]?["songCount"]?.long == 0 { throw LyricsProviderFailure.noMatch }
+            throw LyricsProviderFailure.invalidResponse
+        }
+        return songs
     }
 
     // Keep version labels and non-Latin characters, including combining marks.
