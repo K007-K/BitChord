@@ -203,7 +203,7 @@ final class SourcesScreenModelTests: XCTestCase {
                         editingLibrary: .constant(nil), confirmJioSaavn: .constant(false), tester: { _, _ in })
         }.settingsTestEnvironment(app))
         settingsHostAndLayOut(NavigationStack { SourcesScreen() }.settingsTestEnvironment(app))
-        settingsHostAndLayOut(AddonEditorSheet(model: AddonEditorModel(registry: registry, config: SourceConfig(kind: .addon))))
+        settingsHostAndLayOut(AddonEditorSheet(model: AddonEditorModel(registry: registry, config: SourceConfig(kind: .addon))).environment(settings))
         settingsHostAndLayOut(ServerEditorSheet(kind: .smb, fields: RemoteLibraryKind.smb.fields(settings), test: { _ in }, onSave: { _ in }))
     }
 }

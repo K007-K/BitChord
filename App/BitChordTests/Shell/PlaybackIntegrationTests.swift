@@ -2084,7 +2084,7 @@ final class QualityUpgradeWiringTests: XCTestCase {
         let harness = PlayerHarness(test: self, cache: cache, session: FileRangeProtocol.session())
         let search = FakeUpgradeSearch()
         let upgrades = controller(harness, search: search, prove: { _, _, _ in 30 })
-        let song = try harness.song("windowGone1", seconds: 30, format: .wav)
+        let song = try harness.song("windowGone1", seconds: 30, format: .m4a)
         harness.resolver.markBelowRequest(song.videoId)
         let body = try TestAudio.tone(seconds: 30, format: .wav, in: harness.directory, name: "windowGoneBody")
         let remote = URL(string: "http://upgrade.test/windowGoneBody.wav")!
