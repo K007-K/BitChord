@@ -125,6 +125,7 @@ final class AddonClient: @unchecked Sendable {
         let quality: String?
         let atmos: String?
         let immersive: Bool
+        let atmosOnly: Bool
     }
     private var settingsMemo: [RequestKey: (at: Date, params: [(String, String)])] = [:]
     /// Long enough to cover one resolve's burst of settings calls, short enough that a fresh
@@ -201,12 +202,12 @@ final class AddonClient: @unchecked Sendable {
     ///
     /// Optional `title` and `artist` ride along beside `q` (matching Android `AddonClient`) so addons
     /// can disambiguate multi-word titles across artists.
-    func search(_ query: String, tier: String, preferences: AddonPreferences? = nil, title: String = "", artist: String = "") async -> Result<[AddonTrack], Error> {
+    func search(_ query: String, tier: String, preferences: AddonPreferences? = nil, title: String = "", artist: String = "", atmosOnly: Bool = false) async -> Result<[AddonTrack], Error> {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return .success([]) }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
-        let params = await settings(for: tier, preferences: preferences)
+        let params = await settings(for: tier, preferences: preferences, atmosOnly: atmosOnly)
         var queryParams = params
         if !trimmedTitle.isEmpty { queryParams.append(("title", trimmedTitle)) }
         if !trimmedArtist.isEmpty { queryParams.append(("artist", trimmedArtist)) }
@@ -228,7 +229,7 @@ final class AddonClient: @unchecked Sendable {
     /// A playable URL for one of this addon's own track ids. The id goes in as one path segment, so
     /// an id holding `/` or `?` can't rewrite the request into another endpoint.
     func stream(_ trackId: String, tier: String, preferences: AddonPreferences? = nil, atmosOnly: Bool = false) async -> Result<AddonStream, Error> {
-        let params = await settings(for: tier, preferences: preferences)
+        let params = await settings(for: tier, preferences: preferences, atmosOnly: atmosOnly)
         guard let url = endpoint(["stream", trackId], params) else {
             return .failure(AddonError.rejected("That is not a usable address"))
         }
@@ -258,10 +259,11 @@ final class AddonClient: @unchecked Sendable {
     /// options are `high|normal|low` understands none of `LOSSLESS/HIGH/LOW`). The manifest is read
     /// best-effort: a briefly unreachable manifest costs a tier hint, not the search. Last comes the
     /// `atmos` hint.
-    private func settings(for tier: String, preferences: AddonPreferences?) async -> [(String, String)] {
+    private func settings(for tier: String, preferences: AddonPreferences?, atmosOnly: Bool) async -> [(String, String)] {
         let fullQuality = tier.uppercased() == Self.tierLossless
         let immersive = fullQuality ? await atmosWanted() : false
-        let key = RequestKey(tier: tier, quality: preferences?.quality, atmos: preferences?.atmos, immersive: immersive)
+        let key = RequestKey(tier: tier, quality: preferences?.quality, atmos: preferences?.atmos,
+                             immersive: immersive, atmosOnly: atmosOnly)
         if let memo = quietLock.withLock({ settingsMemo[key] }),
            Date().timeIntervalSince(memo.at) < Self.settingsMemoLifetime {
             return memo.params
@@ -282,17 +284,22 @@ final class AddonClient: @unchecked Sendable {
             guard let key = setting.key.nonBlank, let value = setting.defaultValue else { continue }
             set(key, value)
         }
+        let setting = declared.first { $0.key == Self.atmosKey }
         let mode = choices.atmosModes.first { $0.value == choices.atmos }
         let stereo = !immersive || mode?.isOff == true
         let options = choices.qualities.filter { !stereo || !$0.isImmersive }
-        let pick = fullQuality ? options.first { $0.value == choices.quality } : nil
+        // A stereo answer is already playing. In automatic quality mode, ask for
+        // the manifest's immersive value on both retry calls, even if it is opaque.
+        let preferred = fullQuality ? options.first { $0.value == choices.quality } : nil
+        let defaultOff = setting?.defaultValue.map { AddonSetting.Option(value: $0).isOff } ?? false
+        let tryMix = atmosOnly && !stereo && preferences?.quality == nil && (mode != nil || !defaultOff)
+        let pick = preferred ?? (tryMix ? options.first(where: \.isImmersive) : nil)
         if tier.nonBlank != nil {
             set(Self.qualityKey, pick?.value ?? Self.matchTier(tier, options: options) ?? tier)
         }
 
         // Atmos is independent of resolution. Respect explicit wire values,
         // including an addon's own spelling for off. Never infer strict mode.
-        let setting = declared.first { $0.key == Self.atmosKey }
         if stereo {
             if let off = choices.atmosModes.first(where: { $0.isOff }) {
                 set(Self.atmosKey, off.value)

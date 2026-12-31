@@ -476,8 +476,9 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             }
         }
 
-        if let pinned, var stream = try await attempt(pinned, { try await pinned.stream(trackId: trackId, tier: tier) }) {
-            stream.sourceConfigId = pinned.configId
+        if let pinned, let stream = try await openPinned(
+            pinned, trackId: trackId, target: target, request: request, active: active
+        ) {
             if !isDownload { return stream }
             if await firstBytesArrive(stream) { return stream }
             SourcesLog.w("\(pinned.displayName)'s download URL for '\(target.title)' failed reachability check; falling back")
@@ -494,6 +495,58 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         }
         SourcesLog.d("fallback: '\(target.title)' served by \(source.displayName)")
         return stream
+    }
+
+    /// Keep the original add-on first. A stalled stream lookup must not block a
+    /// ready copy of the same recording for the entire provider timeout.
+    private func openPinned(
+        _ pinned: MusicSource, trackId: String, target: TrackMatcher.Target,
+        request: StreamRequest, active: [MusicSource]
+    ) async throws -> ResolvedStream? {
+        let original: @Sendable () async throws -> ResolvedStream? = {
+            var stream = try await self.attempt(pinned) {
+                try await pinned.stream(trackId: trackId, tier: request.tier)
+            }
+            stream?.sourceConfigId = pinned.configId
+            return stream
+        }
+        guard request.purpose == .playback, request.tier == .lossless, pinned.kind == .addon,
+              !target.isVideo, target.title.nonBlank != nil, target.artist.nonBlank != nil,
+              (target.durationSec ?? 0) > 0 else { return try await original() }
+        let alternatives = active.filter { $0.kind == .addon && $0.configId != pinned.configId }
+        guard !alternatives.isEmpty else { return try await original() }
+
+        enum Answer: Sendable {
+            case pinned(ResolvedStream?)
+            case alternative(ResolvedStream?)
+        }
+        return try await withThrowingTaskGroup(of: Answer.self) { group in
+            group.addTask { .pinned(try await original()) }
+            group.addTask {
+                try await Task.sleep(for: .milliseconds(1500))
+                SourcesLog.d("Pinned add-on still resolving, checking alternative lossless recordings")
+                let copy = try await self.bestAcross(
+                    alternatives, target, request.tier, strictLength: true, requireSharedArtist: true,
+                    provesFirstBytes: true, accept: { _, stream in stream.format.isLossless == true }
+                )
+                return .alternative(copy?.1)
+            }
+            defer { group.cancelAll() }
+            while let answer = try await group.next() {
+                try Task.checkCancellation()
+                switch answer {
+                case .pinned(let stream):
+                    // A prompt miss goes straight to the usual fallback, including lossy sources.
+                    return stream
+                case .alternative(let stream):
+                    if let stream {
+                        SourcesLog.d("Matched lossless recording ready before pinned add-on")
+                        return stream
+                    }
+                }
+            }
+            return nil
+        }
     }
 
     /// The stream for a YouTube track from a source ranked above YouTube, or nil. Every ranked
@@ -813,7 +866,11 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         if let atmosWanted { atmos = atmosWanted } else { atmos = await environment.atmosWanted() }
         for query in TrackMatcher.queries(target) {
             guard let candidates = try await attempt(source, {
-                try await source.search(query, limit: Self.matchCandidates, waitForAll: waitForAll, tier: tier, target: target)
+                if atmosOnly, let addon = source as? AddonSource {
+                    return try await addon.searchOutcome(query, limit: Self.matchCandidates, waitForAll: waitForAll,
+                                                         tier: tier, target: target, atmosOnly: true).get()
+                }
+                return try await source.search(query, limit: Self.matchCandidates, waitForAll: waitForAll, tier: tier, target: target)
             }) else { return nil }
             var matches = TrackMatcher.ranked(candidates, target)
             if requireSharedArtist {

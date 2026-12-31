@@ -201,7 +201,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         limit: Int,
         waitForAll: Bool = true,
         tier: StreamRequest.Tier? = nil,
-        target: TrackMatcher.Target? = nil
+        target: TrackMatcher.Target? = nil,
+        atmosOnly: Bool = false
     ) async -> Result<[Song], Error> {
         if query.nonBlank == nil { return .success([]) }
         if isAuthBlocked() { return .failure(AddonError.verificationRequired) }
@@ -209,7 +210,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         let tracks: [AddonTrack]
         let origin: AddonClient
         switch await call({ client, _ in
-            await client.search(query, tier: tierName, preferences: self.sourceConfig.addonPreferences, title: target?.title ?? "", artist: target?.artist ?? "")
+            await client.search(query, tier: tierName, preferences: self.sourceConfig.addonPreferences,
+                                title: target?.title ?? "", artist: target?.artist ?? "", atmosOnly: atmosOnly)
                 .map { ($0, client) }
         }) {
         case .success(let found):
