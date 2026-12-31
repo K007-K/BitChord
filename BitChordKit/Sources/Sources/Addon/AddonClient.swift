@@ -537,16 +537,39 @@ final class AddonClient: @unchecked Sendable {
     // MARK: Constants and URL helpers
 
     static let bitChordAuthUnsupportedReason =
-        "This addon requires app verification that BitChord for iOS can’t provide."
+        "This add-on requires app verification unavailable on iOS. Ask the provider for an iOS-compatible link."
+
+    /// HTTP can combine several challenges. Commas inside quoted parameter
+    /// values (including escaped quotes) do not start another challenge.
+    private static func requiresAppVerification(_ header: String) -> Bool {
+        func isBitChord(_ field: Substring) -> Bool {
+            let value = field.drop(while: { $0.isWhitespace })
+            let scheme = value.prefix(while: { !$0.isWhitespace })
+            guard scheme.lowercased() == "bitchord" else { return false }
+            return value.dropFirst(scheme.count).first(where: { !$0.isWhitespace }) != "="
+        }
+        var start = header.startIndex
+        var quoted = false
+        var escaped = false
+        for index in header.indices {
+            let character = header[index]
+            if escaped { escaped = false }
+            else if quoted && character == "\\" { escaped = true }
+            else if character == "\"" { quoted.toggle() }
+            else if !quoted && character == "," {
+                if isBitChord(header[start..<index]) { return true }
+                start = header.index(after: index)
+            }
+        }
+        return isBitChord(header[start...])
+    }
 
     /// Translates an unexpected non-2xx HTTP status into a specific ``AddonError``.
     static func httpError(status: Int, response: HTTPURLResponse?) -> AddonError {
         if status == 429 { return .rateLimited }
         if status == 401 {
-            let challenge = response?.value(forHTTPHeaderField: "WWW-Authenticate")?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-            if challenge?.prefix(while: { !$0.isWhitespace && $0 != "," }) == "bitchord" {
+            if let challenges = response?.value(forHTTPHeaderField: "WWW-Authenticate"),
+               requiresAppVerification(challenges) {
                 return .verificationRequired
             }
             return .rejected("HTTP 401 — Unauthorized")
