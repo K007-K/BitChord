@@ -211,7 +211,8 @@ struct PlaylistPickerSheet: View {
         let activeStore = store
         let adding = songs
         close()
-        guard !adding.isEmpty else { return }
+        guard !adding.isEmpty, !picked.isEmpty else { return }
+        activeStore.notify(L10n.tr("adding_to_playlist"), AppSymbol.playlistAdd)
         Task {
             guard let result = await activeStore.addToPlaylists(picked, songs: adding) else { return }
             activeStore.notify(
