@@ -75,7 +75,7 @@ private enum DirectInstaller: CaseIterable, Identifiable {
 // MARK: - UpdaterScreen
 
 /// Settings → Updates → Check for Updates screen.
-/// Fetches api.github.com/repos/K007-K/BitChord/releases/latest, downloads the IPA via
+/// Uses the shared release checker and downloads the IPA via
 /// URLSessionDownloadTask with size + SHA-256 verification, and hands off to eSign / Files or
 /// direct sideloader URL schemes when installed.
 struct UpdaterScreen: View {
