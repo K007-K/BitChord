@@ -89,6 +89,8 @@
 	<string>$(LASTFM_API_SECRET)</string>
 	<key>BETTER_LYRICS_HOST</key>
 	<string>$(BETTER_LYRICS_HOST)</string>
+	<key>BITCHORD_UPDATE_FEED_HOST</key>
+	<string>$(BITCHORD_UPDATE_FEED_HOST)</string>
 	<key>NETEASE_LYRICS_HOST</key>
 	<string>$(NETEASE_LYRICS_HOST)</string>
 	<key>GOOGLE_DRIVE_CLIENT_ID</key>

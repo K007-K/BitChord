@@ -148,10 +148,43 @@ struct GitHubAsset: Decodable, Equatable {
     }
 }
 
+/// The current stable entry in the same install feed used by AltStore and SideStore.
+private struct UpdateFeed: Decodable {
+    struct App: Decodable {
+        let bundleIdentifier: String
+        let version: String
+        let versionDescription: String?
+        let downloadURL: String
+        let size: Int64
+        let sha256: String
+    }
+
+    let apps: [App]
+
+    func release(relativeTo releases: URL) throws -> GitHubRelease {
+        // A sideloading tool may change the installed bundle ID. Match the published ID.
+        guard let app = apps.first(where: { $0.bundleIdentifier == "com.music.bitchord" }),
+              app.version.wholeMatch(of: /[0-9]+\.[0-9]+\.[0-9]+/) != nil,
+              app.size > 0, app.sha256.wholeMatch(of: /[a-fA-F0-9]{64}/) != nil else {
+            throw AppUpdateError.feedUnavailable
+        }
+        // Only the canonical release asset can be sent to an external installer.
+        let tag = "v" + app.version
+        let name = "BitChord-\(tag).ipa"
+        let download = releases.appending(path: "download/\(tag)/\(name)")
+        guard app.downloadURL == download.absoluteString else { throw AppUpdateError.feedUnavailable }
+        let asset = GitHubAsset(name: name, browserDownloadURL: download.absoluteString,
+                                size: app.size, state: "uploaded", digest: app.sha256)
+        return GitHubRelease(tagName: tag, name: "BitChord \(tag)", body: app.versionDescription,
+                             htmlURL: releases.appending(path: "tag/\(tag)").absoluteString, assets: [asset])
+    }
+}
+
 /// Errors raised while querying or verifying GitHub Releases updates.
 enum AppUpdateError: LocalizedError {
     case invalidURL
     case badResponse(Int)
+    case feedUnavailable
     case fileWrite
     case sizeMismatch(actual: Int64, expected: Int64)
     case checksumMismatch
@@ -161,7 +194,9 @@ enum AppUpdateError: LocalizedError {
         case .invalidURL:
             return "Invalid GitHub API URL."
         case .badResponse(let code):
-            return "GitHub returned HTTP \(code). Check your internet connection."
+            return "GitHub returned HTTP \(code). Try again later."
+        case .feedUnavailable:
+            return "GitHub declined the update check and the BitChord feed couldn’t be verified. Try again later or open Releases on GitHub."
         case .fileWrite:
             return "Could not write the downloaded file to disk."
         case .sizeMismatch:
@@ -199,6 +234,8 @@ final class AppUpdateService {
     private(set) var availableUpdate: AvailableUpdate?
     private(set) var activeToastVersion: String?
     @ObservationIgnored private var checkedThisLaunch = false
+    @ObservationIgnored private var inFlight: Task<GitHubRelease, Error>?
+    private static let retryKey = "app_update_github_retry_after"
     private static let reminderKey = "app_update_snooze"
     private static let reminderInterval: TimeInterval = 24 * 60 * 60
 
@@ -257,7 +294,19 @@ final class AppUpdateService {
     }
 
     func fetchLatestRelease() async throws -> GitHubRelease {
+        // A Settings visit can overlap the automatic launch check.
+        if let inFlight { return try await inFlight.value }
+        let task = Task { try await loadRelease() }
+        inFlight = task
+        defer { inFlight = nil }
+        return try await task.value
+    }
+
+    private func loadRelease() async throws -> GitHubRelease {
         do {
+            if let retry = UserDefaults.standard.object(forKey: Self.retryKey) as? Date, retry > Date() {
+                return try await installFeedRelease()
+            }
             guard let url = URL(string: apiURL) else {
                 throw AppUpdateError.invalidURL
             }
@@ -267,13 +316,45 @@ final class AppUpdateService {
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             request.setValue("BitChord-iOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                throw AppUpdateError.badResponse((response as? HTTPURLResponse)?.statusCode ?? 0)
+            guard let http = response as? HTTPURLResponse else { throw AppUpdateError.badResponse(0) }
+            if http.statusCode == 403 || http.statusCode == 429 {
+                let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+                let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(TimeInterval.init)
+                let exhausted = http.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0"
+                let now = Date()
+                let delay = exhausted ? (reset ?? 0) - now.timeIntervalSince1970 : 0
+                let until = now.addingTimeInterval(max(60, retry ?? 0, delay))
+                UserDefaults.standard.set(until, forKey: Self.retryKey)
+                updateServiceLog.notice("GitHub HTTP \(http.statusCode). Using the BitChord install feed.")
+                return try await installFeedRelease()
             }
+            guard http.statusCode == 200 else { throw AppUpdateError.badResponse(http.statusCode) }
             return try JSONDecoder().decode(GitHubRelease.self, from: data)
         } catch {
             updateServiceLog.error("fetchLatestRelease error: \(error.localizedDescription, privacy: .public)")
             throw error
+        }
+    }
+
+    private func installFeedRelease() async throws -> GitHubRelease {
+        do {
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = Bundle.main.object(forInfoDictionaryKey: "BITCHORD_UPDATE_FEED_HOST") as? String
+            components.path = "/apps.json"
+            guard let url = components.url, url.host?.isEmpty == false,
+                  let latest = URL(string: releasesPageURL) else { throw AppUpdateError.feedUnavailable }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url else {
+                throw AppUpdateError.feedUnavailable
+            }
+            let feed = try JSONDecoder().decode(UpdateFeed.self, from: data)
+            return try feed.release(relativeTo: latest.deletingLastPathComponent())
+        } catch {
+            updateServiceLog.error("Install feed check failed: \(error.localizedDescription)")
+            throw AppUpdateError.feedUnavailable
         }
     }
 
