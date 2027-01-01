@@ -24,6 +24,8 @@ public final class MusicHaptics {
     @ObservationIgnored private var catalog: CatalogLookup?
     @ObservationIgnored private var audioPlaying = false
     @ObservationIgnored private var matchedCode: String?
+    @ObservationIgnored private var keepOnUpgrade = true
+    @ObservationIgnored private var usingPreviousMatch = false
     @ObservationIgnored private weak var entry: DeckEntry?
     @ObservationIgnored private var lookup: Task<Void, Never>?
     @ObservationIgnored private var revision = 0
@@ -57,8 +59,9 @@ public final class MusicHaptics {
         if let playback { MAMusicHapticsManager.shared.removeStatusObserver(playback) }
     }
 
-    public func configure(enabled: Bool, allowLookup: Bool, lookup: @escaping CatalogLookup) {
-        let changed = appEnabled != enabled || (catalog != nil) != allowLookup
+    public func configure(enabled: Bool, allowLookup: Bool, keepOnUpgrade: Bool = true, lookup: @escaping CatalogLookup) {
+        let changed = appEnabled != enabled || (catalog != nil) != allowLookup || (usingPreviousMatch && !keepOnUpgrade)
+        self.keepOnUpgrade = keepOnUpgrade
         appEnabled = enabled
         catalog = allowLookup ? lookup : nil
         refresh(reason: "preferences", force: changed)
@@ -90,6 +93,22 @@ public final class MusicHaptics {
         systemEnabled = active
         observe(entry)
         republish()
+    }
+
+    /// The outgoing deck is retired before the next Now Playing update. Move the live
+    /// observation at commit only, without assigning an inferred ISRC to the new stream.
+    func handoff(from outgoing: DeckEntry, to incoming: DeckEntry) {
+        guard isActive, keepOnUpgrade, entry === outgoing, matchedCode != nil,
+              status == .playing || status == .ready,
+              outgoing.streamOrigin == .youtube, incoming.streamOrigin == .addon,
+              incoming.isrc == nil, !outgoing.item.isVideoOrigin, !incoming.item.isVideoOrigin,
+              let old = outgoing.item.song, let new = incoming.item.song,
+              old.id == new.id, !old.videoId.isEmpty, old.videoId == new.videoId,
+              let before = outgoing.decodedDuration, let after = incoming.decodedDuration,
+              abs(before - after) <= 1 else { return }
+        entry = incoming
+        usingPreviousMatch = true
+        TrackLog.i("MusicHaptics", "Kept confirmed recording on quality upgrade", about: new.videoId)
     }
 
     /// Deck identity changes on a retry, quality upgrade or crossfade, even for the same queue slot.
@@ -128,6 +147,7 @@ public final class MusicHaptics {
             self.playback = nil
         }
         matchedCode = nil
+        usingPreviousMatch = false
         entry = current
         guard isActive, let current else {
             status = .inactive
@@ -165,10 +185,12 @@ public final class MusicHaptics {
                         TrackLog.w("MusicHaptics", "Music Haptics metadata wait failed", error: error, about: track)
                     }
                 }
+                guard !Task.isCancelled, self?.revision == generation, let current else { return }
+                // A whole copy from disk has no resolved stream, only cache provenance.
+                if current.streamOrigin == nil { current.streamOrigin = metadata.origin }
                 code = metadata.code
                 source = metadata.origin == .youtube ? "youtube" : "cache"
-                if code == nil, metadata.origin == .youtube, let catalog,
-                   !Task.isCancelled, self?.revision == generation, let current {
+                if code == nil, metadata.origin == .youtube, let catalog {
                     let item = current.item
                     let duration = current.decodedDuration
                     if !item.isVideoOrigin, let match = metadata.match {

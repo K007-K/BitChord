@@ -14,6 +14,28 @@
         }
       }
     },
+    "music_haptics_upgrade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep on upgrade"
+          }
+        }
+      }
+    },
+    "music_haptics_upgrade_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Music Haptics when an add-on upgrades the same song and the lengths match within one second."
+          }
+        }
+      }
+    },
     "music_haptics_checking": {
       "extractionState": "manual",
       "localizations": {

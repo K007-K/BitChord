@@ -183,6 +183,11 @@ public final class AppSettings {
         didSet { write(.musicHapticsEnabled, musicHapticsEnabled) }
     }
 
+    /// Retain a confirmed Music Haptics match across a same-recording quality upgrade.
+    public var keepHapticsOnUpgrade: Bool = true {
+        didSet { write(.keepHapticsOnUpgrade, keepHapticsOnUpgrade) }
+    }
+
     /// Fade the player during the final ten seconds of a timed sleep countdown.
     public var sleepTimerFadeOut: Bool = true {
         didSet { write(.sleepTimerFadeOut, sleepTimerFadeOut) }
@@ -1312,6 +1317,7 @@ public final class AppSettings {
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
         musicHapticsEnabled = readBool(.musicHapticsEnabled, default: true)
+        keepHapticsOnUpgrade = readBool(.keepHapticsOnUpgrade, default: true)
         hapticFeedbackEnabled = readBool(.hapticFeedbackEnabled, default: true)
         sleepTimerFadeOut = readBool(.sleepTimerFadeOut, default: true)
         bluetoothAutoPlay = readBool(.bluetoothAutoPlay, default: false)

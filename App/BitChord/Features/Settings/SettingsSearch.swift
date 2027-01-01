@@ -51,7 +51,7 @@ enum SettingsRowID: String, CaseIterable, Hashable {
          keepLikedDownloaded, autoSyncPlaylists, syncedPlaylists, syncNow
     // Playback
     case pureAudio, preferMusicOnly, loudnessNormalization, loudnessOffOnSpeaker, crossfade, automix,
-         automixPerformance, karaoke, skipSilence, hapticFeedback, musicHaptics, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
+         automixPerformance, karaoke, skipSilence, hapticFeedback, musicHaptics, keepHapticsOnUpgrade, sleepTimerFadeOut, bluetoothAutoPlay, spatialAudio, equalizer
     // Appearance
     case theme, appFont, reduceAnimation, liquidGlass, glassPerformance, progressiveBlur, reduceDynamicBlur, disableBlendEffects, showListenTogetherButton,
          fullScreenCoverArt, portraitCoverArt, fullScreenDetailCover, showTotalDuration, playerTheme,
@@ -155,6 +155,7 @@ struct SettingsVisibility: Hashable {
     var diagnosticLog = true
     /// Shows manual offline sync when liked-song or playlist auto-sync is enabled.
     var offlineSyncEnabled = false
+    var musicHapticsActive = false
 }
 
 /// The Settings screen's rows, grouped and filtered.
@@ -221,7 +222,12 @@ enum SettingsCatalog {
                 "haptics", "vibration", "vibrate", "touch", "feedback", "buzz"),
         ]
         if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .phone {
-            playback.append(row(.musicHaptics, L10n.tr("music_haptics"), "accessibility", "song haptics", "vibration"))
+            playback.append(row(.musicHaptics, L10n.tr("music_haptics"), "accessibility", "song haptics", "vibration",
+                                L10n.tr("music_haptics_upgrade")))
+            if v.musicHapticsActive {
+                playback.append(row(.keepHapticsOnUpgrade, L10n.tr("music_haptics_upgrade"),
+                                    L10n.tr("music_haptics"), "haptics", "upgrade", sub: true))
+            }
         }
         playback += [
             row(.sleepTimerFadeOut, L10n.sleepTimerFadeOut, L10n.sleepTimer, "sleep timer", "fade out", "fade-out"),

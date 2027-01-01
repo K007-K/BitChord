@@ -142,6 +142,7 @@ extension AudioPlayerEngine {
         )
         let savedCode = source == nil && item.fileURL == asset.url ? item.localISRC : nil
         entry.isrc = ResolvedStream.recordingCode(opened.isrc ?? savedCode)
+        entry.streamOrigin = opened.streamOrigin
         entry.isPreciselyTimed = isPrecise
         if entry.content == .dolbyAtmos {
             #if os(iOS)
