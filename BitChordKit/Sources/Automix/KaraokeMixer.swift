@@ -6,9 +6,18 @@ import os
 
 public struct KaraokeWindow: Sendable {
     public let start: Double
-    let frames: Int
-    let shares: [UInt8]
-    public var end: Double { start + Double(frames * 1024) / 44_100 }
+    enum Content: Sendable {
+        case stems([UInt16])
+        case vocals([UInt8])
+    }
+    let content: Content
+    private var sampleCount: Int {
+        switch content {
+        case .stems(let pcm): pcm.count / 8 // Four binary16 stems per stereo channel.
+        case .vocals(let shares): shares.count / (2 * KaraokeModel.bins * 4) * 1024
+        }
+    }
+    public var end: Double { start + Double(sampleCount) / 44_100 }
 }
 
 public struct KaraokeMix: Sendable, Equatable {
@@ -79,7 +88,7 @@ public final class KaraokeMixer: @unchecked Sendable {
         expected = finish
 
         // On contention keep the same delay and let the dry signal through. Never block
-        // the tap, retain an evicted window or free megabytes of shares on this thread.
+        // the tap, retain an evicted window or free megabytes of audio data on this thread.
         let rendered: Void? = state.withLockIfAvailable { control in
             guard control.item == playing else {
                 // A normal mic stop can finish the ramp on this deck. Never
@@ -119,12 +128,19 @@ public final class KaraokeMixer: @unchecked Sendable {
             let gains = raw.bindMemory(to: Float.self).baseAddress
             let left = audio.base(of: 0) + index * audio.stride
             let right = audio.base(of: 1) + index * audio.stride
-            if let window {
-                return bc_stem_process(mixer, left, right, Int32(audio.stride), Int32(count), rate, time - window.start,
-                                       step, window.shares, Int32(window.frames), gains, enabled)
-            } else {
+            guard let window else {
                 return bc_stem_process(mixer, left, right, Int32(audio.stride), Int32(count), rate, time,
-                                       step, nil, 0, gains, enabled)
+                                       step, nil, 0, nil, 0, gains, enabled)
+            }
+            let start = time - window.start
+            switch window.content {
+            case .stems(let pcm):
+                return bc_stem_process(mixer, left, right, Int32(audio.stride), Int32(count), rate,
+                                       start, step, nil, 0, pcm, Int32(pcm.count / 8), gains, enabled)
+            case .vocals(let shares):
+                let frames = shares.count / (2 * KaraokeModel.bins * 4)
+                return bc_stem_process(mixer, left, right, Int32(audio.stride), Int32(count), rate, start,
+                                       step, shares, Int32(frames), nil, 0, gains, enabled)
             }
         }
     }

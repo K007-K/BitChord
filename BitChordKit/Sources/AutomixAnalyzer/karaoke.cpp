@@ -58,21 +58,42 @@ bool bc_stem_input(const float *left, const float *right, int count, float *inpu
     return true;
 }
 
-bool bc_stem_shares(const float *output, float mean, float sigma, int frames, uint8_t *shares) {
-    if (frames <= 0 || frames > columns) return false;
-    for (int c = 0; c < 2; ++c) {
-        for (int k = 0; k < bins; ++k) {
-            for (int f = 0; f < frames; ++f) {
-                float total = 0, power[4];
-                for (int s = 0; s < 4; ++s) {
-                    int i = (4*s + 2*c) * plane + k * columns + f;
-                    float re = output[i] * sigma + mean, im = output[i + plane] * sigma + mean;
-                    total += power[s] = re * re + im * im;
+// SCNet predicts complex spectra, not masks. Reconstruct each stem with
+// the same rectangular frames as bc_stem_input. Keep just one overlap
+// buffer and pack each completed hop directly into the published window.
+bool bc_stem_synthesize(const float *output, float mean, float sigma, int samples, uint16_t *stems) {
+    if (samples <= 0 || samples > (columns - 2) * hop) return false;
+    Transform fft;
+    if (!fft.setup) return false;
+    for (int channel = 0; channel < 2; ++channel) {
+        for (int stem = 0; stem < 4; ++stem) {
+            float overlap[N] = {};
+            const float *real = output + (4 * stem + 2 * channel) * plane;
+            for (int f = 0; f < columns && f * hop - N/2 < samples; ++f) {
+                for (int k = 0; k < bins; ++k) {
+                    int index = k * columns + f;
+                    fft.re[k] = real[index] * sigma + mean;
+                    fft.im[k] = real[plane + index] * sigma + mean;
+                    if (k > 0 && k < N/2) {
+                        fft.re[N-k] = fft.re[k];
+                        fft.im[N-k] = -fft.im[k];
+                    }
                 }
-                if (!std::isfinite(total)) return false;
-                auto *dst = shares + ((f * 2 + c) * bins + k) * 4;
-                for (int s = 0; s < 4; ++s)
-                    dst[s] = total > 0 ? uint8_t(255.f * (power[s] / total) + 0.5f) : 64;
+                fft.run(FFT_INVERSE);
+                vDSP_vadd(overlap, 1, fft.re, 1, overlap, 1, N);
+                int start = f * hop - N/2;
+                if (start >= 0) {
+                    // Unitary FFT. The first unpadded hop has three contributing frames.
+                    float scale = 1.f / (64 * (start == 0 ? 3 : 4));
+                    for (int i = 0; i < hop && start + i < samples; ++i) {
+                        float value = overlap[i] * scale;
+                        if (!std::isfinite(value) || std::abs(value) > 65504.f) return false;
+                        __fp16 packed = value;
+                        std::memcpy(stems + (start + i) * 8 + channel * 4 + stem, &packed, sizeof(packed));
+                    }
+                }
+                std::memmove(overlap, overlap + hop, (N - hop) * sizeof(float));
+                std::fill_n(overlap + N - hop, hop, 0.f);
             }
         }
     }
@@ -83,9 +104,119 @@ struct BCStemMixer {
     Transform fft;
     float window[N], history[2][N], sum[2][N], ready[2][hop], gain[4];
     int filled, wet, priming, blend;
-    BCStemMixer() { vDSP_hann_window(window, N, vDSP_HANN_DENORM); bc_stem_reset(this); }
+    // The playback tap can run at 48 kHz or higher. Interpolate only the
+    // separated part. A common gain always uses the original full-band PCM.
+    static constexpr int phases = 256, radius = 6;
+    float kernel[phases][2 * radius];
+    BCStemMixer() {
+        vDSP_hann_window(window, N, vDSP_HANN_DENORM);
+        bc_stem_reset(this);
+        for (int p = 0; p < phases; ++p) {
+            double sum = 0;
+            for (int j = 0; j < 2 * radius; ++j) {
+                double x = M_PI * (j - radius + 1 - double(p) / phases);
+                double weight = x == 0 ? 1 : std::sin(x) / x * (0.5 + 0.5 * std::cos(x / radius));
+                kernel[p][j] = weight;
+                sum += weight;
+            }
+            for (float &w : kernel[p]) w /= sum;
+        }
+    }
 
-    void frame(const uint8_t *mask, double rate, const float *levels) {
+    // AVPlayer can report the start of preroll rather than the decoded
+    // sample under the tap. Compare the sum of the stems with the original
+    // stereo history before adding them together. Bound the work per hop.
+    int offset = 0;
+    double match(const uint16_t *stems, int samples, double centre, double step, int shift) const {
+        double dot = 0, source = 0, estimate = 0;
+        for (int i = -hop; i < hop; i += 23) {
+            double position = centre + (shift + i) * step;
+            if (position < 0 || position >= samples - 1) continue;
+            int k = int(position);
+            float t = float(position - k);
+            for (int c = 0; c < 2; ++c) {
+                __fp16 first[4], next[4];
+                auto p = stems + k * 8 + c * 4;
+                std::memcpy(first, p, sizeof(first));
+                std::memcpy(next, p + 8, sizeof(next));
+                float sum = 0;
+                for (int s = 0; s < 4; ++s) sum += first[s] + t * (next[s] - first[s]);
+                float x = history[c][N/2 + i];
+                dot += x * sum;
+                source += x * x;
+                estimate += sum * sum;
+            }
+        }
+        return source > 1e-9 && estimate > 1e-9 ? dot / std::sqrt(source * estimate) : 0;
+    }
+
+    bool align(const uint16_t *stems, int samples, double &centre, double step) {
+        double best = match(stems, samples, centre, step, offset);
+        if (best < 0.98) {
+            int candidate = offset;
+            for (int shift = -N; shift <= 2*N; shift += hop) {
+                if (shift == offset) continue;
+                double score = match(stems, samples, centre, step, shift);
+                if (score > best + 0.01) {
+                    candidate = shift;
+                    best = score;
+                }
+            }
+            // Rounding a tap timestamp can move it by one source sample.
+            int base = int(std::round(double(candidate) / hop)) * hop;
+            for (int shift : {base, base - 1, base + 1}) {
+                double score = match(stems, samples, centre, step, shift);
+                if (score > best + 0.005) {
+                    candidate = shift;
+                    best = score;
+                }
+            }
+            if (best < 0.75) return false;
+            offset = candidate;
+        }
+        centre += offset * step;
+        return true;
+    }
+
+    void mixStems(float *acc, const float *x, int channel, const uint16_t *stems, int samples,
+                  double centre, double step, float ceiling) {
+        const float common = *std::min_element(gain, gain + 4);
+        auto mixed = [&](int index) {
+            __fp16 parts[4];
+            std::memcpy(parts, stems + index * 8 + channel * 4, sizeof(parts));
+            float result = 0;
+            for (int s = 0; s < 4; ++s) result += (gain[s] - common) * parts[s];
+            return result;
+        };
+        // Cache the mixed samples for neighbouring interpolation taps.
+        // The vocal FFT scratch space is idle during four-stem playback.
+        int base = -N;
+        for (int i = 0; i < N; ++i) {
+            double position = centre + (i - N/2) * step;
+            float value = x[i] * ceiling;
+            if (position >= 0 && position < samples) {
+                int fixed = int(position * phases + 0.5);
+                int index = std::min(samples - 1, fixed / phases), phase = fixed % phases;
+                value = x[i] * common;
+                if (!phase) {
+                    value += mixed(index);
+                } else {
+                    int first = index - radius + 1;
+                    if (first < base || first + 2 * radius > base + hop) {
+                        base = first;
+                        for (int j = 0; j < hop; ++j)
+                            fft.re[j] = mixed(std::clamp(base + j, 0, samples - 1));
+                    }
+                    for (int j = 0; j < 2 * radius; ++j)
+                        value += kernel[phase][j] * fft.re[first - base + j];
+                }
+            }
+            acc[i] += value * window[i] * window[i] / 1.5f;
+        }
+    }
+
+    void frame(const uint8_t *mask, const uint16_t *stems, int samples, double centre,
+               double step, double rate, const float *levels) {
         bool unity = true;
         for (int s = 0; s < 4; ++s) {
             float delta = levels[s] - gain[s];
@@ -95,10 +226,16 @@ struct BCStemMixer {
         // Without separation we can still honor the common gain ceiling. In
         // particular, a seek with all stems muted must never reveal the input.
         const float ceiling = *std::max_element(gain, gain + 4);
-        if ((mask && !unity) || ceiling < 1.f) wet = N / hop;
+        // If the decoded copy doesn't match, keep the delayed original at
+        // the gain ceiling. Equal levels never need separation or alignment.
+        if (stems && (*std::min_element(gain, gain + 4) == ceiling ||
+                      !align(stems, samples, centre, step))) stems = nullptr;
+        if (((mask || stems) && !unity) || ceiling < 1.f) wet = N / hop;
         for (int c = 0; c < 2; ++c) {
             float *x = history[c], *acc = sum[c];
-            if (mask && !unity) {
+            if (stems && !unity) {
+                mixStems(acc, x, c, stems, samples, centre, step, ceiling);
+            } else if (mask && !unity) {
                 vDSP_vmul(x, 1, window, 1, fft.re, 1, N);
                 std::fill_n(fft.im, N, 0.f);
                 fft.run(FFT_FORWARD);
@@ -141,6 +278,7 @@ BCStemMixer *bc_stem_create() {
 void bc_stem_destroy(BCStemMixer *m) { delete m; }
 void bc_stem_reset(BCStemMixer *m) {
     m->filled = m->wet = m->blend = 0;
+    m->offset = 0;
     m->priming = N;
     std::memset(m->history, 0, sizeof(m->history));
     std::memset(m->sum, 0, sizeof(m->sum));
@@ -150,7 +288,8 @@ void bc_stem_reset(BCStemMixer *m) {
 
 double bc_stem_process(BCStemMixer *m, float *left, float *right, int stride, int count,
                      double rate, double start, double secondsPerFrame,
-                     const uint8_t *shares, int frames, const float *levels, bool enabled) {
+                     const uint8_t *shares, int frames,
+                     const uint16_t *stems, int samples, const float *levels, bool enabled) {
     if (m->priming == N) std::copy_n(levels, 4, m->gain);
     const float liveGain = enabled ? *std::max_element(levels, levels + 4) : 1.f;
     for (int i = 0; i < count; ++i) {
@@ -180,7 +319,8 @@ double bc_stem_process(BCStemMixer *m, float *left, float *right, int stride, in
             m->filled = 0;
             const double centre = start + (i + 1 - N/2) * secondsPerFrame;
             const long f = std::lround(centre * modelRate / hop);
-            m->frame(shares && f >= 0 && f < frames ? shares + f * 2 * bins * 4 : nullptr, rate, levels);
+            m->frame(shares && f >= 0 && f < frames ? shares + f * 2 * bins * 4 : nullptr,
+                     stems, samples, centre * modelRate, secondsPerFrame * modelRate, rate, levels);
         }
     }
     const double t = double(m->blend) / hop;

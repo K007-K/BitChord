@@ -213,19 +213,22 @@ extension KaraokeModel {
             let count = min(343_980, left.count, right.count)
             guard count > 0 else { throw Failure.missingSource }
             let frames = (count + 1023) / 1024
-            var bytes = [UInt8](repeating: 0, count: frames * 2 * Self.bins * 4)
+            let content: KaraokeWindow.Content
             let valid: Bool
             switch session.mode {
             case .stems:
+                var stems = [UInt16](repeating: 0, count: count * 8)
                 var input = [Float](repeating: 0, count: Self.inputCount)
                 var mean: Float = 0, sigma: Float = 0
                 guard bc_stem_input(left, right, Int32(count), &input, &mean, &sigma) else {
                     throw Failure.invalidSpectrum
                 }
                 valid = try session.run(&input, pass: pass) { _, output in
-                    bc_stem_shares(output, mean, sigma, Int32(frames), &bytes)
+                    bc_stem_synthesize(output, mean, sigma, Int32(count), &stems)
                 }
+                content = .stems(stems)
             case .vocals:
+                var bytes = [UInt8](repeating: 0, count: frames * 2 * Self.bins * 4)
                 let width = VocalTracker.fixedFrames
                 guard let spec = VocalSpectrogram.compute(left: left, right: right),
                       spec.bins == Self.bins, spec.frames >= frames, spec.frames <= width else {
@@ -238,11 +241,12 @@ extension KaraokeModel {
                 valid = try session.run(&input, pass: pass) { mix, output in
                     bc_vocal_shares(mix, output, Int32(width), Int32(frames), &bytes)
                 }
+                content = .vocals(bytes)
             }
             try Task.checkCancellation()
             if pass.isCancelled { throw CancellationError() }
             guard valid else { throw Failure.inference }
-            return KaraokeWindow(start: pcm.startSeconds, frames: frames, shares: bytes)
+            return KaraokeWindow(start: pcm.startSeconds, content: content)
         } catch {
             if !Task.isCancelled && !pass.isCancelled { Self.logger.error("Stem analysis failed: \(error.localizedDescription)") }
             throw error
