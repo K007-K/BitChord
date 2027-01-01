@@ -524,10 +524,14 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             group.addTask { .pinned(try await original()) }
             group.addTask {
                 try await Task.sleep(for: .milliseconds(1500))
-                SourcesLog.d("Pinned add-on still resolving, checking alternative lossless recordings")
+                SourcesLog.d("Pinned add-on still resolving, checking other copies of the recording")
                 let copy = try await self.bestAcross(
                     alternatives, target, request.tier, strictLength: true, requireSharedArtist: true,
-                    provesFirstBytes: true, accept: { _, stream in stream.format.isLossless == true }
+                    provesFirstBytes: true, accept: { _, stream in
+                        // AddonSource already checks decoder support and the alternative's settings.
+                        // Atmos uses lossy E-AC-3. Preserve a stereo-only choice on the original too.
+                        stream.format.isLossless == true || (stream.format.isDolbyAtmos && Self.allowsAtmos(pinned))
+                    }
                 )
                 return .alternative(copy?.1)
             }
@@ -540,7 +544,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                     return stream
                 case .alternative(let stream):
                     if let stream {
-                        SourcesLog.d("Matched lossless recording ready before pinned add-on")
+                        SourcesLog.d("Matched recording ready before pinned add-on at \(stream.format.summary)")
                         return stream
                     }
                 }
