@@ -143,6 +143,7 @@ struct OpenedAudio: @unchecked Sendable {
     /// `declaredFormat` then stands, nil included, over the item's.
     var settlesFormat = false
     var isrc: String?
+    var streamOrigin: StreamOrigin?
 }
 
 extension PlayableItem.Source {
@@ -163,10 +164,10 @@ extension PlayableItem.Source {
         case .stream(let factory):
             let stream = try await factory()
             guard try stream.routedProxySession() == nil else { throw AddonProxy.Failure.unsupportedStream }
-            return OpenedAudio(asset: Self.asset(for: stream), loudnessDb: stream.loudnessDb, declaredFormat: Self.declared(stream), isrc: stream.isrc)
+            return OpenedAudio(asset: Self.asset(for: stream), loudnessDb: stream.loudnessDb, declaredFormat: Self.declared(stream), isrc: stream.isrc, streamOrigin: stream.origin)
         case .resolvedAsset(let factory):
             let (asset, stream) = try await factory()
-            return OpenedAudio(asset: asset, loudnessDb: stream?.loudnessDb, declaredFormat: stream.flatMap(Self.declared), settlesFormat: true, isrc: stream?.isrc)
+            return OpenedAudio(asset: asset, loudnessDb: stream?.loudnessDb, declaredFormat: stream.flatMap(Self.declared), settlesFormat: true, isrc: stream?.isrc, streamOrigin: stream?.origin)
         }
     }
 

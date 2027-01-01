@@ -236,6 +236,11 @@ struct SettingsScreen: View {
 
     // MARK: - State
 
+    private var musicHapticsActive: Bool {
+        guard #available(iOS 18.0, *) else { return false }
+        return settings.musicHapticsEnabled && player.engine.musicHaptics.systemEnabled
+    }
+
     private var visibility: SettingsVisibility {
         SettingsVisibility(automix: settings.smartFadeEnabled,
                            fullScreenCoverArt: UIDevice.current.userInterfaceIdiom != .pad || playerFillsWindow,
@@ -245,7 +250,8 @@ struct SettingsScreen: View {
                            syncedLyrics: settings.syncedLyrics,
                            alternateIcons: UIApplication.shared.supportsAlternateIcons,
                            diagnosticLog: settings.keepDiagnosticLog,
-                           offlineSyncEnabled: settings.keepLikedDownloaded || (settings.autoSyncPlaylists && !settings.syncedPlaylistIds.isEmpty))
+                           offlineSyncEnabled: settings.keepLikedDownloaded || (settings.autoSyncPlaylists && !settings.syncedPlaylistIds.isEmpty),
+                           musicHapticsActive: musicHapticsActive)
     }
 
     private var backup: SettingsBackup {
@@ -449,6 +455,11 @@ struct SettingsScreen: View {
                     .onAppear { haptics.refresh(reason: "settings") }
                     .accessibilityIdentifier("settings.musicHaptics")
             }
+        case .keepHapticsOnUpgrade:
+            SettingsSubToggleRow(title: L10n.tr("music_haptics_upgrade"),
+                                 subtitle: L10n.tr("music_haptics_upgrade_subtitle"),
+                                 isOn: $settings.keepHapticsOnUpgrade)
+                .accessibilityIdentifier("settings.keepHapticsOnUpgrade")
         case .sleepTimerFadeOut:
             SettingsToggleRow(symbol: AppSymbol.sleepTimer, title: L10n.sleepTimerFadeOut,
                               subtitle: L10n.sleepTimerFadeOutSubtitle, isOn: $settings.sleepTimerFadeOut)

@@ -1025,7 +1025,9 @@ final class PlayerController {
                 if let segmented { sources.completeLater(key, source: segmented, videoId: song.videoId) }
             }
         }
-        var item = PlayableItem(song: song, source: .asset(factory), loudnessDb: stream.loudnessDb ?? sources.facts.trackLoudness(song.videoId))
+        // Keep the provider's recording metadata alongside the prepared asset at handoff.
+        var item = PlayableItem(song: song, source: .resolvedAsset { (try await factory(), stream) },
+                                loudnessDb: stream.loudnessDb ?? sources.facts.trackLoudness(song.videoId))
         item.id = id
         item.declaredFormat = stream.format
         return await engine.tryUpgrade(to: item, replacing: sources.engineItemID(for: song), progress: progress) { [sources] in
@@ -1337,6 +1339,7 @@ final class PlayerController {
     private struct HapticsOptions: Equatable {
         let enabled: Bool
         let allowLookup: Bool
+        let keepOnUpgrade: Bool
     }
 
     private func bindSettings() {
@@ -1344,9 +1347,11 @@ final class PlayerController {
         if #available(iOS 18.0, *) {
             trackers.append(ChangeTracker.track({
                 HapticsOptions(enabled: settings.musicHapticsEnabled,
-                               allowLookup: settings.syncedLyrics && settings.lyricsSources.contains(.lrcRed))
+                               allowLookup: settings.syncedLyrics && settings.lyricsSources.contains(.lrcRed),
+                               keepOnUpgrade: settings.keepHapticsOnUpgrade)
             }) { [weak self] options in
-                self?.engine.musicHaptics.configure(enabled: options.enabled, allowLookup: options.allowLookup) {
+                self?.engine.musicHaptics.configure(enabled: options.enabled, allowLookup: options.allowLookup,
+                                                    keepOnUpgrade: options.keepOnUpgrade) {
                     title, artist, album, seconds in
                     await LrcRedProvider().hapticRecording(title: title, artist: artist, album: album, seconds: seconds)
                 }

@@ -288,6 +288,11 @@ extension AudioPlayerEngine {
     }
 
     private func commitSwap(_ entry: DeckEntry, on deck: PlaybackDeck, audible: Bool) {
+        #if os(iOS)
+        if #available(iOS 18.0, *), upgradeCompletion != nil, let outgoing = active.current {
+            musicHaptics.handoff(from: outgoing, to: entry)
+        }
+        #endif
         standby = active
         active = deck
         deck.volume = 1
