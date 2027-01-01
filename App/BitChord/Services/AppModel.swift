@@ -422,7 +422,6 @@ final class AppModel {
     @ObservationIgnored private let artworkWarmer = PlayerArtworkWarmer()
     @ObservationIgnored private var hasActiveWidgetSession = false
     @ObservationIgnored private var playbackStartupTask: UIBackgroundTaskIdentifier = .invalid
-    @ObservationIgnored private var playbackStartupObserver: ChangeTracker?
     @ObservationIgnored private var sceneDisconnectObserver: NSObjectProtocol?
     @ObservationIgnored private var appTerminateObserver: NSObjectProtocol?
 
@@ -654,8 +653,8 @@ final class AppModel {
         started = true
         if UIApplication.shared.applicationState == .background {
             isInForeground = false
-            observeBackgroundStartup()
         }
+        observePlaybackStartup()
         spotifyAccount.refreshIfNeeded()
         Self.atmosSetting.value = settings.dolbyAtmos
         trackers.append(ChangeTracker.track({ [settings] in settings.dolbyAtmos }) { on in Self.atmosSetting.value = on })
@@ -956,11 +955,11 @@ final class AppModel {
         }
     }
 
-    // A remote Play or skip may arrive long after lock. Keep observing until foreground,
-    // including across pauses and item changes. A run of rapid skips shares one task.
-    private func observeBackgroundStartup() {
-        guard playbackStartupObserver == nil else { return }
-        playbackStartupObserver = ChangeTracker.track({ [engine] in
+    // A tap can stop the outgoing audio before the scene goes inactive. Request time
+    // while the new item is opening, before UIKit can suspend us. The same observer
+    // handles remote starts after lock and shares one task across rapid skips.
+    private func observePlaybackStartup() {
+        trackers.append(ChangeTracker.track({ [engine] in
             engine.playWhenReady && engine.isBuffering && !engine.isPlaying && engine.currentItem != nil
         }) { [weak self] pending in
             guard let self else { return }
@@ -971,11 +970,15 @@ final class AppModel {
             guard self.playbackStartupTask == .invalid else { return }
             self.playbackStartupTask = UIApplication.shared.beginBackgroundTask(withName: "playback-startup") { [weak self] in
                 // Expiry never changes play intent or renews the same pending request.
-                DiagnosticLog.shared.playbackEvent("background playback startup expired")
+                TrackLog.w("Playback", "background playback startup expired")
                 self?.endPlaybackStartup()
             }
-            DiagnosticLog.shared.playbackEvent("background playback startup protected=\(self.playbackStartupTask != .invalid)")
-        }
+            if self.playbackStartupTask == .invalid {
+                TrackLog.w("Playback", "background playback startup denied")
+            } else {
+                DiagnosticLog.shared.playbackEvent("background playback startup protected=true")
+            }
+        })
     }
 
     private func endPlaybackStartup() {
@@ -991,9 +994,6 @@ final class AppModel {
         if started { playbackDiagnostics.configure(self, active: isInForeground) }
         if phase == .inactive { streamFacts.flushLoudness() }
         if phase == .active {
-            playbackStartupObserver?.cancel()
-            playbackStartupObserver = nil
-            endPlaybackStartup()
             if #available(iOS 18.0, *) { player.engine.musicHaptics.refresh() }
             offlineSync.catchUpIfDue()
             spotifyAccount.refreshIfNeeded()
@@ -1022,7 +1022,9 @@ final class AppModel {
             // every time the user switches back to the app, even from an unrelated foreground.
         }
         if phase == .background {
-            observeBackgroundStartup()
+            if playbackStartupTask != .invalid {
+                TrackLog.i("Playback", "entered background with playback startup protected")
+            }
             // Held open until the list is on disk: the process may be suspended a moment from now.
             let token = UIApplication.shared.beginBackgroundTask(withName: "offline-backup")
             Task {
