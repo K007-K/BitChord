@@ -474,6 +474,15 @@ final class PlaybackSourceFactory {
         upgradeSlotOrigins[key] = origin
     }
 
+    /// Drop only this audition's bytes. A later request may already own the same slot.
+    func discardFailedUpgrade(for song: Song, stream: ResolvedStream, tag: String) async {
+        let key = AudioCacheKey(trackID: song.videoId, rendition: tag)
+        guard let cache, upgradeSlotOrigins[key] == UpgradeSlotOrigin(stream: stream),
+              playingKeys.key(for: song.videoId) != key.rawValue else { return }
+        upgradeSlotOrigins[key] = nil
+        await cache.discardRendition(key)
+    }
+
     /// The upgrade slot this session filled from `stream`, if any: where a shelved copy's bytes
     /// already are, so proving it again reads them instead of fetching them into the other slot.
     func upgradeSlot(holding stream: ResolvedStream, for song: Song) -> AudioCacheKey? {

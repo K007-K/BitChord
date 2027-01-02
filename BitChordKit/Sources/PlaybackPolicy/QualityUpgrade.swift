@@ -25,9 +25,8 @@ public protocol QualityUpgradeSearching: Sendable {
     ///   every module *within* a source is waited for (sound is already coming out, so there is time);
     /// - the source whose config id is `servedBy` is skipped: asked the same question again it can
     ///   only reproduce the stream already playing;
-    /// - a match must share an artist credit and run within ``QualityUpgrade/sameRecordingToleranceSeconds``
-    ///   of `target.durationSec` (always non-nil here): swapping audio mid-song is only defensible
-    ///   for the same recording, and length is the check a title cannot fake;
+    /// - a match must share an artist credit. Prefer the saved length window. An add-on with
+    ///   disputed timing may be auditioned only when the caller verifies decoded duration;
     /// - the *first* stream for which `isWorthSwapping` returns true wins; refusals should be logged
     ///   (a silent skip reads exactly like a source having nothing).
     ///
@@ -85,7 +84,7 @@ public extension QualityUpgradeSearching {
 /// one app process, call ``forgetLastSession()`` (and ``NerdStats/forgetLastSession()``) so a warm
 /// restart behaves like a cold one.
 ///
-/// Thread-safe; ``lookAgain(_:playingDurationSec:)`` is the only async entry point.
+/// Thread-safe; ``lookAgain(_:playingDurationSec:auditionSlackSeconds:)`` is the only async entry point.
 public final class QualityUpgrade: @unchecked Sendable {
     /// The recording being looked for, as much of it as the queue knows (Android's
     /// `TrackMatcher.Target`).
@@ -94,6 +93,8 @@ public final class QualityUpgrade: @unchecked Sendable {
         public var artist: String
         /// Runtime in whole seconds; nil when the queue row never carried one.
         public var durationSec: Int?
+        /// Set only for a second look that will verify the candidate's decoded length before cutting.
+        public var auditionSlackSeconds: Int?
         /// Release name, when the queue knows it. Used to separate catalogue collisions.
         public var album: String?
         /// Explicit/clean edition; nil when the originating catalogue did not say.
@@ -155,10 +156,7 @@ public final class QualityUpgrade: @unchecked Sendable {
     /// What a revert tags its rendition with — see ``PlaybackURI/directYouTube(for:)``.
     private static let original = "original"
 
-    /// How far a replacement's runtime may sit from the playing track's before it stops being the
-    /// same recording (Android `SourceResolver.UPGRADE_DRIFT_SEC`). Far tighter than the matcher's
-    /// own tolerance, deliberately: that one decides what to play, this one whether to cut the audio
-    /// a listener is in the middle of. Two seconds allows for a service rounding differently.
+    /// Conservative default for callers without a decoder-backed audition.
     public static let sameRecordingToleranceSeconds = 2
 
     /// Past this, two tracks sharing a title are not sharing a recording (Android
@@ -205,7 +203,7 @@ public final class QualityUpgrade: @unchecked Sendable {
         /// Tracks whose upgrade broke the playback it was meant to improve. Lives exactly as long as
         /// the player that broke on it (``forgetLastSession()``).
         var refused: Set<String> = []
-        /// Tracks that have had their second look, whatever it found. ``QualityUpgrade/lookAgain(_:playingDurationSec:)``
+        /// Tracks that have had their second look, whatever it found. ``QualityUpgrade/lookAgain(_:playingDurationSec:auditionSlackSeconds:)``
         /// empties `pending` as the question is asked, so without this a track asked about and a
         /// track never a candidate look identical — which is the whole difference for
         /// ``QualityUpgrade/adoptUnresolved(_:uri:target:playingMime:playing:)``, offered the same
@@ -265,9 +263,9 @@ public final class QualityUpgrade: @unchecked Sendable {
     /// Whether two runtimes are close enough to be the same recording, for a swap into a track that
     /// is already playing (Android `SourceResolver.sameRecordingAs`). Either side unknown is a no:
     /// an unverifiable length is not a length that agrees.
-    public static func sameRecording(candidateSec: Int?, playingSec: Int?) -> Bool {
+    public static func sameRecording(candidateSec: Int?, playingSec: Int?, tolerance: Int = sameRecordingToleranceSeconds) -> Bool {
         guard let candidateSec, let playingSec else { return false }
-        return abs(candidateSec - playingSec) <= sameRecordingToleranceSeconds
+        return abs(candidateSec - playingSec) <= tolerance
     }
 
     /// Whether two runtimes differ by more than ``severeMismatchSeconds``, meaning they cannot be the
@@ -446,7 +444,7 @@ public final class QualityUpgrade: @unchecked Sendable {
     ///     conservative: it is a floor nothing lossy clears, and it quietly narrowed the path to
     ///     lossless-only — a 320 kbps AAC found three times over and refused each time on
     ///     `playing?.kbps ?? return false`.
-    /// - Returns: true if the track is now pending, i.e. worth calling ``lookAgain(_:playingDurationSec:)`` for.
+    /// - Returns: true if the track is now pending, i.e. worth calling ``lookAgain(_:playingDurationSec:auditionSlackSeconds:)`` for.
     @discardableResult
     public func adoptUnresolved(
         _ mediaId: String,
@@ -506,7 +504,7 @@ public final class QualityUpgrade: @unchecked Sendable {
     ///   two disagree severely; see ``effectiveTargetDuration(expectedSec:playingSec:)``).
     /// - Returns: the better stream, or nil — in which case, unless cancelled, this track is not
     ///   asked about again this play.
-    public func lookAgain(_ mediaId: String, playingDurationSec: Int?) async -> ResolvedStream? {
+    public func lookAgain(_ mediaId: String, playingDurationSec: Int?, auditionSlackSeconds: Int? = nil) async -> ResolvedStream? {
         guard let waiting = lock.withLock({ state.pending[mediaId] }) else { return nil }
         let expectedSec = waiting.target.durationSec
         let effectiveSec = Self.effectiveTargetDuration(expectedSec: expectedSec, playingSec: playingDurationSec)
@@ -518,7 +516,8 @@ public final class QualityUpgrade: @unchecked Sendable {
                 about: mediaId
             )
         }
-        let target = waiting.target.with(durationSec: effectiveSec)
+        var target = waiting.target.with(durationSec: effectiveSec)
+        target.auditionSlackSeconds = auditionSlackSeconds
         let playing = waiting.playing
         let atmosOnly = playing?.isLossless == true
         if atmosOnly && !search.wantsAtmos {
@@ -535,7 +534,8 @@ public final class QualityUpgrade: @unchecked Sendable {
             let late = await awaitUnlessCancelled(lookup)
             if Task.isCancelled { return notAnswered(mediaId) }
             if let late, (!atmosOnly || late.format.isDolbyAtmos), Self.worthSwapping(late.format, over: playing),
-               Self.sameRecording(candidateSec: late.durationSeconds, playingSec: effectiveSec) {
+               Self.sameRecording(candidateSec: late.durationSeconds, playingSec: effectiveSec,
+                                  tolerance: auditionSlackSeconds ?? Self.sameRecordingToleranceSeconds) {
                 return answered(mediaId, with: late, target: target)
             }
             // Named, as Android names it: the live lookup logged its find, so a refusal that said
@@ -546,7 +546,7 @@ public final class QualityUpgrade: @unchecked Sendable {
                 TrackLog.d(
                     Self.logCategory,
                     "'\(target.title)': the live lookup's \(late.format.summary) (\(lateLength) s against \(playingLength) s playing) "
-                        + "isn't worth swapping to; searching again",
+                        + "needs a fresh recording and quality check",
                     about: mediaId
                 )
             }
@@ -678,7 +678,7 @@ public final class QualityUpgrade: @unchecked Sendable {
     /// The queue moved off `mediaId`: its lookups stop, but an open question stays open and a
     /// shelved copy stays shelved, for a return visit. Coming back to a row whose opened audio the
     /// player still holds resolves nothing, so nothing else would ask again — this is the promise
-    /// ``lookAgain(_:playingDurationSec:)`` makes about a cancelled search.
+    /// ``lookAgain(_:playingDurationSec:auditionSlackSeconds:)`` makes about a cancelled search.
     public func setAside(_ mediaId: String) {
         let (inFlight, followUp): (Task<ResolvedStream?, Never>?, Pending?) = lock.withLock {
             let inFlight = state.pending[mediaId]?.inFlight

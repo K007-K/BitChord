@@ -608,11 +608,15 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     /// is the check a title can't fake. `servedBy` is left out (asking it again only reproduces the
     /// stream playing). A copy whose server won't send it (a 502, a dead link) is passed over for
     /// the next source's, rather than chosen and then dropped by the upgrade's own warm-up.
+    ///
+    /// Supply auditionSlackSeconds only when the player verifies both decoded lengths. This
+    /// permits a disputed add-on result as a last resort. Other callers keep strict matching.
     public func upgradeFor(
         _ target: TrackMatcher.Target,
         playing: StreamFormat?,
         servedBy: String? = nil,
         atmosOnly: Bool = false,
+        auditionSlackSeconds: Int? = nil,
         request: StreamRequest
     ) async throws -> ResolvedStream? {
         guard target.title.nonBlank != nil, target.durationSec != nil, !target.isVideo else { return nil }
@@ -625,6 +629,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             candidates, target, request.tier,
             waitForAll: true, strictLength: true, requireSharedArtist: true, provesFirstBytes: true,
             patience: Self.upgradePatience, firstBytesTimeout: Self.upgradeFirstBytesTimeout, atmosOnly: atmosOnly,
+            auditionSlackSeconds: auditionSlackSeconds,
             accept: { candidate, stream in
                 let worth = Self.worthSwapping(stream.format, playing: playing)
                 if !worth {
@@ -769,6 +774,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         patience: TimeInterval? = nil,
         firstBytesTimeout: TimeInterval = SourceResolver.firstBytesTimeout,
         atmosOnly: Bool = false,
+        auditionSlackSeconds: Int? = nil,
         accept: @escaping @Sendable (MusicSource, ResolvedStream) -> Bool = { _, _ in true }
     ) async throws -> (MusicSource, ResolvedStream)? {
         guard !sources.isEmpty else { return nil }
@@ -795,7 +801,8 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                         var stream = try await self.matchAndStream(
                             source, target, tier,
                             waitForAll: waitForAll, strictLength: strictLength,
-                            requireSharedArtist: requireSharedArtist, atmosWanted: atmos, atmosOnly: atmosOnly
+                            requireSharedArtist: requireSharedArtist, atmosWanted: atmos, atmosOnly: atmosOnly,
+                            auditionSlackSeconds: auditionSlackSeconds
                         )
                         SourcesLog.d("\(source.displayName) answered '\(target.title)' with \(stream?.format.summary ?? "nothing") "
                             + "in \(TrackLog.ms(since: asked))ms")
@@ -819,18 +826,23 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
             }
             defer { group.cancelAll() }
             var best: (index: Int, stream: ResolvedStream)?
+            var provisional: (index: Int, stream: ResolvedStream)?
             var settling = false
             var outstanding = sources.count
             while let event = try await group.next() {
                 switch event {
                 case .settle:
-                    return best.map { (sources[$0.index], $0.stream) }
+                    return (best ?? provisional).map { (sources[$0.index], $0.stream) }
                 case .answer(let index, let stream):
                     outstanding -= 1
                     guard let stream else { break }
-                    if atmosOnly { return (sources[index], stream) }
-                    // Ties go to rank: an equal stream from a lower-ranked source doesn't displace.
-                    if best == nil || Self.isBetter(stream.format, than: best!.stream.format)
+                    // A suspect catalogue duration must never displace a close match from another source.
+                    if let slack = auditionSlackSeconds,
+                       !Self.sameRecordingAs(stream.durationSeconds, target.durationSec, tolerance: slack) {
+                        if index < (provisional?.index ?? sources.count) { provisional = (index, stream) }
+                    } else if atmosOnly {
+                        return (sources[index], stream)
+                    } else if best == nil || Self.isBetter(stream.format, than: best!.stream.format)
                         || (!Self.isBetter(best!.stream.format, than: stream.format) && index < best!.index) {
                         best = (index, stream)
                     }
@@ -846,7 +858,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 }
                 if outstanding == 0 { break }
             }
-            return best.map { (sources[$0.index], $0.stream) }
+            return (best ?? provisional).map { (sources[$0.index], $0.stream) }
         }
     }
 
@@ -864,10 +876,12 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         requireSharedArtist: Bool = false,
         atmosWanted: Bool? = nil,
         atmosOnly: Bool = false,
+        auditionSlackSeconds: Int? = nil,
         youtubeDownload: StreamRequest? = nil
     ) async throws -> ResolvedStream? {
         let atmos: Bool
         if let atmosWanted { atmos = atmosWanted } else { atmos = await environment.atmosWanted() }
+        var provisional: Song?
         for query in TrackMatcher.queries(target) {
             guard let candidates = try await attempt(source, {
                 if atmosOnly, let addon = source as? AddonSource {
@@ -892,16 +906,31 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                 SourcesLog.d("\(source.displayName) resolved conflicting albums for '\(target.title)' using the uniquely fullest credit: '\(canonical.artist)'")
                 matches = [canonical]
             }
-            // Standing in for one specific recording: the same length to the second or so.
             if strictLength {
-                matches = matches.filter { TrackMatcher.withinSeconds($0, target, Self.upgradeDriftSec) }
+                let slack = auditionSlackSeconds ?? Self.upgradeDriftSec
+                // Only the player's silent audition may resolve disputed add-on metadata.
+                // Keep one ranked, credited fallback after checking all queries for a closer row.
+                if auditionSlackSeconds != nil, requireSharedArtist, source.kind == .addon, provisional == nil {
+                    provisional = matches.first {
+                        !TrackMatcher.withinSeconds($0, target, slack)
+                            && !TrackMatcher.isSevereMismatch(expectedSec: target.durationSec,
+                                                              actualSec: TrackMatcher.secondsOf($0.durationText))
+                    }
+                }
+                matches = matches.filter { TrackMatcher.withinSeconds($0, target, slack) }
             } else if !target.isVideo {
                 matches = matches.filter { Self.mayStartSongRow($0, target, from: source) }
             }
             if matches.isEmpty { continue }
-            return try await streamBest(source, matches, target, tier, atmosWanted: atmos, atmosOnly: atmosOnly, youtubeDownload: youtubeDownload)
+            if let stream = try await streamBest(source, matches, target, tier, atmosWanted: atmos,
+                                                 atmosOnly: atmosOnly, youtubeDownload: youtubeDownload) {
+                return stream
+            }
+            if provisional == nil { return nil }
         }
-        return nil
+        guard let provisional else { return nil }
+        try Task.checkCancellation()
+        return try await streamBest(source, [provisional], target, tier, atmosWanted: atmos, atmosOnly: atmosOnly)
     }
 
     /// Whether `match` is near enough to a song row's length to start it (``startDriftSec``). The
@@ -1083,9 +1112,9 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     }
 
     /// Whether two runtimes are close enough to swap one into the other mid-play. Unknown is a no.
-    public static func sameRecordingAs(_ candidateSec: Int?, _ playingSec: Int?) -> Bool {
+    public static func sameRecordingAs(_ candidateSec: Int?, _ playingSec: Int?, tolerance: Int? = nil) -> Bool {
         guard let candidateSec, let playingSec else { return false }
-        return abs(candidateSec - playingSec) <= upgradeDriftSec
+        return abs(candidateSec - playingSec) <= (tolerance ?? upgradeDriftSec)
     }
 
     /// Whether a lossy candidate is worth keeping as a file over YouTube's AAC: it must beat the top
@@ -1114,7 +1143,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     static let matchCandidates = 15
     /// Matching rows worth actually opening (each is a round trip).
     static let streamAttempts = 3
-    /// How far a replacement's runtime may sit from the playing track's: rounding, nothing else.
+    /// Default strict window for callers without a decoder-backed audition.
     static let upgradeDriftSec = 2
     /// How far a copy's stated length may sit from a song row's and still start it. Measured against
     /// the add-ons on 222 tracks: 3 s turned away right masters with no nearer copy, and 4 s turned
