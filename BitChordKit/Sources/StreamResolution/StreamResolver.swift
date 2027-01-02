@@ -461,7 +461,7 @@ public actor StreamResolver {
         // The embedded player's URL, refused at first: waited out only if no other client can play
         // the track (see `waitOut`).
         var warmingUp: ExtractedStream?
-        for _ in 0..<max(1, configuration.catalog.count) {
+        clients: for _ in 0..<max(1, configuration.catalog.count) {
             try Task.checkCancellation()
             switch await extractor.extract(
                 videoId: videoId,
@@ -482,6 +482,7 @@ public actor StreamResolver {
                     TrackLog.d(Self.logCategory, "\(found.profileId)'s URL refused at first; asking the other clients while it warms up",
                                about: videoId)
                     warmingUp = found
+                    if pending.usedCooldownRecovery { break clients }
                     // Not counted toward its bench: a URL still warming up isn't a broken client, and
                     // a benched embedded player is then missing on the track nothing else can play.
                     // It is counted only when `waitOut` gives up on it.
@@ -496,9 +497,12 @@ public actor StreamResolver {
                     return found.resolved
                 }
                 streamLog.warning("\(found.profileId, privacy: .public) minted an unusable URL for \(videoId, privacy: .public): \(String(describing: verdict), privacy: .public)")
-                TrackLog.w(Self.logCategory, "YouTube: \(found.profileId)'s URL failed its probe (\(verdict)) at \(ms)ms; next client", about: videoId)
+                let next = pending.usedCooldownRecovery ? "no clients left" : "next client"
+                TrackLog.w(Self.logCategory, "YouTube: \(found.profileId)'s URL failed its probe (\(verdict)) at \(ms)ms, \(next)", about: videoId)
                 // An unreachable probe (timeout, dropped connection) says nothing about the client.
                 if verdict == .refused { await extractor.noteProbe(profileId: found.profileId, ok: false) }
+                // The other clients have already failed. Do not repeat the walk.
+                if pending.usedCooldownRecovery { break clients }
                 skip.insert(found.profileId)
             case .exhausted(let permanent, let offered, let detail):
                 if let warmingUp, let stream = await waitOut(warmingUp, videoId: videoId, started: started) { return stream }

@@ -111,6 +111,7 @@ actor InnerTubeStreamExtractor {
     /// Keep the other answer across probe failures, scoped to one playback or download walk.
     struct Pending: Sendable {
         fileprivate var answers: [String: Attempt] = [:]
+        fileprivate(set) var usedCooldownRecovery = false
     }
 
     func extract(videoId: String, selection: StreamSelection, skip: Set<String>, preferAuthenticated: Bool,
@@ -159,9 +160,26 @@ actor InnerTubeStreamExtractor {
                 }
             }
         }
+        // A nonempty queue can consist entirely of clients that cannot supply audio.
+        // Only a playback request gets one last chance, after ordinary options run out.
+        var allowsRecovery = true
         var index = 0
-        while index < queue.count {
-            if Task.isCancelled { break }
+        while !Task.isCancelled {
+            if index == queue.count {
+                guard allowsRecovery, !details.isEmpty,
+                      case .playback = selection, !StreamRequest.isReadAhead,
+                      skip.isEmpty, !signedInDenied, !pending.usedCooldownRecovery else { break }
+                let tried = Set(queue.map(\.id))
+                let excluded = excludedClients(for: videoId).union(ruledOut)
+                // Use the normal catalog order for the last check. The account already
+                // had priority in the active queue, and may itself be cooling down.
+                guard let last = catalog.first(where: {
+                    !excluded.contains($0.id) && !tried.contains($0.id) && (!$0.usesPlayerScript || cipher != nil)
+                }) else { break }
+                pending.usedCooldownRecovery = true
+                TrackLog.d("Streams", "No usable format from active clients, checking \(last.id) once during cooldown", about: videoId)
+                queue.append(last)
+            }
             let profile = queue[index]
             if profile.usesPlayerScript && cipher == nil {
                 index += 1
@@ -179,6 +197,9 @@ actor InnerTubeStreamExtractor {
                 response = try attempt.response.get()
             } catch {
                 let message: String
+                // Only an incompatible player request can justify another client.
+                // Transport errors, denials and rate limits keep the cooldown intact.
+                if !(error is PlayerBadRequest) { allowsRecovery = false }
                 if let failure = error as? URLError {
                     switch failure.code {
                     case .timedOut, .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff,
@@ -187,6 +208,8 @@ actor InnerTubeStreamExtractor {
                     default: break
                     }
                     message = StreamResolutionError.connectionFailed(failure.code).localizedDescription
+                } else if let failure = error as? PlayerBadRequest {
+                    message = failure.detail
                 } else if case StreamResolutionError.noPlayableStream(let detail) = error {
                     message = detail
                 } else {
@@ -212,6 +235,7 @@ actor InnerTubeStreamExtractor {
             let verdict = PlayabilityVerdict.classify(response.playabilityStatus)
             switch verdict {
             case .botCheck:
+                allowsRecovery = false
                 details.append("\(profile.id): bot check")
                 if !refreshedVisitorData {
                     // Once per walk: an id can be burned while the session around it is fine.
@@ -220,8 +244,10 @@ actor InnerTubeStreamExtractor {
                     continue
                 }
             case .refused(let why):
+                allowsRecovery = false
                 details.append("\(profile.id): \(why)")
             case .permanent(let reason):
+                allowsRecovery = false
                 details.append("\(profile.id): \(reason)")
                 permanent.append(reason)
                 if reason == .ageRestricted, profile.sendsAuth, authSession != nil { accountAgeGate = true }
@@ -474,6 +500,10 @@ actor InnerTubeStreamExtractor {
 
     // MARK: - Requests
 
+    private struct PlayerBadRequest: Error {
+        let detail: String
+    }
+
     private func requestPlayer(
         _ profile: StreamClientProfile, videoId: String, auth: StreamAuthSession?
     ) async throws -> PlayerResponse {
@@ -514,7 +544,12 @@ actor InnerTubeStreamExtractor {
             let summary = PlayerResponse.errorSummary(data)
             let suffix = summary.isEmpty ? "" : " " + summary
             TrackLog.w("Playability", "/player client=\(profile.id) HTTP=\(status)\(suffix)", about: videoId)
-            throw StreamResolutionError.noPlayableStream(detail: "\(profile.clientName) player HTTP \(status)\(suffix)")
+            let detail = "\(profile.clientName) player HTTP \(status)\(suffix)"
+            if status == 400, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After") == nil,
+               summary.isEmpty || summary.contains("status=INVALID_ARGUMENT") {
+                throw PlayerBadRequest(detail: detail)
+            }
+            throw StreamResolutionError.noPlayableStream(detail: detail)
         }
         var decoded = try PlayerResponse.decode(data)
         if !Task.isCancelled, decoded.playabilityStatus?.status != "OK" {
