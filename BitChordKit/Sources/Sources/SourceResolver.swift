@@ -92,7 +92,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let target = TrackMatcher.targetOf(video)
         let queries = TrackMatcher.queries(target)
         guard !queries.isEmpty else { return nil }
-        let addons = registry.activeForPlayback(request).compactMap { $0 as? AddonSource }
+        let addons = playbackCandidates(request).compactMap { $0 as? AddonSource }
         guard !addons.isEmpty else { return await youtube() }
 
         enum Answer: Sendable {
@@ -219,7 +219,8 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         guard !target.isVideo, target.title.nonBlank != nil, target.artist.nonBlank != nil,
               let duration = target.durationSec, duration > 0, request.maxKbps == nil else { return nil }
         let download = request.purpose == .download
-        let eligible = registry.active().filter {
+        let sources = download ? registry.active() : playbackCandidates(request)
+        let eligible = sources.filter {
             $0.kind != .youtube && request.permits($0.kind) && (!download || $0.allowsDownloads)
         }
         guard !eligible.isEmpty else { return nil }
@@ -436,7 +437,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         let isDownload = request.purpose == .download
         let active = isDownload
             ? registry.active().filter { request.permits($0.kind) && $0.allowsDownloads }
-            : registry.activeForPlayback(request)
+            : playbackCandidates(request)
         // A pin identifies where the row came from; it does not override the source switch. Looking
         // the instance up directly reopened disabled sources' tracks already in the queue.
         let pinned = active.first { $0.configId == configId }
@@ -561,7 +562,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         // Video rows keep YouTube's own stream: a catalogue match is another recording and can be a
         // wrong song altogether.
         guard target.title.nonBlank != nil, !target.isVideo else { return nil }
-        let active = registry.activeForPlayback(request)
+        let active = playbackCandidates(request)
         guard let youtube = active.first(where: { $0.kind == .youtube }) else { return nil }
         guard let (source, stream) = try await bestAcross(Self.rankedAbove(youtube.configId, active), target, request.tier, provesFirstBytes: true) else {
             return nil
@@ -592,7 +593,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     /// source's bytes into the same cache entry.
     public func prefetchSubstitute(_ target: TrackMatcher.Target, request: StreamRequest) async throws -> ResolvedStream? {
         guard target.title.nonBlank != nil, !target.isVideo else { return nil }
-        let active = registry.activeForPlayback(request)
+        let active = playbackCandidates(request)
         guard let youtube = active.first(where: { $0.kind == .youtube }) else { return nil }
         let quick = Self.rankedAbove(youtube.configId, active).filter { $0.kind.worthPrefetching }
         guard !quick.isEmpty, let (source, stream) = try await bestAcross(quick, target, request.tier) else { return nil }
@@ -620,7 +621,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         request: StreamRequest
     ) async throws -> ResolvedStream? {
         guard target.title.nonBlank != nil, target.durationSec != nil, !target.isVideo else { return nil }
-        let active = registry.activeForPlayback(request)
+        let active = playbackCandidates(request)
         guard let youtube = active.first(where: { $0.kind == .youtube }) else { return nil }
         let candidates = Self.rankedAbove(youtube.configId, active).filter {
             atmosOnly ? Self.allowsAtmos($0) : $0.configId != servedBy
@@ -726,16 +727,21 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         return chosen
     }
 
-    /// Whether anything outranks YouTube right now — answerable from the source list alone, which
-    /// lets the cache and read-ahead decide how to treat a YouTube id before asking anyone.
-    public func canSubstituteForYouTube(_ request: StreamRequest) -> Bool {
-        (registry.activeForPlayback(request).firstIndex { $0.kind == .youtube } ?? 0) > 0
+    /// A refused client stays configured for Settings, cache identity and explicit retries.
+    /// Read the current client each time so a successful recheck restores its original rank.
+    private func playbackCandidates(_ request: StreamRequest) -> [MusicSource] {
+        registry.activeForPlayback(request).filter { ($0 as? AddonSource)?.requiresAppVerification != true }
+    }
+
+    public func canSubstituteForYouTube(_ request: StreamRequest, manualRetry: Bool = false) -> Bool {
+        let active = manualRetry ? registry.activeForPlayback(request) : playbackCandidates(request)
+        return (active.firstIndex { $0.kind == .youtube } ?? 0) > 0
     }
 
     /// Use the same playback ordering and network ceiling as the initial resolution.
     public func canSearchAtmos(_ request: StreamRequest, sourceID: String? = nil) -> Bool {
         guard request.tier == .lossless else { return false }
-        let active = registry.activeForPlayback(request)
+        let active = playbackCandidates(request)
         guard let youtube = active.first(where: { $0.kind == .youtube }) else { return false }
         return Self.rankedAbove(youtube.configId, active).contains {
             (sourceID == nil || $0.configId == sourceID) && Self.allowsAtmos($0)

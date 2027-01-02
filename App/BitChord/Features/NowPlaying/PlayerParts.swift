@@ -496,10 +496,10 @@ enum PlayerQuality {
     }
 
     /// Whether any configured source above YouTube is currently enabled under the playback ceiling.
-    static func hasUpgradeSources(app: AppModel) -> Bool {
+    static func hasUpgradeSources(app: AppModel, manualRetry: Bool = true) -> Bool {
         // Read the observable config list so SwiftUI updates when sources are toggled or reordered.
         _ = app.sourceRegistry.configs
-        return app.sourceResolver.canSubstituteForYouTube(app.qualityCeiling.currentRequest)
+        return app.sourceResolver.canSubstituteForYouTube(app.qualityCeiling.currentRequest, manualRetry: manualRetry)
     }
 
     /// Whether an initial load of the current track can still be substituted or upgraded by a
@@ -516,7 +516,7 @@ enum PlayerQuality {
               !player.sources.streamChoice.substitutesRefused(for: song.videoId) else {
             return false
         }
-        return hasUpgradeSources(app: app)
+        return hasUpgradeSources(app: app, manualRetry: false)
     }
 
     /// Both players use the same measured quality. Only the full player shows pending upgrades.

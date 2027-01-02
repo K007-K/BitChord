@@ -71,6 +71,8 @@ final class SourceUpgradeSearch: QualityUpgradeSearching, @unchecked Sendable {
 
     var canSubstituteForYouTube: Bool { resolver.canSubstituteForYouTube(request()) }
 
+    var canRetrySubstitution: Bool { resolver.canSubstituteForYouTube(request(), manualRetry: true) }
+
     var wantsAtmos: Bool {
         AppModel.atmosSetting.value && DeviceCodecs.shared.playsDolbyAtmos && resolver.canSearchAtmos(request())
     }

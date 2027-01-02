@@ -16,6 +16,8 @@ public protocol QualityUpgradeSearching: Sendable {
     /// alone, without a search. Read on the player's hot path (every progress sample), so it must be
     /// cheap and synchronous; keep a cached value.
     var canSubstituteForYouTube: Bool { get }
+    /// Manual retry clears completed answers after this eligibility check.
+    var canRetrySubstitution: Bool { get }
     var wantsAtmos: Bool { get }
 
     /// A stream from a source ranked above YouTube for `target`, or nil if none exists.
@@ -50,6 +52,7 @@ public protocol QualityUpgradeSearching: Sendable {
 }
 
 public extension QualityUpgradeSearching {
+    var canRetrySubstitution: Bool { canSubstituteForYouTube }
     var wantsAtmos: Bool { false }
 }
 
@@ -371,9 +374,9 @@ public final class QualityUpgrade: @unchecked Sendable {
         playing: StreamFormat? = nil,
         servedBy: String? = nil
     ) -> Bool {
-        let refused = lock.withLock { state.refused.contains(mediaId) }
+        let (refused, manual) = lock.withLock { (state.refused.contains(mediaId), state.handAsked.contains(mediaId)) }
         if target.title.trimmingCharacters(in: .whitespaces).isEmpty || target.isVideo || refused ||
-            !search.canSubstituteForYouTube {
+            !(manual ? search.canRetrySubstitution : search.canSubstituteForYouTube) {
             inFlight?.cancel()
             return false
         }
@@ -412,18 +415,19 @@ public final class QualityUpgrade: @unchecked Sendable {
     public func couldStillUpgrade(_ mediaId: String, uri: String?) -> Bool {
         guard let uri, PlaybackURI.queryValue(PlaybackURI.videoIdParameter, in: uri) != nil,
               PlaybackURI.queryValue(PlaybackURI.musicVideoParameter, in: uri) != "1" else { return false }
-        let blocked: Bool = lock.withLock {
+        let (blocked, manual) = lock.withLock {
+            let manual = state.handAsked.contains(mediaId)
             // Already upgraded: this *is* the better copy. Except when the listener asked by hand,
             // where the marker is on a *reverted* item and "this is the copy that was chosen" is the
             // very thing being overruled.
-            if !state.handAsked.contains(mediaId),
-               PlaybackURI.queryValue(Self.marker, in: uri) != nil { return true }
-            return state.asked.contains(mediaId) || state.refused.contains(mediaId) || state.pending[mediaId] != nil
+            let upgraded = !manual && PlaybackURI.queryValue(Self.marker, in: uri) != nil
+            let blocked = upgraded || state.asked.contains(mediaId) || state.refused.contains(mediaId) || state.pending[mediaId] != nil
+            return (blocked, manual)
         }
         if blocked { return false }
         // Same widening as settledForLess: a track playing off the cache is worth a second look
         // whenever anything outranks YouTube, not only when lossless was asked for.
-        return search.canSubstituteForYouTube
+        return manual ? search.canRetrySubstitution : search.canSubstituteForYouTube
     }
 
     /// Marks a track that is playing without ever having been resolved.

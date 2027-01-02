@@ -253,6 +253,8 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
             answer = found
         case .failure(let failure):
             if failure is CancellationError { throw failure }
+            // A cached search row from this same provider cannot resolve a verification refusal.
+            if failure as? AddonError == .verificationRequired { return nil }
             // A 404 is the addon saying it does not hold this recording: a miss, no log line.
             if (failure as? AddonError) != .notFound {
                 SourcesLog.w("\(displayName): stream failed for \(trackId) — \(failure.localizedDescription)")
@@ -405,8 +407,11 @@ public final class AddonSource: MusicSource, @unchecked Sendable {
         await client.clearCompletedTrackCalls()
     }
 
+    /// Applies only to this client's observed challenge. A manifest flag alone isn't a refusal.
+    var requiresAppVerification: Bool { client.learnedAuthRejection }
+
     private func isAuthBlocked() -> Bool {
-        guard client.learnedAuthRejection else { return false }
+        guard requiresAppVerification else { return false }
         let shouldLog = rowsLock.withLock { () -> Bool in
             guard !loggedAuthSkip else { return false }
             loggedAuthSkip = true
