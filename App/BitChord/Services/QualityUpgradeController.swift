@@ -977,6 +977,35 @@ final class QualityUpgradeController {
         return abs(candidate - playing) <= TimeInterval(settings.upgradeLengthSlackSeconds) + 0.5
     }
 
+    /// Native HLS (including byte-range playlists) can expose its audio track only after
+    /// a player selects a rendition. Prepare it paused under the existing proof deadline.
+    private static func selectedHLSMime(_ asset: AVURLAsset, videoId: String) async -> String? {
+        guard !Task.isCancelled else { return nil }
+        let item = AVPlayerItem(asset: asset)
+        item.preferredForwardBufferDuration = 1
+        let probe = AVPlayer()
+        probe.isMuted = true
+        probe.allowsExternalPlayback = false
+        probe.replaceCurrentItem(with: item)
+        defer { probe.replaceCurrentItem(with: nil) }
+
+        do {
+            while !Task.isCancelled, item.status != .failed {
+                if item.status == .readyToPlay,
+                   let track = item.tracks.first(where: { $0.isEnabled && $0.assetTrack?.mediaType == .audio })?.assetTrack,
+                   let mime = try await AudioFormatMeasurement.measure(track: track)?.mimeType {
+                    return mime
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        } catch is CancellationError {
+            return nil
+        } catch {
+            TrackLog.w("PlaybackPolicy", "HLS audio format unavailable (\((error as NSError).code))", about: videoId)
+        }
+        return nil
+    }
+
     /// Opens the found copy without playing it and reads its length: a dead URL, a refused
     /// range or a container that won't parse is found out here rather than in the listener's ears.
     ///
@@ -1016,7 +1045,11 @@ final class QualityUpgradeController {
             // on Android: only a stated one can contradict the promise.
             if requireAtmos {
                 // A provider label or plain 5.1 E-AC-3 is insufficient to displace lossless.
-                let mime = try? await AudioFormatMeasurement.measure(asset: asset)?.mimeType
+                var mime = try? await AudioFormatMeasurement.measure(asset: asset)?.mimeType
+                if mime == nil, stream.isHLS {
+                    mime = await Self.selectedHLSMime(asset, videoId: videoId)
+                }
+                guard !Task.isCancelled else { return nil }
                 guard NerdStats.isDolbyAtmosMime(mime) else {
                     TrackLog.w("PlaybackPolicy", "keeping lossless: Atmos unconfirmed (\(mime ?? "unknown"))", about: videoId)
                     return nil
